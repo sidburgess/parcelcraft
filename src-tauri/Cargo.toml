@@ -1,0 +1,18 @@
+[package]
+name = "property-twin-studio"
+version = "0.1.0"
+description = "Survey-calibrated 3D Architectural BIM, MEP, GIS & Scenario Planner for 7214 S M-66 Hwy"
+authors = ["Sid Burgess"]
+edition = "2021"
+
+[lib]
+name = "property_twin_studio_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

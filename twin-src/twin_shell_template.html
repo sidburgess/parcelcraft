@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>7214 S M-66 Hwy — Survey-Calibrated 3D Architectural BIM &amp; Digital Twin</title>
+__HEAD_EXTRA__
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; user-select: none; background: var(--background); color: var(--foreground); font-size: 13px; }
+  .app-shell { display: flex; flex-direction: column; width: 100%; height: 100vh; }
+
+  .top-bar {
+    height: 44px; min-height: 44px; display: flex; align-items: center; justify-content: space-between;
+    gap: 4px; padding: 0 6px; background: var(--card, #111827); border-bottom: 1px solid var(--border, #334155); z-index: 30;
+  }
+  .top-left, .top-right { display: flex; align-items: center; gap: 4px; min-width: 0; }
+  .brand-pill {
+    font-size: 12px; font-weight: 700; padding: 2px 6px; border-radius: 5px;
+    background: var(--primary); color: var(--primary-foreground); letter-spacing: 0.02em; white-space: nowrap;
+  }
+  .loc-select {
+    height: 30px; max-width: 134px; padding: 0 6px; border-radius: 6px; font-size: 12px; font-weight: 600;
+    background: var(--background); color: var(--foreground); border: 1px solid var(--border); outline: none; cursor: pointer;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .elev-select {
+    height: 30px; max-width: 96px; padding: 0 6px; border-radius: 6px; font-size: 12px; font-weight: 600;
+    background: var(--background); color: var(--foreground); border: 1px solid var(--border); outline: none; cursor: pointer;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .scen-select { max-width: 130px; border-color: #38bdf8; }
+  .search-trigger {
+    height: 30px; display: flex; align-items: center; gap: 4px; padding: 0 7px; border-radius: 6px;
+    background: var(--background); color: var(--muted-foreground); border: 1px solid var(--border);
+    font-size: 12px; cursor: pointer; white-space: nowrap;
+  }
+  .search-trigger:hover { border-color: var(--primary); color: var(--foreground); }
+  .kbd-tag {
+    font-size: 12px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    padding: 0 5px; border-radius: 4px; border: 1px solid var(--border); background: var(--card); color: var(--muted-foreground);
+  }
+  .seg-bar {
+    display: inline-flex; align-items: center; padding: 2px; border-radius: 7px;
+    background: var(--background); border: 1px solid var(--border); gap: 2px;
+  }
+  .seg-btn, .hdr-btn {
+    height: 26px; padding: 0 6px; border-radius: 5px; border: 1px solid transparent;
+    background: transparent; color: var(--muted-foreground); font-size: 12px; font-weight: 500;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 3px; white-space: nowrap;
+  }
+  .hdr-btn { height: 30px; background: var(--background); border-color: var(--border); color: var(--foreground); border-radius: 6px; }
+  .seg-btn:hover, .hdr-btn:hover { color: var(--foreground); }
+  .seg-btn[data-active="true"], .hdr-btn[data-active="true"] {
+    background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); font-weight: 600;
+  }
+
+  .main-area { flex: 1; display: flex; min-height: 0; position: relative; }
+  .icon-rail {
+    width: 44px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center;
+    padding: 8px 0; gap: 6px; background: var(--card, #111827); border-right: 1px solid var(--border, #334155); z-index: 25;
+  }
+  .rail-btn {
+    width: 34px; height: 34px; border-radius: 7px; border: 1px solid transparent;
+    background: transparent; color: var(--muted-foreground); cursor: pointer;
+    display: flex; align-items: center; justify-content: center; padding: 0;
+  }
+  .rail-btn:hover { color: var(--foreground); background: var(--background); }
+  .rail-btn[data-active="true"] { background: var(--primary); color: var(--primary-foreground); }
+
+  .left-drawer {
+    display: none; flex-direction: column; width: 292px; max-width: calc(100vw - 60px);
+    position: absolute; top: 8px; bottom: 46px; left: 52px; z-index: 24;
+    background: var(--card, #111827); border: 1px solid var(--border, #334155); border-radius: 10px;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.28); overflow: hidden;
+  }
+  .left-drawer[data-tab="explorer"] { width: 420px; }
+  .drawer-resizer {
+    position: absolute; top: 0; right: 0; bottom: 0; width: 6px; cursor: ew-resize; z-index: 28;
+  }
+  .drawer-resizer:hover, .drawer-resizer.dragging { background: var(--primary); opacity: 0.45; }
+  .drawer-hdr {
+    display: flex; align-items: center; justify-content: space-between; padding: 9px 12px;
+    border-bottom: 1px solid var(--border); font-size: 12px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; flex-shrink: 0;
+  }
+  .close-btn {
+    width: 24px; height: 24px; border-radius: 5px; border: none; background: transparent;
+    color: var(--muted-foreground); font-size: 15px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+  }
+  .close-btn:hover { color: var(--foreground); background: var(--background); }
+  .drawer-scroll { flex: 1; overflow-y: auto; padding: 10px; min-height: 0; }
+
+  /* Virtualized 3-Lens Nested BIM Object Tree Outliner */
+  .ot-pane { display: none; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
+  .ot-toolbar {
+    padding: 8px 10px 7px 10px; border-bottom: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; background: var(--card);
+  }
+  .ot-search-wrap { position: relative; display: flex; align-items: center; }
+  .ot-search-input {
+    width: 100%; height: 29px; padding: 0 26px 0 9px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--background); color: var(--foreground); font-size: 12px; outline: none;
+  }
+  .ot-search-input:focus { border-color: var(--primary); }
+  .ot-clear-btn {
+    position: absolute; right: 4px; width: 20px; height: 20px; border: none; border-radius: 4px;
+    background: transparent; color: var(--muted-foreground); font-size: 14px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; padding: 0;
+  }
+  .ot-clear-btn:hover { color: var(--foreground); background: var(--card); }
+  .ot-subbar { display: flex; align-items: center; justify-content: space-between; gap: 4px; flex-wrap: wrap; }
+  .ot-stat {
+    font-size: 12px; font-weight: 600; color: var(--muted-foreground);
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace; white-space: nowrap;
+  }
+  .ot-chips { display: inline-flex; align-items: center; gap: 3px; }
+  .ot-chip {
+    height: 23px; padding: 0 7px; border-radius: 5px; border: 1px solid var(--border);
+    background: var(--background); color: var(--muted-foreground); font-size: 12px; font-weight: 500;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;
+  }
+  .ot-chip:hover { color: var(--foreground); border-color: var(--primary); }
+  .ot-chip[data-active="true"] { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); font-weight: 600; }
+  .ot-chip-warn { background: #b45309; color: #ffffff; border-color: #d97706; font-weight: 600; }
+  .ot-chip-warn:hover { background: #d97706; color: #ffffff; border-color: #f59e0b; }
+
+  .ot-viewport { flex: 1; overflow-y: auto; overflow-x: hidden; position: relative; min-height: 0; background: var(--background); }
+  .ot-spacer { position: relative; width: 100%; }
+  .ot-rows { position: absolute; left: 0; right: 0; top: 0; }
+  .ot-row {
+    height: 28px; display: flex; align-items: center; gap: 4px; padding-right: 6px;
+    font-size: 12px; color: var(--foreground); cursor: pointer;
+    border-bottom: 1px solid rgba(128,128,128,0.08); white-space: nowrap;
+  }
+  .ot-row:hover { background: var(--card); }
+  .ot-row.is-sel { background: rgba(56, 189, 248, 0.17); font-weight: 600; box-shadow: inset 3px 0 0 #38bdf8; }
+  .ot-row.is-hidden .ot-lbl, .ot-row.is-hidden .ot-pip { opacity: 0.40; }
+  .ot-row.is-hidden .ot-lbl { text-decoration: line-through; }
+  .ot-row.is-partial .ot-lbl { opacity: 0.78; }
+  .ot-row.is-iso { box-shadow: inset 3px 0 0 #f59e0b; background: rgba(245, 158, 11, 0.12); }
+  .ot-chev {
+    width: 18px; height: 24px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
+    color: var(--muted-foreground); font-size: 12px; border-radius: 4px;
+  }
+  .ot-chev.exp:hover { color: var(--foreground); background: rgba(128,128,128,0.16); }
+  .ot-pip { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; display: inline-block; }
+  .ot-pip.round { border-radius: 999px; }
+  .ot-rel-tag { font-size: 12px; color: #38bdf8; font-weight: 700; flex-shrink: 0; margin-right: 1px; }
+  .ot-lbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+  .ot-qty {
+    font-size: 12px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    padding: 0 5px; border-radius: 999px; background: var(--card); border: 1px solid var(--border);
+    color: var(--muted-foreground); flex-shrink: 0;
+  }
+  .ot-row.is-sel .ot-qty { border-color: #38bdf8; color: var(--foreground); }
+  .ot-act { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; }
+  .ot-btn {
+    width: 22px; height: 22px; border-radius: 4px; border: 1px solid transparent;
+    background: transparent; color: var(--muted-foreground); font-size: 12px;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0;
+    opacity: 0.24;
+  }
+  .ot-row:hover .ot-btn, .ot-row.is-sel .ot-btn, .ot-btn.on { opacity: 1; }
+  .ot-btn:hover { background: var(--background); border-color: var(--border); color: var(--foreground); }
+  .ot-btn.vis-off { color: #ef4444; opacity: 1; }
+  .ot-btn.vis-part { color: #f59e0b; opacity: 0.92; }
+  .ot-btn.iso-on { background: #f59e0b; color: #0f172a; border-color: #d97706; font-weight: 700; opacity: 1; }
+  .ot-foot {
+    padding: 5px 10px; border-top: 1px solid var(--border); background: var(--card);
+    font-size: 12px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0;
+  }
+
+  .right-drawer {
+    display: none; flex-direction: column; width: 316px; max-width: calc(100vw - 60px);
+    position: absolute; top: 8px; right: 8px; max-height: calc(100% - 54px); z-index: 24;
+    background: var(--card, #111827); border: 1px solid var(--border, #334155); border-radius: 10px;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.28); overflow: hidden;
+  }
+
+  #viewport { flex: 1; position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+  #glcanvas { display: block; width: 100%; height: 100%; cursor: grab; }
+  #hudcanvas { display: block; width: 100%; height: 100%; position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+  #lens-ghost-overlay {
+    display: none; position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; pointer-events: none; z-index: 4; opacity: 0;
+  }
+
+  /* Interactive Right-Edge AIA Architectural Storey Pole & Section Widget */
+  .storey-pole {
+    display: flex; flex-direction: column; width: 178px; position: absolute; top: 10px; right: 10px;
+    z-index: 21; background: var(--card, #111827); border: 1px solid var(--border, #334155); border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.26); overflow: hidden; font-size: 12px; transition: right 0.16s ease;
+  }
+  .storey-hdr {
+    display: flex; align-items: center; justify-content: space-between; padding: 6px 8px;
+    border-bottom: 1px solid var(--border); font-weight: 700; font-size: 12px;
+  }
+  .storey-body { padding: 7px; display: flex; flex-direction: column; gap: 6px; }
+  .datum-list {
+    display: flex; flex-direction: column; gap: 2px; max-height: 174px; overflow-y: auto;
+    padding: 3px; border-radius: 6px; background: var(--background); border: 1px solid var(--border);
+  }
+  .datum-row {
+    width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 4px;
+    padding: 3px 5px; border-radius: 4px; border: none; background: transparent; color: var(--foreground);
+    font-size: 12px; cursor: pointer; text-align: left;
+  }
+  .datum-row:hover { background: var(--card); }
+  .datum-row.bm { border-bottom: 1px dashed #10b981; }
+  .datum-row.active { background: var(--primary); color: var(--primary-foreground); font-weight: 600; }
+  .datum-sym { font-weight: 700; opacity: 0.85; flex-shrink: 0; }
+  .datum-tag { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .datum-val { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; opacity: 0.9; flex-shrink: 0; }
+
+  /* Floating Photoreal Sun & Camera-Lens Pill */
+  .photoreal-bar {
+    display: none; position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 22;
+    align-items: center; flex-wrap: wrap; gap: 8px; padding: 5px 11px; border-radius: 999px;
+    background: var(--card); border: 1px solid var(--border); box-shadow: 0 8px 24px rgba(0,0,0,0.32); font-size: 12px;
+  }
+  .sun-chip {
+    height: 24px; padding: 0 7px; border-radius: 999px; border: 1px solid var(--border);
+    background: var(--background); color: var(--foreground); font-size: 12px; cursor: pointer;
+  }
+  .sun-chip:hover { border-color: var(--primary); }
+
+  .lens-card {
+    display: none; position: absolute; bottom: 48px; left: 12px; width: 288px; max-width: calc(100vw - 64px);
+    z-index: 23; background: var(--card, #111827); border: 1px solid var(--border, #334155); border-radius: 10px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.38); overflow: hidden; font-size: 12px;
+  }
+  .gis-legend-card {
+    display: none; position: absolute; bottom: 48px; left: 12px; width: 296px; max-width: calc(100vw - 64px);
+    z-index: 22; background: var(--card, #111827); border: 1px solid var(--border, #334155); border-radius: 10px;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.32); overflow: hidden; font-size: 12px;
+  }
+
+  .filter-input {
+    width: 100%; height: 30px; padding: 0 9px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--background); color: var(--foreground); font-size: 12px; margin-bottom: 8px; outline: none;
+  }
+  .tree-group { margin-bottom: 10px; }
+  .tree-group-hdr {
+    display: flex; justify-content: space-between; font-size: 12px; font-weight: 700;
+    color: var(--muted-foreground); padding: 3px 4px; margin-bottom: 3px; border-bottom: 1px solid var(--border);
+  }
+  .tree-item {
+    width: 100%; text-align: left; padding: 6px 8px; border-radius: 6px; border: 1px solid transparent;
+    background: transparent; color: var(--foreground); font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+  }
+  .tree-item:hover { background: var(--background); }
+  .tree-item.active { background: var(--primary); color: var(--primary-foreground); font-weight: 600; }
+  .tree-item-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
+
+  .ctrl-sec { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+  .ctrl-sec:last-child { border-bottom: none; margin-bottom: 0; }
+  .ctrl-title { font-size: 12px; font-weight: 700; color: var(--muted-foreground); margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .seg-grid { display: grid; gap: 3px; background: var(--background); padding: 3px; border-radius: 7px; border: 1px solid var(--border); }
+  .seg-grid.c4 { grid-template-columns: repeat(4, 1fr); }
+  .seg-grid.c5 { grid-template-columns: repeat(5, 1fr); }
+  .seg-grid.c5 button { overflow: hidden; text-overflow: ellipsis; padding: 0 2px; }
+  .seg-grid.c3 { grid-template-columns: repeat(3, 1fr); }
+  .seg-grid.c2 { grid-template-columns: repeat(2, 1fr); }
+  .seg-grid button {
+    height: 25px; border-radius: 5px; border: none; background: transparent; color: var(--muted-foreground);
+    font-size: 12px; font-weight: 500; cursor: pointer; padding: 0 3px; white-space: nowrap;
+  }
+  .seg-grid button:hover { color: var(--foreground); }
+  .seg-grid button[data-active="true"] { background: var(--primary); color: var(--primary-foreground); font-weight: 600; }
+  .chk-line { display: flex; align-items: center; justify-content: space-between; padding: 4px 2px; font-size: 12px; cursor: pointer; }
+  .chk-line input[type="checkbox"] { accent-color: var(--primary); width: 14px; height: 14px; cursor: pointer; }
+
+  .insp-card { padding: 9px 10px; border-radius: 7px; border: 1px solid var(--border); background: var(--background); margin-bottom: 8px; }
+  .insp-label { font-size: 12px; font-weight: 700; color: var(--muted-foreground); margin-bottom: 3px; }
+  .insp-val { font-size: 12px; font-weight: 600; line-height: 1.4; }
+  .insp-prose { font-size: 12px; line-height: 1.48; color: var(--foreground); }
+  .gap-chip {
+    font-size: 12px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-weight: 600;
+    padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border); background: var(--card); color: var(--foreground);
+  }
+
+  .hud-bottom {
+    position: absolute; bottom: 10px; left: 10px; right: 10px; display: flex; flex-wrap: wrap;
+    justify-content: space-between; align-items: center; gap: 8px; pointer-events: none; z-index: 20;
+  }
+  .hud-pill {
+    pointer-events: auto; display: inline-flex; align-items: center; gap: 10px; padding: 5px 11px;
+    border-radius: 7px; background: var(--card, #111827); border: 1px solid var(--border, #334155); font-size: 12px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.18);
+  }
+  .walk-banner {
+    display: none; position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 22;
+    padding: 6px 14px; border-radius: 999px; background: var(--primary); color: var(--primary-foreground);
+    font-size: 12px; font-weight: 600; box-shadow: 0 6px 18px rgba(0,0,0,0.28); pointer-events: none; white-space: nowrap;
+  }
+
+  .cmd-backdrop {
+    display: none; position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,0.48);
+    align-items: flex-start; justify-content: center; padding-top: 64px;
+  }
+  .cmd-box {
+    width: 480px; max-width: calc(100vw - 24px); background: var(--card, #111827); border: 1px solid var(--border, #334155);
+    border-radius: 10px; box-shadow: 0 18px 42px rgba(0,0,0,0.42); overflow: hidden;
+  }
+  .cmd-input {
+    width: 100%; height: 42px; padding: 0 14px; border: none; border-bottom: 1px solid var(--border, #334155);
+    background: var(--background, #0b1120); color: var(--foreground, #f8fafc); font-size: 13px; outline: none;
+  }
+  .cmd-list { max-height: 310px; overflow-y: auto; padding: 6px; }
+  .cmd-row { padding: 7px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+  .cmd-row:hover, .cmd-row.active { background: var(--primary, #2563eb); color: var(--primary-foreground, #ffffff); }
+
+  /* Property Equipment & Hazard Register Modal */
+  .equip-box {
+    width: 820px; max-width: calc(100vw - 28px); max-height: calc(100vh - 84px);
+    display: flex; flex-direction: column;
+    background: var(--card, #111827); border: 1px solid var(--border, #334155);
+    border-radius: 10px; box-shadow: 0 18px 42px rgba(0,0,0,0.45); overflow: hidden;
+  }
+  .equip-hdr {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 10px 14px; border-bottom: 1px solid var(--border, #334155); flex-shrink: 0;
+  }
+  .equip-tools {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 8px 14px; border-bottom: 1px solid var(--border, #334155);
+    background: var(--background, #0b1120); flex-shrink: 0; font-size: 12px;
+  }
+  .equip-list {
+    flex: 1; min-height: 0; overflow-y: auto; padding: 10px 14px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .equip-row {
+    padding: 9px 11px; border-radius: 8px; border: 1px solid var(--border, #334155);
+    background: var(--background, #0b1120); display: flex; flex-direction: column; gap: 4px; font-size: 12px;
+  }
+  .equip-badge {
+    display: inline-block; padding: 1px 7px; border-radius: 4px; font-size: 12px;
+    font-weight: 700; color: #ffffff; letter-spacing: 0.02em; white-space: nowrap;
+  }
+  .equip-badge.SAFETY { background: #dc2626; }
+  .equip-badge.MAINTENANCE { background: #d97706; }
+  .equip-badge.ACTIVE { background: #059669; }
+  .equip-badge.RETIRED { background: #64748b; }
+  .equip-meta { font-size: 12px; color: var(--muted-foreground, #94a3b8); line-height: 1.4; }
+
+  /* Planner: Project Scenarios & Discipline Build Studio */
+  .left-drawer[data-tab="planner"] { width: 356px; }
+  .scen-card {
+    padding: 8px 9px; border-radius: 7px; border: 1px solid var(--border, #334155);
+    background: var(--background, #0b1120); margin-bottom: 6px; cursor: pointer; font-size: 12px;
+  }
+  .scen-card:hover { border-color: var(--primary, #2563eb); }
+  .scen-card.active { border-color: #38bdf8; box-shadow: inset 3px 0 0 #38bdf8; background: rgba(56, 189, 248, 0.10); }
+  .scen-pill {
+    display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 12px;
+    font-weight: 700; background: var(--card, #111827); border: 1px solid var(--border, #334155);
+  }
+  .build-disc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-bottom: 7px; }
+  .build-tool-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; margin-bottom: 8px; }
+  .build-btn {
+    padding: 6px 6px; border-radius: 6px; border: 1px solid var(--border, #334155);
+    background: var(--background, #0b1120); color: var(--foreground, #f8fafc);
+    font-size: 12px; font-weight: 500; cursor: pointer; text-align: left;
+    display: flex; align-items: center; gap: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .build-btn:hover { border-color: var(--primary, #2563eb); }
+  .build-btn[data-active="true"] { background: var(--primary, #2563eb); color: #ffffff; border-color: var(--primary, #2563eb); font-weight: 600; }
+  .build-input, .build-select {
+    width: 100%; height: 28px; padding: 0 7px; border-radius: 5px; border: 1px solid var(--border, #334155);
+    background: var(--background, #0b1120); color: var(--foreground, #f8fafc); font-size: 12px; outline: none;
+  }
+  .build-input:focus, .build-select:focus { border-color: var(--primary, #2563eb); }
+  .cmp-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+  .cmp-table th, .cmp-table td {
+    padding: 6px 8px; border-bottom: 1px solid var(--border, #334155); text-align: left; font-size: 12px;
+  }
+  .cmp-table th { color: var(--muted-foreground, #94a3b8); font-weight: 700; }
+
+  #tooltip {
+    display: none; position: fixed; pointer-events: none; z-index: 55;
+    background: var(--card, #111827); color: var(--foreground, #f8fafc); border: 1px solid var(--border, #334155);
+    border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 500; box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+  }
+  @media (max-width: 1320px) {
+    .hide-md { display: none !important; }
+  }
+  @media (max-width: 860px) {
+    .hide-sm { display: none !important; }
+    .loc-select { max-width: 118px; }
+    .elev-select { max-width: 92px; }
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <!-- Slim Single-Row Architectural Command Bar -->
+  <header class="top-bar">
+    <div class="top-left">
+      <span class="brand-pill">PRP-0011</span>
+      <button id="btn-tree-top" onclick="setLeftTab(state.leftTab==='explorer'?null:'explorer')" class="hdr-btn" title="Toggle Nested BIM Object Tree Outliner (Shortcut: [)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 5h6v4H4zM14 10h6v4h-6zM14 17h6v4h-6zM7 9v10h7M7 12h7"/></svg>
+        <span>Objects</span>
+      </button>
+      <select id="preset-select" class="loc-select" onchange="applyPreset(this.value)" title="Jump to any structure, storey, room, or utility system"></select>
+      <select id="scenario-select" class="elev-select scen-select" onchange="onScenarioSelectChange(this.value)" title="Active Project Scenario (As-Built Baseline vs Proposed Scenarios)"></select>
+      <button id="btn-search" onclick="openSearchModal()" class="search-trigger" title="Search rooms, buildings, scenarios, datum levels &amp; GAP IDs (/ or Ctrl+K)">
+        <span>Search</span>
+        <span class="kbd-tag hide-sm">/</span>
+      </button>
+    </div>
+
+    <div class="top-right">
+      <!-- Render Lens Switcher: Technical BIM vs Photorealistic PBR + Sun Shadows (P) -->
+      <div class="seg-bar" title="Toggle between Technical BIM View and Photorealistic Sun/Shadow Lens (Shortcut: P)">
+        <button id="lens-bim" onclick="setRenderLens(false)" class="seg-btn" data-active="true">BIM</button>
+        <button id="lens-photo" onclick="setRenderLens(true)" class="seg-btn">Photoreal</button>
+      </div>
+
+      <!-- Camera Navigation + Architectural Elevation / Cross-Section Projection -->
+      <div class="seg-bar" title="Switch between 3D Orbit, Eye-Level WASD Walk, and 2D Survey Plan">
+        <button id="cam-orbit" onclick="setNavMode('orbit')" class="seg-btn" data-active="true">Orbit</button>
+        <button id="cam-walk" onclick="setNavMode('walk')" class="seg-btn">Walk</button>
+        <button id="cam-plan" onclick="setNavMode('plan')" class="seg-btn hide-md">Plan</button>
+      </div>
+
+      <select id="elev-select" class="elev-select" onchange="setElevationView(this.value)" title="Orthographic Architectural Elevations &amp; Vertical Cross-Sections (with AIA ⊕ Datum Leaders)">
+        <option value="3d">3D Persp</option>
+        <option value="plan">Site Plan (Top)</option>
+        <option value="east">East Elev (M-66)</option>
+        <option value="south">South Elev</option>
+        <option value="west">West Elev (Rear)</option>
+        <option value="north">North Elev</option>
+        <option value="secEW">E–W Cross-Sec</option>
+        <option value="secNS">N–S Cross-Sec</option>
+      </select>
+
+      <select id="gis-lens-select" class="elev-select" onchange="setGisLens(this.value)" title="Public GIS &amp; Engineering Data Overlays (Shortcut: O)">
+        <option value="off">Overlay: Off</option>
+        <option value="topo">GIS: LiDAR Contours</option>
+        <option value="soil">GIS: USDA Soils</option>
+        <option value="legal">GIS: Mineral &amp; ROW</option>
+        <option value="climate">GIS: Wind, Snow &amp; PV</option>
+      </select>
+
+      <button id="btn-mep-xray" onclick="toggleMepXray()" class="hdr-btn" title="Toggle MEP Wall &amp; Ceiling X-Ray to inspect all in-wall wires, switches, vents, ducts &amp; pipes (Shortcut: U)">⚡ MEP</button>
+
+      <button id="btn-storey-toggle" onclick="toggleStoreyPole()" class="hdr-btn" data-active="true" title="Toggle AIA Architectural Storey Pole &amp; Section Plane (L)">⊕ Datum</button>
+
+      <button id="btn-build-top" onclick="openBuildStudio()" class="hdr-btn" title="Open Scenarios &amp; Discipline Build Studio (Shortcut: B)">Build</button>
+
+      <button id="compass-btn" onclick="snapNorthUp()" class="hdr-btn hide-md" title="Live Compass — Click to align North-Up (N)">
+        <svg id="compass-needle" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <polygon points="12,2 16,12 12,10 8,12" fill="#ef4444" stroke="none"></polygon>
+          <polygon points="12,22 16,12 12,14 8,12" fill="currentColor" opacity="0.45" stroke="none"></polygon>
+        </svg>
+        <span>N</span>
+      </button>
+
+      <button id="btn-equip-register" onclick="openEquipmentRegister()" class="hdr-btn" title="Major Property Equipment, Appliances &amp; Safety/Hazard Register (with 3D Fly-To &amp; CSV Export)">Equip</button>
+      <button id="btn-measure" onclick="toggleMeasure()" class="hdr-btn hide-md" title="Multi-point survey tape measure (M)">Tape</button>
+      <button id="btn-inspector-toggle" onclick="toggleInspector()" class="hdr-btn" title="Toggle object inspector drawer (])">Info</button>
+      __THEME_BTN__
+    </div>
+  </header>
+
+  <div class="main-area">
+    <!-- Collapsible Left Icon Dock -->
+    <nav class="icon-rail">
+      <button id="tab-btn-explorer" onclick="setLeftTab('explorer')" class="rail-btn" title="Nested BIM Object Tree Outliner ([)">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h6v4H4zM14 10h6v4h-6zM14 17h6v4h-6zM7 9v10h7M7 12h7"/></svg>
+      </button>
+      <button id="tab-btn-planner" onclick="setLeftTab('planner')" class="rail-btn" title="Project Scenarios &amp; Discipline Build Modes (B)">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+      </button>
+      <button id="tab-btn-layers" onclick="setLeftTab('layers')" class="rail-btn" title="Architectural Levels, Cutaways, Trees &amp; Utility Layers">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
+      </button>
+      <button id="tab-btn-gaps" onclick="setLeftTab('gaps')" class="rail-btn" title="Field Data Gaps &amp; Capture Checklist">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      </button>
+      <button id="tab-btn-help" onclick="setLeftTab('help')" class="rail-btn" title="Controls &amp; Keyboard Shortcuts">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      </button>
+    </nav>
+
+    <!-- Left Flyout Drawer -->
+    <aside id="left-drawer" class="left-drawer">
+      <div class="drawer-hdr">
+        <span id="drawer-title">Nested Object Tree</span>
+        <button class="close-btn" onclick="setLeftTab(null)">&times;</button>
+      </div>
+
+      <!-- Virtualized 3-Lens Nested BIM Object Tree Outliner -->
+      <div id="pane-explorer" class="ot-pane">
+        <div class="ot-toolbar">
+          <div class="seg-grid c5" title="Pivot all property objects by Spatial Assembly, Connected MEP Systems, or Similar Type / BOM">
+            <button id="ot-lens-assembly" onclick="setTreeLens('assembly')" data-active="true" title="Spatial Building -> Room -> Assembly -> Attached Hardware &amp; Fasteners">Assembly</button>
+            <button id="ot-lens-systems" onclick="setTreeLens('systems')" title="End-to-End Connected Electrical, Water, HVAC/LP &amp; Sanitary/Storm Systems">Systems</button>
+            <button id="ot-lens-similar" onclick="setTreeLens('similar')" title="Group Identical &amp; Similar Parts Across Property or Active Building (Live BOM)">BOM</button>
+            <button id="ot-lens-clashes" onclick="setTreeLens('clashes')" title="Automated clash detection: devices in openings, runs through doors/windows or structure, floating devices, exposed runs">Clashes</button>
+            <button id="ot-lens-verify" onclick="setTreeLens('verify')" title="Evidence level of every object + room-by-room photo shot list (V tints the 3D view)">Verify</button>
+          </div>
+          <div class="ot-search-wrap">
+            <input id="tree-filter" type="text" class="ot-search-input" placeholder="Filter objects, specs, rooms, circuits, fasteners…" oninput="onTreeFilterInput(this.value)" />
+            <button id="tree-filter-clear" class="ot-clear-btn" onclick="clearTreeFilter()" style="display:none;" title="Clear filter">&times;</button>
+          </div>
+          <div class="ot-subbar">
+            <span id="tree-stat-label" class="ot-stat">Ready</span>
+            <div class="ot-chips">
+              <button id="tree-reset-vis" class="ot-chip ot-chip-warn" style="display:none;" onclick="resetAllTreeVisibility()" title="Show all hidden objects and clear isolation">Reset</button>
+              <button id="btn-tree-cluster" class="ot-chip" data-active="true" onclick="toggleTreeClusterOrScope()" title="Auto-cluster repeated sibling parts (studs, trusses, panels, shingles, trees)">Cluster</button>
+              <button id="btn-tree-export-bom" class="ot-chip" style="display:none;" onclick="exportBomCsv()" title="Export scoped Bill of Materials (parts + fasteners) to CSV">Export CSV</button>
+              <button id="btn-tree-reveal" class="ot-chip" onclick="revealSelectedInTree()" title="Expand &amp; scroll to active 3D selection">Locate</button>
+              <button class="ot-chip" onclick="collapseAllTreeNodes()" title="Collapse all expanded folders">Collapse</button>
+            </div>
+          </div>
+        </div>
+        <div id="explorer-viewport" class="ot-viewport" onscroll="onExplorerScroll()">
+          <div id="explorer-spacer" class="ot-spacer">
+            <div id="explorer-rows" class="ot-rows"></div>
+          </div>
+        </div>
+        <div class="ot-foot" title="Click any internal object at 0% explode to auto-ghost the shell in X-Ray!">Click: Inspect &amp; X-Ray · Dbl-Click: Fly To · 👁 Hide · ◎ Isolate</div>
+      </div>
+
+      <div id="left-drawer-scroll" class="drawer-scroll">
+
+        <div id="pane-layers" style="display:none;">
+          <div class="ctrl-sec">
+            <div class="ctrl-title"><span>Architectural Storey / Cut</span><span class="kbd-tag">R</span></div>
+            <div class="seg-grid c3" style="margin-bottom:6px;">
+              <button data-lvl-btn="FULL" onclick="setArchLevel('FULL')" data-active="true">Full</button>
+              <button data-lvl-btn="ATTIC" onclick="setArchLevel('ATTIC')">Attic</button>
+              <button data-lvl-btn="TOP" onclick="setArchLevel('TOP')">T.O.P.</button>
+              <button data-lvl-btn="L1" onclick="setArchLevel('L1')">L1 (4')</button>
+              <button data-lvl-btn="GRADE" onclick="setArchLevel('GRADE')">Grade</button>
+              <button data-lvl-btn="B1" onclick="setArchLevel('B1')">B1 (-8')</button>
+            </div>
+            <label class="chk-line"><span>Translucent Roof X-Ray</span><input id="chk-roof-xray" type="checkbox" onchange="toggleRoofXray(this.checked)" /></label>
+          </div>
+
+          <div class="ctrl-sec">
+            <div class="ctrl-title"><span>Outbuildings &amp; Assembly</span><span class="kbd-tag">X</span></div>
+            <div class="seg-grid c3" style="margin-bottom:6px;">
+              <button id="bm-solid" onclick="setBarnMode('solid')" data-active="true">Textured</button>
+              <button id="bm-xray" onclick="setBarnMode('xray')">X-Ray</button>
+              <button id="bm-none" onclick="setBarnMode('none')">Framing</button>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; margin-bottom:2px;">
+              <span style="color:var(--muted-foreground);">Explode Selected Structure</span>
+              <span id="layer-explode-val" style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-weight:700;">0%</span>
+            </div>
+            <input id="layer-explode-slider" type="range" min="0" max="100" step="1" value="0" oninput="setExplodeSlider(this.value)" style="width:100%; accent-color:var(--primary);" />
+          </div>
+
+          <div class="ctrl-sec">
+            <div class="ctrl-title"><span>Trees &amp; Pine Stand</span><span class="kbd-tag">T</span></div>
+            <div class="seg-grid c3">
+              <button id="tr-solid" onclick="setTreeMode('solid')" data-active="true">Solid</button>
+              <button id="tr-ghost" onclick="setTreeMode('ghost')">Ghost</button>
+              <button id="tr-off" onclick="setTreeMode('off')">Hide</button>
+            </div>
+          </div>
+
+          <div class="ctrl-sec">
+            <div class="ctrl-title"><span>Survey Grid (BIM)</span><span class="kbd-tag">G</span></div>
+            <div class="seg-grid c4">
+              <button id="gr-10" onclick="setGridMode('10')">10'</button>
+              <button id="gr-50" onclick="setGridMode('50')" data-active="true">50'</button>
+              <button id="gr-100" onclick="setGridMode('100')">100'</button>
+              <button id="gr-off" onclick="setGridMode('off')">Off</button>
+            </div>
+          </div>
+
+          <div class="ctrl-sec">
+            <div class="ctrl-title"><span>Floating Labels</span></div>
+            <div class="seg-grid c4">
+              <button id="lb-smart" onclick="setLabelMode('smart')" data-active="true">Smart</button>
+              <button id="lb-sel" onclick="setLabelMode('sel')">Active</button>
+              <button id="lb-all" onclick="setLabelMode('all')">All</button>
+              <button id="lb-off" onclick="setLabelMode('off')">Off</button>
+            </div>
+          </div>
+
+          <div class="ctrl-sec">
+            <div class="ctrl-title"><span>GIS &amp; Engineering Overlays</span><span class="kbd-tag">O</span></div>
+            <div class="seg-grid c2" style="margin-bottom:6px;">
+              <button id="gis-btn-off" onclick="setGisLens('off')" data-active="true">Off</button>
+              <button id="gis-btn-topo" onclick="setGisLens('topo')">LiDAR Topo</button>
+              <button id="gis-btn-soil" onclick="setGisLens('soil')">USDA Soils</button>
+              <button id="gis-btn-legal" onclick="setGisLens('legal')">Mineral/ROW</button>
+            </div>
+            <div class="seg-grid c2" style="margin-bottom:6px;">
+              <button id="gis-btn-climate" onclick="setGisLens('climate')" style="grid-column: span 2;">Wind, 70 psf Snow &amp; Solar PV</button>
+            </div>
+            <label class="chk-line"><span>3D USGS LiDAR Terrain Relief</span><input id="chk-terrain-3d" type="checkbox" onchange="toggleTerrain3D(this.checked)" /></label>
+          </div>
+
+          <div class="ctrl-sec">
+            <div class="ctrl-title"><span>Ortho Aerial Base</span><span id="sat-opacity-val">92%</span></div>
+            <div class="seg-grid c2" style="margin-bottom:6px;">
+              <button id="ab-clean" onclick="setAerialBase('clean')" data-active="true" title="Crisp unmarked EPSG:3857 satellite ortho">Clean Ortho</button>
+              <button id="ab-gis" onclick="setAerialBase('gis')" title="Antrim County GIS parcel map w/ boundary lines">County GIS</button>
+            </div>
+            <input id="sat-opacity" type="range" min="15" max="100" value="92" oninput="setSatOpacity(this.value)" style="width:100%; accent-color:var(--primary); margin-bottom:6px;" />
+            <label class="chk-line"><span>Show Ortho Aerial Photo</span><input id="chk-sat" type="checkbox" checked onchange="toggleLayer('satGround', this.checked)" /></label>
+            <label class="chk-line"><span><strong>Underground &amp; Aquifer X-Ray</strong></span><input id="chk-xray-ground" type="checkbox" onchange="toggleLayer('xrayGround', this.checked)" /></label>
+          </div>
+
+          <div class="ctrl-sec">
+            <div class="ctrl-title"><span>Systems &amp; Site Layers</span><span class="kbd-tag">U</span></div>
+            <label class="chk-line"><span><strong>Building MEP (Wires, Switches, Vents)</strong></span><input id="chk-int-mep" type="checkbox" checked onchange="toggleLayer('interiorMep', this.checked)" /></label>
+            <label class="chk-line"><span><strong>⚡ MEP Wall &amp; Ceiling X-Ray (U)</strong></span><input id="chk-mep-xray" type="checkbox" onchange="toggleLayer('mepXray', this.checked)" /></label>
+            <label class="chk-line"><span>Interior Fixtures &amp; Built-Ins</span><input id="chk-furn" type="checkbox" checked onchange="toggleLayer('furniture', this.checked)" /></label>
+            <label class="chk-line"><span>Rotational Paddock Fences</span><input id="chk-fences" type="checkbox" checked onchange="toggleLayer('fences', this.checked)" /></label>
+            <label class="chk-line"><span>Water: Blue (Buildings)</span><input id="chk-wblue" type="checkbox" checked onchange="toggleLayer('waterBlue', this.checked)" /></label>
+            <label class="chk-line"><span>Water: Red (Pasture Runs)</span><input id="chk-wred" type="checkbox" checked onchange="toggleLayer('waterRed', this.checked)" /></label>
+            <label class="chk-line"><span>Well, Septic &amp; LP Tanks</span><input id="chk-septic" type="checkbox" checked onchange="toggleLayer('septicLp', this.checked)" /></label>
+            <label class="chk-line"><span>Electrical Poles &amp; Drops</span><input id="chk-elec" type="checkbox" checked onchange="toggleLayer('electrical', this.checked)" /></label>
+          </div>
+        </div>
+
+        <div id="pane-gaps" style="display:none;">
+          <div style="font-size:12px; color:var(--muted-foreground); margin-bottom:8px;">Click any card to fly to that zone and inspect remaining field checks:</div>
+          <div id="gaps-list"></div>
+        </div>
+
+        <div id="pane-planner" style="display:none;">
+          <div class="seg-grid c2" style="margin-bottom:8px;">
+            <button id="planner-tab-scenarios" onclick="setPlannerSubTab('scenarios')" data-active="true">Scenarios</button>
+            <button id="planner-tab-build" onclick="setPlannerSubTab('build')">Build Modes</button>
+          </div>
+
+          <div class="insp-card" style="padding:7px 9px; margin-bottom:8px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:5px;">
+              <strong id="scen-active-badge" style="font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">As-Built Baseline</strong>
+              <div style="display:inline-flex; gap:3px; flex-shrink:0;">
+                <button id="btn-scen-undo" onclick="onScenarioUndoClick()" class="ot-chip" title="Undo last scenario edit (Ctrl+Z)">Undo</button>
+                <button id="btn-scen-redo" onclick="onScenarioRedoClick()" class="ot-chip" title="Redo scenario edit (Ctrl+Y)">Redo</button>
+              </div>
+            </div>
+            <div class="seg-grid c3" style="margin-bottom:5px;">
+              <button id="scen-view-as-built" onclick="setScenarioViewMode('as-built')">As-Built</button>
+              <button id="scen-view-proposed" onclick="setScenarioViewMode('proposed')" data-active="true">Proposed</button>
+              <button id="scen-view-diff" onclick="setScenarioViewMode('diff')" title="Red = Demolished Baseline · Highlighted = Proposed Additions">Diff</button>
+            </div>
+            <div class="seg-grid c4">
+              <button id="scen-phase-ALL" onclick="setScenarioPhaseFilter('ALL')" data-active="true">All</button>
+              <button id="scen-phase-Phase1" onclick="setScenarioPhaseFilter('Phase 1')">P1</button>
+              <button id="scen-phase-Phase2" onclick="setScenarioPhaseFilter('Phase 2')">P2</button>
+              <button id="scen-phase-Phase3" onclick="setScenarioPhaseFilter('Phase 3')">P3</button>
+            </div>
+          </div>
+
+          <div id="planner-sub-scenarios">
+            <div style="display:flex; flex-wrap:wrap; gap:4px; margin-bottom:8px;">
+              <button id="btn-scen-new" onclick="promptNewScenario()" class="ot-chip">+ New</button>
+              <button id="btn-scen-clone" onclick="cloneActiveScenarioUI()" class="ot-chip">Clone</button>
+              <button id="btn-scen-compare" onclick="openScenarioCompareModal()" class="ot-chip">Compare</button>
+              <button id="btn-scen-merge" onclick="mergeIntoActiveScenarioUI()" class="ot-chip">Merge</button>
+              <button id="btn-scen-export" onclick="exportActiveScenarioJson()" class="ot-chip">JSON</button>
+              <button id="btn-scen-bom" onclick="exportActiveScenarioBomCsv()" class="ot-chip">BOM CSV</button>
+              <button id="btn-scen-import" onclick="triggerScenarioImport()" class="ot-chip">Import</button>
+              <input id="scenario-import-file" type="file" accept=".json" style="display:none;" onchange="onScenarioFileImport(this)" />
+            </div>
+            <div class="ctrl-title" style="margin-bottom:4px;"><span>Project Scenarios</span><span id="scen-total-count">6</span></div>
+            <div id="scen-new-box" class="scen-card" style="display:none; border-color:var(--primary);">
+              <div style="font-weight:700; margin-bottom:4px;">Create Project Scenario</div>
+              <div style="display:flex; gap:5px;">
+                <input id="scen-new-name-input" type="text" class="build-input" placeholder="e.g., Shop Electrical &amp; Heat Upgrade" onkeydown="if(event.key==='Enter')confirmNewScenarioUI()" />
+                <button onclick="confirmNewScenarioUI()" class="ot-chip" data-active="true">Create</button>
+                <button onclick="cancelNewScenarioUI()" class="ot-chip">&times;</button>
+              </div>
+            </div>
+            <div id="scen-rename-box" class="scen-card" style="display:none; border-color:var(--primary);">
+              <div style="font-weight:700; margin-bottom:4px;">Rename Active / Selected Scenario</div>
+              <div style="display:flex; gap:5px;">
+                <input id="scen-rename-input" type="text" class="build-input" placeholder="New scenario name" onkeydown="if(event.key==='Enter')confirmRenameScenarioUI()" />
+                <button onclick="confirmRenameScenarioUI()" class="ot-chip" data-active="true">Save</button>
+                <button onclick="cancelRenameScenarioUI()" class="ot-chip">&times;</button>
+              </div>
+            </div>
+            <div id="scen-merge-box" class="scen-card" style="display:none; border-color:#38bdf8;">
+              <div style="font-weight:700; margin-bottom:4px;">Merge Into Active Scenario</div>
+              <div style="display:flex; gap:5px;">
+                <select id="scen-merge-src" class="build-select" style="flex:1;"></select>
+                <button onclick="confirmMergeScenarioUI()" class="ot-chip" data-active="true">Merge</button>
+              </div>
+            </div>
+            <div id="scenario-list" style="margin-bottom:10px;"></div>
+            <div class="ctrl-title" style="margin-bottom:4px;"><span>Active Scenario Scope</span><span id="scen-elem-count">0 items</span></div>
+            <div id="scenario-elements-list"></div>
+          </div>
+
+          <div id="planner-sub-build" style="display:none;">
+            <div id="build-asbuilt-guard" class="insp-card" style="display:none; border-color:#f59e0b;">
+              <div style="font-weight:700; font-size:12px; color:#f59e0b; margin-bottom:4px;">As-Built Baseline Is Locked</div>
+              <div class="insp-prose" style="margin-bottom:8px;">To start modeling project additions or demolitions without altering verified existing conditions, create a scenario or open a starter project:</div>
+              <div class="seg-grid c2">
+                <button id="btn-guard-new" onclick="promptNewScenario()" data-active="true">+ New Scenario</button>
+                <button id="btn-guard-garage" onclick="selectScenarioById('PRJ-2026-06')">Open Garage Plan</button>
+              </div>
+            </div>
+
+            <div id="build-active-workbench">
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px; margin-bottom:7px;">
+                <button id="btool-select" onclick="setActiveBuildTool('select')" class="build-btn" data-active="true">↖ Select / Edit</button>
+                <button id="btool-demo" onclick="setActiveBuildTool('demo')" class="build-btn">🔨 Demo Existing</button>
+              </div>
+
+              <div class="ctrl-title" style="margin-bottom:4px;"><span>Discipline Build Mode</span></div>
+              <div class="build-disc-grid">
+                <button id="bdisc-framing" onclick="setBuildDiscipline('framing')" class="build-btn" data-active="true">🪵 Framing</button>
+                <button id="bdisc-electrical" onclick="setBuildDiscipline('electrical')" class="build-btn">⚡ Elec</button>
+                <button id="bdisc-plumbing" onclick="setBuildDiscipline('plumbing')" class="build-btn">💧 Plumb</button>
+                <button id="bdisc-hvac" onclick="setBuildDiscipline('hvac')" class="build-btn">🌡️ HVAC</button>
+                <button id="bdisc-envelope" onclick="setBuildDiscipline('envelope')" class="build-btn">🏠 Env</button>
+                <button id="bdisc-site" onclick="setBuildDiscipline('site')" class="build-btn">🌲 Site</button>
+              </div>
+
+              <div class="ctrl-title" style="margin-bottom:4px;"><span id="build-disc-tools-title">Framing Tools</span></div>
+              <div id="build-tool-grid" class="build-tool-grid"></div>
+
+              <div id="build-draft-bar" class="insp-card" style="padding:7px 9px; margin-bottom:8px; border-color:#38bdf8;">
+                <div id="build-draft-msg" style="font-size:12px; font-weight:600; margin-bottom:5px;">Pick a tool above, then click the 3D model</div>
+                <div id="build-draft-actions" style="display:none; gap:5px;">
+                  <button id="btn-draft-finish" onclick="finishBuildDraftRun()" class="ot-chip" style="flex:1; justify-content:center; background:var(--primary); color:#ffffff; border-color:var(--primary); font-weight:600;">Finish Run (Enter)</button>
+                  <button id="btn-draft-cancel" onclick="cancelBuildDraft()" class="ot-chip" style="justify-content:center;">Cancel (Esc)</button>
+                </div>
+              </div>
+
+              <div id="build-params-box" class="insp-card" style="padding:8px 9px;">
+                <div class="insp-label" style="margin-bottom:5px;">Parametric Tool Settings</div>
+                <div id="bparam-spec-wrap" style="margin-bottom:6px;">
+                  <div style="font-size:12px; color:var(--muted-foreground); margin-bottom:2px;">Spec / Material</div>
+                  <select id="bparam-spec" class="build-select" onchange="onBuildSpecChange(this.value)"></select>
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:6px;">
+                  <div>
+                    <div style="font-size:12px; color:var(--muted-foreground); margin-bottom:2px;">Workplane EL (ft)</div>
+                    <input id="bparam-z" type="number" step="0.25" value="0.67" class="build-input" onchange="onBuildWorkZChange(this.value)" />
+                  </div>
+                  <div>
+                    <div style="font-size:12px; color:var(--muted-foreground); margin-bottom:2px;">Height (ft)</div>
+                    <input id="bparam-h" type="number" step="0.5" min="0.5" max="24" value="8.0" class="build-input" onchange="onBuildHeightChange(this.value)" />
+                  </div>
+                </div>
+                <div style="display:flex; flex-wrap:wrap; gap:3px; margin-bottom:7px;">
+                  <button onclick="setBuildWorkZ(-8.0)" class="ot-chip">B1 -8'</button>
+                  <button onclick="setBuildWorkZ(-3.5)" class="ot-chip">Crawl -3.5'</button>
+                  <button onclick="setBuildWorkZ(0.0)" class="ot-chip">Grade 0'</button>
+                  <button onclick="setBuildWorkZ(0.67)" class="ot-chip">L1 +0.7'</button>
+                  <button onclick="setBuildWorkZ(8.7)" class="ot-chip">Clg +8.7'</button>
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:6px;">
+                  <div>
+                    <div style="font-size:12px; color:var(--muted-foreground); margin-bottom:2px;">Snap Grid</div>
+                    <select id="bparam-snap" class="build-select" onchange="onBuildSnapChange(this.value)">
+                      <option value="0.0833">1" Fine</option>
+                      <option value="0.5" selected>6" Grid</option>
+                      <option value="1">1'-0" Grid</option>
+                      <option value="2">2'-0" Grid</option>
+                    </select>
+                  </div>
+                  <div>
+                    <div style="font-size:12px; color:var(--muted-foreground); margin-bottom:2px;">Phase Tag</div>
+                    <select id="bparam-phase" class="build-select" onchange="onBuildPhaseChange(this.value)">
+                      <option value="Phase 1">Phase 1</option>
+                      <option value="Phase 2">Phase 2</option>
+                      <option value="Phase 3">Phase 3</option>
+                    </select>
+                  </div>
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+                  <label class="chk-line"><span>Ortho Lock</span><input id="bparam-ortho" type="checkbox" checked onchange="onBuildOrthoChange(this.checked)" /></label>
+                  <label class="chk-line"><span>MEP X-Ray</span><input id="bparam-xray" type="checkbox" checked onchange="onBuildAutoXrayChange(this.checked)" /></label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="pane-help" style="display:none;">
+          <div class="insp-card">
+            <div class="insp-label">Architectural Elevations &amp; Cuts</div>
+            <div class="insp-prose">
+              • <strong>BM EL. 0'-0":</strong> S M-66 Finished Site Grade<br/>
+              • <strong>⊕ Datum Pole (L):</strong> Click any AIA level (<strong>FULL, ATTIC, T.O.P., L1 4' AFF, B1</strong>) or scrub <strong>✂ Z-Cut</strong><br/>
+              • <strong>Scope (All / Bldg):</strong> Slice every structure at once or isolate the selected building!<br/>
+              • <strong>Elev Dropdown:</strong> True Ortho <strong>East / South / West / North Elevations</strong> &amp; <strong>Cross-Sections</strong>
+            </div>
+          </div>
+          <div class="insp-card">
+            <div class="insp-label">Keyboard &amp; Lens Shortcuts</div>
+            <div class="insp-prose">
+              • <strong>U:</strong> Toggle <strong>⚡ MEP Wall &amp; Ceiling X-Ray</strong> (inspect all wires, switches, vents &amp; pipes)<br/>
+              • <strong>X:</strong> Toggle <strong>Exploded Assembly, MEP &amp; Screws</strong><br/>
+              • <strong>Click / Dbl-Click Part:</strong> Inspect / Zoom to Single Wire, Switch, Vent, Panel, Hinge or Screw<br/>
+              • <strong>I / F:</strong> Isolate Selected Part / Frame Zoom<br/>
+              • <strong>P:</strong> Toggle <strong>BIM ↔ Photoreal Lens</strong><br/>
+              • <strong>O:</strong> Cycle <strong>GIS &amp; Engineering Overlays</strong><br/>
+              • <strong>R:</strong> Cycle Storey Cuts · <strong>L:</strong> Storey Pole<br/>
+              • <strong>W A S D:</strong> Pan Forward / Left / Back / Right<br/>
+              • <strong>Q / E:</strong> Pan Down / Up (<strong>Shift</strong> Fast · <strong>Alt</strong> Fine)<br/>
+              • <strong>Arrow Keys:</strong> Orbit / Look Left, Right, Up, Down<br/>
+              • <strong>/ or Ctrl+K:</strong> Global Search Palette<br/>
+              • <strong>B:</strong> Open <strong>Scenarios &amp; Build Studio</strong> (Framing, Elec, Plumb, HVAC, Env, Site)<br/>
+              • <strong>Ctrl+Z / Ctrl+Y:</strong> Undo / Redo Scenario Build Edit · <strong>Enter:</strong> Finish Run<br/>
+              • <strong>T:</strong> Trees · <strong>G:</strong> Grid · <strong>M:</strong> Tape · <strong>N:</strong> North
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="left-drawer-resizer" class="drawer-resizer" title="Drag to resize Object Tree drawer"></div>
+    </aside>
+
+    <!-- Full-Bleed 3D WebGL Viewport -->
+    <div id="viewport">
+      <canvas id="glcanvas"></canvas>
+      <img id="lens-ghost-overlay" alt="Field Photo Lens Overlay" />
+      <canvas id="hudcanvas"></canvas>
+
+      <!-- Interactive Right-Edge AIA Architectural Storey Pole & Live Section Controller -->
+      <aside id="storey-pole" class="storey-pole">
+        <div class="storey-hdr">
+          <span id="storey-profile-name" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Estate Benchmark</span>
+          <button class="close-btn" style="width:20px; height:20px;" onclick="toggleStoreyPole(false)" title="Hide Storey Pole (L)">&times;</button>
+        </div>
+        <div class="storey-body">
+          <div class="seg-grid c3" title="Canonical Multi-Building AIA Storey Cuts">
+            <button data-lvl-btn="FULL" onclick="setArchLevel('FULL')" data-active="true" title="Uncut Roofs &amp; Ridges (T.O.R.)">FULL</button>
+            <button data-lvl-btn="ATTIC" onclick="setArchLevel('ATTIC')" title="Strip Roof Sheathing -> Expose House &amp; Barn 3D Attic Trusses (B.O.T.)">ATTIC</button>
+            <button data-lvl-btn="TOP" onclick="setArchLevel('TOP')" title="High Dollhouse Cut at EL. +8'-9&quot; (T.O.P.)">T.O.P.</button>
+            <button data-lvl-btn="L1" onclick="setArchLevel('L1')" title="Standard AIA 4'-0&quot; A.F.F. Floor Plan Cut (EL. +4'-8&quot;)">L1 4'</button>
+            <button data-lvl-btn="GRADE" onclick="setArchLevel('GRADE')" title="Finished Site Grade Cut (EL. +0'-4&quot;)">GR</button>
+            <button data-lvl-btn="B1" onclick="setArchLevel('B1')" title="Basement (-8'-0&quot;) &amp; Subgrade Footings">B1</button>
+          </div>
+
+          <div id="datum-tick-list" class="datum-list" title="Active Building AIA Elevation Schedule (BM 0'-0&quot; = S M-66 Grade)"></div>
+
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2px;">
+              <span style="color:var(--muted-foreground); font-weight:600;">✂ Z-Cut</span>
+              <span id="zcut-readout" style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-weight:700;">Uncut (+32')</span>
+            </div>
+            <input id="zcut-slider" type="range" min="-9.0" max="26.0" step="0.08" value="26.0" oninput="setCutZSlider(this.value)" style="width:100%; accent-color:var(--primary); margin:0;" title="Scrub live horizontal section plane from EL. -9'-0&quot; to +26'-0&quot;" />
+          </div>
+
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:4px;">
+            <span style="color:var(--muted-foreground); font-weight:600;">Scope</span>
+            <div class="seg-grid c2" style="flex:1;">
+              <button id="scope-all" onclick="setCutScope('all')" data-active="true" title="Apply section cut across all structures">All</button>
+              <button id="scope-bldg" onclick="setCutScope('bldg')" title="Isolate section cut to the currently selected building">Bldg</button>
+            </div>
+          </div>
+
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:4px;">
+            <span style="color:var(--muted-foreground); font-weight:600;">Sec</span>
+            <div class="seg-grid c3" style="flex:1;">
+              <button id="sec-0" onclick="setSectionMode(0)" data-active="true">Off</button>
+              <button id="sec-1" onclick="setSectionMode(1)" title="Vertical East–West Cross-Section (looking North)">E–W</button>
+              <button id="sec-2" onclick="setSectionMode(2)" title="Vertical North–South Cross-Section (looking West)">N–S</button>
+            </div>
+          </div>
+
+          <div id="sec-slider-row" style="display:none;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2px;">
+              <span style="color:var(--muted-foreground);">Plane</span>
+              <span id="sec-readout" style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-weight:600;">N = 626.0'</span>
+            </div>
+            <input id="sec-slider" type="range" min="580" max="680" step="0.2" value="626" oninput="setSectionSlider(this.value)" style="width:100%; accent-color:var(--primary); margin:0;" />
+          </div>
+
+          <div style="padding-top:5px; border-top:1px solid var(--border);">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2px;">
+              <span style="color:var(--muted-foreground); font-weight:600;" title="Explode active building into standard IRC/NFBA layers, 36&quot; sheets &amp; #10 EPDM screws">❖ Explode</span>
+              <button id="explode-readout" onclick="toggleExplodeQuick()" style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-weight:700; font-size:12px; background:none; border:none; color:var(--primary); cursor:pointer; padding:0;" title="Click or press X to toggle 0% / 75% Exploded Assembly">0% (X)</button>
+            </div>
+            <input id="explode-slider" type="range" min="0" max="100" step="1" value="0" oninput="setExplodeSlider(this.value)" style="width:100%; accent-color:var(--primary); margin:0;" title="Scrub standards-driven assembly explosion (0% Assembled -> 100% Full Layer &amp; Fastener Separation)" />
+          </div>
+        </div>
+      </aside>
+
+      <!-- Floating Photoreal Time-of-Day Sun & Field Camera-Lens Pill -->
+      <div id="photoreal-bar" class="photoreal-bar">
+        <span style="font-weight:700;">Sun:</span>
+        <button class="sun-chip" onclick="setTimeOfDay(7.7)" title="Morning East Sun (Screened Porch)">7:40a</button>
+        <button class="sun-chip" onclick="setTimeOfDay(13.6)" title="Solar Noon Overhead">1:35p</button>
+        <button class="sun-chip" onclick="setTimeOfDay(19.75)" title="Golden-Hour West Sunset">7:45p</button>
+        <button class="sun-chip" onclick="setTimeOfDay(20.9)" title="Twilight + Warm Interior Lights">8:55p</button>
+        <input id="tod-slider" type="range" min="6.0" max="21.2" step="0.05" value="19.65" oninput="setTimeOfDay(this.value)" style="width:92px; accent-color:var(--primary);" />
+        <span id="tod-readout" style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-weight:600; min-width:64px;">7:39 PM</span>
+        <select id="photo-lens-select" class="loc-select" style="height:25px; max-width:175px;" onchange="activatePhotoLens(this.value)" title="Snap 3D eye to a verified field camera viewpoint"></select>
+        <label class="hide-sm" style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;" title="Show clickable green camera pins in 3D">
+          <input type="checkbox" checked onchange="toggleLensPins(this.checked)" style="accent-color:var(--primary);" /><span>Pins</span>
+        </label>
+      </div>
+
+      <div id="walk-banner" class="walk-banner">Walk Mode · W/A/S/D move · Q/E height · Shift sprint · Drag to look · Esc to Orbit</div>
+
+      <!-- Floating Camera-Lens Reference Photo & Ghost Superimpose Loupe -->
+      <div id="lens-card" class="lens-card">
+        <div style="padding:7px 10px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:6px;">
+          <div style="min-width:0;">
+            <div id="lens-card-title" style="font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"></div>
+            <div id="lens-card-meta" style="font-size:12px; color:var(--muted-foreground);"></div>
+          </div>
+          <button class="close-btn" onclick="closePhotoLensCard()" title="Exit camera lens">&times;</button>
+        </div>
+        <img id="lens-card-img" alt="Field Reference" style="display:block; width:100%; height:172px; object-fit:cover; border-bottom:1px solid var(--border);" />
+        <div style="padding:7px 10px; display:flex; align-items:center; justify-content:space-between; gap:8px;">
+          <div style="display:flex; gap:4px;">
+            <button class="sun-chip" onclick="stepPhotoLens(-1)">&larr; Prev</button>
+            <button class="sun-chip" onclick="stepPhotoLens(1)">Next &rarr;</button>
+          </div>
+          <label style="display:flex; align-items:center; gap:5px; flex:1; justify-content:flex-end;" title="Superimpose actual camera photo semi-transparently over the live 3D view">
+            <span style="color:var(--muted-foreground);">Overlay</span>
+            <input id="lens-ghost-slider" type="range" min="0" max="85" value="0" oninput="setLensGhostAlpha(this.value)" style="width:72px; accent-color:var(--primary);" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Contextual GIS & Engineering Overlay Legend Card (Shown ONLY when an Overlay is Active!) -->
+      <div id="gis-legend-card" class="gis-legend-card">
+        <div style="padding:7px 10px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:6px;">
+          <strong id="gis-legend-title" style="font-size:12px;">GIS Overlay</strong>
+          <button class="close-btn" style="width:20px; height:20px;" onclick="setGisLens('off')" title="Turn off GIS Overlay (O)">&times;</button>
+        </div>
+        <div id="gis-legend-body" style="padding:8px 10px; line-height:1.45;"></div>
+      </div>
+
+      <div class="hud-bottom">
+        <div class="hud-pill">
+          <span id="cursor-coords" style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-weight:600;">W = 255.0' · N = 725.0' · EL. 0'-0"</span>
+          <span style="opacity:0.35;">|</span>
+          <span id="scale-readout" style="color:var(--muted-foreground);">BIM · Full T.O.R. · Zoom 430'</span>
+        </div>
+        <div id="measure-readout" class="hud-pill" style="display:none; background:var(--primary); color:var(--primary-foreground); border-color:var(--primary);"></div>
+      </div>
+    </div>
+
+    <!-- Contextual Right Inspector Drawer -->
+    <aside id="right-drawer" class="right-drawer">
+      <div style="padding:10px 12px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+        <div style="min-width:0;">
+          <div id="insp-group" style="font-size:12px; color:var(--muted-foreground); font-weight:600;"></div>
+          <div id="insp-title" style="font-size:14px; font-weight:700; margin:2px 0 5px 0;"></div>
+          <span id="insp-badge" class="gap-chip"></span>
+        </div>
+        <button class="close-btn" onclick="toggleInspector(false)">&times;</button>
+      </div>
+      <div style="padding:6px 10px; border-bottom:1px solid var(--border); display:flex; gap:6px; align-items:center; justify-content:space-between;">
+        <div class="seg-bar" style="flex:1;">
+          <button id="itab-specs" onclick="setInspectorTab('specs')" class="seg-btn" style="flex:1; padding:0 5px;" data-active="true">Specs</button>
+          <button id="itab-asm" onclick="setInspectorTab('asm')" class="seg-btn" style="flex:1; padding:0 5px;" title="Published IRC/NFBA Assembly Stack-Up, Sheet Count &amp; Fastener Schedule">Assembly</button>
+          <button id="itab-mep" onclick="setInspectorTab('mep')" class="seg-btn" style="flex:1; padding:0 5px;">MEP</button>
+          <button id="itab-gaps" onclick="setInspectorTab('gaps')" class="seg-btn" style="flex:1; padding:0 5px;">Gaps</button>
+        </div>
+        <button onclick="selectItem(state.selectedId, true)" class="hdr-btn" style="height:28px;">Fly To</button>
+      </div>
+      <div id="inspector-body" class="drawer-scroll"></div>
+    </aside>
+  </div>
+</div>
+
+<!-- Global Command & Search Modal (/ or Ctrl+K) -->
+<div id="cmd-modal" class="cmd-backdrop" onclick="if(event.target===this)closeSearchModal()">
+  <div class="cmd-box">
+    <input id="cmd-input" type="text" class="cmd-input" placeholder="Search rooms, barns, datum levels, photo lenses, utilities, or GAP IDs…" oninput="updateSearchResults(this.value)" />
+    <div id="cmd-results" class="cmd-list"></div>
+  </div>
+</div>
+
+<!-- Property Equipment & Hazard Register Modal -->
+<div id="equip-modal" class="cmd-backdrop" onclick="if(event.target===this)closeEquipmentRegister()">
+  <div class="equip-box">
+    <div class="equip-hdr">
+      <div style="font-size:14px; font-weight:700;">Equipment &amp; Hazard Register &mdash; 7214 S M-66 Hwy</div>
+      <div style="display:flex; align-items:center; gap:6px;">
+        <button id="btn-equip-export" onclick="exportEquipmentRegisterCsv()" class="ot-chip" style="height:26px;" title="Download full Equipment &amp; Hazard Register as CSV">Export CSV</button>
+        <button class="close-btn" onclick="closeEquipmentRegister()" title="Close Equipment Register">&times;</button>
+      </div>
+    </div>
+    <div class="equip-tools">
+      <div class="seg-grid c5" style="min-width:290px;">
+        <button id="equip-flt-ALL" onclick="setEquipFilter('ALL')" data-active="true">All</button>
+        <button id="equip-flt-SAFETY" onclick="setEquipFilter('SAFETY')">Safety</button>
+        <button id="equip-flt-MAINTENANCE" onclick="setEquipFilter('MAINTENANCE')">Maint</button>
+        <button id="equip-flt-ACTIVE" onclick="setEquipFilter('ACTIVE')">Active</button>
+        <button id="equip-flt-RETIRED" onclick="setEquipFilter('RETIRED')">Retired</button>
+      </div>
+      <input id="equip-search" type="text" class="ot-search-input" style="flex:1; min-width:170px;" placeholder="Filter equipment, panel, furnace, tank, room, hazard…" oninput="renderEquipmentRegister()" />
+      <span id="equip-count" class="ot-stat">20 items</span>
+    </div>
+    <div id="equip-list" class="equip-list"></div>
+  </div>
+</div>
+
+<!-- Scenario Compare & Delta Cost/Takeoff Modal -->
+<div id="scenario-compare-modal" class="cmd-backdrop" onclick="if(event.target===this)closeScenarioCompareModal()">
+  <div class="equip-box">
+    <div class="equip-hdr">
+      <div style="font-size:14px; font-weight:700;">Scenario Comparison &amp; Material Takeoff</div>
+      <div style="display:flex; align-items:center; gap:6px;">
+        <button id="btn-cmp-export" onclick="exportScenarioComparisonCsv()" class="ot-chip" style="height:26px;">Export Compare CSV</button>
+        <button class="close-btn" onclick="closeScenarioCompareModal()" title="Close Comparison">&times;</button>
+      </div>
+    </div>
+    <div class="equip-tools">
+      <span style="font-weight:700;">Scenario A:</span>
+      <select id="cmp-scen-a" class="build-select" style="width:220px;" onchange="renderScenarioCompareBody()"></select>
+      <span style="font-weight:700;">vs Scenario B:</span>
+      <select id="cmp-scen-b" class="build-select" style="width:220px;" onchange="renderScenarioCompareBody()"></select>
+    </div>
+    <div id="cmp-body" class="equip-list"></div>
+  </div>
+</div>
+
+<div id="tooltip"></div>
+<script>
+__SCRIPT_BODY__
+</script>
+</body>
+</html>

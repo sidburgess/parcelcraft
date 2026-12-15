@@ -1,0 +1,13 @@
+{
+  "name": "property-twin-studio",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build:web": "node scripts/build-web.mjs",
+    "tauri": "tauri",
+    "build:exe": "npm run build:web && npx tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.2.0"
+  }
+}
