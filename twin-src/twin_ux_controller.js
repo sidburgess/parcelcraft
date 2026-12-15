@@ -2231,23 +2231,26 @@ function setLeftTab(tab) {
   if (topBuildBtn) topBuildBtn.setAttribute("data-active", state.leftTab === "planner" ? "true" : "false");
 
   const expPane = document.getElementById("pane-explorer");
+  const photosPane = document.getElementById("pane-photos");
   const scrollWrap = document.getElementById("left-drawer-scroll");
   const resizer = document.getElementById("left-drawer-resizer");
   if (expPane) expPane.style.display = (state.leftTab === "explorer") ? "flex" : "none";
-  if (scrollWrap) scrollWrap.style.display = (state.leftTab && state.leftTab !== "explorer") ? "block" : "none";
+  if (photosPane) photosPane.style.display = (state.leftTab === "photos") ? "flex" : "none";
+  if (scrollWrap) scrollWrap.style.display = (state.leftTab && state.leftTab !== "explorer" && state.leftTab !== "photos") ? "block" : "none";
   if (resizer) resizer.style.display = (state.leftTab === "explorer") ? "block" : "none";
 
-  ["explorer", "planner", "layers", "gaps", "help"].forEach(t => {
+  ["explorer", "planner", "photos", "layers", "gaps", "help"].forEach(t => {
     const btn = document.getElementById("tab-btn-" + t);
     const pane = document.getElementById("pane-" + t);
     if (btn) btn.setAttribute("data-active", state.leftTab === t ? "true" : "false");
-    if (pane && t !== "explorer") pane.style.display = state.leftTab === t ? "block" : "none";
+    if (pane && t !== "explorer" && t !== "photos") pane.style.display = state.leftTab === t ? "block" : "none";
   });
-  const titles = { explorer: "Nested BIM Object Tree", planner: "Scenarios & Build Studio", layers: "Levels, Cutaways & Layers", gaps: "Field Data Gaps", help: "Navigation & Shortcuts" };
+  const titles = { explorer: "Nested BIM Object Tree", planner: "Scenarios & Build Studio", photos: "Drive Photo Vault", layers: "Levels, Cutaways & Layers", gaps: "Field Data Gaps", help: "Navigation & Shortcuts" };
   const dt = document.getElementById("drawer-title");
   if (dt && state.leftTab) dt.textContent = titles[state.leftTab];
   if (state.leftTab === "explorer" && typeof openAndRefreshObjectTree === "function") openAndRefreshObjectTree();
   if (state.leftTab === "planner" && typeof renderPlannerPane === "function") renderPlannerPane();
+  if (state.leftTab === "photos" && typeof openAndRefreshPhotoVault === "function") openAndRefreshPhotoVault();
   if (state.leftTab === "gaps") renderGapsPane();
   requestRender();
 }
@@ -2960,7 +2963,10 @@ function syncInspector() {
   const body = document.getElementById("inspector-body");
   if (state.inspectorTab === "specs") {
     const elevCard = it.elevations ? `<div class="insp-card"><div class="insp-label">Architectural Elevations (BM 0'-0")</div><div class="insp-val" style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace;">${it.elevations}</div></div>` : "";
-    body.innerHTML = `${activeSelCardHtml}${elevCard}<div class="insp-card"><div class="insp-label">Dimensions &amp; Survey Coordinates</div><div class="insp-val">${it.dims}</div></div><div class="insp-card"><div class="insp-label">Overview &amp; Layout</div><div class="insp-prose">${it.notes}</div></div>`;
+    const drivePhotosBtn = (typeof window.openPhotoVaultForSelection === "function" && window.__desktopWorkspaceStatus && window.__desktopWorkspaceStatus.exists)
+      ? `<div class="insp-card" style="padding:8px 10px;"><button onclick="openPhotoVaultForSelection(state.selectedId, null)" class="hdr-btn" style="width:100%; justify-content:center;">Browse Drive Reference Photos (${window.__desktopWorkspaceStatus.totalPhotoCount || window.__desktopWorkspaceStatus.photoCount || 0})</button></div>`
+      : "";
+    body.innerHTML = `${activeSelCardHtml}${elevCard}<div class="insp-card"><div class="insp-label">Dimensions &amp; Survey Coordinates</div><div class="insp-val">${it.dims}</div></div><div class="insp-card"><div class="insp-label">Overview &amp; Layout</div><div class="insp-prose">${it.notes}</div></div>${drivePhotosBtn}`;
   } else if (state.inspectorTab === "asm") {
     const asm = computeStandardAssemblyBOM(state.selectedId);
     if (!asm) {
@@ -5608,7 +5614,11 @@ function csvEsc(val) {
   return needQ ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-function triggerCsvDownload(filename, csvText) {
+function triggerCsvDownload(filename, csvText, subfolder) {
+  if (typeof window.__desktopExportFile === "function") {
+    window.__desktopExportFile(filename, "\uFEFF" + csvText, subfolder || "Exports");
+    return;
+  }
   const blob = new Blob(["\uFEFF" + csvText], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -5701,7 +5711,7 @@ function exportBomCsv() {
   const csvText = buildBomCsvString();
   const activeSk = state.treeSimilarScope === "bldg" ? (getSelectedStructKey() || "HOUSE") : "ALL";
   const scopeSlug = activeSk.replace(/[^A-Za-z0-9_-]/g, "_");
-  triggerCsvDownload(`7214_M66_BOM_${scopeSlug}_2026-12-14.csv`, csvText);
+  triggerCsvDownload(`7214_M66_BOM_${scopeSlug}_2026-12-14.csv`, csvText, "BOM");
   const btn = document.getElementById("btn-tree-export-bom");
   if (btn) {
     btn.textContent = "Exported ✓";
@@ -5988,7 +5998,7 @@ if (typeof window !== "undefined") window.__twinEquipCsvPreview = buildEquipment
 
 function exportEquipmentRegisterCsv() {
   const csvText = buildEquipmentRegisterCsvString();
-  triggerCsvDownload("7214_M66_Equipment_Register_2026-12-14.csv", csvText);
+  triggerCsvDownload("7214_M66_Equipment_Register_2026-12-14.csv", csvText, "Register");
   const btn = document.getElementById("btn-equip-export");
   if (btn) {
     btn.textContent = "Exported ✓";
@@ -6169,11 +6179,92 @@ function exportActiveScenarioBomCsv() {
   if (!sc) return;
   const csvText = buildScenarioBomCsvString(sc);
   const slug = sc.id.replace(/[^A-Za-z0-9_-]/g, "_");
-  triggerCsvDownload(`7214_M66_${slug}_Takeoff_2026-12-14.csv`, csvText);
+  triggerCsvDownload(`7214_M66_${slug}_Takeoff_2026-12-14.csv`, csvText, "Scenarios");
   const btn = document.getElementById("btn-scen-bom");
   if (btn) {
     btn.textContent = "BOM CSV ✓";
     setTimeout(() => { btn.textContent = "BOM CSV"; }, 1500);
+  }
+}
+
+function exportActiveScenarioReportMd() {
+  const sc = getActiveScenario();
+  if (!sc) return;
+  const tk = computeScenarioTakeoff(sc);
+  const today = new Date().toISOString().slice(0, 10);
+  const mdSafe = (v) => String(v == null ? "" : v).replace(/\|/g, "\\|").replace(/\r?\n/g, " ").trim();
+  const lines = [
+    `# ${sc.name}`,
+    ``,
+    `- **Scenario ID:** \`${sc.id}\``,
+    `- **Target Building:** ${sc.targetId || "STR-01"}`,
+    `- **Generated:** ${today}`,
+    `- **Description:** ${sc.desc || "Custom property planning scenario"}`,
+    ``,
+    `## Executive Takeoff Summary`,
+    ``,
+    `| Metric | Quantity |`,
+    `| --- | --- |`,
+    `| Proposed Elements | ${tk.elementCount} |`,
+    `| Demolished Baseline Items | ${tk.demoCount} |`,
+    `| Estimated Material Cost | \$${tk.totalMatCost} |`,
+    `| Estimated DIY Labor | ${tk.totalLaborHrs} hrs |`,
+    `| Framing Studs | ${tk.studs} ea |`,
+    `| Wall Plates | ${tk.plateLf} LF |`,
+    `| Drywall / OSB Sheets | ${tk.drySheets} sheets |`,
+    `| Pipe / Wire / Duct Runs | ${tk.pipeWireLf} LF |`,
+    `| Concrete / Gravel Volume | ${tk.concreteCy} CY |`,
+    ``,
+    `## Cost Breakdown by Discipline`,
+    ``,
+    `| Discipline | Items | Material Cost | Labor Hours |`,
+    `| --- | --- | --- | --- |`
+  ];
+  BUILD_DISCIPLINES.forEach(d => {
+    const row = tk.byDisc && tk.byDisc[d.id];
+    if (row && row.count > 0) {
+      lines.push(`| ${d.label} | ${row.count} | \$${Math.round(row.matCost)} | ${row.laborHrs.toFixed(1)}h |`);
+    }
+  });
+  lines.push(
+    ``,
+    `## Detailed Element Scope Schedule`,
+    ``,
+    `| Phase | Discipline | Element | Spec | Elevation (ft) | Quantity / Summary | Est. Cost | Notes |`,
+    `| --- | --- | --- | --- | --- | --- | --- | --- |`
+  );
+  (sc.elements || []).forEach(el => {
+    const etk = computeElementTakeoff(el);
+    const dInfo = getBuildDiscInfo(el.disc);
+    const elRange = `${Number(el.z0 || 0).toFixed(1)}' to ${Number(el.z1 || 0).toFixed(1)}'`;
+    lines.push(`| ${mdSafe(el.phase)} | ${mdSafe(dInfo.label)} | ${mdSafe(el.name)} | ${mdSafe(el.spec)} | ${elRange} | ${mdSafe(etk.summary)} | \$${etk.matCost} | ${mdSafe(el.notes || "")} |`);
+  });
+  if ((sc.demolishedIds || []).length > 0) {
+    lines.push(``, `## Demolished As-Built Baseline Items`, ``);
+    sc.demolishedIds.forEach(pid => {
+      lines.push(`- \`${pid}\``);
+    });
+  }
+  const mdText = lines.join("\r\n") + "\r\n";
+  const slug = sc.id.replace(/[^A-Za-z0-9_-]/g, "_");
+  const fname = `7214_M66_${slug}_Project_Brief.md`;
+  if (typeof window.__desktopExportFile === "function") {
+    window.__desktopExportFile(fname, mdText, "Scenarios");
+  } else {
+    const blob = new Blob([mdText], { type: "text/markdown;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fname;
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 1000);
+  }
+  const btn = document.getElementById("btn-scen-report");
+  if (btn) {
+    btn.textContent = "Scope MD ✓";
+    setTimeout(() => { btn.textContent = "Scope MD"; }, 1500);
   }
 }
 
@@ -6584,6 +6675,11 @@ function buildSelectedProposedCardHtml() {
   if (!el) return "";
   const tk = computeElementTakeoff(el);
   const dInfo = getBuildDiscInfo(el.disc);
+  const specs = (typeof TOOL_SPECS !== "undefined" && TOOL_SPECS[el.tool]) ? TOOL_SPECS[el.tool] : [];
+  const specOpts = specs.map(sp => `<option value="${escHtml(sp.id)}" ${sp.id === el.spec ? "selected" : ""}>${escHtml(sp.id)}</option>`).join("");
+  const specFieldHtml = specOpts
+    ? `<div style="margin-bottom:6px;"><div style="font-size:12px; color:var(--muted-foreground); margin-bottom:2px;">Spec / Material</div><select id="prop-edit-spec" class="build-select" onchange="updateSelectedProposedField('spec', this.value)">${specOpts}</select></div>`
+    : "";
   return `
     <div class="insp-card" style="border-color:${dInfo.hex}; box-shadow:0 0 0 1px ${dInfo.hex};">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
@@ -6595,7 +6691,8 @@ function buildSelectedProposedCardHtml() {
         <div style="font-size:12px; color:var(--muted-foreground); margin-bottom:2px;">Name</div>
         <input id="prop-edit-name" type="text" class="build-input" value="${escHtml(el.name)}" onchange="updateSelectedProposedField('name', this.value)" />
       </div>
-      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:4px; margin-bottom:6px;">
+      ${specFieldHtml}
+      <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:4px; margin-bottom:6px;">
         <div>
           <div style="font-size:12px; color:var(--muted-foreground);">EL Z0</div>
           <input id="prop-edit-z0" type="number" step="0.25" class="build-input" value="${el.z0}" onchange="updateSelectedProposedField('z0', this.value)" />
@@ -6605,6 +6702,10 @@ function buildSelectedProposedCardHtml() {
           <input id="prop-edit-z1" type="number" step="0.25" class="build-input" value="${el.z1}" onchange="updateSelectedProposedField('z1', this.value)" />
         </div>
         <div>
+          <div style="font-size:12px; color:var(--muted-foreground);">Rot (&deg;)</div>
+          <input id="prop-edit-rot" type="number" step="5" class="build-input" value="${el.rotDeg !== undefined ? el.rotDeg : 0}" onchange="updateSelectedProposedField('rotDeg', this.value)" />
+        </div>
+        <div>
           <div style="font-size:12px; color:var(--muted-foreground);">Phase</div>
           <select id="prop-edit-phase" class="build-select" onchange="updateSelectedProposedField('phase', this.value)">
             <option value="Phase 1" ${el.phase === "Phase 1" ? "selected" : ""}>Phase 1</option>
@@ -6612,6 +6713,10 @@ function buildSelectedProposedCardHtml() {
             <option value="Phase 3" ${el.phase === "Phase 3" ? "selected" : ""}>Phase 3</option>
           </select>
         </div>
+      </div>
+      <div style="margin-bottom:6px;">
+        <div style="font-size:12px; color:var(--muted-foreground); margin-bottom:2px;">Field Notes / Specs</div>
+        <input id="prop-edit-notes" type="text" class="build-input" value="${escHtml(el.notes || "")}" placeholder="e.g., 20A GFCI circuit #14, PT lumber..." onchange="updateSelectedProposedField('notes', this.value)" />
       </div>
       <div style="font-size:12px; margin-bottom:6px; font-family:ui-monospace,SFMono-Regular,Consolas,monospace;">Takeoff: ${escHtml(tk.summary)} · ${tk.laborHrs}h DIY</div>
       <div style="display:flex; flex-wrap:wrap; gap:3px; margin-bottom:6px;">
@@ -6697,7 +6802,7 @@ function exportScenarioComparisonCsv() {
   cmp.discRows.forEach(r => {
     lines.push([`${r.label} Cost ($)`, r.costA, r.costB, r.deltaCost].map(csvEsc).join(","));
   });
-  triggerCsvDownload("7214_M66_Scenario_Compare_2026-12-14.csv", lines.join("\r\n"));
+  triggerCsvDownload("7214_M66_Scenario_Compare_2026-12-14.csv", lines.join("\r\n"), "Scenarios");
   const btn = document.getElementById("btn-cmp-export");
   if (btn) {
     btn.textContent = "Exported ✓";
@@ -7215,6 +7320,13 @@ window.addEventListener("keydown", e => {
     if (e.key === "Escape") closeScenarioCompareModal();
     return;
   }
+  const pvModal = document.getElementById("photo-lightbox-modal");
+  if (pvModal && pvModal.style.display === "flex") {
+    if (e.key === "Escape" && typeof closePhotoLightbox === "function") closePhotoLightbox();
+    else if (e.key === "ArrowLeft" && typeof stepPhotoLightbox === "function") { e.preventDefault(); stepPhotoLightbox(-1); }
+    else if (e.key === "ArrowRight" && typeof stepPhotoLightbox === "function") { e.preventDefault(); stepPhotoLightbox(1); }
+    return;
+  }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !typing) {
     e.preventDefault();
     if (e.shiftKey) redoScenarioEdit(); else undoScenarioEdit();
@@ -7245,7 +7357,7 @@ window.addEventListener("keydown", e => {
   if (e.key === "Escape") {
     if (typeof SCEN_STATE !== "undefined" && SCEN_STATE.draftPts.length > 0) { cancelBuildDraft(); }
     else if (typeof SCEN_STATE !== "undefined" && state.leftTab === "planner" && SCEN_STATE.activeTool !== "select") { setActiveBuildTool("select"); }
-    else if (state.activeLensIdx >= 0) closePhotoLensCard();
+    else if (state.activeLensIdx >= 0 || (state.lensGhostAlpha || 0) > 0.01) closePhotoLensCard();
     else if (state.measureMode) toggleMeasure();
     else if (state.manualIsoSet && state.manualIsoSet.size > 0) { state.manualIsoSet = null; syncVisAndDetailTargets(); if (state.inspectorOpen) syncInspector(); }
     else if (state.isolatedPartId || state.highlightCat) clearPartFilters(true);
@@ -7256,6 +7368,7 @@ window.addEventListener("keydown", e => {
     else if (state.inspectorOpen) toggleInspector(false);
     else if (state.leftTab) setLeftTab(null);
   } else if (k === "b") setLeftTab(state.leftTab === "planner" ? null : "planner");
+  else if (k === "h") setLeftTab(state.leftTab === "photos" ? null : "photos");
   else if (k === "x") toggleExplodeQuick();
   else if (k === "u") toggleMepXray();
   else if (k === "i" && (state.explodeAmt > 0.005 || state.selectedPart || state.hoveredPart || state.selectedGroupNode)) {

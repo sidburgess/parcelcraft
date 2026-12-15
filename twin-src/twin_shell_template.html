@@ -377,6 +377,29 @@ __HEAD_EXTRA__
   }
   .cmp-table th { color: var(--muted-foreground, #94a3b8); font-weight: 700; }
 
+  /* Drive Photo Vault, Lightbox & Desktop Toast */
+  .left-drawer[data-tab="photos"] { width: 410px; }
+  .pv-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; padding: 8px; }
+  .pv-card {
+    border-radius: 7px; border: 1px solid var(--border); background: var(--card);
+    overflow: hidden; cursor: pointer; display: flex; flex-direction: column; transition: border-color 0.12s;
+  }
+  .pv-card:hover { border-color: var(--primary); }
+  .pv-thumb {
+    width: 100%; height: 112px; background: var(--background); display: flex; align-items: center;
+    justify-content: center; overflow: hidden; position: relative; color: var(--muted-foreground); font-size: 11px;
+  }
+  .pv-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .pv-meta { padding: 5px 7px; display: flex; flex-direction: column; gap: 2px; }
+  .pv-name { font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pv-sub { font-size: 11px; color: var(--muted-foreground); display: flex; justify-content: space-between; gap: 4px; }
+  .pv-lightbox-img { max-width: 100%; max-height: 62vh; object-fit: contain; border-radius: 6px; background: #020617; }
+  .desktop-toast {
+    display: none; position: fixed; right: 14px; bottom: 52px; z-index: 65; max-width: 440px;
+    padding: 10px 12px; border-radius: 9px; background: var(--card, #111827); border: 1px solid #10b981;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.42); font-size: 12px; gap: 8px; flex-direction: column;
+  }
+
   #tooltip {
     display: none; position: fixed; pointer-events: none; z-index: 55;
     background: var(--card, #111827); color: var(--foreground, #f8fafc); border: 1px solid var(--border, #334155);
@@ -473,6 +496,9 @@ __HEAD_EXTRA__
       <button id="tab-btn-planner" onclick="setLeftTab('planner')" class="rail-btn" title="Project Scenarios &amp; Discipline Build Modes (B)">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
       </button>
+      <button id="tab-btn-photos" onclick="setLeftTab('photos')" class="rail-btn" title="Drive Photo Vault (Shortcut: H)">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      </button>
       <button id="tab-btn-layers" onclick="setLeftTab('layers')" class="rail-btn" title="Architectural Levels, Cutaways, Trees &amp; Utility Layers">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
       </button>
@@ -522,6 +548,36 @@ __HEAD_EXTRA__
           </div>
         </div>
         <div class="ot-foot" title="Click any internal object at 0% explode to auto-ghost the shell in X-Ray!">Click: Inspect &amp; X-Ray · Dbl-Click: Fly To · 👁 Hide · ◎ Isolate</div>
+      </div>
+
+      <!-- Drive Photo Vault Pane -->
+      <div id="pane-photos" class="ot-pane">
+        <div class="ot-toolbar">
+          <div style="display:flex; flex-wrap:wrap; gap:3px;">
+            <button id="pv-cat-ALL" class="ot-chip" data-active="true" onclick="setPhotoVaultCategory('ALL')">All</button>
+            <button id="pv-cat-Inbox" class="ot-chip" onclick="setPhotoVaultCategory('Inbox')">Inbox</button>
+            <button id="pv-cat-House" class="ot-chip" onclick="setPhotoVaultCategory('House')">House</button>
+            <button id="pv-cat-Outbuildings" class="ot-chip" onclick="setPhotoVaultCategory('Outbuildings')">Barns</button>
+            <button id="pv-cat-Site" class="ot-chip" onclick="setPhotoVaultCategory('Site &amp; Listing')">Site</button>
+            <button id="pv-cat-Projects" class="ot-chip" onclick="setPhotoVaultCategory('Projects')">Projects</button>
+            <button id="pv-cat-Historical" class="ot-chip" onclick="setPhotoVaultCategory('Historical')">Hist</button>
+          </div>
+          <div class="ot-search-wrap">
+            <input id="photo-vault-search" type="text" class="ot-search-input" placeholder="Search photo filename, room, STR tag, or folder…" oninput="onPhotoVaultSearch(this.value)" />
+            <button id="photo-vault-clear" class="ot-clear-btn" onclick="clearPhotoVaultSearch()" style="display:none;" title="Clear search">&times;</button>
+          </div>
+          <div class="ot-subbar">
+            <span id="photo-vault-count" class="ot-stat">Loading…</span>
+            <div class="ot-chips">
+              <button id="btn-pv-context" class="ot-chip" onclick="togglePhotoVaultContextFilter()" title="Filter photos matching currently selected building or room">Match Active</button>
+              <button class="ot-chip" onclick="refreshPhotoVault(true)" title="Rescan PRP-0011 Google Drive folders for newly added photos">Refresh</button>
+            </div>
+          </div>
+        </div>
+        <div id="photo-vault-viewport" class="ot-viewport">
+          <div id="photo-vault-grid" class="pv-grid"></div>
+        </div>
+        <div class="ot-foot">Click: Full Preview · Overlay on 3D · Open in Windows Photos</div>
       </div>
 
       <div id="left-drawer-scroll" class="drawer-scroll">
@@ -661,6 +717,7 @@ __HEAD_EXTRA__
               <button id="btn-scen-merge" onclick="mergeIntoActiveScenarioUI()" class="ot-chip">Merge</button>
               <button id="btn-scen-export" onclick="exportActiveScenarioJson()" class="ot-chip">JSON</button>
               <button id="btn-scen-bom" onclick="exportActiveScenarioBomCsv()" class="ot-chip">BOM CSV</button>
+              <button id="btn-scen-report" onclick="exportActiveScenarioReportMd()" class="ot-chip" title="Export full Markdown project scope &amp; takeoff brief to Drive">Scope MD</button>
               <button id="btn-scen-import" onclick="triggerScenarioImport()" class="ot-chip">Import</button>
               <input id="scenario-import-file" type="file" accept=".json" style="display:none;" onchange="onScenarioFileImport(this)" />
             </div>
@@ -806,6 +863,7 @@ __HEAD_EXTRA__
               • <strong>Arrow Keys:</strong> Orbit / Look Left, Right, Up, Down<br/>
               • <strong>/ or Ctrl+K:</strong> Global Search Palette<br/>
               • <strong>B:</strong> Open <strong>Scenarios &amp; Build Studio</strong> (Framing, Elec, Plumb, HVAC, Env, Site)<br/>
+              • <strong>H:</strong> Open <strong>Drive Photo Vault</strong> (browse, preview &amp; overlay property photos)<br/>
               • <strong>Ctrl+Z / Ctrl+Y:</strong> Undo / Redo Scenario Build Edit · <strong>Enter:</strong> Finish Run<br/>
               • <strong>T:</strong> Trees · <strong>G:</strong> Grid · <strong>M:</strong> Tape · <strong>N:</strong> North
             </div>
@@ -1014,6 +1072,47 @@ __HEAD_EXTRA__
       <select id="cmp-scen-b" class="build-select" style="width:220px;" onchange="renderScenarioCompareBody()"></select>
     </div>
     <div id="cmp-body" class="equip-list"></div>
+  </div>
+</div>
+
+<!-- Drive Photo Lightbox Modal -->
+<div id="photo-lightbox-modal" class="cmd-backdrop" onclick="if(event.target===this)closePhotoLightbox()">
+  <div class="equip-box" style="width:860px;">
+    <div class="equip-hdr">
+      <div style="min-width:0;">
+        <div id="pv-lb-title" style="font-size:14px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Photo Preview</div>
+        <div id="pv-lb-meta" style="font-size:12px; color:var(--muted-foreground);"></div>
+      </div>
+      <button class="close-btn" onclick="closePhotoLightbox()" title="Close Photo Preview (Esc)">&times;</button>
+    </div>
+    <div style="padding:12px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; background:var(--background); min-height:260px;">
+      <img id="pv-lb-img" class="pv-lightbox-img" alt="Workspace Photo Preview" />
+      <div id="pv-lb-status" style="font-size:12px; color:var(--muted-foreground);"></div>
+    </div>
+    <div style="padding:10px 14px; border-top:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; background:var(--card);">
+      <div style="display:flex; gap:6px;">
+        <button class="ot-chip" onclick="stepPhotoLightbox(-1)">&larr; Prev</button>
+        <button class="ot-chip" onclick="stepPhotoLightbox(1)">Next &rarr;</button>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:6px;">
+        <button id="btn-pv-lb-overlay" class="ot-chip" data-active="true" onclick="applyLightboxPhotoAs3dOverlay()">Overlay on 3D</button>
+        <button id="btn-pv-lb-open" class="ot-chip" onclick="openActiveLightboxPhoto()">Open in Photos</button>
+        <button id="btn-pv-lb-reveal" class="ot-chip" onclick="revealActiveLightboxPhoto()">Show in Explorer</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Desktop Export / Action Toast -->
+<div id="desktop-toast" class="desktop-toast">
+  <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+    <strong id="desktop-toast-title" style="color:#10b981;">Saved to Drive</strong>
+    <button class="close-btn" style="width:20px; height:20px;" onclick="hideDesktopToast()" title="Dismiss">&times;</button>
+  </div>
+  <div id="desktop-toast-path" style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:11px; color:var(--muted-foreground); word-break:break-all;"></div>
+  <div style="display:flex; gap:6px;">
+    <button id="desktop-toast-open" class="ot-chip" data-active="true">Open File</button>
+    <button id="desktop-toast-reveal" class="ot-chip">Show in Explorer</button>
   </div>
 </div>
 

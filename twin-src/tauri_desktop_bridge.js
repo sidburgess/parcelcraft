@@ -1,13 +1,504 @@
 // ============================================================================
-// PART 4: TAURI DESKTOP BRIDGE (Google Drive Scenario & Photo Workspace Sync)
+// PART 4: TAURI DESKTOP BRIDGE (Drive Sync, Exports & Drive Photo Vault)
 // ============================================================================
 (function initTauriDesktopBridge() {
   const internals = typeof window !== "undefined" ? window.__TAURI_INTERNALS__ : null;
-  if (!internals || typeof internals.invoke !== "function") return;
+  const hasTauri = Boolean(internals && typeof internals.invoke === "function");
+  const invoke = hasTauri
+    ? (cmd, args) => internals.invoke(cmd, args || {})
+    : () => Promise.reject(new Error("Desktop Tauri runtime required"));
 
-  const invoke = (cmd, args) => internals.invoke(cmd, args || {});
   let _syncTimer = null;
+  let _toastTimer = null;
 
+  // --------------------------------------------------------------------------
+  // 1. Desktop Toast Notifications & Native File Export
+  // --------------------------------------------------------------------------
+  function hideDesktopToast() {
+    const el = document.getElementById("desktop-toast");
+    if (el) el.style.display = "none";
+    if (_toastTimer) {
+      clearTimeout(_toastTimer);
+      _toastTimer = null;
+    }
+  }
+
+  function showDesktopToast(title, relPath, opts = {}) {
+    const el = document.getElementById("desktop-toast");
+    const ttl = document.getElementById("desktop-toast-title");
+    const pth = document.getElementById("desktop-toast-path");
+    const btnOpen = document.getElementById("desktop-toast-open");
+    const btnRev = document.getElementById("desktop-toast-reveal");
+    if (!el || !ttl || !pth) return;
+
+    ttl.textContent = title || "Saved to Drive";
+    pth.textContent = relPath || "";
+
+    const showActions = hasTauri && Boolean(relPath) && !opts.hideFileActions;
+    if (btnOpen) {
+      btnOpen.style.display = showActions ? "inline-flex" : "none";
+      btnOpen.onclick = showActions ? () => invoke("open_workspace_file", { relPath }).catch(() => {}) : null;
+    }
+    if (btnRev) {
+      btnRev.style.display = showActions ? "inline-flex" : "none";
+      btnRev.onclick = showActions ? () => invoke("reveal_workspace_file", { relPath }).catch(() => {}) : null;
+    }
+
+    el.style.display = "flex";
+    if (_toastTimer) clearTimeout(_toastTimer);
+    _toastTimer = setTimeout(hideDesktopToast, opts.durationMs || 6500);
+  }
+
+  window.hideDesktopToast = hideDesktopToast;
+
+  if (hasTauri) {
+    window.__desktopExportFile = function (filename, content, subfolder) {
+      return invoke("export_workspace_file", {
+        filename,
+        content,
+        subfolder: subfolder || null
+      })
+        .then((res) => {
+          showDesktopToast("Export Saved to Google Drive", res.relPath || res.savedPath);
+          return res;
+        })
+        .catch((err) => {
+          showDesktopToast("Export Failed", String(err || "Unknown error"), { hideFileActions: true });
+          throw err;
+        });
+    };
+  }
+
+  // --------------------------------------------------------------------------
+  // 2. Drive Photo Vault + Lazy Thumbnail LRU Cache + Lightbox + 3D Overlay
+  // --------------------------------------------------------------------------
+  const PHOTO_CACHE_LIMIT = 60;
+  const PHOTO_PAGE_SIZE = 60;
+  const _photoCache = new Map();
+  let _thumbObserver = null;
+
+  const PV_STATE = {
+    photos: [],
+    filtered: [],
+    loaded: false,
+    loading: false,
+    category: "ALL",
+    query: "",
+    contextFilter: false,
+    limit: PHOTO_PAGE_SIZE,
+    lightboxIdx: -1
+  };
+
+  const CAT_CHIP_IDS = [
+    ["ALL", "pv-cat-ALL"],
+    ["Inbox", "pv-cat-Inbox"],
+    ["House", "pv-cat-House"],
+    ["Outbuildings", "pv-cat-Outbuildings"],
+    ["Site & Listing", "pv-cat-Site"],
+    ["Projects", "pv-cat-Projects"],
+    ["Historical", "pv-cat-Historical"]
+  ];
+
+  function cacheGet(key) {
+    if (!_photoCache.has(key)) return null;
+    const val = _photoCache.get(key);
+    _photoCache.delete(key);
+    _photoCache.set(key, val);
+    return val;
+  }
+
+  function cacheSet(key, val) {
+    if (_photoCache.has(key)) _photoCache.delete(key);
+    while (_photoCache.size >= PHOTO_CACHE_LIMIT) {
+      const oldest = _photoCache.keys().next().value;
+      _photoCache.delete(oldest);
+    }
+    _photoCache.set(key, val);
+  }
+
+  async function readPhotoDataUrl(relPath) {
+    const cached = cacheGet(relPath);
+    if (cached) return cached;
+    const dataUrl = await invoke("read_workspace_photo", { relPath });
+    cacheSet(relPath, dataUrl);
+    return dataUrl;
+  }
+
+  function formatBytes(bytes) {
+    if (!bytes) return "0 KB";
+    if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
+
+  function formatDateShort(secs) {
+    if (!secs) return "";
+    const d = new Date(secs * 1000);
+    return Number.isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10);
+  }
+
+  function getActiveContextTokens() {
+    if (typeof state === "undefined" || !state.selectedId) return [];
+    const tokens = [];
+    const sid = String(state.selectedId || "").toUpperCase();
+    const structMap = {
+      HOUSE: "str-01",
+      BARN2: "str-02",
+      BARN3: "str-03",
+      BARN4: "str-04",
+      BARN5: "str-05",
+      BARN6: "str-06",
+      BARN7: "str-07",
+      BARN8: "str-08",
+      SHELTER: "shelter",
+      PLAYHOUSE: "playhouse",
+      COURT: "str-10"
+    };
+    if (sid.startsWith("RM-")) {
+      tokens.push("str-01");
+    }
+    if (structMap[sid]) tokens.push(structMap[sid]);
+    if (sid.startsWith("STR-")) tokens.push(sid.toLowerCase());
+
+    if (typeof ITEMS !== "undefined") {
+      const item = ITEMS.find((it) => it.id === state.selectedId);
+      if (item && item.name) {
+        const stop = new Set(["room", "wall", "floor", "area", "zone", "building", "existing", "proposed", "level", "east", "west", "north", "south"]);
+        item.name
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, " ")
+          .split(/\s+/)
+          .forEach((w) => {
+            if (w.length >= 4 && !stop.has(w) && !tokens.includes(w)) {
+              tokens.push(w);
+            }
+          });
+      }
+    }
+    return tokens;
+  }
+
+  function applyPhotoVaultFilters() {
+    const q = PV_STATE.query.trim().toLowerCase();
+    const ctxTokens = PV_STATE.contextFilter ? getActiveContextTokens() : [];
+    PV_STATE.filtered = PV_STATE.photos.filter((p) => {
+      if (PV_STATE.category !== "ALL" && p.category !== PV_STATE.category) return false;
+      const hay = `${p.fileName} ${p.folder} ${p.relPath} ${p.category} ${p.structTag}`.toLowerCase();
+      if (q && !hay.includes(q)) return false;
+      if (ctxTokens.length > 0 && !ctxTokens.some((tok) => hay.includes(tok))) return false;
+      return true;
+    });
+  }
+
+  function disconnectThumbObserver() {
+    if (_thumbObserver) {
+      _thumbObserver.disconnect();
+      _thumbObserver = null;
+    }
+  }
+
+  function loadCardThumb(cardEl, relPath) {
+    const box = cardEl.querySelector(".pv-thumb");
+    if (!box || box.dataset.loaded === "1") return;
+    box.dataset.loaded = "1";
+    readPhotoDataUrl(relPath)
+      .then((url) => {
+        if (!box.isConnected) return;
+        box.innerHTML = "";
+        const img = document.createElement("img");
+        img.src = url;
+        img.alt = relPath;
+        box.appendChild(img);
+      })
+      .catch(() => {
+        if (box.isConnected) box.textContent = "Preview unavailable";
+      });
+  }
+
+  function renderPhotoVaultGrid() {
+    const grid = document.getElementById("photo-vault-grid");
+    const stat = document.getElementById("photo-vault-count");
+    const clearBtn = document.getElementById("photo-vault-clear");
+    const ctxBtn = document.getElementById("btn-pv-context");
+    if (!grid || !stat) return;
+
+    if (clearBtn) clearBtn.style.display = PV_STATE.query ? "flex" : "none";
+    if (ctxBtn) ctxBtn.setAttribute("data-active", PV_STATE.contextFilter ? "true" : "false");
+    CAT_CHIP_IDS.forEach(([catName, elemId]) => {
+      const btn = document.getElementById(elemId);
+      if (btn) btn.setAttribute("data-active", PV_STATE.category === catName ? "true" : "false");
+    });
+
+    disconnectThumbObserver();
+    grid.innerHTML = "";
+
+    if (!hasTauri) {
+      stat.textContent = "Desktop App Required";
+      grid.innerHTML = `<div class="insp-card" style="grid-column:span 2;"><div class="insp-label">Desktop Photo Vault</div><div class="insp-prose">Open <strong>Property Twin Studio</strong> to browse, preview, and overlay all photos stored in your PRP-0011 Google Drive folders.</div></div>`;
+      return;
+    }
+
+    if (PV_STATE.loading) {
+      stat.textContent = "Scanning Drive…";
+      grid.innerHTML = `<div style="grid-column:span 2; padding:18px; text-align:center; color:var(--muted-foreground);">Indexing photos in PRP-0011 Google Drive…</div>`;
+      return;
+    }
+
+    applyPhotoVaultFilters();
+    const totalAll = PV_STATE.photos.length;
+    const totalMatch = PV_STATE.filtered.length;
+    stat.textContent = totalMatch === totalAll ? `${totalAll} photos` : `${totalMatch} / ${totalAll} photos`;
+
+    if (totalMatch === 0) {
+      grid.innerHTML = `<div class="insp-card" style="grid-column:span 2;"><div class="insp-prose">No matching photos found. Clear the filter or click <strong>Refresh</strong> after adding photos to Drive.</div></div>`;
+      return;
+    }
+
+    const visibleCount = Math.min(PV_STATE.limit, totalMatch);
+    const vp = document.getElementById("photo-vault-viewport");
+    const frag = document.createDocumentFragment();
+
+    for (let i = 0; i < visibleCount; i++) {
+      const p = PV_STATE.filtered[i];
+      const card = document.createElement("div");
+      card.className = "pv-card";
+      card.title = p.relPath;
+      card.onclick = () => openPhotoLightbox(i);
+
+      const thumb = document.createElement("div");
+      thumb.className = "pv-thumb";
+      thumb.dataset.relPath = p.relPath;
+      const cached = cacheGet(p.relPath);
+      if (cached) {
+        thumb.dataset.loaded = "1";
+        const img = document.createElement("img");
+        img.src = cached;
+        img.alt = p.fileName;
+        thumb.appendChild(img);
+      } else {
+        thumb.textContent = p.structTag || p.category;
+      }
+
+      const meta = document.createElement("div");
+      meta.className = "pv-meta";
+      const nm = document.createElement("div");
+      nm.className = "pv-name";
+      nm.textContent = p.fileName;
+      const sub = document.createElement("div");
+      sub.className = "pv-sub";
+      const tag = document.createElement("span");
+      tag.textContent = p.structTag ? `${p.category} · ${p.structTag}` : p.category;
+      const sz = document.createElement("span");
+      sz.textContent = formatBytes(p.sizeBytes);
+      sub.appendChild(tag);
+      sub.appendChild(sz);
+
+      meta.appendChild(nm);
+      meta.appendChild(sub);
+      card.appendChild(thumb);
+      card.appendChild(meta);
+      frag.appendChild(card);
+    }
+    grid.appendChild(frag);
+
+    if (visibleCount < totalMatch) {
+      const moreBtn = document.createElement("button");
+      moreBtn.className = "hdr-btn";
+      moreBtn.style.gridColumn = "span 2";
+      moreBtn.style.justifyContent = "center";
+      moreBtn.textContent = `Load More Photos (${totalMatch - visibleCount} remaining)`;
+      moreBtn.onclick = () => {
+        PV_STATE.limit += PHOTO_PAGE_SIZE;
+        renderPhotoVaultGrid();
+      };
+      grid.appendChild(moreBtn);
+    }
+
+    if (typeof IntersectionObserver !== "undefined") {
+      _thumbObserver = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            const cardEl = entry.target;
+            const tEl = cardEl.querySelector(".pv-thumb");
+            if (tEl && tEl.dataset.relPath && tEl.dataset.loaded !== "1") {
+              loadCardThumb(cardEl, tEl.dataset.relPath);
+            }
+            _thumbObserver.unobserve(cardEl);
+          });
+        },
+        { root: vp || null, rootMargin: "160px" }
+      );
+      grid.querySelectorAll(".pv-card").forEach((c) => _thumbObserver.observe(c));
+    }
+  }
+
+  async function refreshPhotoVault(forceRescan = false) {
+    if (!hasTauri) {
+      renderPhotoVaultGrid();
+      return;
+    }
+    if (PV_STATE.loaded && !forceRescan) {
+      renderPhotoVaultGrid();
+      return;
+    }
+    PV_STATE.loading = true;
+    renderPhotoVaultGrid();
+    try {
+      const list = await invoke("list_workspace_photos_index");
+      PV_STATE.photos = Array.isArray(list) ? list : [];
+      PV_STATE.loaded = true;
+      PV_STATE.limit = PHOTO_PAGE_SIZE;
+    } catch (err) {
+      PV_STATE.photos = [];
+      showDesktopToast("Photo Scan Error", String(err || "Unable to list workspace photos"), { hideFileActions: true });
+    } finally {
+      PV_STATE.loading = false;
+      renderPhotoVaultGrid();
+    }
+  }
+
+  function openAndRefreshPhotoVault() {
+    refreshPhotoVault(false);
+  }
+
+  function setPhotoVaultCategory(cat) {
+    PV_STATE.category = cat || "ALL";
+    PV_STATE.limit = PHOTO_PAGE_SIZE;
+    renderPhotoVaultGrid();
+  }
+
+  function onPhotoVaultSearch(val) {
+    PV_STATE.query = String(val || "");
+    PV_STATE.limit = PHOTO_PAGE_SIZE;
+    renderPhotoVaultGrid();
+  }
+
+  function clearPhotoVaultSearch() {
+    PV_STATE.query = "";
+    const inp = document.getElementById("photo-vault-search");
+    if (inp) inp.value = "";
+    PV_STATE.limit = PHOTO_PAGE_SIZE;
+    renderPhotoVaultGrid();
+  }
+
+  function togglePhotoVaultContextFilter() {
+    PV_STATE.contextFilter = !PV_STATE.contextFilter;
+    PV_STATE.limit = PHOTO_PAGE_SIZE;
+    renderPhotoVaultGrid();
+  }
+
+  function openPhotoVaultForSelection(_selId, label) {
+    PV_STATE.category = "ALL";
+    PV_STATE.contextFilter = true;
+    if (label) {
+      PV_STATE.query = "";
+      const inp = document.getElementById("photo-vault-search");
+      if (inp) inp.value = "";
+    }
+    PV_STATE.limit = PHOTO_PAGE_SIZE;
+    if (typeof state !== "undefined" && state.leftTab !== "photos" && typeof setLeftTab === "function") {
+      setLeftTab("photos");
+    } else {
+      refreshPhotoVault(false);
+    }
+  }
+
+  function openPhotoLightbox(idx) {
+    if (idx < 0 || idx >= PV_STATE.filtered.length) return;
+    PV_STATE.lightboxIdx = idx;
+    const p = PV_STATE.filtered[idx];
+    const modal = document.getElementById("photo-lightbox-modal");
+    const title = document.getElementById("pv-lb-title");
+    const meta = document.getElementById("pv-lb-meta");
+    const img = document.getElementById("pv-lb-img");
+    const status = document.getElementById("pv-lb-status");
+    if (!modal || !title || !meta || !img || !status) return;
+
+    title.textContent = p.fileName;
+    const dateStr = formatDateShort(p.modifiedSecs);
+    meta.textContent = `${p.relPath} · ${formatBytes(p.sizeBytes)}${dateStr ? " · " + dateStr : ""}`;
+    img.style.display = "none";
+    img.removeAttribute("src");
+    status.textContent = "Loading full-resolution image from Google Drive…";
+    modal.style.display = "flex";
+
+    readPhotoDataUrl(p.relPath)
+      .then((url) => {
+        if (PV_STATE.lightboxIdx !== idx) return;
+        img.src = url;
+        img.style.display = "block";
+        status.textContent = `${idx + 1} of ${PV_STATE.filtered.length} matching Drive photos`;
+      })
+      .catch((err) => {
+        if (PV_STATE.lightboxIdx !== idx) return;
+        status.textContent = `Unable to load image: ${String(err || "error")}`;
+      });
+  }
+
+  function closePhotoLightbox() {
+    PV_STATE.lightboxIdx = -1;
+    const modal = document.getElementById("photo-lightbox-modal");
+    if (modal) modal.style.display = "none";
+  }
+
+  function stepPhotoLightbox(delta) {
+    if (!PV_STATE.filtered.length) return;
+    const next = (PV_STATE.lightboxIdx + delta + PV_STATE.filtered.length) % PV_STATE.filtered.length;
+    openPhotoLightbox(next);
+  }
+
+  async function applyLightboxPhotoAs3dOverlay() {
+    if (PV_STATE.lightboxIdx < 0 || PV_STATE.lightboxIdx >= PV_STATE.filtered.length) return;
+    const p = PV_STATE.filtered[PV_STATE.lightboxIdx];
+    const ghostImg = document.getElementById("lens-ghost-overlay");
+    if (!ghostImg) return;
+    try {
+      const url = await readPhotoDataUrl(p.relPath);
+      ghostImg.src = url;
+      if (typeof setLensGhostAlpha === "function") {
+        setLensGhostAlpha(45);
+      } else {
+        ghostImg.style.opacity = "0.45";
+        ghostImg.style.display = "block";
+      }
+      closePhotoLightbox();
+      showDesktopToast("3D Photo Overlay Active", `Overlaying ${p.fileName} at 45% opacity (press Esc to clear)`, { hideFileActions: true });
+    } catch (err) {
+      showDesktopToast("Overlay Failed", String(err || "Unable to load photo"), { hideFileActions: true });
+    }
+  }
+
+  function openActiveLightboxPhoto() {
+    if (PV_STATE.lightboxIdx < 0 || PV_STATE.lightboxIdx >= PV_STATE.filtered.length) return;
+    const p = PV_STATE.filtered[PV_STATE.lightboxIdx];
+    invoke("open_workspace_file", { relPath: p.relPath }).catch(() => {});
+  }
+
+  function revealActiveLightboxPhoto() {
+    if (PV_STATE.lightboxIdx < 0 || PV_STATE.lightboxIdx >= PV_STATE.filtered.length) return;
+    const p = PV_STATE.filtered[PV_STATE.lightboxIdx];
+    invoke("reveal_workspace_file", { relPath: p.relPath }).catch(() => {});
+  }
+
+  window.openAndRefreshPhotoVault = openAndRefreshPhotoVault;
+  window.refreshPhotoVault = refreshPhotoVault;
+  window.setPhotoVaultCategory = setPhotoVaultCategory;
+  window.onPhotoVaultSearch = onPhotoVaultSearch;
+  window.clearPhotoVaultSearch = clearPhotoVaultSearch;
+  window.togglePhotoVaultContextFilter = togglePhotoVaultContextFilter;
+  window.openPhotoVaultForSelection = openPhotoVaultForSelection;
+  window.openPhotoLightbox = openPhotoLightbox;
+  window.closePhotoLightbox = closePhotoLightbox;
+  window.stepPhotoLightbox = stepPhotoLightbox;
+  window.applyLightboxPhotoAs3dOverlay = applyLightboxPhotoAs3dOverlay;
+  window.openActiveLightboxPhoto = openActiveLightboxPhoto;
+  window.revealActiveLightboxPhoto = revealActiveLightboxPhoto;
+
+  if (!hasTauri) return;
+
+  // --------------------------------------------------------------------------
+  // 3. Automatic Google Drive Scenario Sync & Hydration
+  // --------------------------------------------------------------------------
   const syncCustomScenariosToDrive = () => {
     if (typeof SCEN_STATE === "undefined") return;
     if (_syncTimer) clearTimeout(_syncTimer);
@@ -69,7 +560,11 @@
       }
       const brand = document.querySelector(".brand-pill");
       if (brand && status && status.exists) {
-        brand.title = `Desktop Mode · Connected to ${status.workspacePath} (${status.photoCount} inbox photos)`;
+        const photoCnt = status.totalPhotoCount || status.photoCount || 0;
+        brand.title = `Desktop Mode · Connected to ${status.workspacePath} (${photoCnt} Drive photos)`;
+      }
+      if (typeof state !== "undefined" && state.inspectorOpen && typeof syncInspector === "function") {
+        syncInspector();
       }
     } catch (e) {}
   }, 200);

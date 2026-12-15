@@ -5,7 +5,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use std::time::UNIX_EPOCH;
+
 const DEFAULT_WORKSPACE: &str = r"c:\Users\sidbu\My Drive\03 - Property\PRP-0011 - 7214 S M-66 Hwy";
+const MAX_PHOTO_BYTES: u64 = 25 * 1024 * 1024;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -16,6 +19,28 @@ pub struct WorkspaceStatus {
     pub photos_dir: String,
     pub photo_count: usize,
     pub scenario_file_count: usize,
+    pub total_photo_count: usize,
+    pub exports_dir: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkspacePhoto {
+    pub rel_path: String,
+    pub file_name: String,
+    pub folder: String,
+    pub category: String,
+    pub struct_tag: String,
+    pub size_bytes: u64,
+    pub modified_secs: u64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportFileResult {
+    pub saved_path: String,
+    pub rel_path: String,
+    pub bytes: usize,
 }
 
 fn resolve_workspace_root() -> PathBuf {
@@ -34,6 +59,258 @@ fn scenarios_dir_for(root: &Path) -> PathBuf {
 
 fn photos_dir_for(root: &Path) -> PathBuf {
     root.join("00 - Overview & Master Index").join("Phone-Photos-Inbox")
+}
+
+fn exports_dir_for(root: &Path) -> PathBuf {
+    root.join("07 - 3D Model & Plans").join("Exports")
+}
+
+pub fn encode_base64(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(((bytes.len() + 2) / 3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+        let triple = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((triple >> 18) & 0x3f) as usize] as char);
+        out.push(TABLE[((triple >> 12) & 0x3f) as usize] as char);
+        out.push(if chunk.len() > 1 { TABLE[((triple >> 6) & 0x3f) as usize] as char } else { '=' });
+        out.push(if chunk.len() > 2 { TABLE[(triple & 0x3f) as usize] as char } else { '=' });
+    }
+    out
+}
+
+pub fn resolve_safe_workspace_file(root: &Path, rel_path: &str) -> Result<PathBuf, String> {
+    let trimmed = rel_path.trim();
+    if trimmed.is_empty()
+        || trimmed.starts_with('/')
+        || trimmed.starts_with('\\')
+        || trimmed.contains(':')
+    {
+        return Err("Invalid workspace-relative path".to_string());
+    }
+    let mut candidate = root.to_path_buf();
+    for seg in trimmed.split(['/', '\\']) {
+        if seg.is_empty() || seg == ".." || seg == "." {
+            return Err("Path traversal or empty segment rejected".to_string());
+        }
+        candidate.push(seg);
+    }
+    let canon_root = fs::canonicalize(root).map_err(|e| format!("Failed resolving workspace root: {e}"))?;
+    let canon_target = fs::canonicalize(&candidate).map_err(|e| format!("Failed resolving file {}: {e}", candidate.display()))?;
+    if !canon_target.starts_with(&canon_root) {
+        return Err("Path escapes workspace root".to_string());
+    }
+    if !canon_target.is_file() {
+        return Err("Target path is not a file".to_string());
+    }
+    Ok(canon_target)
+}
+
+fn infer_photo_category_and_tag(rel_path: &str) -> (String, String) {
+    let lower = rel_path.to_ascii_lowercase();
+    let struct_tag = if let Some(tag) = [
+        ("str-10", "STR-10"),
+        ("str-09", "STR-09"),
+        ("str-08", "STR-08"),
+        ("str-07", "STR-07"),
+        ("str-06", "STR-06"),
+        ("str-05", "STR-05"),
+        ("str-04", "STR-04"),
+        ("str-03", "STR-03"),
+        ("str-02", "STR-02"),
+        ("str-01", "STR-01"),
+    ]
+    .iter()
+    .find(|(needle, _)| lower.contains(needle))
+    .map(|(_, tag)| *tag)
+    {
+        tag.to_string()
+    } else if ["site", "pasture", "survey", "listing", "aerial"]
+        .iter()
+        .any(|kw| lower.contains(kw))
+    {
+        "SITE".to_string()
+    } else {
+        String::new()
+    };
+
+    let category = if lower.contains("phone-photos-inbox") {
+        "Inbox"
+    } else if lower.contains("08 - historical") {
+        "Historical"
+    } else if lower.contains("06 - projects") {
+        "Projects"
+    } else if lower.contains("02 - site") {
+        "Site & Listing"
+    } else if lower.contains("str-01") {
+        "House"
+    } else if lower.contains("03 - structures") {
+        "Outbuildings"
+    } else {
+        "Inbox"
+    };
+
+    (category.to_string(), struct_tag)
+}
+
+pub fn index_photos_in_dir(root: &Path) -> Result<Vec<WorkspacePhoto>, String> {
+    if !root.exists() {
+        return Ok(Vec::new());
+    }
+    let mut stack = vec![root.to_path_buf()];
+    let mut photos = Vec::new();
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let p = entry.path();
+            if p.is_dir() {
+                let name = p.file_name().and_then(|s| s.to_str()).unwrap_or("");
+                let lower = name.to_ascii_lowercase();
+                if name.starts_with('.')
+                    || matches!(lower.as_str(), "node_modules" | "target" | "scenarios" | "exports")
+                {
+                    continue;
+                }
+                stack.push(p);
+                continue;
+            }
+            if !p.is_file() {
+                continue;
+            }
+            let ext = p
+                .extension()
+                .and_then(|s| s.to_str())
+                .map(|s| s.to_ascii_lowercase())
+                .unwrap_or_default();
+            if !matches!(ext.as_str(), "jpg" | "jpeg" | "png" | "webp") {
+                continue;
+            }
+            let Ok(rel) = p.strip_prefix(root) else {
+                continue;
+            };
+            let rel_path = rel.to_string_lossy().replace('\\', "/");
+            let file_name = p
+                .file_name()
+                .and_then(|s| s.to_str())
+                .unwrap_or("")
+                .to_string();
+            let folder = p
+                .parent()
+                .and_then(|par| par.file_name())
+                .and_then(|s| s.to_str())
+                .unwrap_or("")
+                .to_string();
+            let (size_bytes, modified_secs) = p
+                .metadata()
+                .map(|m| {
+                    let secs = m
+                        .modified()
+                        .ok()
+                        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                        .map(|d| d.as_secs())
+                        .unwrap_or(0);
+                    (m.len(), secs)
+                })
+                .unwrap_or((0, 0));
+            let (category, struct_tag) = infer_photo_category_and_tag(&rel_path);
+            photos.push(WorkspacePhoto {
+                rel_path,
+                file_name,
+                folder,
+                category,
+                struct_tag,
+                size_bytes,
+                modified_secs,
+            });
+        }
+    }
+    photos.sort_by(|a, b| {
+        b.modified_secs
+            .cmp(&a.modified_secs)
+            .then_with(|| a.file_name.cmp(&b.file_name))
+    });
+    Ok(photos)
+}
+
+pub fn read_photo_data_url_in_dir(root: &Path, rel_path: &str) -> Result<String, String> {
+    let target = resolve_safe_workspace_file(root, rel_path)?;
+    let ext = target
+        .extension()
+        .and_then(|s| s.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .unwrap_or_default();
+    let mime = match ext.as_str() {
+        "jpg" | "jpeg" => "image/jpeg",
+        "png" => "image/png",
+        "webp" => "image/webp",
+        _ => return Err("Unsupported photo extension".to_string()),
+    };
+    let meta = fs::metadata(&target).map_err(|e| format!("Failed reading metadata: {e}"))?;
+    if meta.len() > MAX_PHOTO_BYTES {
+        return Err(format!("Photo exceeds 25 MB limit ({} bytes)", meta.len()));
+    }
+    let bytes = fs::read(&target).map_err(|e| format!("Failed reading photo: {e}"))?;
+    Ok(format!("data:{mime};base64,{}", encode_base64(&bytes)))
+}
+
+pub fn export_file_in_dir(
+    root: &Path,
+    filename: &str,
+    content: &str,
+    subfolder: Option<&str>,
+) -> Result<ExportFileResult, String> {
+    let leaf = filename.rsplit(['/', '\\']).next().unwrap_or(filename);
+    let filtered: String = leaf
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(*c, '-' | '_' | '.' | ' '))
+        .collect();
+    let clean_name = filtered.trim_start_matches(['.', ' ']).trim();
+    let Some((stem, ext)) = clean_name.rsplit_once('.') else {
+        return Err("Export filename must include a valid extension".to_string());
+    };
+    let clean_stem = stem.trim_matches(['.', ' ']);
+    let ext_lower = ext.to_ascii_lowercase();
+    if clean_stem.is_empty() || !matches!(ext_lower.as_str(), "csv" | "json" | "md" | "html" | "txt") {
+        return Err("Invalid export filename or unsupported extension".to_string());
+    }
+    let final_name = format!("{clean_stem}.{ext_lower}");
+
+    let mut dir = exports_dir_for(root);
+    if let Some(sub) = subfolder {
+        let sub_clean: String = sub
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric() || matches!(*c, '-' | '_' | ' '))
+            .collect();
+        let sub_trimmed = sub_clean.trim();
+        if !sub_trimmed.is_empty() {
+            dir = dir.join(sub_trimmed);
+        }
+    }
+    fs::create_dir_all(&dir).map_err(|e| format!("Failed creating exports dir {}: {e}", dir.display()))?;
+    let target = dir.join(&final_name);
+    fs::write(&target, content.as_bytes()).map_err(|e| format!("Failed writing export {}: {e}", target.display()))?;
+    let rel_path = target
+        .strip_prefix(root)
+        .map(|p| p.to_string_lossy().replace('\\', "/"))
+        .unwrap_or_else(|_| final_name.clone());
+    Ok(ExportFileResult {
+        saved_path: target.to_string_lossy().into_owned(),
+        rel_path,
+        bytes: content.len(),
+    })
+}
+
+fn spawn_detached(cmd: &mut Command) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000);
+    }
+    let _ = cmd;
 }
 
 pub fn sanitize_scenario_id(raw: &str) -> Option<String> {
@@ -140,6 +417,7 @@ fn get_workspace_status() -> WorkspaceStatus {
     let root = resolve_workspace_root();
     let scen_dir = scenarios_dir_for(&root);
     let ph_dir = photos_dir_for(&root);
+    let exp_dir = exports_dir_for(&root);
     WorkspaceStatus {
         workspace_path: root.to_string_lossy().into_owned(),
         exists: root.exists(),
@@ -147,6 +425,8 @@ fn get_workspace_status() -> WorkspaceStatus {
         photos_dir: ph_dir.to_string_lossy().into_owned(),
         photo_count: count_matching_files(&ph_dir, &["jpg", "jpeg", "png", "webp"]),
         scenario_file_count: count_matching_files(&scen_dir, &["json"]),
+        total_photo_count: index_photos_in_dir(&root).map(|v| v.len()).unwrap_or(0),
+        exports_dir: exp_dir.to_string_lossy().into_owned(),
     }
 }
 
@@ -192,6 +472,53 @@ fn list_workspace_photos() -> Vec<String> {
 }
 
 #[tauri::command]
+fn list_workspace_photos_index() -> Result<Vec<WorkspacePhoto>, String> {
+    let root = resolve_workspace_root();
+    index_photos_in_dir(&root)
+}
+
+#[tauri::command]
+fn read_workspace_photo(rel_path: String) -> Result<String, String> {
+    let root = resolve_workspace_root();
+    read_photo_data_url_in_dir(&root, &rel_path)
+}
+
+#[tauri::command]
+fn export_workspace_file(
+    filename: String,
+    content: String,
+    subfolder: Option<String>,
+) -> Result<ExportFileResult, String> {
+    let root = resolve_workspace_root();
+    if !root.exists() {
+        return Err(format!("Workspace root not found: {}", root.display()));
+    }
+    export_file_in_dir(&root, &filename, &content, subfolder.as_deref())
+}
+
+#[tauri::command]
+fn open_workspace_file(rel_path: String) -> Result<(), String> {
+    let root = resolve_workspace_root();
+    let target = resolve_safe_workspace_file(&root, &rel_path)?;
+    let mut cmd = Command::new("cmd");
+    cmd.args(["/C", "start", ""]).arg(&target);
+    spawn_detached(&mut cmd);
+    cmd.spawn().map_err(|e| format!("Failed opening file: {e}"))?;
+    Ok(())
+}
+
+#[tauri::command]
+fn reveal_workspace_file(rel_path: String) -> Result<(), String> {
+    let root = resolve_workspace_root();
+    let target = resolve_safe_workspace_file(&root, &rel_path)?;
+    Command::new("explorer.exe")
+        .arg(format!("/select,{}", target.display()))
+        .spawn()
+        .map_err(|e| format!("Failed revealing file in Explorer: {e}"))?;
+    Ok(())
+}
+
+#[tauri::command]
 fn open_workspace_folder() -> Result<(), String> {
     let root = resolve_workspace_root();
     if !root.exists() {
@@ -212,7 +539,12 @@ pub fn run() {
             load_workspace_scenarios,
             sync_workspace_scenarios,
             list_workspace_photos,
-            open_workspace_folder
+            open_workspace_folder,
+            list_workspace_photos_index,
+            read_workspace_photo,
+            export_workspace_file,
+            open_workspace_file,
+            reveal_workspace_file
         ])
         .run(tauri::generate_context!())
         .expect("error while running Property Twin Studio");
@@ -260,5 +592,94 @@ mod tests {
         let missing = std::env::temp_dir().join("prp0011_nonexistent_dir_xyz");
         let res = load_scenarios_from_dir(&missing).expect("missing dir should return empty vec");
         assert!(res.is_empty());
+    }
+
+    #[test]
+    fn base64_encode_matches_rfc4648() {
+        assert_eq!(encode_base64(b""), "");
+        assert_eq!(encode_base64(b"f"), "Zg==");
+        assert_eq!(encode_base64(b"fo"), "Zm8=");
+        assert_eq!(encode_base64(b"foo"), "Zm9v");
+        assert_eq!(encode_base64(b"foobar"), "Zm9vYmFy");
+    }
+
+    #[test]
+    fn export_workspace_file_writes_and_sanitizes() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_export_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+
+        let res = export_file_in_dir(&tmp, "takeoff.csv", "a,b\n1,2\n", Some("BOM")).expect("csv export should succeed");
+        assert_eq!(res.rel_path, "07 - 3D Model & Plans/Exports/BOM/takeoff.csv");
+        assert_eq!(fs::read_to_string(&res.saved_path).unwrap(), "a,b\n1,2\n");
+
+        assert!(export_file_in_dir(&tmp, "malware.exe", "bad", None).is_err());
+
+        let evil = export_file_in_dir(&tmp, "../evil.csv", "safe", Some("../BOM")).expect("traversal in filename sanitized");
+        assert_eq!(evil.rel_path, "07 - 3D Model & Plans/Exports/BOM/evil.csv");
+        assert!(Path::new(&evil.saved_path).starts_with(exports_dir_for(&tmp)));
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn resolve_safe_workspace_file_blocks_escape() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_safe_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+        let good = tmp.join("ok.jpg");
+        fs::write(&good, b"jpg").unwrap();
+
+        assert!(resolve_safe_workspace_file(&tmp, "ok.jpg").is_ok());
+        assert!(resolve_safe_workspace_file(&tmp, "../outside.jpg").is_err());
+        assert!(resolve_safe_workspace_file(&tmp, r"C:\Windows\System32\drivers\etc\hosts").is_err());
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn index_photos_discovers_and_categorizes_recursively() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_index_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+
+        let inbox = tmp.join("00 - Overview & Master Index").join("Phone-Photos-Inbox");
+        let house = tmp.join("03 - Structures & Buildings").join("STR-01 - House").join("Rooms");
+        let hist = tmp.join("08 - Historical Archive (Duerksen Turkey Farm)");
+        let exp = tmp.join("07 - 3D Model & Plans").join("Exports");
+        fs::create_dir_all(&inbox).unwrap();
+        fs::create_dir_all(&house).unwrap();
+        fs::create_dir_all(&hist).unwrap();
+        fs::create_dir_all(&exp).unwrap();
+
+        fs::write(inbox.join("STR-02_barn.jpg"), b"a").unwrap();
+        fs::write(house.join("Kitchen_01.png"), b"b").unwrap();
+        fs::write(hist.join("1985_farm.webp"), b"c").unwrap();
+        fs::write(exp.join("should_skip.png"), b"d").unwrap();
+
+        let indexed = index_photos_in_dir(&tmp).expect("index should succeed");
+        assert_eq!(indexed.len(), 3);
+
+        let find = |name: &str| indexed.iter().find(|p| p.file_name == name).unwrap();
+        assert_eq!(find("STR-02_barn.jpg").category, "Inbox");
+        assert_eq!(find("STR-02_barn.jpg").struct_tag, "STR-02");
+        assert_eq!(find("Kitchen_01.png").category, "House");
+        assert_eq!(find("Kitchen_01.png").struct_tag, "STR-01");
+        assert_eq!(find("1985_farm.webp").category, "Historical");
+        assert!(indexed.iter().all(|p| p.file_name != "should_skip.png"));
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn read_photo_returns_valid_data_url() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_read_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+        fs::write(tmp.join("test.jpg"), b"foobar").unwrap();
+
+        let url = read_photo_data_url_in_dir(&tmp, "test.jpg").expect("read photo should succeed");
+        assert_eq!(url, "data:image/jpeg;base64,Zm9vYmFy");
+
+        let _ = fs::remove_dir_all(&tmp);
     }
 }

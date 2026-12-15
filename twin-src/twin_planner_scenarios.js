@@ -911,11 +911,17 @@ function getScenarioHudColor(discId) {
 function exportActiveScenarioJson() {
   const sc = getActiveScenario();
   if (!sc) return;
-  const blob = new Blob([JSON.stringify(sc, null, 2)], { type: "application/json;charset=utf-8;" });
+  const fname = `${sc.id.replace(/[^A-Za-z0-9_-]/g, "_")}_scenario.json`;
+  const jsonText = JSON.stringify(sc, null, 2);
+  if (typeof window.__desktopExportFile === "function") {
+    window.__desktopExportFile(fname, jsonText, "Scenarios");
+    return;
+  }
+  const blob = new Blob([jsonText], { type: "application/json;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `${sc.id.replace(/[^A-Za-z0-9_-]/g, "_")}_scenario.json`;
+  a.download = fname;
   a.style.display = "none";
   document.body.appendChild(a);
   a.click();
