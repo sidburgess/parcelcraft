@@ -8,9 +8,11 @@ const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const srcPath = path.join(rootDir, "twin-src", "twin_planner_scenarios.js");
 const guidesPath = path.join(rootDir, "twin-src", "twin_guides_coach.js");
 const wbsPath = path.join(rootDir, "twin-src", "twin_wbs_portfolio.js");
+const utilPath = path.join(rootDir, "twin-src", "twin_utilities_studio.js");
 const srcCode = fs.readFileSync(srcPath, "utf8");
 const guidesCode = fs.readFileSync(guidesPath, "utf8");
 const wbsCode = fs.readFileSync(wbsPath, "utf8");
+const utilCode = fs.readFileSync(utilPath, "utf8");
 
 function makeSandbox() {
   const memStore = new Map();
@@ -46,7 +48,15 @@ function makeSandbox() {
   vm.runInContext(srcCode, sandbox, { filename: "twin_planner_scenarios.js" });
   vm.runInContext(guidesCode, sandbox, { filename: "twin_guides_coach.js" });
   vm.runInContext(wbsCode, sandbox, { filename: "twin_wbs_portfolio.js" });
-  return { sandbox, api: winObj.__twinScenarioApi, guidesApi: winObj.__twinGuidesApi, wbsApi: winObj.__twinWbsApi, memStore };
+  vm.runInContext(utilCode, sandbox, { filename: "twin_utilities_studio.js" });
+  return {
+    sandbox,
+    api: winObj.__twinScenarioApi,
+    guidesApi: winObj.__twinGuidesApi,
+    wbsApi: winObj.__twinWbsApi,
+    utilApi: winObj.__twinUtilitiesApi,
+    memStore
+  };
 }
 
 let passed = 0;
@@ -56,7 +66,7 @@ function check(name, fn) {
   console.log(`  PASS: ${name}`);
 }
 
-const { api, guidesApi, wbsApi } = makeSandbox();
+const { api, guidesApi, wbsApi, utilApi } = makeSandbox();
 
 check("1. Default scenarios load with locked As-Built first + 5 unlocked projects", () => {
   const st = api.getState();
@@ -178,13 +188,14 @@ check("9. BOM CSV export emits header and properly quotes descriptions/items", (
   assert.equal(lines.some((l) => l.includes("DEMOLISH") && l.includes("RM-GARAGE::GDO-WEST")), true);
 });
 
-check("10. Interactive Studio Guides cover all 8 topics with valid steps and action keys", () => {
-  assert.equal(guidesApi.STUDIO_GUIDES.length, 8);
+check("10. Interactive Studio Guides cover all 9 topics with valid steps and action keys", () => {
+  assert.equal(guidesApi.STUDIO_GUIDES.length, 9);
   const validActions = new Set([
     "open_bookmarks", "cut_l1", "toggle_mep", "open_planner", "clone_garage",
     "open_build_kits", "open_photos", "open_gaps", "open_tree_verify",
     "open_tree_systems", "open_qa", "open_shop", "open_checklist",
-    "open_costbook", "open_roadmap", "open_settings", "open_portfolio", "start_tape"
+    "open_costbook", "open_roadmap", "open_settings", "open_portfolio",
+    "open_util_panels", "open_util_nec", "open_util_water", "start_tape"
   ]);
   for (const g of guidesApi.STUDIO_GUIDES) {
     assert.ok(g.id && g.title && g.short);
@@ -274,4 +285,40 @@ check("14. WBS filtering & mapWbsToTwinTargetId target correct structures and ro
   assert.equal(wbsApi.mapWbsToTwinTargetId({ structure_id: "STR-07", zone_or_room: "Heated Shop Bay" }), "STR-07");
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 14 test groups passed.`);
+check("15. Electrical panel directory merges circuit edits, odd/even bus slots & flags FPE hazard", () => {
+  const edits = [{ id: "PNL-STR01-MAIN::99", panelId: "PNL-STR01-MAIN", slot: "99", amps: "20", poles: "1", wire: "12/2 NM-B", desc: "Well Room Sump" }];
+  const map = utilApi.getMergedPanelCircuits(utilApi.FALLBACK_PANELS_ROWS, edits);
+  const main = map.get("PNL-STR01-MAIN");
+  assert.equal(main.isFpeHazard, true);
+  assert.ok(main.circuits.some(c => c.slot === "99" && c.desc === "Well Room Sump"));
+  const gar = map.get("PNL-STR01-GAR");
+  assert.equal(gar.isFpeHazard, false);
+  const dirHtml = utilApi.buildPrintablePanelDirectoryHtml(gar);
+  assert.match(dirHtml, /PNL-STR01-GAR/);
+  assert.match(dirHtml, /Square D/i.test(gar.headerRow?.load_description || "") ? /Dryer/ : /Circuit/);
+});
+
+check("16. NEC 220.82 Load Calc detects 100A overload w/ EV vs 200A pass & reads active scenario EV load", () => {
+  const gar = api.getState().scenarios.find((s) => s.id === "PRJ-2026-06");
+  const scenVa = utilApi.estimateActiveScenarioAddedVa(gar);
+  assert.ok(scenVa >= 12000, "Garage scenario 50A EV drop should add >=12000 VA");
+  const overloaded = utilApi.computeNec220LoadCalc({ serviceAmps: 100, sqft: 4076, extraEvVa: 12000 });
+  assert.equal(overloaded.status, "OVERLOAD");
+  const upgraded = utilApi.computeNec220LoadCalc({ serviceAmps: 200, sqft: 4076, extraEvVa: 12000 });
+  assert.notEqual(upgraded.status, "OVERLOAD");
+  assert.ok(upgraded.utilizationPct < overloaded.utilizationPct);
+});
+
+check("17. Water winterization merges blowout flags & clears shallow freeze-risk alert", () => {
+  const base = utilApi.getMergedWaterRuns(utilApi.FALLBACK_WATER_ROWS, []);
+  assert.equal(base.shallowFreezeRiskCount, 2, "SP-TRUNK and SP-01 at 2.5 ft should flag freeze risk initially");
+
+  const next = utilApi.getMergedWaterRuns(utilApi.FALLBACK_WATER_ROWS, [
+    { id: "SP-TRUNK", runId: "SP-TRUNK", winterized: true, date: "2026-12-16" },
+    { id: "SP-01", runId: "SP-01", winterized: true, date: "2026-12-16" }
+  ]);
+  assert.equal(next.shallowFreezeRiskCount, 0);
+  assert.equal(next.winterizedCount, base.winterizedCount + 2);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 17 test groups passed.`);

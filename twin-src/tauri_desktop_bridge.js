@@ -1006,6 +1006,10 @@
       invoke("save_workspace_cost_book", { costBook: costBook || { diyHourlyRate: 0, overrides: {} } }).catch(() => null);
     window.__persistWbsState = (wbsState) =>
       invoke("save_workspace_wbs_state", { wbsState: wbsState || { monthlyBudgetUsd: 2500, workPackages: {} } }).catch(() => 0);
+    window.__persistPanelEdits = (items) =>
+      invoke("save_workspace_panel_edits", { items: items || [] }).catch(() => 0);
+    window.__persistWaterState = (items) =>
+      invoke("save_workspace_water_state", { items: items || [] }).catch(() => 0);
   }
 
   if (!hasTauri) return;
@@ -1142,6 +1146,26 @@
       const wbsEl = document.getElementById("wbs-modal");
       if (wbsEl && wbsEl.style.display === "flex" && typeof renderWbsPortfolioModal === "function") {
         renderWbsPortfolioModal();
+      }
+      const drivePanelsCsv = await invoke("load_workspace_panels_csv").catch(() => []);
+      if (Array.isArray(drivePanelsCsv) && drivePanelsCsv.length > 0) {
+        window.__drivePanelsRows = drivePanelsCsv;
+      }
+      const drivePanelEdits = await invoke("load_workspace_panel_edits").catch(() => []);
+      if (Array.isArray(drivePanelEdits)) {
+        window.__panelCircuitEdits = drivePanelEdits;
+      }
+      const driveWaterCsv = await invoke("load_workspace_water_runs_csv").catch(() => []);
+      if (Array.isArray(driveWaterCsv) && driveWaterCsv.length > 0) {
+        window.__driveWaterRows = driveWaterCsv;
+      }
+      const driveWaterSt = await invoke("load_workspace_water_state").catch(() => []);
+      if (Array.isArray(driveWaterSt)) {
+        window.__waterWinterState = driveWaterSt;
+      }
+      const utEl = document.getElementById("utilities-modal");
+      if (utEl && utEl.style.display === "flex" && typeof renderUtilitiesModal === "function") {
+        renderUtilitiesModal();
       }
       mergeDriveScenariosIntoState(driveScenarios, status, !fromSettingsChange);
       updateBrandPillTooltip(status);

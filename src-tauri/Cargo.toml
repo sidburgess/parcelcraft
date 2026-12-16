@@ -1,6 +1,6 @@
 [package]
 name = "property-twin-studio"
-version = "1.2.0"
+version = "1.3.0"
 description = "Survey-calibrated 3D Architectural BIM, MEP, GIS & Scenario Planner for 7214 S M-66 Hwy"
 authors = ["Sid Burgess"]
 edition = "2021"

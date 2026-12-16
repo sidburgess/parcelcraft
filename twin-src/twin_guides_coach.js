@@ -248,6 +248,39 @@ const STUDIO_GUIDES = [
     ]
   },
   {
+    id: "utilities",
+    icon: "⚡",
+    short: "Panels & Water",
+    title: "Audit Electrical Panels, NEC Load & Winterize Water",
+    subtitle: "Inspect live 2-column breaker boards, simulate NEC Article 220.82 service capacity for EV/shop loads, and track hydrant blowouts.",
+    steps: [
+      {
+        id: "util_1",
+        title: "Inspect Breaker Directories & FPE Hazards",
+        detail: "Open Utilities on the left rail to switch across PNL-STR01-MAIN (FPE Stab-Lok), PNL-STR01-GAR (Square D QO), PNL-STR01-PRI, and PNL-STR08-MAIN. Log newly traced breakers or print a formatted panel door card.",
+        tip: "Saving any traced breaker circuit writes directly to PanelCircuitEdits.json without modifying read-only source CSVs.",
+        actionLabel: "Open Electrical Panels",
+        actionKey: "open_util_panels"
+      },
+      {
+        id: "util_2",
+        title: "Simulate NEC 220.82 Service Utilization",
+        detail: "Switch to NEC 220 Load Calc to compare 100A legacy vs 200A upgraded service capacity with optional 50A EV/welder chargers and your active 3D scenario's electrical additions automatically included.",
+        tip: "Keep demand utilization below 85% before adding high-draw Building 6 shop loads.",
+        actionLabel: "Open NEC 220 Calculator",
+        actionKey: "open_util_nec"
+      },
+      {
+        id: "util_3",
+        title: "Track Fall Blowout & Shallow Freeze Risk",
+        detail: "Open Water & Winterization to filter shallow pasture lines (<=3.0' depth), check off air blowouts with date stamp, and jump directly into 3D Underground Water X-Ray.",
+        tip: "Shallow pasture trunks (SP-TRUNK, NP-04) require air blowout prior to hard Michigan freezes.",
+        actionLabel: "Open Water Winterization",
+        actionKey: "open_util_water"
+      }
+    ]
+  },
+  {
     id: "shortcuts",
     icon: "⌨️",
     short: "Controls & Keys",
@@ -503,6 +536,15 @@ function runGuideAction(actionKey) {
       break;
     case "open_portfolio":
       if (typeof openWbsPortfolioModal === "function") openWbsPortfolioModal();
+      break;
+    case "open_util_panels":
+      if (typeof openUtilitiesModal === "function") openUtilitiesModal("panels");
+      break;
+    case "open_util_nec":
+      if (typeof openUtilitiesModal === "function") openUtilitiesModal("nec");
+      break;
+    case "open_util_water":
+      if (typeof openUtilitiesModal === "function") openUtilitiesModal("water");
       break;
     case "start_tape":
       if (typeof state !== "undefined" && !state.measureMode && typeof toggleMeasure === "function") toggleMeasure();

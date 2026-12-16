@@ -609,6 +609,10 @@ __HEAD_EXTRA__
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="20"/></svg>
         <span class="rail-lbl">Portfolio</span>
       </button>
+      <button id="tab-btn-utilities" onclick="openUtilitiesModal('panels')" class="rail-btn" title="Property Utilities: Visual Breaker Panels, NEC 220 Load Calc &amp; Water Winterization">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        <span class="rail-lbl">Utilities</span>
+      </button>
       <button id="tab-btn-photos" onclick="setLeftTab('photos')" class="rail-btn" title="Drive Photo Vault (Shortcut: H)">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
         <span class="rail-lbl">Photos</span>
@@ -1508,6 +1512,28 @@ __HEAD_EXTRA__
       <button class="ot-chip" onclick="resetWbsFiltersUI()">Reset</button>
     </div>
     <div id="wbs-body" class="equip-list"></div>
+  </div>
+</div>
+
+<!-- Property Utilities Command Center Modal (Electrical Panels, NEC 220 Load & Water Winterization) -->
+<div id="utilities-modal" class="cmd-backdrop" onclick="if(event.target===this)closeUtilitiesModal()">
+  <div class="equip-box" style="width:980px; height:82vh;">
+    <div class="equip-hdr">
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <span style="font-size:14px; font-weight:700;">Utilities Command Center &mdash; 7214 S M-66 Hwy</span>
+        <span id="util-source-badge" class="equip-badge ACTIVE">CSV Live</span>
+      </div>
+      <button class="close-btn" onclick="closeUtilitiesModal()" title="Close Utilities (Esc)">&times;</button>
+    </div>
+    <div class="equip-tools" style="justify-content:space-between;">
+      <div class="seg-bar">
+        <button id="util-tab-panels" onclick="setUtilitiesTab('panels')" class="seg-btn" data-active="true">⚡ Electrical Panels</button>
+        <button id="util-tab-nec" onclick="setUtilitiesTab('nec')" class="seg-btn">🔌 NEC 220 Load Calc</button>
+        <button id="util-tab-water" onclick="setUtilitiesTab('water')" class="seg-btn">💧 Water &amp; Winterization</button>
+      </div>
+      <span class="equip-meta">Syncs with Drive CSVs + <code>PanelCircuitEdits.json</code> &amp; <code>WaterWinterization.json</code></span>
+    </div>
+    <div id="util-body" class="equip-list"></div>
   </div>
 </div>
 

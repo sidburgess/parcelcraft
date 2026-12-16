@@ -262,6 +262,26 @@ fn wbs_state_path_for(root: &Path) -> PathBuf {
     root.join("07 - 3D Model & Plans").join("WbsPortfolioState.json")
 }
 
+fn panels_csv_path_for(root: &Path) -> PathBuf {
+    root.join("04 - Utilities & Infrastructure")
+        .join("Electrical")
+        .join("panels-circuits.csv")
+}
+
+fn water_runs_csv_path_for(root: &Path) -> PathBuf {
+    root.join("04 - Utilities & Infrastructure")
+        .join("Water, Well & Irrigation")
+        .join("buried-water-runs.csv")
+}
+
+fn panel_edits_path_for(root: &Path) -> PathBuf {
+    root.join("07 - 3D Model & Plans").join("PanelCircuitEdits.json")
+}
+
+fn water_state_path_for(root: &Path) -> PathBuf {
+    root.join("07 - 3D Model & Plans").join("WaterWinterization.json")
+}
+
 pub fn encode_base64(bytes: &[u8]) -> String {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(((bytes.len() + 2) / 3) * 4);
@@ -781,6 +801,8 @@ pub fn backup_workspace_metadata_in_dir(root: &Path) -> Result<BackupResult, Str
         "InspectionChecklists.json",
         "CostBook.json",
         "WbsPortfolioState.json",
+        "PanelCircuitEdits.json",
+        "WaterWinterization.json",
     ];
     let plans_dir = root.join("07 - 3D Model & Plans");
     for fname in root_jsons {
@@ -886,6 +908,84 @@ pub fn save_wbs_state_to_file(path: &Path, state: &Value) -> Result<usize, Strin
         .map(|m| m.len())
         .unwrap_or(0);
     Ok(cnt)
+}
+
+pub fn parse_csv_line(line: &str) -> Vec<String> {
+    let mut cols = Vec::new();
+    let mut cur = String::new();
+    let mut chars = line.chars().peekable();
+    let mut in_quotes = false;
+    while let Some(c) = chars.next() {
+        if in_quotes {
+            if c == '"' {
+                if chars.peek() == Some(&'"') {
+                    cur.push('"');
+                    chars.next();
+                } else {
+                    in_quotes = false;
+                }
+            } else {
+                cur.push(c);
+            }
+        } else if c == '"' {
+            in_quotes = true;
+        } else if c == ',' {
+            cols.push(cur.trim().to_string());
+            cur.clear();
+        } else {
+            cur.push(c);
+        }
+    }
+    cols.push(cur.trim().to_string());
+    cols
+}
+
+pub fn parse_csv_rows(raw: &str) -> Vec<BTreeMap<String, String>> {
+    let clean = raw.strip_prefix('\u{feff}').unwrap_or(raw);
+    let mut lines = clean.lines().filter(|l| !l.trim().is_empty());
+    let Some(hdr_line) = lines.next() else {
+        return Vec::new();
+    };
+    let headers = parse_csv_line(hdr_line);
+    let mut rows = Vec::new();
+    for line in lines {
+        let vals = parse_csv_line(line);
+        let mut map = BTreeMap::new();
+        for (idx, h) in headers.iter().enumerate() {
+            if h.is_empty() {
+                continue;
+            }
+            let v = vals.get(idx).cloned().unwrap_or_default();
+            map.insert(h.clone(), v);
+        }
+        rows.push(map);
+    }
+    rows
+}
+
+pub fn load_csv_table_from_file(path: &Path) -> Result<Vec<BTreeMap<String, String>>, String> {
+    if !path.is_file() {
+        return Ok(Vec::new());
+    }
+    let raw = fs::read_to_string(path)
+        .map_err(|e| format!("Failed reading CSV {}: {e}", path.display()))?;
+    Ok(parse_csv_rows(&raw))
+}
+
+pub fn load_panel_edits_from_file(path: &Path) -> Result<Vec<Value>, String> {
+    load_json_records_from_file(path, &["id", "panelId"])
+}
+
+pub fn save_panel_edits_to_file(path: &Path, items: &[Value]) -> Result<usize, String> {
+    save_json_records_to_file(path, items, &["id", "panelId"])
+}
+
+pub fn load_water_state_from_file(path: &Path) -> Result<Vec<Value>, String> {
+    load_json_records_from_file(path, &["id", "runId"])
+}
+
+pub fn save_water_state_to_file(path: &Path, items: &[Value]) -> Result<usize, String> {
+    save_json_records_to_file(path, items, &["id", "runId"])
 }
 
 fn spawn_detached(cmd: &mut Command) {
@@ -1357,6 +1457,48 @@ fn save_workspace_wbs_state(wbs_state: Value) -> Result<usize, String> {
     save_wbs_state_to_file(&wbs_state_path_for(&root), &wbs_state)
 }
 
+#[tauri::command]
+fn load_workspace_panels_csv() -> Result<Vec<BTreeMap<String, String>>, String> {
+    let root = resolve_workspace_root();
+    load_csv_table_from_file(&panels_csv_path_for(&root))
+}
+
+#[tauri::command]
+fn load_workspace_panel_edits() -> Result<Vec<Value>, String> {
+    let root = resolve_workspace_root();
+    load_panel_edits_from_file(&panel_edits_path_for(&root))
+}
+
+#[tauri::command]
+fn save_workspace_panel_edits(items: Vec<Value>) -> Result<usize, String> {
+    let root = resolve_workspace_root();
+    if !root.exists() {
+        return Err(format!("Workspace root not found: {}", root.display()));
+    }
+    save_panel_edits_to_file(&panel_edits_path_for(&root), &items)
+}
+
+#[tauri::command]
+fn load_workspace_water_runs_csv() -> Result<Vec<BTreeMap<String, String>>, String> {
+    let root = resolve_workspace_root();
+    load_csv_table_from_file(&water_runs_csv_path_for(&root))
+}
+
+#[tauri::command]
+fn load_workspace_water_state() -> Result<Vec<Value>, String> {
+    let root = resolve_workspace_root();
+    load_water_state_from_file(&water_state_path_for(&root))
+}
+
+#[tauri::command]
+fn save_workspace_water_state(items: Vec<Value>) -> Result<usize, String> {
+    let root = resolve_workspace_root();
+    if !root.exists() {
+        return Err(format!("Workspace root not found: {}", root.display()));
+    }
+    save_water_state_to_file(&water_state_path_for(&root), &items)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -1391,7 +1533,13 @@ pub fn run() {
             backup_workspace_metadata,
             load_workspace_wbs_plan,
             load_workspace_wbs_state,
-            save_workspace_wbs_state
+            save_workspace_wbs_state,
+            load_workspace_panels_csv,
+            load_workspace_panel_edits,
+            save_workspace_panel_edits,
+            load_workspace_water_runs_csv,
+            load_workspace_water_state,
+            save_workspace_water_state
         ])
         .run(tauri::generate_context!())
         .expect("error while running Property Twin Studio");
@@ -1989,6 +2137,94 @@ mod tests {
         let res = backup_workspace_metadata_in_dir(&tmp).expect("backup should succeed");
         assert_eq!(res.file_count, 1);
         assert!(Path::new(&res.backup_dir).join("WbsPortfolioState.json").is_file());
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn parse_csv_rows_handles_quotes_commas_and_crlf() {
+        let raw = "\u{feff}run_id,notes,depth_ft_est\r\n\"BLD-01\",\"Shutoff, 40-50 PSI, \"\"main\"\" port\",5.0\r\nSP-01,Standard lateral,2.5\r\n";
+        let rows = parse_csv_rows(raw);
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].get("run_id").map(String::as_str), Some("BLD-01"));
+        assert_eq!(rows[0].get("notes").map(String::as_str), Some("Shutoff, 40-50 PSI, \"main\" port"));
+        assert_eq!(rows[1].get("depth_ft_est").map(String::as_str), Some("2.5"));
+    }
+
+    #[test]
+    fn load_panels_and_water_csvs_from_workspace() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_util_csv_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let p_csv = panels_csv_path_for(&tmp);
+        let w_csv = water_runs_csv_path_for(&tmp);
+        fs::create_dir_all(p_csv.parent().unwrap()).unwrap();
+        fs::create_dir_all(w_csv.parent().unwrap()).unwrap();
+
+        fs::write(&p_csv, "panel_id,breaker_slot,circuit_amps,load_description\nPNL-STR01-MAIN,4,15,Hall lights\n").unwrap();
+        fs::write(&w_csv, "run_id,network_color,depth_ft_est\nBLD-05,Blue,4.5\n").unwrap();
+
+        let panels = load_csv_table_from_file(&p_csv).unwrap();
+        assert_eq!(panels.len(), 1);
+        assert_eq!(panels[0].get("panel_id").unwrap(), "PNL-STR01-MAIN");
+
+        let water = load_csv_table_from_file(&w_csv).unwrap();
+        assert_eq!(water.len(), 1);
+        assert_eq!(water[0].get("run_id").unwrap(), "BLD-05");
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn panel_edits_round_trip_save_and_load() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_pedits_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let path = panel_edits_path_for(&tmp);
+        assert!(load_panel_edits_from_file(&path).unwrap().is_empty());
+
+        let items = vec![
+            json!({ "id": "PNL-STR01-MAIN::1", "panelId": "PNL-STR01-MAIN", "slot": "1", "amps": "15", "desc": "Basement Sump" }),
+            json!({ "id": "BAD", "panelId": "" }),
+        ];
+        assert_eq!(save_panel_edits_to_file(&path, &items).unwrap(), 1);
+        let loaded = load_panel_edits_from_file(&path).unwrap();
+        assert_eq!(loaded.len(), 1);
+        assert_eq!(loaded[0]["desc"], "Basement Sump");
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn water_winterization_state_round_trip() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_water_st_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let path = water_state_path_for(&tmp);
+        assert!(load_water_state_from_file(&path).unwrap().is_empty());
+
+        let items = vec![
+            json!({ "id": "SP-01", "runId": "SP-01", "winterized": true, "date": "2026-11-29", "psi": "45" }),
+            json!({ "id": "BAD", "runId": "" }),
+        ];
+        assert_eq!(save_water_state_to_file(&path, &items).unwrap(), 1);
+        let loaded = load_water_state_from_file(&path).unwrap();
+        assert_eq!(loaded.len(), 1);
+        assert_eq!(loaded[0]["winterized"], true);
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn backup_includes_utilities_json_files() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_util_bk_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+
+        save_panel_edits_to_file(&panel_edits_path_for(&tmp), &[json!({ "id": "E1", "panelId": "PNL-1" })]).unwrap();
+        save_water_state_to_file(&water_state_path_for(&tmp), &[json!({ "id": "SP-01", "runId": "SP-01" })]).unwrap();
+
+        let res = backup_workspace_metadata_in_dir(&tmp).expect("backup should succeed");
+        assert_eq!(res.file_count, 2);
+        assert!(Path::new(&res.backup_dir).join("PanelCircuitEdits.json").is_file());
+        assert!(Path::new(&res.backup_dir).join("WaterWinterization.json").is_file());
 
         let _ = fs::remove_dir_all(&tmp);
     }
