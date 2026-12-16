@@ -17,6 +17,7 @@ const jsOrder = [
   "twin_guides_coach.js",
   "twin_wbs_portfolio.js",
   "twin_utilities_studio.js",
+  "twin_field_docs.js",
   "tauri_desktop_bridge.js"
 ];
 

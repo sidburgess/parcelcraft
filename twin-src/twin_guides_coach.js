@@ -281,6 +281,39 @@ const STUDIO_GUIDES = [
     ]
   },
   {
+    id: "field_docs",
+    icon: "📋",
+    short: "Field Capture",
+    title: "Track Data Gaps, Log Field Notes & Export Property Dossier",
+    subtitle: "Burn down unverified property specs, generate tailored Gemini phone prompts while walking the barns, and print a contractor-ready Master Binder.",
+    steps: [
+      {
+        id: "fdoc_1",
+        title: "Verify Room & Building Data Gaps",
+        detail: "Open Field Gaps on the left rail to see your live Documentation Scorecard, then open the Field Docs Workbench to mark GAP-IDs Verified and record exact measured values or breaker readings.",
+        tip: "All gap verifications isolate cleanly into DataGapsState.json and never overwrite your read-only baseline.",
+        actionLabel: "Open Data Gaps Workbench",
+        actionKey: "open_field_docs"
+      },
+      {
+        id: "fdoc_2",
+        title: "Log Measurements & Copy Gemini Phone Prompts",
+        detail: "Use Field Notes & Prompts to pin timestamped measurements and current 3D camera viewpoints directly into FieldCaptureNotes.json and append-only Field_Capture_Log.md, or copy a building-specific prompt for Gemini mobile.",
+        tip: "When clicking a logged note later, 'Fly Camera' returns straight to the exact angle where you recorded it.",
+        actionLabel: "Open Field Notes & Prompts",
+        actionKey: "open_field_notes"
+      },
+      {
+        id: "fdoc_3",
+        title: "Export Printable Master Property Dossier",
+        detail: "Switch to Master Property Binder to export a formatted HTML report compiling Tax Parcel info, Datum schedule, Safety advisories (FPE Stab-Lok), Gap status, and logged field observations.",
+        tip: "Opens directly in any browser for clean Print-to-PDF handoffs with contractors, inspectors, or insurers.",
+        actionLabel: "Open Master Property Binder",
+        actionKey: "open_field_binder"
+      }
+    ]
+  },
+  {
     id: "shortcuts",
     icon: "⌨️",
     short: "Controls & Keys",
@@ -545,6 +578,15 @@ function runGuideAction(actionKey) {
       break;
     case "open_util_water":
       if (typeof openUtilitiesModal === "function") openUtilitiesModal("water");
+      break;
+    case "open_field_docs":
+      if (typeof openFieldDocsModal === "function") openFieldDocsModal("gaps");
+      break;
+    case "open_field_notes":
+      if (typeof openFieldDocsModal === "function") openFieldDocsModal("notes");
+      break;
+    case "open_field_binder":
+      if (typeof openFieldDocsModal === "function") openFieldDocsModal("binder");
       break;
     case "start_tape":
       if (typeof state !== "undefined" && !state.measureMode && typeof toggleMeasure === "function") toggleMeasure();

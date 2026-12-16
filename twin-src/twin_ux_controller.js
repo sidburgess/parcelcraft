@@ -8427,6 +8427,10 @@ function drawBuildModeHUD(W, H, light) {
 }
 
 function renderGapsPane() {
+  if (typeof renderEnhancedGapsPane === "function") {
+    renderEnhancedGapsPane();
+    return;
+  }
   const box = document.getElementById("gaps-list");
   if (!box) return;
   const items = Object.values(ITEMS).filter(it => it.gapIds && it.gapIds.length);
@@ -9070,6 +9074,11 @@ window.addEventListener("keydown", e => {
   const utModal = document.getElementById("utilities-modal");
   if (utModal && utModal.style.display === "flex") {
     if (e.key === "Escape" && typeof closeUtilitiesModal === "function") closeUtilitiesModal();
+    return;
+  }
+  const fdModal = document.getElementById("field-docs-modal");
+  if (fdModal && fdModal.style.display === "flex") {
+    if (e.key === "Escape" && typeof closeFieldDocsModal === "function") closeFieldDocsModal();
     return;
   }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !typing) {

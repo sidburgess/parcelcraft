@@ -9,10 +9,12 @@ const srcPath = path.join(rootDir, "twin-src", "twin_planner_scenarios.js");
 const guidesPath = path.join(rootDir, "twin-src", "twin_guides_coach.js");
 const wbsPath = path.join(rootDir, "twin-src", "twin_wbs_portfolio.js");
 const utilPath = path.join(rootDir, "twin-src", "twin_utilities_studio.js");
+const fieldDocsPath = path.join(rootDir, "twin-src", "twin_field_docs.js");
 const srcCode = fs.readFileSync(srcPath, "utf8");
 const guidesCode = fs.readFileSync(guidesPath, "utf8");
 const wbsCode = fs.readFileSync(wbsPath, "utf8");
 const utilCode = fs.readFileSync(utilPath, "utf8");
+const fieldDocsCode = fs.readFileSync(fieldDocsPath, "utf8");
 
 function makeSandbox() {
   const memStore = new Map();
@@ -49,12 +51,14 @@ function makeSandbox() {
   vm.runInContext(guidesCode, sandbox, { filename: "twin_guides_coach.js" });
   vm.runInContext(wbsCode, sandbox, { filename: "twin_wbs_portfolio.js" });
   vm.runInContext(utilCode, sandbox, { filename: "twin_utilities_studio.js" });
+  vm.runInContext(fieldDocsCode, sandbox, { filename: "twin_field_docs.js" });
   return {
     sandbox,
     api: winObj.__twinScenarioApi,
     guidesApi: winObj.__twinGuidesApi,
     wbsApi: winObj.__twinWbsApi,
     utilApi: winObj.__twinUtilitiesApi,
+    fieldDocsApi: winObj.__twinFieldDocsApi,
     memStore
   };
 }
@@ -66,7 +70,7 @@ function check(name, fn) {
   console.log(`  PASS: ${name}`);
 }
 
-const { api, guidesApi, wbsApi, utilApi } = makeSandbox();
+const { api, guidesApi, wbsApi, utilApi, fieldDocsApi } = makeSandbox();
 
 check("1. Default scenarios load with locked As-Built first + 5 unlocked projects", () => {
   const st = api.getState();
@@ -188,14 +192,15 @@ check("9. BOM CSV export emits header and properly quotes descriptions/items", (
   assert.equal(lines.some((l) => l.includes("DEMOLISH") && l.includes("RM-GARAGE::GDO-WEST")), true);
 });
 
-check("10. Interactive Studio Guides cover all 9 topics with valid steps and action keys", () => {
-  assert.equal(guidesApi.STUDIO_GUIDES.length, 9);
+check("10. Interactive Studio Guides cover all 10 topics with valid steps and action keys", () => {
+  assert.equal(guidesApi.STUDIO_GUIDES.length, 10);
   const validActions = new Set([
     "open_bookmarks", "cut_l1", "toggle_mep", "open_planner", "clone_garage",
     "open_build_kits", "open_photos", "open_gaps", "open_tree_verify",
     "open_tree_systems", "open_qa", "open_shop", "open_checklist",
     "open_costbook", "open_roadmap", "open_settings", "open_portfolio",
-    "open_util_panels", "open_util_nec", "open_util_water", "start_tape"
+    "open_util_panels", "open_util_nec", "open_util_water",
+    "open_field_docs", "open_field_notes", "open_field_binder", "start_tape"
   ]);
   for (const g of guidesApi.STUDIO_GUIDES) {
     assert.ok(g.id && g.title && g.short);
@@ -321,4 +326,45 @@ check("17. Water winterization merges blowout flags & clears shallow freeze-risk
   assert.equal(next.winterizedCount, base.winterizedCount + 2);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 17 test groups passed.`);
+check("18. Property documentation scorecard computes verified %, group breakdown & gap updates", () => {
+  const baseCatalog = fieldDocsApi.collectPropertyGapCatalog(fieldDocsApi.FALLBACK_GAP_ITEMS, []);
+  const s0 = fieldDocsApi.computeDocumentationScorecard(baseCatalog, []);
+  assert.ok(s0.totalGaps >= 15);
+  assert.equal(s0.pct, 0);
+
+  const first = baseCatalog[0];
+  const updatedCatalog = fieldDocsApi.collectPropertyGapCatalog(fieldDocsApi.FALLBACK_GAP_ITEMS, [
+    { id: first.id, gapId: first.gapId, status: "verified", capturedValue: "Measured 100A Square D" }
+  ]);
+  const s1 = fieldDocsApi.computeDocumentationScorecard(updatedCatalog, []);
+  assert.equal(s1.verifiedCount, 1);
+  assert.ok(s1.pct > 0);
+  assert.equal(s1.openCount, s0.openCount - 1);
+});
+
+check("19. Gemini phone prompt builder & Master Property Dossier HTML include open GAP-IDs and alerts", () => {
+  const catalog = fieldDocsApi.collectPropertyGapCatalog(fieldDocsApi.FALLBACK_GAP_ITEMS, []);
+  const promptStr = fieldDocsApi.buildGeminiPhoneCapturePrompt("str_02", catalog);
+  assert.match(promptStr, /GAP-003/);
+  assert.match(promptStr, /7214 S M-66 Hwy/);
+
+  const html = fieldDocsApi.buildPropertyMasterDossierHtml({
+    catalog,
+    notes: [{ id: "FN-1", createdAt: "2026-12-16", category: "Measurement", targetId: "str_02", targetName: "STR-02", gapId: "GAP-003", text: "100A sub-panel verified" }]
+  });
+  assert.match(html, /PRP-0011 Master Property Dossier/);
+  assert.match(html, /Federal Pacific Stab-Lok/);
+  assert.match(html, /100A sub-panel verified/);
+});
+
+check("20. Field notes persistence stores clean records & skips malformed entries", () => {
+  const saved = fieldDocsApi.saveFieldNotesList([
+    { id: "FN-101", targetId: "str_07", targetName: "Building 6", category: "Measurement", text: "48x153 interior bay" },
+    { id: "", targetId: "str_07", category: "Measurement" }
+  ]);
+  assert.equal(saved.length, 1);
+  assert.equal(fieldDocsApi.getFieldNotesList().length, 1);
+  assert.equal(fieldDocsApi.getFieldNotesList()[0].id, "FN-101");
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 20 test groups passed.`);

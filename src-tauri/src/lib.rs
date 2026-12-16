@@ -1,7 +1,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashSet};
-use std::fs;
+use std::fs::{self, OpenOptions};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -280,6 +281,18 @@ fn panel_edits_path_for(root: &Path) -> PathBuf {
 
 fn water_state_path_for(root: &Path) -> PathBuf {
     root.join("07 - 3D Model & Plans").join("WaterWinterization.json")
+}
+
+fn gap_state_path_for(root: &Path) -> PathBuf {
+    root.join("07 - 3D Model & Plans").join("DataGapsState.json")
+}
+
+fn field_notes_path_for(root: &Path) -> PathBuf {
+    root.join("07 - 3D Model & Plans").join("FieldCaptureNotes.json")
+}
+
+fn field_log_md_path_for(root: &Path) -> PathBuf {
+    root.join("00 - Overview & Master Index").join("Field_Capture_Log.md")
 }
 
 pub fn encode_base64(bytes: &[u8]) -> String {
@@ -803,6 +816,8 @@ pub fn backup_workspace_metadata_in_dir(root: &Path) -> Result<BackupResult, Str
         "WbsPortfolioState.json",
         "PanelCircuitEdits.json",
         "WaterWinterization.json",
+        "DataGapsState.json",
+        "FieldCaptureNotes.json",
     ];
     let plans_dir = root.join("07 - 3D Model & Plans");
     for fname in root_jsons {
@@ -986,6 +1001,62 @@ pub fn load_water_state_from_file(path: &Path) -> Result<Vec<Value>, String> {
 
 pub fn save_water_state_to_file(path: &Path, items: &[Value]) -> Result<usize, String> {
     save_json_records_to_file(path, items, &["id", "runId"])
+}
+
+pub fn load_gap_state_from_file(path: &Path) -> Result<Vec<Value>, String> {
+    load_json_records_from_file(path, &["id", "gapId"])
+}
+
+pub fn save_gap_state_to_file(path: &Path, items: &[Value]) -> Result<usize, String> {
+    save_json_records_to_file(path, items, &["id", "gapId"])
+}
+
+pub fn load_field_notes_from_file(path: &Path) -> Result<Vec<Value>, String> {
+    load_json_records_from_file(path, &["id", "targetId", "category"])
+}
+
+pub fn save_field_notes_to_file(path: &Path, items: &[Value]) -> Result<usize, String> {
+    save_json_records_to_file(path, items, &["id", "targetId", "category"])
+}
+
+pub fn append_field_capture_note_in_dir(root: &Path, note_md: &str) -> Result<ExportFileResult, String> {
+    let trimmed = note_md.trim();
+    if trimmed.is_empty() {
+        return Err("Field note markdown cannot be empty".to_string());
+    }
+    let path = field_log_md_path_for(root);
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("Failed creating {}: {e}", parent.display()))?;
+    }
+    let is_new = !path.exists()
+        || fs::metadata(&path).map(|m| m.len() == 0).unwrap_or(true);
+    let mut file = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+        .map_err(|e| format!("Failed opening {}: {e}", path.display()))?;
+    if is_new {
+        file.write_all(b"# 7214 S M-66 Hwy - Field Capture Notes Log\n\n")
+            .map_err(|e| format!("Failed writing header to {}: {e}", path.display()))?;
+    }
+    let chunk = format!("{trimmed}\n\n");
+    file.write_all(chunk.as_bytes())
+        .map_err(|e| format!("Failed appending note to {}: {e}", path.display()))?;
+    file.flush()
+        .map_err(|e| format!("Failed flushing {}: {e}", path.display()))?;
+    let bytes = fs::metadata(&path)
+        .map(|m| m.len() as usize)
+        .unwrap_or(chunk.len());
+    let rel_path = path
+        .strip_prefix(root)
+        .map(|p| p.to_string_lossy().replace('\\', "/"))
+        .unwrap_or_else(|_| path.to_string_lossy().replace('\\', "/"));
+    Ok(ExportFileResult {
+        saved_path: path.to_string_lossy().into_owned(),
+        rel_path,
+        bytes,
+    })
 }
 
 fn spawn_detached(cmd: &mut Command) {
@@ -1499,6 +1570,45 @@ fn save_workspace_water_state(items: Vec<Value>) -> Result<usize, String> {
     save_water_state_to_file(&water_state_path_for(&root), &items)
 }
 
+#[tauri::command]
+fn load_workspace_gap_state() -> Result<Vec<Value>, String> {
+    let root = resolve_workspace_root();
+    load_gap_state_from_file(&gap_state_path_for(&root))
+}
+
+#[tauri::command]
+fn save_workspace_gap_state(items: Vec<Value>) -> Result<usize, String> {
+    let root = resolve_workspace_root();
+    if !root.exists() {
+        return Err(format!("Workspace root not found: {}", root.display()));
+    }
+    save_gap_state_to_file(&gap_state_path_for(&root), &items)
+}
+
+#[tauri::command]
+fn load_workspace_field_notes() -> Result<Vec<Value>, String> {
+    let root = resolve_workspace_root();
+    load_field_notes_from_file(&field_notes_path_for(&root))
+}
+
+#[tauri::command]
+fn save_workspace_field_notes(items: Vec<Value>) -> Result<usize, String> {
+    let root = resolve_workspace_root();
+    if !root.exists() {
+        return Err(format!("Workspace root not found: {}", root.display()));
+    }
+    save_field_notes_to_file(&field_notes_path_for(&root), &items)
+}
+
+#[tauri::command]
+fn append_field_capture_note_md(note_md: String) -> Result<ExportFileResult, String> {
+    let root = resolve_workspace_root();
+    if !root.exists() {
+        return Err(format!("Workspace root not found: {}", root.display()));
+    }
+    append_field_capture_note_in_dir(&root, &note_md)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -1539,7 +1649,12 @@ pub fn run() {
             save_workspace_panel_edits,
             load_workspace_water_runs_csv,
             load_workspace_water_state,
-            save_workspace_water_state
+            save_workspace_water_state,
+            load_workspace_gap_state,
+            save_workspace_gap_state,
+            load_workspace_field_notes,
+            save_workspace_field_notes,
+            append_field_capture_note_md
         ])
         .run(tauri::generate_context!())
         .expect("error while running Property Twin Studio");
@@ -2225,6 +2340,83 @@ mod tests {
         assert_eq!(res.file_count, 2);
         assert!(Path::new(&res.backup_dir).join("PanelCircuitEdits.json").is_file());
         assert!(Path::new(&res.backup_dir).join("WaterWinterization.json").is_file());
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn gap_state_round_trip_save_and_load() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_gap_st_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let path = gap_state_path_for(&tmp);
+        assert!(load_gap_state_from_file(&path).unwrap().is_empty());
+
+        let items = vec![
+            json!({ "id": "GAP-01::kitchen", "gapId": "GAP-01", "status": "verified", "note": "200A Square D measured" }),
+            json!({ "id": "BAD", "gapId": "" }),
+        ];
+        assert_eq!(save_gap_state_to_file(&path, &items).unwrap(), 1);
+        let loaded = load_gap_state_from_file(&path).unwrap();
+        assert_eq!(loaded.len(), 1);
+        assert_eq!(loaded[0]["gapId"], "GAP-01");
+        assert_eq!(loaded[0]["status"], "verified");
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn field_notes_round_trip_save_and_load() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_fnotes_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let path = field_notes_path_for(&tmp);
+        assert!(load_field_notes_from_file(&path).unwrap().is_empty());
+
+        let items = vec![
+            json!({ "id": "FN-1", "targetId": "str_01", "category": "Measurement", "text": "Ceiling height 7'-11\" in basement" }),
+            json!({ "id": "BAD", "targetId": "str_01", "category": "" }),
+        ];
+        assert_eq!(save_field_notes_to_file(&path, &items).unwrap(), 1);
+        let loaded = load_field_notes_from_file(&path).unwrap();
+        assert_eq!(loaded.len(), 1);
+        assert_eq!(loaded[0]["category"], "Measurement");
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn append_field_capture_note_appends_without_clobbering() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_flog_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+
+        assert!(append_field_capture_note_in_dir(&tmp, "   ").is_err());
+
+        let r1 = append_field_capture_note_in_dir(&tmp, "## Note 1\nMeasured breaker #4.").unwrap();
+        assert_eq!(r1.rel_path, "00 - Overview & Master Index/Field_Capture_Log.md");
+        let r2 = append_field_capture_note_in_dir(&tmp, "## Note 2\nVerified frost-free hydrant.").unwrap();
+        assert!(r2.bytes > r1.bytes);
+
+        let body = fs::read_to_string(&r2.saved_path).unwrap();
+        assert!(body.starts_with("# 7214 S M-66 Hwy - Field Capture Notes Log"));
+        assert!(body.contains("## Note 1\nMeasured breaker #4."));
+        assert!(body.contains("## Note 2\nVerified frost-free hydrant."));
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn backup_includes_field_docs_json_files() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_fdocs_bk_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+
+        save_gap_state_to_file(&gap_state_path_for(&tmp), &[json!({ "id": "GAP-01", "gapId": "GAP-01" })]).unwrap();
+        save_field_notes_to_file(&field_notes_path_for(&tmp), &[json!({ "id": "FN-1", "targetId": "str_01", "category": "Photo" })]).unwrap();
+
+        let res = backup_workspace_metadata_in_dir(&tmp).expect("backup should succeed");
+        assert_eq!(res.file_count, 2);
+        assert!(Path::new(&res.backup_dir).join("DataGapsState.json").is_file());
+        assert!(Path::new(&res.backup_dir).join("FieldCaptureNotes.json").is_file());
 
         let _ = fs::remove_dir_all(&tmp);
     }

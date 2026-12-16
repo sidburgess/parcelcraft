@@ -844,7 +844,8 @@ __HEAD_EXTRA__
         </div>
 
         <div id="pane-gaps" style="display:none;">
-          <div style="font-size:12px; color:var(--muted-foreground); margin-bottom:8px;">Click any card to fly to that zone and inspect remaining field checks:</div>
+          <div id="gaps-scorecard-box"></div>
+          <div style="font-size:12px; color:var(--muted-foreground); margin-bottom:8px;">Click any card to fly to that zone or verify remaining field checks:</div>
           <div id="gaps-list"></div>
         </div>
 
@@ -1534,6 +1535,28 @@ __HEAD_EXTRA__
       <span class="equip-meta">Syncs with Drive CSVs + <code>PanelCircuitEdits.json</code> &amp; <code>WaterWinterization.json</code></span>
     </div>
     <div id="util-body" class="equip-list"></div>
+  </div>
+</div>
+
+<!-- Interactive Property Documentation & Field Capture Workbench Modal -->
+<div id="field-docs-modal" class="cmd-backdrop" onclick="if(event.target===this)closeFieldDocsModal()">
+  <div class="equip-box" style="width:980px; height:82vh;">
+    <div class="equip-hdr">
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <span style="font-size:14px; font-weight:700;">Field Capture &amp; Property Documentation Workbench &mdash; 7214 S M-66 Hwy</span>
+        <span id="fdoc-progress-badge" class="equip-badge MAINTENANCE">0% Verified</span>
+      </div>
+      <button class="close-btn" onclick="closeFieldDocsModal()" title="Close Field Docs (Esc)">&times;</button>
+    </div>
+    <div class="equip-tools" style="justify-content:space-between;">
+      <div class="seg-bar">
+        <button id="fdoc-tab-gaps" onclick="setFieldDocsTab('gaps')" class="seg-btn" data-active="true">✅ Data Gaps Burndown</button>
+        <button id="fdoc-tab-notes" onclick="setFieldDocsTab('notes')" class="seg-btn">📝 Field Notes &amp; Prompts</button>
+        <button id="fdoc-tab-binder" onclick="setFieldDocsTab('binder')" class="seg-btn">📘 Master Property Binder</button>
+      </div>
+      <span class="equip-meta">Syncs to <code>DataGapsState.json</code>, <code>FieldCaptureNotes.json</code> &amp; <code>Field_Capture_Log.md</code></span>
+    </div>
+    <div id="fdoc-body" class="equip-list"></div>
   </div>
 </div>
 

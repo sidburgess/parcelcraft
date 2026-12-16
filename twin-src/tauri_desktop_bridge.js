@@ -1010,6 +1010,12 @@
       invoke("save_workspace_panel_edits", { items: items || [] }).catch(() => 0);
     window.__persistWaterState = (items) =>
       invoke("save_workspace_water_state", { items: items || [] }).catch(() => 0);
+    window.__persistGapState = (items) =>
+      invoke("save_workspace_gap_state", { items: items || [] }).catch(() => 0);
+    window.__persistFieldNotes = (items) =>
+      invoke("save_workspace_field_notes", { items: items || [] }).catch(() => 0);
+    window.__appendFieldCaptureMd = (noteMd) =>
+      invoke("append_field_capture_note_md", { noteMd: String(noteMd || "") }).catch(() => null);
   }
 
   if (!hasTauri) return;
@@ -1166,6 +1172,21 @@
       const utEl = document.getElementById("utilities-modal");
       if (utEl && utEl.style.display === "flex" && typeof renderUtilitiesModal === "function") {
         renderUtilitiesModal();
+      }
+      const driveGaps = await invoke("load_workspace_gap_state").catch(() => []);
+      if (Array.isArray(driveGaps)) {
+        window.__dataGapsState = driveGaps;
+      }
+      const driveNotes = await invoke("load_workspace_field_notes").catch(() => []);
+      if (Array.isArray(driveNotes)) {
+        window.__fieldCaptureNotes = driveNotes;
+      }
+      if (typeof state !== "undefined" && state.leftTab === "gaps" && typeof renderGapsPane === "function") {
+        renderGapsPane();
+      }
+      const fdEl = document.getElementById("field-docs-modal");
+      if (fdEl && fdEl.style.display === "flex" && typeof renderFieldDocsModal === "function") {
+        renderFieldDocsModal();
       }
       mergeDriveScenariosIntoState(driveScenarios, status, !fromSettingsChange);
       updateBrandPillTooltip(status);
