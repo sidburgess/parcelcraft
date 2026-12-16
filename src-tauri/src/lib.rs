@@ -295,6 +295,10 @@ fn field_log_md_path_for(root: &Path) -> PathBuf {
     root.join("00 - Overview & Master Index").join("Field_Capture_Log.md")
 }
 
+fn contractor_quotes_path_for(root: &Path) -> PathBuf {
+    root.join("07 - 3D Model & Plans").join("ContractorQuotes.json")
+}
+
 pub fn encode_base64(bytes: &[u8]) -> String {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(((bytes.len() + 2) / 3) * 4);
@@ -666,7 +670,7 @@ pub fn export_file_in_dir(
         root,
         filename,
         content.as_bytes(),
-        &["csv", "json", "md", "html", "txt"],
+        &["csv", "json", "md", "html", "txt", "dxf", "svg"],
         subfolder,
     )
 }
@@ -818,6 +822,7 @@ pub fn backup_workspace_metadata_in_dir(root: &Path) -> Result<BackupResult, Str
         "WaterWinterization.json",
         "DataGapsState.json",
         "FieldCaptureNotes.json",
+        "ContractorQuotes.json",
     ];
     let plans_dir = root.join("07 - 3D Model & Plans");
     for fname in root_jsons {
@@ -1057,6 +1062,14 @@ pub fn append_field_capture_note_in_dir(root: &Path, note_md: &str) -> Result<Ex
         rel_path,
         bytes,
     })
+}
+
+pub fn load_contractor_quotes_from_file(path: &Path) -> Result<Vec<Value>, String> {
+    load_json_records_from_file(path, &["id", "wpCode", "vendor"])
+}
+
+pub fn save_contractor_quotes_to_file(path: &Path, items: &[Value]) -> Result<usize, String> {
+    save_json_records_to_file(path, items, &["id", "wpCode", "vendor"])
 }
 
 fn spawn_detached(cmd: &mut Command) {
@@ -1609,6 +1622,21 @@ fn append_field_capture_note_md(note_md: String) -> Result<ExportFileResult, Str
     append_field_capture_note_in_dir(&root, &note_md)
 }
 
+#[tauri::command]
+fn load_workspace_contractor_quotes() -> Result<Vec<Value>, String> {
+    let root = resolve_workspace_root();
+    load_contractor_quotes_from_file(&contractor_quotes_path_for(&root))
+}
+
+#[tauri::command]
+fn save_workspace_contractor_quotes(items: Vec<Value>) -> Result<usize, String> {
+    let root = resolve_workspace_root();
+    if !root.exists() {
+        return Err(format!("Workspace root not found: {}", root.display()));
+    }
+    save_contractor_quotes_to_file(&contractor_quotes_path_for(&root), &items)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -1654,7 +1682,9 @@ pub fn run() {
             save_workspace_gap_state,
             load_workspace_field_notes,
             save_workspace_field_notes,
-            append_field_capture_note_md
+            append_field_capture_note_md,
+            load_workspace_contractor_quotes,
+            save_workspace_contractor_quotes
         ])
         .run(tauri::generate_context!())
         .expect("error while running Property Twin Studio");
@@ -2417,6 +2447,61 @@ mod tests {
         assert_eq!(res.file_count, 2);
         assert!(Path::new(&res.backup_dir).join("DataGapsState.json").is_file());
         assert!(Path::new(&res.backup_dir).join("FieldCaptureNotes.json").is_file());
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn export_file_in_dir_allows_dxf_and_svg_cad_exports() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_cad_exp_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+
+        let dxf = export_file_in_dir(&tmp, "garage_plan.dxf", "0\nSECTION\n2\nENTITIES\n0\nENDSEC\n0\nEOF\n", Some("CAD"))
+            .expect("dxf export should succeed");
+        assert_eq!(dxf.rel_path, "07 - 3D Model & Plans/Exports/CAD/garage_plan.dxf");
+        let svg = export_file_in_dir(&tmp, "garage_plan.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>", Some("CAD"))
+            .expect("svg export should succeed");
+        assert_eq!(svg.rel_path, "07 - 3D Model & Plans/Exports/CAD/garage_plan.svg");
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn contractor_quotes_round_trip_save_and_load() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_quotes_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let path = contractor_quotes_path_for(&tmp);
+        assert!(load_contractor_quotes_from_file(&path).unwrap().is_empty());
+
+        let items = vec![
+            json!({ "id": "QT-1", "wpCode": "WP-04-01", "vendor": "Antrim Electric LLC", "amountUsd": 4200, "status": "Shortlisted" }),
+            json!({ "id": "BAD", "wpCode": "WP-04-01", "vendor": "" }),
+        ];
+        assert_eq!(save_contractor_quotes_to_file(&path, &items).unwrap(), 1);
+        let loaded = load_contractor_quotes_from_file(&path).unwrap();
+        assert_eq!(loaded.len(), 1);
+        assert_eq!(loaded[0]["vendor"], "Antrim Electric LLC");
+        assert_eq!(loaded[0]["amountUsd"], 4200);
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn backup_includes_contractor_quotes_json() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_qt_bk_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+
+        save_contractor_quotes_to_file(
+            &contractor_quotes_path_for(&tmp),
+            &[json!({ "id": "QT-1", "wpCode": "WP-01-01", "vendor": "Northwood" })],
+        )
+        .unwrap();
+
+        let res = backup_workspace_metadata_in_dir(&tmp).expect("backup should succeed");
+        assert_eq!(res.file_count, 1);
+        assert!(Path::new(&res.backup_dir).join("ContractorQuotes.json").is_file());
 
         let _ = fs::remove_dir_all(&tmp);
     }

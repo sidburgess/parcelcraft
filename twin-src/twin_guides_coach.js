@@ -314,6 +314,47 @@ const STUDIO_GUIDES = [
     ]
   },
   {
+    id: "eng_cad",
+    icon: "📐",
+    short: "CAD, Calc & Bids",
+    title: "2D CAD DXF/SVG, Antrim Calculators, Gantt & Contractor Quotes",
+    subtitle: "Export true-scale AutoCAD R12 DXF/SVG plans, size rafters for 70 psf Michigan snow & 42-inch frost piers, view topological Gantt schedules, and compare vendor quotes.",
+    steps: [
+      {
+        id: "eng_1",
+        title: "Export 2D DXF & Vector SVG Architectural Plans",
+        detail: "Open CAD/Eng on the left rail to preview your active scenario as a scaled 2D plan with dimension callouts and North arrow, then download .DXF (layered by A-FRAM, E-ELEC, P-PLUM, M-HVAC) or .SVG to Drive.",
+        tip: "Load any starter scenario like Garage Upgrade or Bldg 6 Heated Shop before opening CAD/Eng to generate trade-layered plans immediately.",
+        actionLabel: "Open 2D CAD Exporter",
+        actionKey: "open_eng_cad"
+      },
+      {
+        id: "eng_2",
+        title: "Check 70 psf Snow Load, Frost Concrete & Well/LP Sizing",
+        detail: "Switch to Antrim Calculators to validate #2 SPF rafter clear spans under 70 psf ground snow, estimate concrete yards & 80-lb bags with 42-in frost compliance, and calculate propane refill intervals & well pump TDH.",
+        tip: "Adjusting any input recalculates PASS/TIGHT/UNDERSIZED badges live.",
+        actionLabel: "Open Antrim Calculators",
+        actionKey: "open_eng_calc"
+      },
+      {
+        id: "eng_3",
+        title: "Review Topological Gantt & Compare Contractor Quotes",
+        detail: "Use Gantt Schedule to sequence your 61 work packages respecting upstream dependencies and Michigan April-Oct frost-free windows, then log contractor bids in Contractor Bids against WBS midpoint estimates.",
+        tip: "All quotes save cleanly into Drive ContractorQuotes.json.",
+        actionLabel: "Open Gantt Scheduler",
+        actionKey: "open_eng_gantt"
+      },
+      {
+        id: "eng_4",
+        title: "Track Vendor Bids Side-by-Side",
+        detail: "Compare Shortlisted, Awarded, and Received contractor quotes per WP-code with automatic Lowest Bid badges and CSV export.",
+        tip: "Export Quotes Comparison CSV for lender or partner review.",
+        actionLabel: "Open Contractor Bids",
+        actionKey: "open_eng_bids"
+      }
+    ]
+  },
+  {
     id: "shortcuts",
     icon: "⌨️",
     short: "Controls & Keys",
@@ -587,6 +628,18 @@ function runGuideAction(actionKey) {
       break;
     case "open_field_binder":
       if (typeof openFieldDocsModal === "function") openFieldDocsModal("binder");
+      break;
+    case "open_eng_cad":
+      if (typeof openEngCadModal === "function") openEngCadModal("cad");
+      break;
+    case "open_eng_calc":
+      if (typeof openEngCadModal === "function") openEngCadModal("calc");
+      break;
+    case "open_eng_gantt":
+      if (typeof openEngCadModal === "function") openEngCadModal("gantt");
+      break;
+    case "open_eng_bids":
+      if (typeof openEngCadModal === "function") openEngCadModal("bids");
       break;
     case "start_tape":
       if (typeof state !== "undefined" && !state.measureMode && typeof toggleMeasure === "function") toggleMeasure();

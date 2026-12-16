@@ -613,6 +613,10 @@ __HEAD_EXTRA__
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
         <span class="rail-lbl">Utilities</span>
       </button>
+      <button id="tab-btn-engcad" onclick="openEngCadModal('cad')" class="rail-btn" title="2D CAD DXF/SVG Plan Export, Antrim Engineering Calculators, Gantt &amp; Quotes">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+        <span class="rail-lbl">CAD/Eng</span>
+      </button>
       <button id="tab-btn-photos" onclick="setLeftTab('photos')" class="rail-btn" title="Drive Photo Vault (Shortcut: H)">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
         <span class="rail-lbl">Photos</span>
@@ -895,6 +899,7 @@ __HEAD_EXTRA__
               <button id="btn-scen-checklist" onclick="openInspectionChecklistModal()" class="studio-card-btn" title="Trade Rough-In &amp; Antrim County Permit Inspection Checklist"><span>📋</span><span>Permit Checklist</span></button>
               <button id="btn-scen-costbook" onclick="openCostBookModal()" class="studio-card-btn" title="Customize Local Material Unit Prices &amp; DIY Labor Rate (CostBook.json)"><span>💲</span><span>Price Book</span></button>
               <button id="btn-scen-portfolio" onclick="openWbsPortfolioModal()" class="studio-card-btn" style="grid-column:span 2; justify-content:center; border-color:#38bdf8;" title="Open 61-Work-Package Master Property Portfolio &amp; Cash-Flow Simulator"><span>📊</span><span>61-WP Master Portfolio &amp; Cash Flow</span></button>
+              <button id="btn-scen-engcad" onclick="openEngCadModal('cad')" class="studio-card-btn" style="grid-column:span 2; justify-content:center; border-color:#10b981;" title="Export 2D DXF/SVG Floor Plans, Run 70-psf Snow/Frost Calculators, Gantt &amp; Bids"><span>📐</span><span>2D CAD Export, Calculators, Gantt &amp; Bids</span></button>
             </div>
 
             <div class="panel-sec-hdr">Contractor Exports (to Drive)</div>
@@ -1557,6 +1562,29 @@ __HEAD_EXTRA__
       <span class="equip-meta">Syncs to <code>DataGapsState.json</code>, <code>FieldCaptureNotes.json</code> &amp; <code>Field_Capture_Log.md</code></span>
     </div>
     <div id="fdoc-body" class="equip-list"></div>
+  </div>
+</div>
+
+<!-- 2D CAD Export, Engineering Calculators, Gantt Schedule & Contractor Bids Modal -->
+<div id="engcad-modal" class="cmd-backdrop" onclick="if(event.target===this)closeEngCadModal()">
+  <div class="equip-box" style="width:1020px; height:84vh;">
+    <div class="equip-hdr">
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <span style="font-size:14px; font-weight:700;">Engineering, 2D CAD Export, Gantt &amp; Bid Comparator &mdash; 7214 S M-66 Hwy</span>
+        <span id="engcad-badge" class="equip-badge ACTIVE">DXF / SVG Ready</span>
+      </div>
+      <button class="close-btn" onclick="closeEngCadModal()" title="Close Engineering &amp; CAD (Esc)">&times;</button>
+    </div>
+    <div class="equip-tools" style="justify-content:space-between;">
+      <div class="seg-bar">
+        <button id="engcad-tab-cad" onclick="setEngCadTab('cad')" class="seg-btn" data-active="true">📐 2D CAD DXF/SVG</button>
+        <button id="engcad-tab-calc" onclick="setEngCadTab('calc')" class="seg-btn">🧮 Antrim Calculators</button>
+        <button id="engcad-tab-gantt" onclick="setEngCadTab('gantt')" class="seg-btn">📅 Gantt Schedule</button>
+        <button id="engcad-tab-bids" onclick="setEngCadTab('bids')" class="seg-btn">💼 Contractor Bids</button>
+      </div>
+      <span class="equip-meta">Antrim MI Baseline (70 psf snow / 42&ndash;48&quot; frost) + <code>ContractorQuotes.json</code></span>
+    </div>
+    <div id="engcad-body" class="equip-list"></div>
   </div>
 </div>
 

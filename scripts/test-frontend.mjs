@@ -10,11 +10,13 @@ const guidesPath = path.join(rootDir, "twin-src", "twin_guides_coach.js");
 const wbsPath = path.join(rootDir, "twin-src", "twin_wbs_portfolio.js");
 const utilPath = path.join(rootDir, "twin-src", "twin_utilities_studio.js");
 const fieldDocsPath = path.join(rootDir, "twin-src", "twin_field_docs.js");
+const engCadPath = path.join(rootDir, "twin-src", "twin_engineering_cad.js");
 const srcCode = fs.readFileSync(srcPath, "utf8");
 const guidesCode = fs.readFileSync(guidesPath, "utf8");
 const wbsCode = fs.readFileSync(wbsPath, "utf8");
 const utilCode = fs.readFileSync(utilPath, "utf8");
 const fieldDocsCode = fs.readFileSync(fieldDocsPath, "utf8");
+const engCadCode = fs.readFileSync(engCadPath, "utf8");
 
 function makeSandbox() {
   const memStore = new Map();
@@ -52,6 +54,7 @@ function makeSandbox() {
   vm.runInContext(wbsCode, sandbox, { filename: "twin_wbs_portfolio.js" });
   vm.runInContext(utilCode, sandbox, { filename: "twin_utilities_studio.js" });
   vm.runInContext(fieldDocsCode, sandbox, { filename: "twin_field_docs.js" });
+  vm.runInContext(engCadCode, sandbox, { filename: "twin_engineering_cad.js" });
   return {
     sandbox,
     api: winObj.__twinScenarioApi,
@@ -59,6 +62,7 @@ function makeSandbox() {
     wbsApi: winObj.__twinWbsApi,
     utilApi: winObj.__twinUtilitiesApi,
     fieldDocsApi: winObj.__twinFieldDocsApi,
+    engCadApi: winObj.__twinEngCadApi,
     memStore
   };
 }
@@ -70,7 +74,7 @@ function check(name, fn) {
   console.log(`  PASS: ${name}`);
 }
 
-const { api, guidesApi, wbsApi, utilApi, fieldDocsApi } = makeSandbox();
+const { api, guidesApi, wbsApi, utilApi, fieldDocsApi, engCadApi } = makeSandbox();
 
 check("1. Default scenarios load with locked As-Built first + 5 unlocked projects", () => {
   const st = api.getState();
@@ -192,15 +196,16 @@ check("9. BOM CSV export emits header and properly quotes descriptions/items", (
   assert.equal(lines.some((l) => l.includes("DEMOLISH") && l.includes("RM-GARAGE::GDO-WEST")), true);
 });
 
-check("10. Interactive Studio Guides cover all 10 topics with valid steps and action keys", () => {
-  assert.equal(guidesApi.STUDIO_GUIDES.length, 10);
+check("10. Interactive Studio Guides cover all 11 topics with valid steps and action keys", () => {
+  assert.equal(guidesApi.STUDIO_GUIDES.length, 11);
   const validActions = new Set([
     "open_bookmarks", "cut_l1", "toggle_mep", "open_planner", "clone_garage",
     "open_build_kits", "open_photos", "open_gaps", "open_tree_verify",
     "open_tree_systems", "open_qa", "open_shop", "open_checklist",
     "open_costbook", "open_roadmap", "open_settings", "open_portfolio",
     "open_util_panels", "open_util_nec", "open_util_water",
-    "open_field_docs", "open_field_notes", "open_field_binder", "start_tape"
+    "open_field_docs", "open_field_notes", "open_field_binder",
+    "open_eng_cad", "open_eng_calc", "open_eng_gantt", "open_eng_bids", "start_tape"
   ]);
   for (const g of guidesApi.STUDIO_GUIDES) {
     assert.ok(g.id && g.title && g.short);
@@ -367,4 +372,59 @@ check("20. Field notes persistence stores clean records & skips malformed entrie
   assert.equal(fieldDocsApi.getFieldNotesList()[0].id, "FN-101");
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 20 test groups passed.`);
+check("21. True-scale 2D CAD DXF R12 and SVG floor plan exporters generate valid layered geometry", () => {
+  const gar = api.getState().scenarios.find((s) => s.id === "PRJ-2026-06");
+  const dxf = engCadApi.buildScenarioDxf(gar);
+  assert.match(dxf, /^0\nSECTION\n2\nHEADER/);
+  assert.match(dxf, /A-ENVL|E-ELEC/);
+  assert.match(dxf, /0\nEOF\s*$/);
+
+  const svg = engCadApi.buildScenarioSvgPlan(gar);
+  assert.match(svg, /^<svg /);
+  assert.match(svg, /7214 S M-66|PRJ-2026-06/);
+  assert.match(svg, /<\/svg>$/);
+});
+
+check("22. Antrim County calculators compute 70 psf snow span, 42-in frost concrete & LP/well TDH", () => {
+  const okSpan = engCadApi.computeSnowLoadAndSpan({ groundSnowPsf: 70, slopeRise: 4, memberSize: "2x10", spacingIn: 16, spanFt: 14 });
+  assert.equal(okSpan.status, "PASS");
+  const overSpan = engCadApi.computeSnowLoadAndSpan({ groundSnowPsf: 70, slopeRise: 4, memberSize: "2x6", spacingIn: 24, spanFt: 18 });
+  assert.equal(overSpan.status, "UNDERSIZED");
+
+  const frostOk = engCadApi.computeConcreteFootingCalc({ mode: "pier", count: 12, diameterIn: 16, depthIn: 48, wastePct: 10 });
+  assert.equal(frostOk.frostCompliant, true);
+  assert.ok(frostOk.cubicYards > 2 && frostOk.bags80lb > 50);
+
+  const frostBad = engCadApi.computeConcreteFootingCalc({ mode: "pier", count: 4, diameterIn: 12, depthIn: 30 });
+  assert.equal(frostBad.frostCompliant, false);
+
+  const util = engCadApi.computePropaneAndWellCalc({ tankGal: 1000, usablePct: 80, btuPerHr: 80000, dutyPct: 35, staticWaterFt: 104, pressurePsi: 50, gpm: 12 });
+  assert.ok(util.autonomyDays > 50 && util.tdhFt > 200);
+});
+
+check("23. Topological Gantt scheduler sequences upstream prerequisites and frost-free seasons", () => {
+  const { plan } = wbsApi.getWbsPlanData();
+  const sched = engCadApi.computeWbsGanttSchedule(plan, { monthlyBudgetUsd: 2500, workPackages: {} }, { startCalendarMonth: 4 });
+  assert.ok(sched.items.length >= 5);
+  const wp1 = sched.items.find((x) => x.code === "WP-01-01");
+  const wp2 = sched.items.find((x) => x.code === "WP-01-02");
+  assert.ok(wp2.startMonth >= wp1.endMonth, "Dependent WP-01-02 must start on or after prerequisite WP-01-01 finishes");
+});
+
+check("24. Contractor Quote comparator pairs WBS estimates, computes variance & marks lowest bid", () => {
+  const { plan } = wbsApi.getWbsPlanData();
+  const quotes = [
+    { id: "QT-1", wpCode: "WP-10-01", vendor: "Antrim Electric", amountUsd: 2950, status: "Shortlisted" },
+    { id: "QT-2", wpCode: "WP-10-01", vendor: "Northland Power", amountUsd: 3500, status: "Received" }
+  ];
+  engCadApi.saveContractorQuotesList(quotes);
+  const cmp = engCadApi.compareQuotesForTarget(engCadApi.getContractorQuotesList(), plan);
+  assert.equal(cmp.length, 2);
+  const low = cmp.find((x) => x.id === "QT-1");
+  const high = cmp.find((x) => x.id === "QT-2");
+  assert.equal(low.isLowestForWp, true);
+  assert.equal(high.isLowestForWp, false);
+  assert.ok(low.deltaUsd < 0, "2950 vs 3100 WBS estMid should yield negative deltaUsd");
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 24 test groups passed.`);

@@ -1016,6 +1016,8 @@
       invoke("save_workspace_field_notes", { items: items || [] }).catch(() => 0);
     window.__appendFieldCaptureMd = (noteMd) =>
       invoke("append_field_capture_note_md", { noteMd: String(noteMd || "") }).catch(() => null);
+    window.__persistContractorQuotes = (items) =>
+      invoke("save_workspace_contractor_quotes", { items: items || [] }).catch(() => 0);
   }
 
   if (!hasTauri) return;
@@ -1187,6 +1189,14 @@
       const fdEl = document.getElementById("field-docs-modal");
       if (fdEl && fdEl.style.display === "flex" && typeof renderFieldDocsModal === "function") {
         renderFieldDocsModal();
+      }
+      const driveQuotes = await invoke("load_workspace_contractor_quotes").catch(() => []);
+      if (Array.isArray(driveQuotes)) {
+        window.__contractorQuotes = driveQuotes;
+      }
+      const ecEl = document.getElementById("engcad-modal");
+      if (ecEl && ecEl.style.display === "flex" && typeof renderEngCadModal === "function") {
+        renderEngCadModal();
       }
       mergeDriveScenariosIntoState(driveScenarios, status, !fromSettingsChange);
       updateBrandPillTooltip(status);

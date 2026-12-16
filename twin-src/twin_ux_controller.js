@@ -9081,6 +9081,11 @@ window.addEventListener("keydown", e => {
     if (e.key === "Escape" && typeof closeFieldDocsModal === "function") closeFieldDocsModal();
     return;
   }
+  const ecModal = document.getElementById("engcad-modal");
+  if (ecModal && ecModal.style.display === "flex") {
+    if (e.key === "Escape" && typeof closeEngCadModal === "function") closeEngCadModal();
+    return;
+  }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !typing) {
     e.preventDefault();
     if (e.shiftKey) redoScenarioEdit(); else undoScenarioEdit();
