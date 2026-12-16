@@ -254,6 +254,14 @@ fn backups_dir_for(root: &Path) -> PathBuf {
     root.join("07 - 3D Model & Plans").join("Backups")
 }
 
+fn projects_root_dir_for(root: &Path) -> PathBuf {
+    root.join("06 - Projects, Receipts & Maintenance")
+}
+
+fn wbs_state_path_for(root: &Path) -> PathBuf {
+    root.join("07 - 3D Model & Plans").join("WbsPortfolioState.json")
+}
+
 pub fn encode_base64(bytes: &[u8]) -> String {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(((bytes.len() + 2) / 3) * 4);
@@ -772,6 +780,7 @@ pub fn backup_workspace_metadata_in_dir(root: &Path) -> Result<BackupResult, Str
         "ShoppingChecklist.json",
         "InspectionChecklists.json",
         "CostBook.json",
+        "WbsPortfolioState.json",
     ];
     let plans_dir = root.join("07 - 3D Model & Plans");
     for fname in root_jsons {
@@ -796,6 +805,87 @@ pub fn backup_workspace_metadata_in_dir(root: &Path) -> Result<BackupResult, Str
         file_count,
         total_bytes,
     })
+}
+
+pub fn find_wbs_plan_file(root: &Path) -> Option<PathBuf> {
+    let dir = projects_root_dir_for(root);
+    let entries = fs::read_dir(&dir).ok()?;
+    let mut cands: Vec<(u128, String, PathBuf)> = Vec::new();
+    for entry in entries.flatten() {
+        let p = entry.path();
+        if !p.is_file() {
+            continue;
+        }
+        let Some(name) = p.file_name().and_then(|s| s.to_str()) else {
+            continue;
+        };
+        let lower = name.to_ascii_lowercase();
+        if lower.starts_with("property-projects-plan") && lower.ends_with(".json") {
+            let mtime = p.metadata().map(|m| file_mtime_nanos(&m)).unwrap_or(0);
+            cands.push((mtime, lower, p));
+        }
+    }
+    cands.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)));
+    cands.into_iter().next().map(|(_, _, p)| p)
+}
+
+pub fn load_wbs_plan_from_dir(root: &Path) -> Result<Option<Value>, String> {
+    let Some(path) = find_wbs_plan_file(root) else {
+        return Ok(None);
+    };
+    let raw = fs::read_to_string(&path)
+        .map_err(|e| format!("Failed reading WBS plan {}: {e}", path.display()))?;
+    let val: Value = serde_json::from_str(&raw)
+        .map_err(|e| format!("Invalid WBS plan JSON {}: {e}", path.display()))?;
+    let has_wps = val
+        .get("work_packages")
+        .and_then(|v| v.as_array())
+        .is_some();
+    if !val.is_object() || !has_wps {
+        return Err(format!("WBS plan {} missing work_packages array", path.display()));
+    }
+    Ok(Some(val))
+}
+
+pub fn default_wbs_state() -> Value {
+    serde_json::json!({
+        "monthlyBudgetUsd": 2500,
+        "workPackages": {}
+    })
+}
+
+pub fn load_wbs_state_from_file(path: &Path) -> Value {
+    let Ok(raw) = fs::read_to_string(path) else {
+        return default_wbs_state();
+    };
+    let Ok(val) = serde_json::from_str::<Value>(&raw) else {
+        return default_wbs_state();
+    };
+    if val.is_object() {
+        val
+    } else {
+        default_wbs_state()
+    }
+}
+
+pub fn save_wbs_state_to_file(path: &Path, state: &Value) -> Result<usize, String> {
+    if !state.is_object() {
+        return Err("WBS state must be a JSON object".to_string());
+    }
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("Failed creating {}: {e}", parent.display()))?;
+    }
+    let pretty = serde_json::to_string_pretty(state)
+        .map_err(|e| format!("Serialize WBS state error: {e}"))?;
+    fs::write(path, pretty)
+        .map_err(|e| format!("Write error {}: {e}", path.display()))?;
+    let cnt = state
+        .get("workPackages")
+        .and_then(|v| v.as_object())
+        .map(|m| m.len())
+        .unwrap_or(0);
+    Ok(cnt)
 }
 
 fn spawn_detached(cmd: &mut Command) {
@@ -1246,6 +1336,27 @@ fn backup_workspace_metadata() -> Result<BackupResult, String> {
     backup_workspace_metadata_in_dir(&root)
 }
 
+#[tauri::command]
+fn load_workspace_wbs_plan() -> Result<Option<Value>, String> {
+    let root = resolve_workspace_root();
+    load_wbs_plan_from_dir(&root)
+}
+
+#[tauri::command]
+fn load_workspace_wbs_state() -> Value {
+    let root = resolve_workspace_root();
+    load_wbs_state_from_file(&wbs_state_path_for(&root))
+}
+
+#[tauri::command]
+fn save_workspace_wbs_state(wbs_state: Value) -> Result<usize, String> {
+    let root = resolve_workspace_root();
+    if !root.exists() {
+        return Err(format!("Workspace root not found: {}", root.display()));
+    }
+    save_wbs_state_to_file(&wbs_state_path_for(&root), &wbs_state)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -1277,7 +1388,10 @@ pub fn run() {
             save_workspace_inspection_checklists,
             load_workspace_cost_book,
             save_workspace_cost_book,
-            backup_workspace_metadata
+            backup_workspace_metadata,
+            load_workspace_wbs_plan,
+            load_workspace_wbs_state,
+            save_workspace_wbs_state
         ])
         .run(tauri::generate_context!())
         .expect("error while running Property Twin Studio");
@@ -1808,6 +1922,73 @@ mod tests {
         assert!(resolve_safe_workspace_file(&tmp, ".").is_err());
         assert!(resolve_safe_workspace_file(&tmp, "./ok.txt").is_err());
         assert!(resolve_safe_workspace_file(&tmp, "ok.txt").is_ok());
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn wbs_plan_discovery_picks_latest_plan_file() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_wbs_pick_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let pdir = projects_root_dir_for(&tmp);
+        fs::create_dir_all(&pdir).unwrap();
+
+        fs::write(pdir.join("property-projects-plan.json"), r#"{"work_packages":[{"project_code":"WP-OLD"}]}"#).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        fs::write(pdir.join("property-projects-plan (1).json"), r#"{"work_packages":[{"project_code":"WP-NEW"}]}"#).unwrap();
+
+        let loaded = load_wbs_plan_from_dir(&tmp).expect("load should succeed").expect("plan should exist");
+        assert_eq!(loaded["work_packages"][0]["project_code"], "WP-NEW");
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn wbs_plan_missing_returns_none() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_wbs_none_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+
+        assert_eq!(load_wbs_plan_from_dir(&tmp).unwrap(), None);
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn wbs_state_round_trip_save_and_load() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_wbs_st_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let path = wbs_state_path_for(&tmp);
+        assert_eq!(load_wbs_state_from_file(&path)["monthlyBudgetUsd"], 2500);
+
+        let st = json!({
+            "monthlyBudgetUsd": 3200,
+            "workPackages": {
+                "WP-01-01": { "status": "Done", "selectedOptId": "OPT-0101-A", "actualSpendUsd": 910 },
+                "WP-04-02": { "status": "In Progress", "selectedOptId": "OPT-0402-B", "actualSpendUsd": 0 }
+            }
+        });
+        assert_eq!(save_wbs_state_to_file(&path, &st).unwrap(), 2);
+        let reloaded = load_wbs_state_from_file(&path);
+        assert_eq!(reloaded["monthlyBudgetUsd"], 3200);
+        assert_eq!(reloaded["workPackages"]["WP-01-01"]["status"], "Done");
+        assert_eq!(reloaded["workPackages"]["WP-04-02"]["selectedOptId"], "OPT-0402-B");
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn backup_includes_wbs_portfolio_state() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_wbs_bk_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+
+        let st = json!({ "monthlyBudgetUsd": 2500, "workPackages": { "WP-01-01": { "status": "Done" } } });
+        save_wbs_state_to_file(&wbs_state_path_for(&tmp), &st).unwrap();
+
+        let res = backup_workspace_metadata_in_dir(&tmp).expect("backup should succeed");
+        assert_eq!(res.file_count, 1);
+        assert!(Path::new(&res.backup_dir).join("WbsPortfolioState.json").is_file());
 
         let _ = fs::remove_dir_all(&tmp);
     }

@@ -215,6 +215,39 @@ const STUDIO_GUIDES = [
     ]
   },
   {
+    id: "portfolio",
+    icon: "📊",
+    short: "61-WP Portfolio",
+    title: "Manage the 61-Project Master Property Portfolio",
+    subtitle: "Track dependency readiness gates, switch Option A/B/C quotes, simulate monthly self-funding cash flow, and open any work package in 3D.",
+    steps: [
+      {
+        id: "port_1",
+        title: "Check Upstream Readiness & Unlock Sequences",
+        detail: "Open Portfolio from the left rail to load your live Drive Master Work-Package Plan. Each WP calculates READY vs BLOCKED automatically from upstream prerequisites — marking a prerequisite 'Done' unlocks all downstream projects.",
+        tip: "Click any 'Blocked By' or 'Unlocks' WP badge chip to jump straight to that dependency package.",
+        actionLabel: "Open Master Portfolio",
+        actionKey: "open_portfolio"
+      },
+      {
+        id: "port_2",
+        title: "Compare Multi-Option Scopes & Monthly Runway",
+        detail: "Switch Option A/B/C dropdowns on multi-option packages, log actual paid spend, and drag the Monthly Budget slider in Cash Flow & Tiers to recalculate funding runway and Capital Basis vs Operating Repair totals.",
+        tip: "All Option choices, statuses, actuals, and monthly budget persist in Drive WbsPortfolioState.json.",
+        actionLabel: "Open Master Portfolio",
+        actionKey: "open_portfolio"
+      },
+      {
+        id: "port_3",
+        title: "Launch Any Work Package Directly in 3D Studio",
+        detail: "Click '+ Open in 3D Studio' on any Work Package card to fly the 3D camera directly to its target building or room and launch a linked renovation scenario.",
+        tip: "Export the full portfolio table to CSV or Cash-Flow brief to Markdown directly to Google Drive.",
+        actionLabel: "Open Master Portfolio",
+        actionKey: "open_portfolio"
+      }
+    ]
+  },
+  {
     id: "shortcuts",
     icon: "⌨️",
     short: "Controls & Keys",
@@ -467,6 +500,9 @@ function runGuideAction(actionKey) {
       break;
     case "open_settings":
       if (typeof openDesktopSettingsModal === "function") openDesktopSettingsModal();
+      break;
+    case "open_portfolio":
+      if (typeof openWbsPortfolioModal === "function") openWbsPortfolioModal();
       break;
     case "start_tape":
       if (typeof state !== "undefined" && !state.measureMode && typeof toggleMeasure === "function") toggleMeasure();

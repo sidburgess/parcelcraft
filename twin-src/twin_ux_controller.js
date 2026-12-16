@@ -9062,6 +9062,11 @@ window.addEventListener("keydown", e => {
     if (e.key === "Escape" && typeof closeGuidesModal === "function") closeGuidesModal();
     return;
   }
+  const wbsModal = document.getElementById("wbs-modal");
+  if (wbsModal && wbsModal.style.display === "flex") {
+    if (e.key === "Escape" && typeof closeWbsPortfolioModal === "function") closeWbsPortfolioModal();
+    return;
+  }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !typing) {
     e.preventDefault();
     if (e.shiftKey) redoScenarioEdit(); else undoScenarioEdit();

@@ -1004,6 +1004,8 @@
       invoke("save_workspace_inspection_checklists", { items: window.__inspectionChecklists || [] }).catch(() => 0);
     window.__persistCostBook = (costBook) =>
       invoke("save_workspace_cost_book", { costBook: costBook || { diyHourlyRate: 0, overrides: {} } }).catch(() => null);
+    window.__persistWbsState = (wbsState) =>
+      invoke("save_workspace_wbs_state", { wbsState: wbsState || { monthlyBudgetUsd: 2500, workPackages: {} } }).catch(() => 0);
   }
 
   if (!hasTauri) return;
@@ -1128,6 +1130,18 @@
       const driveCostBook = await invoke("load_workspace_cost_book").catch(() => null);
       if (driveCostBook && typeof setCostBookData === "function") {
         setCostBookData(driveCostBook, true);
+      }
+      const driveWbsPlan = await invoke("load_workspace_wbs_plan").catch(() => null);
+      if (driveWbsPlan && Array.isArray(driveWbsPlan.work_packages)) {
+        window.__wbsPlanData = driveWbsPlan;
+      }
+      const driveWbsState = await invoke("load_workspace_wbs_state").catch(() => null);
+      if (driveWbsState && typeof setWbsState === "function") {
+        setWbsState(driveWbsState, true, false);
+      }
+      const wbsEl = document.getElementById("wbs-modal");
+      if (wbsEl && wbsEl.style.display === "flex" && typeof renderWbsPortfolioModal === "function") {
+        renderWbsPortfolioModal();
       }
       mergeDriveScenariosIntoState(driveScenarios, status, !fromSettingsChange);
       updateBrandPillTooltip(status);

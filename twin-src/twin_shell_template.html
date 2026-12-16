@@ -605,6 +605,10 @@ __HEAD_EXTRA__
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
         <span class="rail-lbl">Projects</span>
       </button>
+      <button id="tab-btn-portfolio" onclick="openWbsPortfolioModal()" class="rail-btn" title="Master Property Portfolio: 61 Work Packages, Dependencies &amp; Cash Flow">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="20"/></svg>
+        <span class="rail-lbl">Portfolio</span>
+      </button>
       <button id="tab-btn-photos" onclick="setLeftTab('photos')" class="rail-btn" title="Drive Photo Vault (Shortcut: H)">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
         <span class="rail-lbl">Photos</span>
@@ -885,6 +889,7 @@ __HEAD_EXTRA__
               <button id="btn-scen-shop" onclick="openShoppingListModal('active')" class="studio-card-btn" title="Aggregated Hardware Store Order List &amp; Purchase Checklist"><span>🛒</span><span>Order List</span></button>
               <button id="btn-scen-checklist" onclick="openInspectionChecklistModal()" class="studio-card-btn" title="Trade Rough-In &amp; Antrim County Permit Inspection Checklist"><span>📋</span><span>Permit Checklist</span></button>
               <button id="btn-scen-costbook" onclick="openCostBookModal()" class="studio-card-btn" title="Customize Local Material Unit Prices &amp; DIY Labor Rate (CostBook.json)"><span>💲</span><span>Price Book</span></button>
+              <button id="btn-scen-portfolio" onclick="openWbsPortfolioModal()" class="studio-card-btn" style="grid-column:span 2; justify-content:center; border-color:#38bdf8;" title="Open 61-Work-Package Master Property Portfolio &amp; Cash-Flow Simulator"><span>📊</span><span>61-WP Master Portfolio &amp; Cash Flow</span></button>
             </div>
 
             <div class="panel-sec-hdr">Contractor Exports (to Drive)</div>
@@ -1457,6 +1462,52 @@ __HEAD_EXTRA__
       <input id="cb-search" type="text" class="build-input" style="flex:1;" placeholder="Filter materials, conduit, PEX, lumber, breakers, concrete…" oninput="renderCostBookModal()" />
     </div>
     <div id="cb-body" class="equip-list"></div>
+  </div>
+</div>
+
+<!-- Master 61-Work-Package Property Portfolio & Cash-Flow Modal -->
+<div id="wbs-modal" class="cmd-backdrop" onclick="if(event.target===this)closeWbsPortfolioModal()">
+  <div class="equip-box" style="width:1060px; height:84vh;">
+    <div class="equip-hdr">
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <span style="font-size:14px; font-weight:700;">Master Property Portfolio &mdash; 7214 S M-66 Hwy</span>
+        <span id="wbs-source-badge" class="equip-badge ACTIVE">61 WPs</span>
+      </div>
+      <div style="display:flex; align-items:center; gap:6px;">
+        <button id="btn-wbs-csv" onclick="exportWbsPortfolioCsv()" class="ot-chip" style="height:26px;">Export CSV</button>
+        <button id="btn-wbs-md" onclick="exportWbsCashflowMd()" class="ot-chip" style="height:26px;">Cash-Flow MD</button>
+        <button class="close-btn" onclick="closeWbsPortfolioModal()" title="Close Portfolio (Esc)">&times;</button>
+      </div>
+    </div>
+    <div class="equip-tools" style="justify-content:space-between;">
+      <div class="seg-bar">
+        <button id="wbs-tab-packages" onclick="setWbsPortfolioTab('packages')" class="seg-btn" data-active="true">Work Packages</button>
+        <button id="wbs-tab-cashflow" onclick="setWbsPortfolioTab('cashflow')" class="seg-btn">Cash Flow &amp; Tiers</button>
+        <button id="wbs-tab-zones" onclick="setWbsPortfolioTab('zones')" class="seg-btn">WBS Zones</button>
+        <button id="wbs-tab-audits" onclick="setWbsPortfolioTab('audits')" class="seg-btn">GC Audit Log</button>
+      </div>
+      <div id="wbs-kpi-bar" style="flex:1; min-width:480px;"></div>
+    </div>
+    <div id="wbs-filter-bar" class="equip-tools" style="gap:6px;">
+      <select id="wbs-flt-struct" class="build-select" style="width:142px;" onchange="onWbsFilterChange()"></select>
+      <select id="wbs-flt-tier" class="build-select" style="width:190px;" onchange="onWbsFilterChange()"></select>
+      <select id="wbs-flt-ready" class="build-select" style="width:130px;" onchange="onWbsFilterChange()">
+        <option value="ALL">All Readiness</option>
+        <option value="READY">Ready Now</option>
+        <option value="IN_PROGRESS">In Progress</option>
+        <option value="BLOCKED">Blocked</option>
+        <option value="DONE">Done</option>
+        <option value="DEFERRED">Deferred</option>
+      </select>
+      <select id="wbs-flt-season" class="build-select" style="width:138px;" onchange="onWbsFilterChange()">
+        <option value="ALL">All Seasons</option>
+        <option value="ANY_SEASON">Any-Season Interior</option>
+        <option value="FROST_FREE">Frost-Free Window</option>
+      </select>
+      <input id="wbs-flt-search" type="text" class="build-input" style="flex:1; min-width:140px;" placeholder="Filter WP code, title, trade, hold point, or GAP-ID…" oninput="onWbsFilterChange()" />
+      <button class="ot-chip" onclick="resetWbsFiltersUI()">Reset</button>
+    </div>
+    <div id="wbs-body" class="equip-list"></div>
   </div>
 </div>
 

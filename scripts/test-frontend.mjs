@@ -7,8 +7,10 @@ import { fileURLToPath } from "node:url";
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const srcPath = path.join(rootDir, "twin-src", "twin_planner_scenarios.js");
 const guidesPath = path.join(rootDir, "twin-src", "twin_guides_coach.js");
+const wbsPath = path.join(rootDir, "twin-src", "twin_wbs_portfolio.js");
 const srcCode = fs.readFileSync(srcPath, "utf8");
 const guidesCode = fs.readFileSync(guidesPath, "utf8");
+const wbsCode = fs.readFileSync(wbsPath, "utf8");
 
 function makeSandbox() {
   const memStore = new Map();
@@ -43,7 +45,8 @@ function makeSandbox() {
   vm.createContext(sandbox);
   vm.runInContext(srcCode, sandbox, { filename: "twin_planner_scenarios.js" });
   vm.runInContext(guidesCode, sandbox, { filename: "twin_guides_coach.js" });
-  return { sandbox, api: winObj.__twinScenarioApi, guidesApi: winObj.__twinGuidesApi, memStore };
+  vm.runInContext(wbsCode, sandbox, { filename: "twin_wbs_portfolio.js" });
+  return { sandbox, api: winObj.__twinScenarioApi, guidesApi: winObj.__twinGuidesApi, wbsApi: winObj.__twinWbsApi, memStore };
 }
 
 let passed = 0;
@@ -53,7 +56,7 @@ function check(name, fn) {
   console.log(`  PASS: ${name}`);
 }
 
-const { api, guidesApi } = makeSandbox();
+const { api, guidesApi, wbsApi } = makeSandbox();
 
 check("1. Default scenarios load with locked As-Built first + 5 unlocked projects", () => {
   const st = api.getState();
@@ -175,13 +178,13 @@ check("9. BOM CSV export emits header and properly quotes descriptions/items", (
   assert.equal(lines.some((l) => l.includes("DEMOLISH") && l.includes("RM-GARAGE::GDO-WEST")), true);
 });
 
-check("10. Interactive Studio Guides cover all 7 topics with valid steps and action keys", () => {
-  assert.equal(guidesApi.STUDIO_GUIDES.length, 7);
+check("10. Interactive Studio Guides cover all 8 topics with valid steps and action keys", () => {
+  assert.equal(guidesApi.STUDIO_GUIDES.length, 8);
   const validActions = new Set([
     "open_bookmarks", "cut_l1", "toggle_mep", "open_planner", "clone_garage",
     "open_build_kits", "open_photos", "open_gaps", "open_tree_verify",
     "open_tree_systems", "open_qa", "open_shop", "open_checklist",
-    "open_costbook", "open_roadmap", "open_settings", "start_tape"
+    "open_costbook", "open_roadmap", "open_settings", "open_portfolio", "start_tape"
   ]);
   for (const g of guidesApi.STUDIO_GUIDES) {
     assert.ok(g.id && g.title && g.short);
@@ -235,4 +238,40 @@ check("11. Context Coach computes accurate hints across Orbit, Walk, Plan, Tape 
   assert.equal(editSel.badge, "EDIT ELEMENT");
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 11 test groups passed.`);
+check("12. WBS Portfolio dependency engine resolves BLOCKED -> READY transitions accurately", () => {
+  const { plan } = wbsApi.getWbsPlanData();
+  const baseMetrics = wbsApi.computeWbsPortfolioMetrics(plan, { monthlyBudgetUsd: 2500, workPackages: {} });
+  assert.equal(baseMetrics.byCode["WP-01-01"].readiness, "READY");
+  assert.equal(baseMetrics.byCode["WP-01-02"].readiness, "BLOCKED");
+  assert.equal(baseMetrics.byCode["WP-01-02"].unmetPrereqs.includes("WP-01-01"), true);
+
+  const unlockedMetrics = wbsApi.computeWbsPortfolioMetrics(plan, {
+    monthlyBudgetUsd: 2500,
+    workPackages: { "WP-01-01": { status: "Done", selectedOptId: "OPT-0101-A", actualSpendUsd: 950 } }
+  });
+  assert.equal(unlockedMetrics.byCode["WP-01-01"].readiness, "DONE");
+  assert.equal(unlockedMetrics.byCode["WP-01-02"].readiness, "READY");
+  assert.equal(unlockedMetrics.doneCount, 1);
+});
+
+check("13. WBS Option switching & Monthly Budget change portfolio totals & cash-flow runway", () => {
+  const { plan } = wbsApi.getWbsPlanData();
+  const mA = wbsApi.computeWbsPortfolioMetrics(plan, { monthlyBudgetUsd: 2500, workPackages: {} });
+  const mB = wbsApi.computeWbsPortfolioMetrics(plan, {
+    monthlyBudgetUsd: 5000,
+    workPackages: { "WP-04-02": { status: "Not Started", selectedOptId: "OPT-0402-B", actualSpendUsd: 0 } }
+  });
+  assert.ok(mB.sumMid > mA.sumMid, "Switching WP-04-02 to Option B should raise sumMid");
+  assert.ok(mB.monthsToFund < mA.monthsToFund, "Doubling monthly budget should shorten runway");
+});
+
+check("14. WBS filtering & mapWbsToTwinTargetId target correct structures and rooms", () => {
+  const { plan } = wbsApi.getWbsPlanData();
+  const metrics = wbsApi.computeWbsPortfolioMetrics(plan, { monthlyBudgetUsd: 2500, workPackages: {} });
+  const blockedOnly = wbsApi.filterWbsWorkPackages(plan, metrics, { readiness: "BLOCKED" });
+  assert.ok(blockedOnly.length >= 1);
+  assert.equal(wbsApi.mapWbsToTwinTargetId({ structure_id: "STR-01", zone_or_room: "Attached Garage" }), "RM-GARAGE");
+  assert.equal(wbsApi.mapWbsToTwinTargetId({ structure_id: "STR-07", zone_or_room: "Heated Shop Bay" }), "STR-07");
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 14 test groups passed.`);
