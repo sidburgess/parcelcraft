@@ -1,4 +1,4 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashSet;
 use std::fs;
@@ -44,12 +44,93 @@ pub struct ExportFileResult {
     pub bytes: usize,
 }
 
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct AppSettings {
+    pub workspace_path: String,
+    pub theme: String,
+    pub contingency_pct: f64,
+    pub auto_watch_drive: bool,
+}
+
+impl Default for AppSettings {
+    fn default() -> Self {
+        Self {
+            workspace_path: DEFAULT_WORKSPACE.to_string(),
+            theme: "dark".to_string(),
+            contingency_pct: 15.0,
+            auto_watch_drive: true,
+        }
+    }
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkspaceDigest {
+    pub photo_count: usize,
+    pub scenario_count: usize,
+    pub scenario_sig: u64,
+    pub pins_sig: u64,
+}
+
+fn settings_file_path() -> PathBuf {
+    let base = std::env::var("APPDATA")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir);
+    base.join("PropertyTwinStudio").join("settings.json")
+}
+
+pub fn sanitize_app_settings(mut s: AppSettings) -> AppSettings {
+    let trimmed_ws = s.workspace_path.trim().to_string();
+    s.workspace_path = if trimmed_ws.is_empty() {
+        DEFAULT_WORKSPACE.to_string()
+    } else {
+        trimmed_ws
+    };
+    s.theme = if s.theme.trim().eq_ignore_ascii_case("light") {
+        "light".to_string()
+    } else {
+        "dark".to_string()
+    };
+    s.contingency_pct = if s.contingency_pct.is_finite() {
+        s.contingency_pct.clamp(0.0, 100.0)
+    } else {
+        15.0
+    };
+    s
+}
+
+pub fn load_settings_from_file(path: &Path) -> AppSettings {
+    let Ok(raw) = fs::read_to_string(path) else {
+        return AppSettings::default();
+    };
+    let parsed: AppSettings = serde_json::from_str(&raw).unwrap_or_default();
+    sanitize_app_settings(parsed)
+}
+
+pub fn save_settings_to_file(path: &Path, settings: &AppSettings) -> Result<AppSettings, String> {
+    let clean = sanitize_app_settings(settings.clone());
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("Failed creating settings dir {}: {e}", parent.display()))?;
+    }
+    let pretty = serde_json::to_string_pretty(&clean).map_err(|e| format!("Serialize settings error: {e}"))?;
+    fs::write(path, pretty).map_err(|e| format!("Failed writing settings {}: {e}", path.display()))?;
+    Ok(clean)
+}
+
 fn resolve_workspace_root() -> PathBuf {
     if let Ok(custom) = std::env::var("PRP0011_WORKSPACE") {
         let trimmed = custom.trim();
         if !trimmed.is_empty() {
             return PathBuf::from(trimmed);
         }
+    }
+    let saved = load_settings_from_file(&settings_file_path());
+    if !saved.workspace_path.trim().is_empty() {
+        return PathBuf::from(saved.workspace_path);
     }
     PathBuf::from(DEFAULT_WORKSPACE)
 }
@@ -528,6 +609,85 @@ pub fn sync_scenarios_in_dir(dir: &Path, scenarios: &[Value]) -> Result<usize, S
     Ok(written)
 }
 
+fn fnv1a_update(hash: &mut u64, bytes: &[u8]) {
+    for &b in bytes {
+        *hash ^= b as u64;
+        *hash = hash.wrapping_mul(0x100000001b3);
+    }
+}
+
+fn file_mtime_nanos(meta: &fs::Metadata) -> u128 {
+    meta.modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_nanos())
+        .unwrap_or(0)
+}
+
+pub fn compute_workspace_digest(root: &Path) -> WorkspaceDigest {
+    let photo_count = index_photos_in_dir(root).map(|v| v.len()).unwrap_or(0);
+
+    let mut scenario_entries: Vec<(String, u64, u128)> = Vec::new();
+    let scen_dir = scenarios_dir_for(root);
+    if let Ok(entries) = fs::read_dir(&scen_dir) {
+        for entry in entries.flatten() {
+            let p = entry.path();
+            if !p.is_file() {
+                continue;
+            }
+            let is_json = p
+                .extension()
+                .and_then(|s| s.to_str())
+                .map(|e| e.eq_ignore_ascii_case("json"))
+                .unwrap_or(false);
+            if !is_json {
+                continue;
+            }
+            let name = p
+                .file_name()
+                .and_then(|s| s.to_str())
+                .unwrap_or("")
+                .to_string();
+            let (len, mtime) = p
+                .metadata()
+                .map(|m| (m.len(), file_mtime_nanos(&m)))
+                .unwrap_or((0, 0));
+            scenario_entries.push((name, len, mtime));
+        }
+    }
+    scenario_entries.sort_by(|a, b| a.0.cmp(&b.0));
+
+    let scenario_count = scenario_entries.len();
+    let mut scenario_sig = if scenario_entries.is_empty() {
+        0u64
+    } else {
+        0xcbf29ce484222325u64
+    };
+    for (name, len, mtime) in scenario_entries {
+        fnv1a_update(&mut scenario_sig, name.as_bytes());
+        fnv1a_update(&mut scenario_sig, &len.to_le_bytes());
+        fnv1a_update(&mut scenario_sig, &mtime.to_le_bytes());
+    }
+
+    let pins_path = photo_pins_path_for(root);
+    let pins_sig = match fs::metadata(&pins_path) {
+        Ok(m) if m.is_file() => {
+            let mut h = 0xcbf29ce484222325u64;
+            fnv1a_update(&mut h, &m.len().to_le_bytes());
+            fnv1a_update(&mut h, &file_mtime_nanos(&m).to_le_bytes());
+            h
+        }
+        _ => 0u64,
+    };
+
+    WorkspaceDigest {
+        photo_count,
+        scenario_count,
+        scenario_sig,
+        pins_sig,
+    }
+}
+
 #[tauri::command]
 fn get_workspace_status() -> WorkspaceStatus {
     let root = resolve_workspace_root();
@@ -686,6 +846,22 @@ fn open_workspace_folder() -> Result<(), String> {
     Ok(())
 }
 
+#[tauri::command]
+fn get_workspace_digest() -> WorkspaceDigest {
+    let root = resolve_workspace_root();
+    compute_workspace_digest(&root)
+}
+
+#[tauri::command]
+fn get_app_settings() -> AppSettings {
+    load_settings_from_file(&settings_file_path())
+}
+
+#[tauri::command]
+fn save_app_settings(settings: AppSettings) -> Result<AppSettings, String> {
+    save_settings_to_file(&settings_file_path(), &settings)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -702,7 +878,10 @@ pub fn run() {
             reveal_workspace_file,
             export_workspace_png,
             load_workspace_photo_pins,
-            save_workspace_photo_pins
+            save_workspace_photo_pins,
+            get_workspace_digest,
+            get_app_settings,
+            save_app_settings
         ])
         .run(tauri::generate_context!())
         .expect("error while running Property Twin Studio");
@@ -893,6 +1072,73 @@ mod tests {
         assert_eq!(loaded.len(), 2);
         assert_eq!(loaded[0]["id"], "PIN-01");
         assert_eq!(loaded[1]["relPath"], "c/d.png");
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn default_settings_are_valid() {
+        let d = AppSettings::default();
+        assert_eq!(d.theme, "dark");
+        assert_eq!(d.contingency_pct, 15.0);
+        assert!(d.auto_watch_drive);
+        assert!(!d.workspace_path.trim().is_empty());
+    }
+
+    #[test]
+    fn settings_round_trip_and_clamping() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_settings_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let cfg_path = tmp.join("settings.json");
+
+        let dirty = AppSettings {
+            workspace_path: "   ".to_string(),
+            theme: "neon".to_string(),
+            contingency_pct: 250.0,
+            auto_watch_drive: false,
+        };
+        let saved = save_settings_to_file(&cfg_path, &dirty).expect("save settings should succeed");
+        assert_eq!(saved.workspace_path, DEFAULT_WORKSPACE);
+        assert_eq!(saved.theme, "dark");
+        assert_eq!(saved.contingency_pct, 100.0);
+        assert!(!saved.auto_watch_drive);
+
+        let reloaded = load_settings_from_file(&cfg_path);
+        assert_eq!(reloaded, saved);
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn workspace_digest_tracks_photos_scenarios_and_pins() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_digest_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+
+        let d0 = compute_workspace_digest(&tmp);
+        assert_eq!(d0.photo_count, 0);
+        assert_eq!(d0.scenario_count, 0);
+        assert_eq!(d0.scenario_sig, 0);
+        assert_eq!(d0.pins_sig, 0);
+
+        let inbox = photos_dir_for(&tmp);
+        fs::create_dir_all(&inbox).unwrap();
+        fs::write(inbox.join("shot_01.jpg"), b"abc").unwrap();
+        let scens = vec![json!({ "id": "PRJ-2026-06", "name": "Garage", "elements": [] })];
+        sync_scenarios_in_dir(&scenarios_dir_for(&tmp), &scens).unwrap();
+        let pins = vec![json!({ "id": "PIN-1", "relPath": "shot_01.jpg" })];
+        save_photo_pins_to_file(&photo_pins_path_for(&tmp), &pins).unwrap();
+
+        let d1 = compute_workspace_digest(&tmp);
+        assert_eq!(d1.photo_count, 1);
+        assert_eq!(d1.scenario_count, 1);
+        assert_ne!(d1.scenario_sig, 0);
+        assert_ne!(d1.pins_sig, 0);
+
+        let scens2 = vec![json!({ "id": "PRJ-2026-06", "name": "Garage Plus Extra", "elements": [1, 2, 3] })];
+        sync_scenarios_in_dir(&scenarios_dir_for(&tmp), &scens2).unwrap();
+        let d2 = compute_workspace_digest(&tmp);
+        assert_ne!(d2.scenario_sig, d1.scenario_sig);
 
         let _ = fs::remove_dir_all(&tmp);
     }

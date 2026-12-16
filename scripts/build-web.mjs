@@ -41,7 +41,7 @@ const offlineVars = `<style>
   }
 </style>`;
 
-const themeBtn = `<button onclick="if(window.openDriveWorkspaceFolder){window.openDriveWorkspaceFolder();}" class="hdr-btn hide-md" title="Open PRP-0011 Google Drive Folder">Drive</button><button onclick="document.documentElement.classList.toggle('light'); sceneDirty=true; requestRender();" class="hdr-btn hide-sm" title="Switch Light / Dark Theme">Theme</button>`;
+const themeBtn = `<button onclick="if(window.openDriveWorkspaceFolder){window.openDriveWorkspaceFolder();}" class="hdr-btn hide-md" title="Open PRP-0011 Google Drive Folder">Drive</button><button onclick="if(window.toggleDesktopTheme){window.toggleDesktopTheme();}else{document.documentElement.classList.toggle('light');sceneDirty=true;requestRender();}" class="hdr-btn hide-sm" title="Switch Light / Dark Theme">Theme</button>`;
 
 const outHtml = shell
   .replace("__HEAD_EXTRA__", offlineVars)

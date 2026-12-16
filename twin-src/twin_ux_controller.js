@@ -7102,6 +7102,13 @@ function computeRoadmapRollup() {
   for (const [partId, owners] of demoOwners.entries()) {
     if (owners.length >= 2) rollup.demolishedOverlaps.push({ partId, owners });
   }
+  const contRaw = (typeof window !== "undefined" && window.__desktopAppSettings && window.__desktopAppSettings.contingencyPct !== undefined)
+    ? Number(window.__desktopAppSettings.contingencyPct)
+    : 15;
+  const contPct = Number.isFinite(contRaw) ? Math.max(0, Math.min(100, contRaw)) : 15;
+  rollup.contingencyPct = contPct;
+  rollup.contingencyAmt = Math.round(rollup.grandMatCost * (contPct / 100));
+  rollup.grandTotalWithContingency = Math.round(rollup.grandMatCost + rollup.contingencyAmt);
   return rollup;
 }
 
@@ -7152,7 +7159,7 @@ function renderRoadmapModal() {
   body.innerHTML = `
     <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:8px;">
       <div class="equip-row"><div class="equip-meta">Selected Scenarios</div><div style="font-size:16px;font-weight:700;">${r.scenarios.length} / ${custom.length}</div></div>
-      <div class="equip-row"><div class="equip-meta">Combined Material Budget</div><div style="font-size:16px;font-weight:700;color:#38bdf8;">\$${Math.round(r.grandMatCost).toLocaleString()}</div></div>
+      <div class="equip-row"><div class="equip-meta">Combined Material Budget</div><div style="font-size:16px;font-weight:700;color:#38bdf8;">\$${Math.round(r.grandMatCost).toLocaleString()}</div><div class="equip-meta">With ${r.contingencyPct}% Contingency: <strong>\$${r.grandTotalWithContingency.toLocaleString()}</strong></div></div>
       <div class="equip-row"><div class="equip-meta">Combined DIY Labor</div><div style="font-size:16px;font-weight:700;">${r.grandLaborHrs} hrs</div></div>
       <div class="equip-row"><div class="equip-meta">Total Scope Items</div><div style="font-size:16px;font-weight:700;">${r.totalElements} (+${r.totalDemolished} demo)</div></div>
     </div>
@@ -7188,6 +7195,7 @@ function exportRoadmapCsv() {
     if (d.count > 0) lines.push(["Discipline", d.label, d.count, Math.round(d.matCost), d.laborHrs.toFixed(1), ""].map(csvEsc).join(","));
   });
   lines.push(["GRAND TOTAL", `${r.scenarios.length} scenarios`, r.totalElements, Math.round(r.grandMatCost), r.grandLaborHrs, `${r.studs} studs; ${r.pipeWireLf} LF runs; ${r.concreteCy} CY`].map(csvEsc).join(","));
+  lines.push([`WITH ${r.contingencyPct}% CONTINGENCY`, `+ \$${r.contingencyAmt.toLocaleString()} contingency`, r.totalElements, r.grandTotalWithContingency, r.grandLaborHrs, "Configured in Desktop Settings"].map(csvEsc).join(","));
 
   triggerCsvDownload(`7214_M66_Master_Roadmap_${today}.csv`, lines.join("\r\n"), "Roadmap");
   const btn = document.getElementById("btn-roadmap-csv");
@@ -7206,6 +7214,7 @@ function exportRoadmapBriefMd() {
     `- **Generated:** ${today}`,
     `- **Included Scenarios:** ${r.scenarios.length}`,
     `- **Combined Material Estimate:** \$${Math.round(r.grandMatCost).toLocaleString()}`,
+    `- **Total w/ ${r.contingencyPct}% Contingency:** \$${r.grandTotalWithContingency.toLocaleString()} (+ \$${r.contingencyAmt.toLocaleString()})`,
     `- **Combined DIY Labor Estimate:** ${r.grandLaborHrs} hrs`,
     `- **Combined Quantities:** ${r.studs} studs · ${r.plateLf} LF plates · ${r.drySheets} sheets · ${r.pipeWireLf} LF runs · ${r.concreteCy} CY concrete/gravel`,
     ``,
@@ -7233,9 +7242,9 @@ function exportRoadmapBriefMd() {
 // ============================================================================
 // Viewport Workplane Intersection, Grid Snap, Ortho Lock & Rubber-Band HUD
 // ============================================================================
-function getBuildWorldSnapPoint(sx, sy, shiftDown = false) {
+function getBuildWorldSnapPoint(sx, sy, shiftDown = false, zOverride = null) {
   const r = screenRay(sx, sy);
-  let rawX = null, rawY = null, zVal = SCEN_STATE.workZ;
+  let rawX = null, rawY = null, zVal = zOverride !== null ? zOverride : SCEN_STATE.workZ;
   if (Math.abs(r.dz) > 1e-4) {
     const t = (zVal - r.oz) / r.dz;
     if (t > 0 || cam.ortho) {
@@ -7298,7 +7307,54 @@ function handleBuildModeCanvasClick(sx, sy, shiftDown) {
   return true;
 }
 
+function getDraggableProposedElement(sx, sy, altKey) {
+  if (typeof SCEN_STATE === "undefined" || isBaselineScenarioActive() || state.measureMode) return null;
+  const allowSelectDrag = state.leftTab === "planner" && SCEN_STATE.activeTool === "select";
+  const allowAltDrag = Boolean(altKey && SCEN_STATE.selectedElementId);
+  if (!allowSelectDrag && !allowAltDrag) return null;
+  const sc = getActiveScenario();
+  if (!sc || !Array.isArray(sc.elements)) return null;
+  if (allowAltDrag) {
+    return sc.elements.find(el => el.id === SCEN_STATE.selectedElementId) || null;
+  }
+  const hit = pickAt(sx, sy);
+  const partId = hit && hit.part ? String(hit.part.partId || "") : "";
+  if (!partId.startsWith("SCEN::")) return null;
+  const parts = partId.split("::");
+  if (parts.length < 3 || parts[1] === "DEMO") return null;
+  const elId = parts.slice(2).join("::");
+  return sc.elements.find(el => el.id === elId) || null;
+}
+
 function drawBuildModeHUD(W, H, light) {
+  if (typeof drag !== "undefined" && drag && drag.kind === "scen_elem" && drag.moved && typeof SCEN_STATE !== "undefined") {
+    const sc = getActiveScenario();
+    const el = sc && sc.elements ? sc.elements.find(x => x.id === drag.elId) : null;
+    if (el && el.pts && el.pts.length) {
+      let sw = 0, sn = 0;
+      el.pts.forEach(p => { sw += p[0]; sn += p[1]; });
+      const cw = sw / el.pts.length, cn = sn / el.pts.length;
+      const pp = projectPt2D(-cw, cn, Number(el.z1 !== undefined ? el.z1 : el.z0 || 0) + 0.6);
+      if (pp) {
+        ctx.save();
+        const signW = drag.curDw >= 0 ? "+" : "";
+        const signN = drag.curDn >= 0 ? "+" : "";
+        const lbl = `Move: ΔW ${signW}${drag.curDw.toFixed(1)}' · ΔN ${signN}${drag.curDn.toFixed(1)}'`;
+        ctx.font = "700 11px ui-monospace, SFMono-Regular, Consolas, monospace";
+        const tw = ctx.measureText(lbl).width + 12;
+        ctx.fillStyle = "rgba(15,23,42,0.92)";
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 1.4;
+        ctx.fillRect(pp.x - tw * 0.5, pp.y - 22, tw, 18);
+        ctx.strokeRect(pp.x - tw * 0.5, pp.y - 22, tw, 18);
+        ctx.fillStyle = "#38bdf8";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(lbl, pp.x, pp.y - 13);
+        ctx.restore();
+      }
+    }
+  }
   if (state.leftTab !== "planner" || SCEN_STATE.activeTool === "select") return;
   const tool = getBuildToolInfo(SCEN_STATE.activeTool);
   const col = tool.id === "demo" ? "#ef4444" : getScenarioHudColor(SCEN_STATE.buildMode);
@@ -7373,10 +7429,15 @@ function drawBuildModeHUD(W, H, light) {
         const sB = projectPt2D(-pB[0], pB[1], pB[2] !== undefined ? pB[2] : SCEN_STATE.workZ);
         if (sA && sB) {
           const segLen = Math.hypot(pB[0] - pA[0], pB[1] - pA[1]);
+          let totalLen = 0;
+          for (let i = 1; i < pts.length; i++) {
+            totalLen += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+          }
+          const estCost = (spec && spec.unitCostLf) ? Math.round(totalLen * spec.unitCostLf) : 0;
           const mx = 0.5 * (sA.x + sB.x), my = 0.5 * (sA.y + sB.y) - 12;
-          const lbl = `${segLen.toFixed(1)}'`;
+          const lbl = `${segLen.toFixed(1)}'${pts.length > 2 ? ` (Total ${totalLen.toFixed(1)}')` : ""}${estCost > 0 ? ` · ~\$${estCost}` : ""}`;
           ctx.font = "700 11px ui-monospace, SFMono-Regular, Consolas, monospace";
-          const tw = ctx.measureText(lbl).width + 10;
+          const tw = ctx.measureText(lbl).width + 12;
           ctx.fillStyle = "rgba(15,23,42,0.9)";
           ctx.fillRect(mx - tw * 0.5, my - 9, tw, 18);
           ctx.fillStyle = col;
@@ -7538,6 +7599,34 @@ glCanvas.addEventListener("mousedown", e => {
     document.activeElement.blur?.();
   }
   flight = null;
+  if (e.button === 0 && !e.shiftKey) {
+    const rect = glCanvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+    const dragEl = getDraggableProposedElement(sx, sy, e.altKey);
+    if (dragEl && Array.isArray(dragEl.pts) && dragEl.pts.length > 0) {
+      const startSnap = getBuildWorldSnapPoint(sx, sy, false, dragEl.z0);
+      if (startSnap) {
+        SCEN_STATE.selectedElementId = dragEl.id;
+        drag = {
+          kind: "scen_elem",
+          elId: dragEl.id,
+          origPts: dragEl.pts.map(p => [...p]),
+          startW: startSnap[0],
+          startN: startSnap[1],
+          z0: dragEl.z0,
+          curDw: 0,
+          curDn: 0,
+          pushedUndo: false,
+          x0: e.clientX,
+          y0: e.clientY,
+          moved: false
+        };
+        glCanvas.style.cursor = "move";
+        requestRender();
+        return;
+      }
+    }
+  }
   drag = { btn: e.button, shift: e.shiftKey, x0: e.clientX, y0: e.clientY, lx: e.clientX, ly: e.clientY, moved: false };
   glCanvas.style.cursor = "grabbing";
 });
@@ -7615,6 +7704,37 @@ function runDeferredHoverPick() {
 }
 
 window.addEventListener("mousemove", e => {
+  if (drag && drag.kind === "scen_elem") {
+    if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 4) drag.moved = true;
+    const rect = glCanvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+    const curSnap = getBuildWorldSnapPoint(sx, sy, false, drag.z0);
+    if (drag.moved && curSnap) {
+      const dw = Number((curSnap[0] - drag.startW).toFixed(2));
+      const dn = Number((curSnap[1] - drag.startN).toFixed(2));
+      if (dw !== drag.curDw || dn !== drag.curDn) {
+        const sc = getActiveScenario();
+        const el = sc && sc.elements ? sc.elements.find(x => x.id === drag.elId) : null;
+        if (el) {
+          if (!drag.pushedUndo) {
+            pushScenarioUndo();
+            drag.pushedUndo = true;
+          }
+          el.pts = drag.origPts.map(p => [
+            Number((p[0] + dw).toFixed(2)),
+            Number((p[1] + dn).toFixed(2)),
+            p[2]
+          ]);
+          drag.curDw = dw;
+          drag.curDn = dn;
+          sceneDirty = true;
+          shadowDirty = true;
+          requestRender();
+        }
+      }
+    }
+    return;
+  }
   if (drag) {
     const dx = e.clientX - drag.lx, dy = e.clientY - drag.ly;
     if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 4) drag.moved = true;
@@ -7653,6 +7773,19 @@ window.addEventListener("mousemove", e => {
 window.addEventListener("mouseup", e => {
   flushDeferredInspectorSync();
   if (!drag) return;
+  if (drag.kind === "scen_elem") {
+    const didMove = drag.pushedUndo;
+    const elId = drag.elId;
+    drag = null;
+    glCanvas.style.cursor = state.measureMode ? "crosshair" : "grab";
+    if (didMove) {
+      saveScenariosToStorage();
+      syncScenarioAfterMutation(false);
+    } else {
+      selectProposedElementUI(elId, false);
+    }
+    return;
+  }
   const wasClick = !drag.moved && e.button === 0;
   const rect = glCanvas.getBoundingClientRect();
   const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
@@ -7759,6 +7892,11 @@ window.addEventListener("keydown", e => {
   const rmModal = document.getElementById("roadmap-modal");
   if (rmModal && rmModal.style.display === "flex") {
     if (e.key === "Escape") closeRoadmapModal();
+    return;
+  }
+  const stModal = document.getElementById("settings-modal");
+  if (stModal && stModal.style.display === "flex") {
+    if (e.key === "Escape" && typeof closeDesktopSettingsModal === "function") closeDesktopSettingsModal();
     return;
   }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !typing) {

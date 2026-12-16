@@ -88,8 +88,11 @@
     return (window.__customPhotoPins || []).find((pin) => pin.relPath === relPath) || null;
   }
 
+  let _lastLocalSaveTs = 0;
+
   function persistPhotoPins() {
     if (!hasTauri) return Promise.resolve(0);
+    _lastLocalSaveTs = Date.now();
     return invoke("save_workspace_photo_pins", { pins: window.__customPhotoPins || [] }).catch(() => 0);
   }
 
@@ -619,6 +622,123 @@
   window.pinActiveLightboxPhotoTo3DView = pinActiveLightboxPhotoTo3DView;
   window.flyToActiveLightboxPin = flyToActiveLightboxPin;
 
+  // --------------------------------------------------------------------------
+  // 2B. Persistent Desktop Settings & Theme Controller
+  // --------------------------------------------------------------------------
+  const DEFAULT_WORKSPACE_PATH = "c:\\Users\\sidbu\\My Drive\\03 - Property\\PRP-0011 - 7214 S M-66 Hwy";
+  window.__desktopAppSettings = Object.assign(
+    {
+      workspacePath: DEFAULT_WORKSPACE_PATH,
+      theme: "dark",
+      contingencyPct: 15,
+      autoWatchDrive: true
+    },
+    window.__desktopAppSettings || {}
+  );
+
+  function applyThemeFromSettings(theme) {
+    const isLight = String(theme || "").toLowerCase() === "light";
+    document.documentElement.classList.toggle("light", isLight);
+    if (typeof sceneDirty !== "undefined") sceneDirty = true;
+    if (typeof requestRender === "function") requestRender();
+  }
+
+  window.toggleDesktopTheme = function () {
+    const nextLight = !document.documentElement.classList.contains("light");
+    const nextTheme = nextLight ? "light" : "dark";
+    window.__desktopAppSettings.theme = nextTheme;
+    applyThemeFromSettings(nextTheme);
+    if (hasTauri) {
+      invoke("save_app_settings", { settings: window.__desktopAppSettings }).catch(() => {});
+    }
+  };
+
+  function populateSettingsModalFields() {
+    const cfg = window.__desktopAppSettings || {};
+    const st = window.__desktopWorkspaceStatus || null;
+    const pathEl = document.getElementById("set-workspace-path");
+    const statEl = document.getElementById("set-workspace-status");
+    const themeEl = document.getElementById("set-theme");
+    const contEl = document.getElementById("set-contingency");
+    const watchEl = document.getElementById("set-auto-watch");
+    if (pathEl) pathEl.value = cfg.workspacePath || (st && st.workspacePath) || DEFAULT_WORKSPACE_PATH;
+    if (statEl) {
+      if (!hasTauri) statEl.textContent = "Browser Mode";
+      else statEl.textContent = st && st.exists ? "Connected ✓" : "Path Missing";
+    }
+    if (themeEl) themeEl.value = cfg.theme === "light" ? "light" : "dark";
+    if (contEl) contEl.value = String(cfg.contingencyPct !== undefined ? cfg.contingencyPct : 15);
+    if (watchEl) watchEl.checked = cfg.autoWatchDrive !== false;
+  }
+
+  window.openDesktopSettingsModal = async function () {
+    const modal = document.getElementById("settings-modal");
+    if (!modal) return;
+    if (hasTauri) {
+      try {
+        const cfg = await invoke("get_app_settings");
+        if (cfg && cfg.workspacePath) window.__desktopAppSettings = cfg;
+        const st = await invoke("get_workspace_status");
+        window.__desktopWorkspaceStatus = st;
+      } catch (e) {}
+    }
+    populateSettingsModalFields();
+    modal.style.display = "flex";
+  };
+
+  window.closeDesktopSettingsModal = function () {
+    const modal = document.getElementById("settings-modal");
+    if (modal) modal.style.display = "none";
+  };
+
+  window.resetWorkspacePathDefault = function () {
+    const pathEl = document.getElementById("set-workspace-path");
+    if (pathEl) pathEl.value = DEFAULT_WORKSPACE_PATH;
+  };
+
+  let _hydrateWorkspaceFn = null;
+
+  window.saveDesktopSettingsUI = async function () {
+    const pathEl = document.getElementById("set-workspace-path");
+    const themeEl = document.getElementById("set-theme");
+    const contEl = document.getElementById("set-contingency");
+    const watchEl = document.getElementById("set-auto-watch");
+
+    const contNum = parseFloat(contEl ? contEl.value : "15");
+    const nextCfg = {
+      workspacePath: (pathEl && pathEl.value.trim()) || DEFAULT_WORKSPACE_PATH,
+      theme: themeEl && themeEl.value === "light" ? "light" : "dark",
+      contingencyPct: Number.isFinite(contNum) ? Math.max(0, Math.min(100, contNum)) : 15,
+      autoWatchDrive: watchEl ? Boolean(watchEl.checked) : true
+    };
+
+    if (hasTauri) {
+      try {
+        const saved = await invoke("save_app_settings", { settings: nextCfg });
+        window.__desktopAppSettings = saved || nextCfg;
+        PV_STATE.loaded = false;
+        if (_hydrateWorkspaceFn) await _hydrateWorkspaceFn(true);
+      } catch (err) {
+        showDesktopToast("Settings Error", String(err || "Unable to save settings"), { hideFileActions: true });
+        return;
+      }
+    } else {
+      window.__desktopAppSettings = nextCfg;
+    }
+
+    applyThemeFromSettings(window.__desktopAppSettings.theme);
+    const rmModal = document.getElementById("roadmap-modal");
+    if (rmModal && rmModal.style.display === "flex" && typeof renderRoadmapModal === "function") {
+      renderRoadmapModal();
+    }
+    window.closeDesktopSettingsModal();
+    showDesktopToast(
+      "Desktop Settings Saved",
+      `${window.__desktopAppSettings.workspacePath} · ${window.__desktopAppSettings.contingencyPct}% contingency`,
+      { hideFileActions: true }
+    );
+  };
+
   window.openAndRefreshPhotoVault = openAndRefreshPhotoVault;
   window.refreshPhotoVault = refreshPhotoVault;
   window.setPhotoVaultCategory = setPhotoVaultCategory;
@@ -636,12 +756,13 @@
   if (!hasTauri) return;
 
   // --------------------------------------------------------------------------
-  // 3. Automatic Google Drive Scenario Sync & Hydration
+  // 3. Automatic Google Drive Scenario Sync, Hydration & 10s Live Drive Watcher
   // --------------------------------------------------------------------------
   const syncCustomScenariosToDrive = () => {
     if (typeof SCEN_STATE === "undefined") return;
     if (_syncTimer) clearTimeout(_syncTimer);
     _syncTimer = setTimeout(() => {
+      _lastLocalSaveTs = Date.now();
       const custom = (SCEN_STATE.scenarios || []).filter((s) => !s.locked);
       invoke("sync_workspace_scenarios", { scenarios: custom }).catch(() => {});
     }, 180);
@@ -667,8 +788,54 @@
     return invoke("list_workspace_photos");
   };
 
-  setTimeout(async () => {
+  function updateBrandPillTooltip(status) {
+    const brand = document.querySelector(".brand-pill");
+    if (brand && status && status.exists) {
+      const photoCnt = status.totalPhotoCount || status.photoCount || 0;
+      brand.title = `Desktop Mode · Connected to ${status.workspacePath} (${photoCnt} Drive photos)`;
+    }
+  }
+
+  function mergeDriveScenariosIntoState(driveScenarios, status, syncIfEmpty) {
+    if (typeof SCEN_STATE === "undefined") return;
+    if (Array.isArray(driveScenarios) && driveScenarios.length > 0) {
+      const byId = new Map();
+      (SCEN_STATE.scenarios || []).forEach((s) => {
+        if (!s.locked) byId.set(s.id, s);
+      });
+      driveScenarios.forEach((ds) => {
+        if (ds && ds.id && ds.id !== AS_BUILT_SCENARIO_ID) {
+          byId.set(ds.id, Object.assign({}, ds, { locked: false }));
+        }
+      });
+      const asBuilt = SCEN_STATE.scenarios.find((s) => s.locked) || createDefaultScenarios()[0];
+      SCEN_STATE.scenarios = [asBuilt, ...Array.from(byId.values())];
+      if (!SCEN_STATE.scenarios.some((s) => s.id === SCEN_STATE.activeId)) {
+        SCEN_STATE.activeId = AS_BUILT_SCENARIO_ID;
+      }
+      if (typeof populateScenarioSelect === "function") populateScenarioSelect();
+      if (typeof renderPlannerPane === "function") renderPlannerPane();
+      if (typeof sceneDirty !== "undefined") {
+        sceneDirty = true;
+        shadowDirty = true;
+      }
+      if (typeof requestRender === "function") requestRender();
+    } else if (syncIfEmpty && status && status.exists) {
+      syncCustomScenariosToDrive();
+    }
+  }
+
+  let _lastDigest = null;
+
+  async function hydrateWorkspace(fromSettingsChange = false) {
     try {
+      if (!fromSettingsChange) {
+        const cfg = await invoke("get_app_settings").catch(() => null);
+        if (cfg && cfg.workspacePath) {
+          window.__desktopAppSettings = cfg;
+          applyThemeFromSettings(cfg.theme);
+        }
+      }
       const status = await invoke("get_workspace_status");
       window.__desktopWorkspaceStatus = status;
       const driveScenarios = await invoke("load_workspace_scenarios");
@@ -676,39 +843,71 @@
       if (Array.isArray(drivePins)) {
         window.__customPhotoPins = drivePins;
       }
-      if (Array.isArray(driveScenarios) && driveScenarios.length > 0 && typeof SCEN_STATE !== "undefined") {
-        const byId = new Map();
-        (SCEN_STATE.scenarios || []).forEach((s) => {
-          if (!s.locked) byId.set(s.id, s);
-        });
-        driveScenarios.forEach((ds) => {
-          if (ds && ds.id && ds.id !== AS_BUILT_SCENARIO_ID) {
-            byId.set(ds.id, Object.assign({}, ds, { locked: false }));
-          }
-        });
-        const asBuilt = SCEN_STATE.scenarios.find((s) => s.locked) || createDefaultScenarios()[0];
-        SCEN_STATE.scenarios = [asBuilt, ...Array.from(byId.values())];
-        if (!SCEN_STATE.scenarios.some((s) => s.id === SCEN_STATE.activeId)) {
-          SCEN_STATE.activeId = AS_BUILT_SCENARIO_ID;
-        }
-        if (typeof populateScenarioSelect === "function") populateScenarioSelect();
-        if (typeof renderPlannerPane === "function") renderPlannerPane();
-        if (typeof sceneDirty !== "undefined") {
-          sceneDirty = true;
-          shadowDirty = true;
-        }
-        if (typeof requestRender === "function") requestRender();
-      } else if (status && status.exists) {
-        syncCustomScenariosToDrive();
-      }
-      const brand = document.querySelector(".brand-pill");
-      if (brand && status && status.exists) {
-        const photoCnt = status.totalPhotoCount || status.photoCount || 0;
-        brand.title = `Desktop Mode · Connected to ${status.workspacePath} (${photoCnt} Drive photos)`;
-      }
+      mergeDriveScenariosIntoState(driveScenarios, status, !fromSettingsChange);
+      updateBrandPillTooltip(status);
       if (typeof state !== "undefined" && state.inspectorOpen && typeof syncInspector === "function") {
         syncInspector();
       }
+      if (typeof state !== "undefined" && state.leftTab === "photos") {
+        refreshPhotoVault(true);
+      }
+      _lastDigest = await invoke("get_workspace_digest").catch(() => null);
     } catch (e) {}
+  }
+
+  _hydrateWorkspaceFn = hydrateWorkspace;
+
+  setTimeout(() => {
+    hydrateWorkspace(false);
   }, 200);
+
+  setInterval(async () => {
+    if (!hasTauri || document.visibilityState !== "visible") return;
+    if (!window.__desktopAppSettings || window.__desktopAppSettings.autoWatchDrive === false) return;
+    try {
+      const next = await invoke("get_workspace_digest");
+      if (!_lastDigest) {
+        _lastDigest = next;
+        return;
+      }
+      if (next.photoCount !== _lastDigest.photoCount) {
+        const prevCount = _lastDigest.photoCount;
+        if (window.__desktopWorkspaceStatus) {
+          window.__desktopWorkspaceStatus.totalPhotoCount = next.photoCount;
+          updateBrandPillTooltip(window.__desktopWorkspaceStatus);
+        }
+        if (typeof state !== "undefined" && state.leftTab === "photos") {
+          refreshPhotoVault(true);
+        } else {
+          PV_STATE.loaded = false;
+        }
+        if (next.photoCount > prevCount) {
+          showDesktopToast(
+            "Drive Sync: New Photos Detected",
+            `+${next.photoCount - prevCount} new photo(s) indexed (${next.photoCount} total)`,
+            { hideFileActions: true }
+          );
+        }
+      }
+      const recentLocalWrite = Date.now() - _lastLocalSaveTs <= 2500;
+      if (!recentLocalWrite && next.scenarioSig !== _lastDigest.scenarioSig) {
+        const driveScenarios = await invoke("load_workspace_scenarios").catch(() => null);
+        if (Array.isArray(driveScenarios)) {
+          mergeDriveScenariosIntoState(driveScenarios, window.__desktopWorkspaceStatus, false);
+          showDesktopToast("Drive Sync: Scenarios Updated", "Reloaded external scenario changes from Drive", {
+            hideFileActions: true
+          });
+        }
+      }
+      if (!recentLocalWrite && next.pinsSig !== _lastDigest.pinsSig) {
+        const drivePins = await invoke("load_workspace_photo_pins").catch(() => null);
+        if (Array.isArray(drivePins)) {
+          window.__customPhotoPins = drivePins;
+          if (typeof state !== "undefined" && state.leftTab === "photos") renderPhotoVaultGrid();
+          if (typeof requestRender === "function") requestRender();
+        }
+      }
+      _lastDigest = next;
+    } catch (e) {}
+  }, 10000);
 })();

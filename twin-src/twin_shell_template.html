@@ -509,6 +509,9 @@ __HEAD_EXTRA__
       <button id="tab-btn-help" onclick="setLeftTab('help')" class="rail-btn" title="Controls &amp; Keyboard Shortcuts">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
       </button>
+      <button id="tab-btn-settings" onclick="openDesktopSettingsModal()" class="rail-btn" title="Desktop Settings, Workspace Folder &amp; Contingency %">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
     </nav>
 
     <!-- Left Flyout Drawer -->
@@ -869,6 +872,7 @@ __HEAD_EXTRA__
               • <strong>B:</strong> Open <strong>Scenarios &amp; Build Studio</strong> (Framing, Elec, Plumb, HVAC, Env, Site)<br/>
               • <strong>H:</strong> Open <strong>Drive Photo Vault</strong> (browse, preview &amp; overlay property photos)<br/>
               • <strong>C:</strong> Save <strong>3D Architectural Snapshot (.png)</strong> with Title Block to Drive<br/>
+              • <strong>Drag Proposed Element (Build Select / Alt+Drag):</strong> Move walls, fixtures &amp; runs live on snapped workplane<br/>
               • <strong>Ctrl+Z / Ctrl+Y:</strong> Undo / Redo Scenario Build Edit · <strong>Enter:</strong> Finish Run<br/>
               • <strong>T:</strong> Trees · <strong>G:</strong> Grid · <strong>M:</strong> Tape · <strong>N:</strong> North
             </div>
@@ -1123,6 +1127,51 @@ __HEAD_EXTRA__
     </div>
     <div id="roadmap-checks" class="equip-tools" style="flex-wrap:wrap;"></div>
     <div id="roadmap-body" class="equip-list"></div>
+  </div>
+</div>
+
+<!-- Desktop Settings Modal -->
+<div id="settings-modal" class="cmd-backdrop" onclick="if(event.target===this)closeDesktopSettingsModal()">
+  <div class="equip-box" style="width:560px;">
+    <div class="equip-hdr">
+      <div style="font-size:14px; font-weight:700;">Desktop Settings &amp; Workspace</div>
+      <button class="close-btn" onclick="closeDesktopSettingsModal()" title="Close Settings (Esc)">&times;</button>
+    </div>
+    <div class="equip-list" style="gap:12px;">
+      <div class="equip-row">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+          <label style="font-weight:700;">PRP-0011 Google Drive Workspace Folder</label>
+          <span id="set-workspace-status" class="gap-chip">Checking…</span>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <input id="set-workspace-path" type="text" class="build-input" style="flex:1;" placeholder="c:\Users\sidbu\My Drive\03 - Property\PRP-0011 - 7214 S M-66 Hwy" />
+          <button onclick="resetWorkspacePathDefault()" class="ot-chip" title="Restore default PRP-0011 Drive folder path">Reset Default</button>
+        </div>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <div class="equip-row">
+          <label style="font-weight:700; margin-bottom:4px;">Default UI Theme</label>
+          <select id="set-theme" class="build-select">
+            <option value="dark">Dark Blueprint</option>
+            <option value="light">Light Paper</option>
+          </select>
+        </div>
+        <div class="equip-row">
+          <label style="font-weight:700; margin-bottom:4px;">Roadmap Contingency (%)</label>
+          <input id="set-contingency" type="number" min="0" max="100" step="1" value="15" class="build-input" />
+        </div>
+      </div>
+      <div class="equip-row">
+        <label class="chk-line" style="font-weight:600;">
+          <span>Auto-Watch Google Drive for External Scenario, Pin &amp; Photo Changes (10s)</span>
+          <input id="set-auto-watch" type="checkbox" checked />
+        </label>
+      </div>
+    </div>
+    <div style="padding:10px 14px; border-top:1px solid var(--border); display:flex; justify-content:flex-end; gap:8px; background:var(--card);">
+      <button onclick="closeDesktopSettingsModal()" class="hdr-btn">Cancel</button>
+      <button id="btn-save-settings" onclick="saveDesktopSettingsUI()" class="hdr-btn" data-active="true">Save Settings</button>
+    </div>
   </div>
 </div>
 
