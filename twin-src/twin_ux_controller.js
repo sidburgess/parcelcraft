@@ -73,7 +73,7 @@ let state = {
 
 const glCanvas = document.getElementById("glcanvas");
 const hudCanvas = document.getElementById("hudcanvas");
-const gl = glCanvas.getContext("webgl", { antialias: true, alpha: false });
+const gl = glCanvas.getContext("webgl", { antialias: true, alpha: false, preserveDrawingBuffer: true });
 const ctx = hudCanvas.getContext("2d");
 const tooltip = document.getElementById("tooltip");
 
@@ -191,6 +191,7 @@ let fastenerGroups = [];
 let hudLabels = [];
 let labelRects = [];
 let lensPinRects = [];
+let customPinRects = [];
 let cam = {};
 
 // O(1) Part Lookup Maps & Chunked Spatial Fastener Raycast Index
@@ -879,6 +880,10 @@ function pickAt(sx, sy) {
     const lp = lensPinRects[i];
     if (sx >= lp.x && sx <= lp.x + lp.w && sy >= lp.y && sy <= lp.y + lp.h) return { lensIdx: lp.idx, id: null, pt: null };
   }
+  for (let i = customPinRects.length - 1; i >= 0; i--) {
+    const cp = customPinRects[i];
+    if (sx >= cp.x && sx <= cp.x + cp.w && sy >= cp.y && sy <= cp.y + cp.h) return { customPinId: cp.id, customPinLabel: cp.label, id: null, pt: null };
+  }
   const r = screenRay(sx, sy);
   if (state.explodeAmt > 0.005 && (partPickBoxes.length > 0 || fastenerData.length > 0)) {
     const pHit = pickExplodedPartOrFastener(r, false);
@@ -1348,6 +1353,7 @@ function renderLoop(now) {
   ctx.clearRect(0, 0, W, H);
   labelRects = [];
   lensPinRects = [];
+  customPinRects = [];
 
   drawArchitecturalDatumHUD(W, H, light);
 
@@ -1535,6 +1541,28 @@ function renderLoop(now) {
       ctx.fillRect(p.x - 3, p.y - 6, 6, 2);
       ctx.fillStyle = isAct ? "#f59e0b" : "#047857";
       ctx.beginPath(); ctx.arc(p.x, p.y, 2.5, 0, Math.PI*2); ctx.fill();
+    });
+  }
+
+  if (state.showLensPins !== false && typeof window !== "undefined" && Array.isArray(window.__customPhotoPins)) {
+    window.__customPhotoPins.forEach((pin) => {
+      const p = projectPt2D(-Number(pin.w || 0), Number(pin.n || 0), Number(pin.z || 4) + 1.2);
+      if (!p || p.x < 24 || p.x > W - 24 || p.y < 24 || p.y > H - 24 || p.vz > 900) return;
+      const rw = 26, rh = 22, rx = p.x - 13, ry = p.y - 11;
+      occupied.push({ x: rx, y: ry, w: rw, h: rh });
+      customPinRects.push({ id: pin.id, label: pin.label || pin.fileName || "Drive Photo Pin", x: rx, y: ry, w: rw, h: rh });
+      ctx.fillStyle = "#0284c7";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(rx, ry, rw, rh, 6); else ctx.rect(rx, ry, rw, rh);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(p.x - 6, p.y - 4, 12, 8);
+      ctx.fillRect(p.x - 3, p.y - 6, 6, 2);
+      ctx.fillStyle = "#0284c7";
+      ctx.beginPath(); ctx.arc(p.x, p.y, 2.4, 0, Math.PI * 2); ctx.fill();
     });
   }
 
@@ -5614,12 +5642,12 @@ function csvEsc(val) {
   return needQ ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-function triggerCsvDownload(filename, csvText, subfolder) {
+function triggerTextDownload(filename, text, mime, subfolder) {
   if (typeof window.__desktopExportFile === "function") {
-    window.__desktopExportFile(filename, "\uFEFF" + csvText, subfolder || "Exports");
+    window.__desktopExportFile(filename, text, subfolder || "Exports");
     return;
   }
-  const blob = new Blob(["\uFEFF" + csvText], { type: "text/csv;charset=utf-8;" });
+  const blob = new Blob([text], { type: `${mime};charset=utf-8;` });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -5631,6 +5659,10 @@ function triggerCsvDownload(filename, csvText, subfolder) {
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
   }, 1000);
+}
+
+function triggerCsvDownload(filename, csvText, subfolder) {
+  triggerTextDownload(filename, "\uFEFF" + csvText, "text/csv", subfolder || "Exports");
 }
 
 function bomDisciplineLabel(catKey) {
@@ -6247,24 +6279,174 @@ function exportActiveScenarioReportMd() {
   }
   const mdText = lines.join("\r\n") + "\r\n";
   const slug = sc.id.replace(/[^A-Za-z0-9_-]/g, "_");
-  const fname = `7214_M66_${slug}_Project_Brief.md`;
-  if (typeof window.__desktopExportFile === "function") {
-    window.__desktopExportFile(fname, mdText, "Scenarios");
-  } else {
-    const blob = new Blob([mdText], { type: "text/markdown;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = fname;
-    a.style.display = "none";
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 1000);
-  }
+  triggerTextDownload(`7214_M66_${slug}_Project_Brief.md`, mdText, "text/markdown", "Scenarios");
   const btn = document.getElementById("btn-scen-report");
   if (btn) {
     btn.textContent = "Scope MD ✓";
     setTimeout(() => { btn.textContent = "Scope MD"; }, 1500);
+  }
+}
+
+function renderCompositeSnapshotDataUrl(titleOverride) {
+  render();
+  const w = glCanvas.width || glCanvas.clientWidth || 1280;
+  const h = glCanvas.height || glCanvas.clientHeight || 720;
+  const barH = 54;
+  const out = document.createElement("canvas");
+  out.width = w;
+  out.height = h + barH;
+  const octx = out.getContext("2d");
+  octx.fillStyle = "#0b1120";
+  octx.fillRect(0, 0, w, h + barH);
+  octx.drawImage(glCanvas, 0, 0, w, h);
+  octx.drawImage(hudCanvas, 0, 0, w, h);
+
+  // AIA Architectural Title Block
+  octx.fillStyle = "#0f172a";
+  octx.fillRect(0, h, w, barH);
+  octx.fillStyle = "#38bdf8";
+  octx.fillRect(0, h, w, 2);
+
+  const sc = typeof getActiveScenario === "function" ? getActiveScenario() : null;
+  const scenTitle = titleOverride || (sc ? sc.name : "As-Built Baseline");
+  const today = new Date().toISOString().slice(0, 10);
+  const scaleMeta = `${state.photoreal ? "Photoreal" : "BIM"} · ${state.archLevel || "FULL"} · Zoom ${Math.round(state.dist || 0)}'`;
+
+  octx.textBaseline = "middle";
+  octx.fillStyle = "#f8fafc";
+  octx.font = "700 15px system-ui, -apple-system, Segoe UI, sans-serif";
+  octx.textAlign = "left";
+  octx.fillText("7214 S M-66 HWY (PRP-0011) · PROPERTY TWIN STUDIO", 16, h + 18);
+
+  octx.fillStyle = "#94a3b8";
+  octx.font = "500 12px ui-monospace, SFMono-Regular, Consolas, monospace";
+  octx.fillText(scaleMeta, 16, h + 38);
+
+  octx.textAlign = "center";
+  octx.fillStyle = "#38bdf8";
+  octx.font = "700 14px system-ui, -apple-system, Segoe UI, sans-serif";
+  octx.fillText(scenTitle, Math.round(w / 2), h + 28);
+
+  octx.textAlign = "right";
+  octx.fillStyle = "#e2e8f0";
+  octx.font = "600 12px ui-monospace, SFMono-Regular, Consolas, monospace";
+  octx.fillText(`${today} · BM 0'-0" = S M-66 GRADE`, w - 16, h + 28);
+
+  return out.toDataURL("image/png");
+}
+
+function captureViewportSnapshotPng() {
+  const dataUrl = renderCompositeSnapshotDataUrl();
+  const sc = typeof getActiveScenario === "function" ? getActiveScenario() : null;
+  const slug = (sc ? sc.id : "as_built").replace(/[^A-Za-z0-9_-]/g, "_");
+  const d = new Date();
+  const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}_${String(d.getHours()).padStart(2, "0")}${String(d.getMinutes()).padStart(2, "0")}${String(d.getSeconds()).padStart(2, "0")}`;
+  const fname = `7214_M66_${slug}_${stamp}.png`;
+  if (typeof window.__desktopExportPng === "function") {
+    window.__desktopExportPng(fname, dataUrl, "Snapshots");
+  } else {
+    const a = document.createElement("a");
+    a.href = dataUrl;
+    a.download = fname;
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => document.body.removeChild(a), 1000);
+  }
+  const btn = document.getElementById("btn-capture-snap");
+  if (btn) {
+    btn.textContent = "Saved ✓";
+    setTimeout(() => { btn.textContent = "Snap"; }, 1500);
+  }
+}
+
+function exportActiveScenarioPlanSheetHtml() {
+  const sc = getActiveScenario();
+  if (!sc) return;
+  const tk = computeScenarioTakeoff(sc);
+  const imgUrl = renderCompositeSnapshotDataUrl(sc.name);
+  const today = new Date().toISOString().slice(0, 10);
+  const discRowsHtml = BUILD_DISCIPLINES.map(d => {
+    const row = tk.byDisc && tk.byDisc[d.id];
+    if (!row || row.count === 0) return "";
+    return `<tr><td>${escHtml(d.icon + " " + d.label)}</td><td>${row.count}</td><td>\$${Math.round(row.matCost).toLocaleString()}</td><td>${row.laborHrs.toFixed(1)}h</td></tr>`;
+  }).join("");
+  const scopeRowsHtml = (sc.elements || []).map(el => {
+    const etk = computeElementTakeoff(el);
+    const dInfo = getBuildDiscInfo(el.disc);
+    const elRange = `${Number(el.z0 || 0).toFixed(1)}' to ${Number(el.z1 || 0).toFixed(1)}'`;
+    return `<tr><td>${escHtml(el.phase)}</td><td>${escHtml(dInfo.label)}</td><td><strong>${escHtml(el.name)}</strong></td><td>${escHtml(el.spec)}</td><td>${elRange}</td><td>${escHtml(etk.summary)}</td><td>\$${etk.matCost}</td><td>${escHtml(el.notes || "")}</td></tr>`;
+  }).join("");
+  const demoHtml = (sc.demolishedIds || []).length > 0
+    ? `<h2>Demolished Baseline Items (${sc.demolishedIds.length})</h2><ul>${sc.demolishedIds.map(pid => `<li><code>${escHtml(pid)}</code></li>`).join("")}</ul>`
+    : "";
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Contractor Plan Sheet — ${escHtml(sc.name)}</title>
+<style>
+  @page { size: landscape; margin: 0.4in; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, Segoe UI, sans-serif; color: #0f172a; background: #ffffff; margin: 0; padding: 20px; font-size: 12px; }
+  .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 8px; background: #f8fafc; }
+  .print-btn { padding: 7px 14px; border-radius: 6px; border: none; background: #2563eb; color: #ffffff; font-weight: 700; cursor: pointer; font-size: 12px; }
+  @media print { .no-print { display: none !important; } body { padding: 0; } }
+  .sheet-hdr { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px solid #0f172a; padding-bottom: 8px; margin-bottom: 12px; }
+  .sheet-hdr h1 { margin: 0; font-size: 20px; }
+  .sheet-meta { text-align: right; font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: #334155; }
+  .snap-img { width: 100%; border: 1px solid #94a3b8; border-radius: 6px; margin-bottom: 12px; display: block; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 14px; }
+  .kpi { border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 10px; background: #f8fafc; }
+  .kpi-lbl { font-size: 11px; color: #475569; font-weight: 700; text-transform: uppercase; }
+  .kpi-val { font-size: 17px; font-weight: 800; margin-top: 2px; }
+  h2 { font-size: 14px; margin: 14px 0 6px 0; border-bottom: 1px solid #cbd5e1; padding-bottom: 3px; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 11px; }
+  th, td { border: 1px solid #cbd5e1; padding: 5px 7px; text-align: left; }
+  th { background: #e2e8f0; font-weight: 700; }
+</style>
+</head>
+<body>
+  <div class="toolbar no-print">
+    <div><strong>7214 S M-66 Hwy · Architectural Contractor Plan Sheet</strong> — Use Print / Save as PDF in Windows to issue hardcopies</div>
+    <button class="print-btn" onclick="window.print()">Print / Save as PDF</button>
+  </div>
+  <div class="sheet-hdr">
+    <div>
+      <h1>${escHtml(sc.name)}</h1>
+      <div style="color:#475569; margin-top:2px;">${escHtml(sc.desc || "Proposed Scope Plan Sheet")}</div>
+    </div>
+    <div class="sheet-meta">
+      <div><strong>SHEET A-101 · ${escHtml(sc.id)}</strong></div>
+      <div>Target: ${escHtml(sc.targetId || "STR-01")} · Issued: ${today}</div>
+      <div>7214 S M-66 Hwy (PRP-0011) · BM 0'-0" = M-66 Grade</div>
+    </div>
+  </div>
+  <img class="snap-img" src="${imgUrl}" alt="3D Plan View Snapshot" />
+  <div class="kpi-grid">
+    <div class="kpi"><div class="kpi-lbl">Elements</div><div class="kpi-val">${tk.elementCount}</div></div>
+    <div class="kpi"><div class="kpi-lbl">Demolished</div><div class="kpi-val">${tk.demoCount}</div></div>
+    <div class="kpi"><div class="kpi-lbl">Est. Materials</div><div class="kpi-val">\$${tk.totalMatCost.toLocaleString()}</div></div>
+    <div class="kpi"><div class="kpi-lbl">Est. DIY Labor</div><div class="kpi-val">${tk.totalLaborHrs}h</div></div>
+    <div class="kpi"><div class="kpi-lbl">Framing / Runs</div><div class="kpi-val">${tk.studs} studs · ${tk.pipeWireLf} LF</div></div>
+  </div>
+  ${discRowsHtml ? `<h2>Cost Breakdown by Discipline</h2><table><thead><tr><th>Discipline</th><th>Items</th><th>Est. Material Cost</th><th>DIY Labor</th></tr></thead><tbody>${discRowsHtml}</tbody></table>` : ""}
+  <h2>Scope &amp; Construction Schedule</h2>
+  <table>
+    <thead><tr><th>Phase</th><th>Discipline</th><th>Element</th><th>Specification</th><th>Elevation</th><th>Takeoff / Qty</th><th>Est. Cost</th><th>Field Notes</th></tr></thead>
+    <tbody>${scopeRowsHtml || `<tr><td colspan="8" style="text-align:center;color:#64748b;">No proposed elements in this scenario yet.</td></tr>`}</tbody>
+  </table>
+  ${demoHtml}
+</body>
+</html>`;
+
+  const slug = sc.id.replace(/[^A-Za-z0-9_-]/g, "_");
+  triggerTextDownload(`7214_M66_${slug}_Plan_Sheet.html`, html, "text/html", "Sheets");
+  const btn = document.getElementById("btn-scen-sheet");
+  if (btn) {
+    btn.textContent = "Sheet ✓";
+    setTimeout(() => { btn.textContent = "Plan Sheet"; }, 1500);
   }
 }
 
@@ -6811,6 +6993,244 @@ function exportScenarioComparisonCsv() {
 }
 
 // ============================================================================
+// Master Project Roadmap & Multi-Scenario Budget Roll-Up Modal
+// ============================================================================
+let _roadmapSelectedIds = null;
+
+function ensureRoadmapSelectionInit() {
+  const custom = SCEN_STATE.scenarios.filter(s => !s.locked);
+  if (_roadmapSelectedIds === null) {
+    _roadmapSelectedIds = new Set(custom.map(s => s.id));
+  } else {
+    const valid = new Set(custom.map(s => s.id));
+    for (const id of Array.from(_roadmapSelectedIds)) {
+      if (!valid.has(id)) _roadmapSelectedIds.delete(id);
+    }
+  }
+  return custom;
+}
+
+function openRoadmapModal() {
+  const modal = document.getElementById("roadmap-modal");
+  if (!modal) return;
+  ensureRoadmapSelectionInit();
+  modal.style.display = "flex";
+  renderRoadmapModal();
+}
+
+function closeRoadmapModal() {
+  const modal = document.getElementById("roadmap-modal");
+  if (modal) modal.style.display = "none";
+}
+
+function toggleRoadmapScenario(id) {
+  ensureRoadmapSelectionInit();
+  if (_roadmapSelectedIds.has(id)) _roadmapSelectedIds.delete(id);
+  else _roadmapSelectedIds.add(id);
+  renderRoadmapModal();
+}
+
+function setAllRoadmapScenarios(selectAll) {
+  const custom = ensureRoadmapSelectionInit();
+  _roadmapSelectedIds = selectAll ? new Set(custom.map(s => s.id)) : new Set();
+  renderRoadmapModal();
+}
+
+function computeRoadmapRollup() {
+  const custom = ensureRoadmapSelectionInit();
+  const chosen = custom.filter(s => _roadmapSelectedIds.has(s.id));
+  const rollup = {
+    scenarios: chosen,
+    grandMatCost: 0,
+    grandLaborHrs: 0,
+    totalElements: 0,
+    totalDemolished: 0,
+    studs: 0,
+    plateLf: 0,
+    drySheets: 0,
+    pipeWireLf: 0,
+    concreteCy: 0,
+    phases: {
+      "Phase 1": { count: 0, matCost: 0, laborHrs: 0 },
+      "Phase 2": { count: 0, matCost: 0, laborHrs: 0 },
+      "Phase 3": { count: 0, matCost: 0, laborHrs: 0 }
+    },
+    byDisc: {},
+    demolishedOverlaps: []
+  };
+  BUILD_DISCIPLINES.forEach(d => {
+    rollup.byDisc[d.id] = { id: d.id, label: d.label, icon: d.icon, count: 0, matCost: 0, laborHrs: 0 };
+  });
+
+  const demoOwners = new Map();
+  chosen.forEach(sc => {
+    const tk = computeScenarioTakeoff(sc);
+    rollup.grandMatCost += tk.totalMatCost;
+    rollup.grandLaborHrs += tk.totalLaborHrs;
+    rollup.totalElements += tk.elementCount;
+    rollup.totalDemolished += tk.demoCount;
+    rollup.studs += tk.studs;
+    rollup.plateLf += tk.plateLf;
+    rollup.drySheets += tk.drySheets;
+    rollup.pipeWireLf += tk.pipeWireLf;
+    rollup.concreteCy += tk.concreteCy;
+
+    (sc.elements || []).forEach(el => {
+      const etk = computeElementTakeoff(el);
+      const ph = rollup.phases[el.phase] || rollup.phases["Phase 1"];
+      ph.count += 1;
+      ph.matCost += etk.matCost;
+      ph.laborHrs += etk.laborHrs;
+      const dRow = rollup.byDisc[el.disc];
+      if (dRow) {
+        dRow.count += 1;
+        dRow.matCost += etk.matCost;
+        dRow.laborHrs += etk.laborHrs;
+      }
+    });
+
+    (sc.demolishedIds || []).forEach(pid => {
+      if (!demoOwners.has(pid)) demoOwners.set(pid, []);
+      demoOwners.get(pid).push(sc.name);
+    });
+  });
+
+  rollup.grandLaborHrs = Number(rollup.grandLaborHrs.toFixed(1));
+  rollup.plateLf = Number(rollup.plateLf.toFixed(1));
+  rollup.pipeWireLf = Number(rollup.pipeWireLf.toFixed(1));
+  rollup.concreteCy = Number(rollup.concreteCy.toFixed(2));
+  for (const [partId, owners] of demoOwners.entries()) {
+    if (owners.length >= 2) rollup.demolishedOverlaps.push({ partId, owners });
+  }
+  return rollup;
+}
+
+function renderRoadmapModal() {
+  const checksEl = document.getElementById("roadmap-checks");
+  const body = document.getElementById("roadmap-body");
+  if (!checksEl || !body) return;
+
+  const custom = ensureRoadmapSelectionInit();
+  checksEl.innerHTML =
+    `<span style="font-weight:700;">Include Projects:</span>` +
+    custom.map(sc => `
+      <label class="ot-chip" style="gap:5px; cursor:pointer;" data-active="${_roadmapSelectedIds.has(sc.id)}">
+        <input type="checkbox" ${_roadmapSelectedIds.has(sc.id) ? "checked" : ""} onchange="toggleRoadmapScenario('${escHtml(sc.id)}')" />
+        <span>${escHtml(sc.name)}</span>
+      </label>`).join("") +
+    `<button class="ot-chip" onclick="setAllRoadmapScenarios(true)">Select All</button>` +
+    `<button class="ot-chip" onclick="setAllRoadmapScenarios(false)">Clear</button>`;
+
+  const r = computeRoadmapRollup();
+  const maxPhaseCost = Math.max(1, ...Object.values(r.phases).map(p => p.matCost));
+  const phaseHtml = Object.entries(r.phases).map(([name, info]) => {
+    const pct = Math.round((info.matCost / maxPhaseCost) * 100);
+    return `
+      <div style="margin-bottom:7px;">
+        <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:2px;">
+          <strong>${escHtml(name)} (${info.count} items)</strong>
+          <span>\$${Math.round(info.matCost).toLocaleString()} · ${info.laborHrs.toFixed(1)}h DIY</span>
+        </div>
+        <div style="height:8px; border-radius:999px; background:var(--card); border:1px solid var(--border); overflow:hidden;">
+          <div style="width:${pct}%; height:100%; background:#38bdf8;"></div>
+        </div>
+      </div>`;
+  }).join("");
+
+  const discRows = Object.values(r.byDisc)
+    .filter(d => d.count > 0)
+    .map(d => `<tr><td>${escHtml(d.icon + " " + d.label)}</td><td>${d.count}</td><td>\$${Math.round(d.matCost).toLocaleString()}</td><td>${d.laborHrs.toFixed(1)}h</td></tr>`)
+    .join("");
+
+  const conflictHtml = r.demolishedOverlaps.length > 0
+    ? `<div class="equip-row" style="border-color:#f59e0b;">
+        <div style="font-weight:700; color:#f59e0b;">Shared Demolition Targets (${r.demolishedOverlaps.length})</div>
+        ${r.demolishedOverlaps.map(o => `<div class="equip-meta"><code>${escHtml(o.partId)}</code> marked in: ${escHtml(o.owners.join(", "))}</div>`).join("")}
+      </div>`
+    : "";
+
+  body.innerHTML = `
+    <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:8px;">
+      <div class="equip-row"><div class="equip-meta">Selected Scenarios</div><div style="font-size:16px;font-weight:700;">${r.scenarios.length} / ${custom.length}</div></div>
+      <div class="equip-row"><div class="equip-meta">Combined Material Budget</div><div style="font-size:16px;font-weight:700;color:#38bdf8;">\$${Math.round(r.grandMatCost).toLocaleString()}</div></div>
+      <div class="equip-row"><div class="equip-meta">Combined DIY Labor</div><div style="font-size:16px;font-weight:700;">${r.grandLaborHrs} hrs</div></div>
+      <div class="equip-row"><div class="equip-meta">Total Scope Items</div><div style="font-size:16px;font-weight:700;">${r.totalElements} (+${r.totalDemolished} demo)</div></div>
+    </div>
+    <div class="equip-row">
+      <div style="font-weight:700; margin-bottom:6px;">Phased Capital Roll-Up (Phase 1 -> Phase 3)</div>
+      ${phaseHtml}
+    </div>
+    <div class="equip-row">
+      <div style="font-weight:700; margin-bottom:4px;">Combined Discipline Breakdown</div>
+      ${discRows ? `<table class="cmp-table"><thead><tr><th>Discipline</th><th>Items</th><th>Est. Materials</th><th>Est. DIY Labor</th></tr></thead><tbody>${discRows}</tbody></table>` : `<div class="equip-meta">Select one or more scenarios above to roll up costs.</div>`}
+    </div>
+    <div class="equip-row">
+      <div style="font-weight:700; margin-bottom:4px;">Combined Bulk Material Quantities</div>
+      <div class="equip-meta">Studs: <strong>${r.studs} ea</strong> · Plates: <strong>${r.plateLf} LF</strong> · Drywall/OSB Sheets: <strong>${r.drySheets}</strong> · Wire/Pipe/Duct Runs: <strong>${r.pipeWireLf} LF</strong> · Concrete/Gravel: <strong>${r.concreteCy} CY</strong></div>
+    </div>
+    ${conflictHtml}`;
+}
+
+function exportRoadmapCsv() {
+  const r = computeRoadmapRollup();
+  const today = new Date().toISOString().slice(0, 10);
+  const lines = [
+    ["Section", "Item / Scenario", "Count", "Material Cost ($)", "DIY Labor (hrs)", "Notes"].map(csvEsc).join(",")
+  ];
+  r.scenarios.forEach(sc => {
+    const tk = computeScenarioTakeoff(sc);
+    lines.push(["Scenario", sc.name, tk.elementCount, tk.totalMatCost, tk.totalLaborHrs, `${tk.demoCount} demo`].map(csvEsc).join(","));
+  });
+  Object.entries(r.phases).forEach(([ph, info]) => {
+    lines.push(["Phase", ph, info.count, Math.round(info.matCost), info.laborHrs.toFixed(1), ""].map(csvEsc).join(","));
+  });
+  Object.values(r.byDisc).forEach(d => {
+    if (d.count > 0) lines.push(["Discipline", d.label, d.count, Math.round(d.matCost), d.laborHrs.toFixed(1), ""].map(csvEsc).join(","));
+  });
+  lines.push(["GRAND TOTAL", `${r.scenarios.length} scenarios`, r.totalElements, Math.round(r.grandMatCost), r.grandLaborHrs, `${r.studs} studs; ${r.pipeWireLf} LF runs; ${r.concreteCy} CY`].map(csvEsc).join(","));
+
+  triggerCsvDownload(`7214_M66_Master_Roadmap_${today}.csv`, lines.join("\r\n"), "Roadmap");
+  const btn = document.getElementById("btn-roadmap-csv");
+  if (btn) {
+    btn.textContent = "Exported ✓";
+    setTimeout(() => { btn.textContent = "Export Roadmap CSV"; }, 1600);
+  }
+}
+
+function exportRoadmapBriefMd() {
+  const r = computeRoadmapRollup();
+  const today = new Date().toISOString().slice(0, 10);
+  const lines = [
+    `# 7214 S M-66 Hwy — Master Property Project Roadmap`,
+    ``,
+    `- **Generated:** ${today}`,
+    `- **Included Scenarios:** ${r.scenarios.length}`,
+    `- **Combined Material Estimate:** \$${Math.round(r.grandMatCost).toLocaleString()}`,
+    `- **Combined DIY Labor Estimate:** ${r.grandLaborHrs} hrs`,
+    `- **Combined Quantities:** ${r.studs} studs · ${r.plateLf} LF plates · ${r.drySheets} sheets · ${r.pipeWireLf} LF runs · ${r.concreteCy} CY concrete/gravel`,
+    ``,
+    `## Scenarios Included`,
+    ``,
+    `| Scenario | Elements | Demo Items | Est. Materials | DIY Labor |`,
+    `| --- | --- | --- | --- | --- |`
+  ];
+  r.scenarios.forEach(sc => {
+    const tk = computeScenarioTakeoff(sc);
+    lines.push(`| ${sc.name} | ${tk.elementCount} | ${tk.demoCount} | \$${tk.totalMatCost} | ${tk.totalLaborHrs}h |`);
+  });
+  lines.push(``, `## Phased Budget Roll-Up`, ``, `| Phase | Elements | Est. Materials | DIY Labor |`, `| --- | --- | --- | --- |`);
+  Object.entries(r.phases).forEach(([ph, info]) => {
+    lines.push(`| ${ph} | ${info.count} | \$${Math.round(info.matCost)} | ${info.laborHrs.toFixed(1)}h |`);
+  });
+  triggerTextDownload(`7214_M66_Master_Roadmap_${today}.md`, lines.join("\r\n") + "\r\n", "text/markdown", "Roadmap");
+  const btn = document.getElementById("btn-roadmap-md");
+  if (btn) {
+    btn.textContent = "Exported ✓";
+    setTimeout(() => { btn.textContent = "Export Roadmap MD"; }, 1600);
+  }
+}
+
+// ============================================================================
 // Viewport Workplane Intersection, Grid Snap, Ortho Lock & Rubber-Band HUD
 // ============================================================================
 function getBuildWorldSnapPoint(sx, sy, shiftDown = false) {
@@ -7156,6 +7576,13 @@ function runDeferredHoverPick() {
     tooltip.style.display = "block"; glCanvas.style.cursor = "pointer";
     return;
   }
+  if (hit && hit.customPinId) {
+    if (state.hoveredPart) { state.hoveredPart = null; requestRender(); }
+    tooltip.textContent = "Drive Photo Pin: " + hit.customPinLabel;
+    tooltip.style.left = (lastHoverClientX + 12) + "px"; tooltip.style.top = (lastHoverClientY + 12) + "px";
+    tooltip.style.display = "block"; glCanvas.style.cursor = "pointer";
+    return;
+  }
   const hPart = (hit && hit.part) ? hit.part : null;
   const prevPartId = state.hoveredPart ? state.hoveredPart.partId : null;
   const nextPartId = hPart ? hPart.partId : null;
@@ -7238,6 +7665,7 @@ window.addEventListener("mouseup", e => {
     }
     const hit = pickAt(sx, sy);
     if (hit && hit.lensIdx !== undefined) { activatePhotoLens(hit.lensIdx); return; }
+    if (hit && hit.customPinId && typeof window.activateCustomPhotoPin === "function") { window.activateCustomPhotoPin(hit.customPinId); return; }
     if (state.measureMode) {
       const pt = (hit && hit.pt) ? hit.pt : screenToGround(sx, sy);
       if (pt) { state.measurePts.push(pt); updateMeasureBanner(); requestRender(); }
@@ -7261,6 +7689,7 @@ glCanvas.addEventListener("dblclick", e => {
   }
   const hit = pickAt(sx, sy);
   if (hit && hit.lensIdx !== undefined) { activatePhotoLens(hit.lensIdx); return; }
+  if (hit && hit.customPinId && typeof window.activateCustomPhotoPin === "function") { window.activateCustomPhotoPin(hit.customPinId); return; }
   if (hit && hit.part) { selectPart(hit.part, true); return; }
   if (hit && hit.id && ITEMS[hit.id]) { selectItem(hit.id, true); return; }
   const gp = screenToGround(sx, sy);
@@ -7327,6 +7756,11 @@ window.addEventListener("keydown", e => {
     else if (e.key === "ArrowRight" && typeof stepPhotoLightbox === "function") { e.preventDefault(); stepPhotoLightbox(1); }
     return;
   }
+  const rmModal = document.getElementById("roadmap-modal");
+  if (rmModal && rmModal.style.display === "flex") {
+    if (e.key === "Escape") closeRoadmapModal();
+    return;
+  }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !typing) {
     e.preventDefault();
     if (e.shiftKey) redoScenarioEdit(); else undoScenarioEdit();
@@ -7369,6 +7803,7 @@ window.addEventListener("keydown", e => {
     else if (state.leftTab) setLeftTab(null);
   } else if (k === "b") setLeftTab(state.leftTab === "planner" ? null : "planner");
   else if (k === "h") setLeftTab(state.leftTab === "photos" ? null : "photos");
+  else if (k === "c") captureViewportSnapshotPng();
   else if (k === "x") toggleExplodeQuick();
   else if (k === "u") toggleMepXray();
   else if (k === "i" && (state.explodeAmt > 0.005 || state.selectedPart || state.hoveredPart || state.selectedGroupNode)) {

@@ -52,21 +52,45 @@
   window.hideDesktopToast = hideDesktopToast;
 
   if (hasTauri) {
-    window.__desktopExportFile = function (filename, content, subfolder) {
-      return invoke("export_workspace_file", {
-        filename,
-        content,
-        subfolder: subfolder || null
-      })
+    const runDesktopExport = (cmd, payload, title) =>
+      invoke(cmd, payload)
         .then((res) => {
-          showDesktopToast("Export Saved to Google Drive", res.relPath || res.savedPath);
+          showDesktopToast(title, res.relPath || res.savedPath);
           return res;
         })
         .catch((err) => {
           showDesktopToast("Export Failed", String(err || "Unknown error"), { hideFileActions: true });
           throw err;
         });
+
+    window.__desktopExportFile = function (filename, content, subfolder) {
+      return runDesktopExport(
+        "export_workspace_file",
+        { filename, content, subfolder: subfolder || null },
+        "Export Saved to Google Drive"
+      );
     };
+
+    window.__desktopExportPng = function (filename, dataUrl, subfolder) {
+      return runDesktopExport(
+        "export_workspace_png",
+        { filename, dataUrl, subfolder: subfolder || "Snapshots" },
+        "3D Snapshot Saved to Drive"
+      );
+    };
+  }
+
+  if (typeof window !== "undefined" && !Array.isArray(window.__customPhotoPins)) {
+    window.__customPhotoPins = [];
+  }
+
+  function getPinByRelPath(relPath) {
+    return (window.__customPhotoPins || []).find((pin) => pin.relPath === relPath) || null;
+  }
+
+  function persistPhotoPins() {
+    if (!hasTauri) return Promise.resolve(0);
+    return invoke("save_workspace_photo_pins", { pins: window.__customPhotoPins || [] }).catch(() => 0);
   }
 
   // --------------------------------------------------------------------------
@@ -96,7 +120,8 @@
     ["Outbuildings", "pv-cat-Outbuildings"],
     ["Site & Listing", "pv-cat-Site"],
     ["Projects", "pv-cat-Projects"],
-    ["Historical", "pv-cat-Historical"]
+    ["Historical", "pv-cat-Historical"],
+    ["Pinned", "pv-cat-Pinned"]
   ];
 
   function cacheGet(key) {
@@ -159,8 +184,8 @@
     if (structMap[sid]) tokens.push(structMap[sid]);
     if (sid.startsWith("STR-")) tokens.push(sid.toLowerCase());
 
-    if (typeof ITEMS !== "undefined") {
-      const item = ITEMS.find((it) => it.id === state.selectedId);
+    if (typeof ITEMS !== "undefined" && ITEMS) {
+      const item = Array.isArray(ITEMS) ? ITEMS.find((it) => it.id === state.selectedId) : ITEMS[state.selectedId];
       if (item && item.name) {
         const stop = new Set(["room", "wall", "floor", "area", "zone", "building", "existing", "proposed", "level", "east", "west", "north", "south"]);
         item.name
@@ -181,7 +206,11 @@
     const q = PV_STATE.query.trim().toLowerCase();
     const ctxTokens = PV_STATE.contextFilter ? getActiveContextTokens() : [];
     PV_STATE.filtered = PV_STATE.photos.filter((p) => {
-      if (PV_STATE.category !== "ALL" && p.category !== PV_STATE.category) return false;
+      if (PV_STATE.category === "Pinned") {
+        if (!getPinByRelPath(p.relPath)) return false;
+      } else if (PV_STATE.category !== "ALL" && p.category !== PV_STATE.category) {
+        return false;
+      }
       const hay = `${p.fileName} ${p.folder} ${p.relPath} ${p.category} ${p.structTag}`.toLowerCase();
       if (q && !hay.includes(q)) return false;
       if (ctxTokens.length > 0 && !ctxTokens.some((tok) => hay.includes(tok))) return false;
@@ -196,6 +225,15 @@
     }
   }
 
+  function appendPinBadgeIfPinned(box, relPath) {
+    if (!box || !getPinByRelPath(relPath)) return;
+    const badge = document.createElement("span");
+    badge.textContent = "📌";
+    badge.title = "Pinned to 3D View";
+    badge.style.cssText = "position:absolute;top:4px;right:4px;background:#0284c7;color:#ffffff;font-size:11px;padding:1px 5px;border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,0.35);";
+    box.appendChild(badge);
+  }
+
   function loadCardThumb(cardEl, relPath) {
     const box = cardEl.querySelector(".pv-thumb");
     if (!box || box.dataset.loaded === "1") return;
@@ -208,6 +246,7 @@
         img.src = url;
         img.alt = relPath;
         box.appendChild(img);
+        appendPinBadgeIfPinned(box, relPath);
       })
       .catch(() => {
         if (box.isConnected) box.textContent = "Preview unavailable";
@@ -277,6 +316,7 @@
       } else {
         thumb.textContent = p.structTag || p.category;
       }
+      appendPinBadgeIfPinned(thumb, p.relPath);
 
       const meta = document.createElement("div");
       meta.className = "pv-meta";
@@ -417,6 +457,16 @@
     title.textContent = p.fileName;
     const dateStr = formatDateShort(p.modifiedSecs);
     meta.textContent = `${p.relPath} · ${formatBytes(p.sizeBytes)}${dateStr ? " · " + dateStr : ""}`;
+    const existingPin = getPinByRelPath(p.relPath);
+    const pinBtn = document.getElementById("btn-pv-lb-pin");
+    const flyBtn = document.getElementById("btn-pv-lb-fly");
+    if (pinBtn) {
+      pinBtn.textContent = existingPin ? "Unpin from 3D" : "Pin to 3D View";
+      pinBtn.setAttribute("data-active", existingPin ? "true" : "false");
+    }
+    if (flyBtn) {
+      flyBtn.style.display = existingPin ? "inline-flex" : "none";
+    }
     img.style.display = "none";
     img.removeAttribute("src");
     status.textContent = "Loading full-resolution image from Google Drive…";
@@ -480,6 +530,95 @@
     invoke("reveal_workspace_file", { relPath: p.relPath }).catch(() => {});
   }
 
+  function flyToCustomPhotoPin(pin) {
+    if (!pin || typeof state === "undefined") return;
+    if (pin.selectedId && typeof selectItem === "function" && typeof ITEMS !== "undefined" && ITEMS[pin.selectedId]) {
+      selectItem(pin.selectedId, false);
+    }
+    if (pin.archLevel && typeof setArchLevel === "function") {
+      setArchLevel(pin.archLevel);
+    }
+    if (pin.target && typeof startFlight === "function") {
+      startFlight(
+        {
+          target: pin.target,
+          az: Number(pin.az || state.az),
+          el: Number(pin.el || state.el),
+          dist: Number(pin.dist || state.dist),
+          ortho: Boolean(pin.ortho)
+        },
+        480
+      );
+    }
+  }
+
+  async function pinActiveLightboxPhotoTo3DView() {
+    if (PV_STATE.lightboxIdx < 0 || PV_STATE.lightboxIdx >= PV_STATE.filtered.length) return;
+    const p = PV_STATE.filtered[PV_STATE.lightboxIdx];
+    const existing = getPinByRelPath(p.relPath);
+    if (existing) {
+      window.__customPhotoPins = (window.__customPhotoPins || []).filter((x) => x.relPath !== p.relPath);
+      await persistPhotoPins();
+      openPhotoLightbox(PV_STATE.lightboxIdx);
+      renderPhotoVaultGrid();
+      if (typeof requestRender === "function") requestRender();
+      showDesktopToast("Photo Unpinned", `${p.fileName} removed from 3D pins`, { hideFileActions: true });
+      return;
+    }
+    if (typeof state === "undefined" || !state.target) return;
+    const pin = {
+      id: "PIN-" + Date.now().toString(36).toUpperCase(),
+      relPath: p.relPath,
+      fileName: p.fileName,
+      label: p.fileName.replace(/\.[^.]+$/, ""),
+      w: Number((-state.target.x).toFixed(2)),
+      n: Number(state.target.y.toFixed(2)),
+      z: Number(state.target.z.toFixed(2)),
+      target: { x: state.target.x, y: state.target.y, z: state.target.z },
+      az: state.az,
+      el: state.el,
+      dist: state.dist,
+      ortho: Boolean(state.ortho),
+      navMode: state.navMode || "orbit",
+      eye: state.eye ? { ...state.eye } : null,
+      archLevel: state.archLevel || "FULL",
+      selectedId: state.selectedId || null
+    };
+    window.__customPhotoPins = [...(window.__customPhotoPins || []), pin];
+    await persistPhotoPins();
+    openPhotoLightbox(PV_STATE.lightboxIdx);
+    renderPhotoVaultGrid();
+    if (typeof requestRender === "function") requestRender();
+    showDesktopToast("Pinned to 3D View", `${p.fileName} anchored & saved to Drive PhotoPins.json`, { hideFileActions: true });
+  }
+
+  function flyToActiveLightboxPin() {
+    if (PV_STATE.lightboxIdx < 0 || PV_STATE.lightboxIdx >= PV_STATE.filtered.length) return;
+    const p = PV_STATE.filtered[PV_STATE.lightboxIdx];
+    const pin = getPinByRelPath(p.relPath);
+    if (!pin) return;
+    flyToCustomPhotoPin(pin);
+    closePhotoLightbox();
+  }
+
+  window.activateCustomPhotoPin = async function (pinId) {
+    const pin = (window.__customPhotoPins || []).find((x) => x.id === pinId);
+    if (!pin) return;
+    flyToCustomPhotoPin(pin);
+    await refreshPhotoVault(false);
+    PV_STATE.category = "ALL";
+    PV_STATE.query = "";
+    PV_STATE.contextFilter = false;
+    const inp = document.getElementById("photo-vault-search");
+    if (inp) inp.value = "";
+    applyPhotoVaultFilters();
+    const idx = PV_STATE.filtered.findIndex((p) => p.relPath === pin.relPath);
+    if (idx >= 0) openPhotoLightbox(idx);
+  };
+
+  window.pinActiveLightboxPhotoTo3DView = pinActiveLightboxPhotoTo3DView;
+  window.flyToActiveLightboxPin = flyToActiveLightboxPin;
+
   window.openAndRefreshPhotoVault = openAndRefreshPhotoVault;
   window.refreshPhotoVault = refreshPhotoVault;
   window.setPhotoVaultCategory = setPhotoVaultCategory;
@@ -533,6 +672,10 @@
       const status = await invoke("get_workspace_status");
       window.__desktopWorkspaceStatus = status;
       const driveScenarios = await invoke("load_workspace_scenarios");
+      const drivePins = await invoke("load_workspace_photo_pins").catch(() => []);
+      if (Array.isArray(drivePins)) {
+        window.__customPhotoPins = drivePins;
+      }
       if (Array.isArray(driveScenarios) && driveScenarios.length > 0 && typeof SCEN_STATE !== "undefined") {
         const byId = new Map();
         (SCEN_STATE.scenarios || []).forEach((s) => {

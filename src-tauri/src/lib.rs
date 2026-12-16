@@ -9,6 +9,7 @@ use std::time::UNIX_EPOCH;
 
 const DEFAULT_WORKSPACE: &str = r"c:\Users\sidbu\My Drive\03 - Property\PRP-0011 - 7214 S M-66 Hwy";
 const MAX_PHOTO_BYTES: u64 = 25 * 1024 * 1024;
+const MAX_EXPORT_PNG_BYTES: usize = 30 * 1024 * 1024;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -65,6 +66,10 @@ fn exports_dir_for(root: &Path) -> PathBuf {
     root.join("07 - 3D Model & Plans").join("Exports")
 }
 
+fn photo_pins_path_for(root: &Path) -> PathBuf {
+    root.join("07 - 3D Model & Plans").join("PhotoPins.json")
+}
+
 pub fn encode_base64(bytes: &[u8]) -> String {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(((bytes.len() + 2) / 3) * 4);
@@ -79,6 +84,54 @@ pub fn encode_base64(bytes: &[u8]) -> String {
         out.push(if chunk.len() > 2 { TABLE[(triple & 0x3f) as usize] as char } else { '=' });
     }
     out
+}
+
+pub fn decode_base64(input: &str) -> Result<Vec<u8>, String> {
+    let clean: Vec<u8> = input
+        .bytes()
+        .filter(|b| !b.is_ascii_whitespace())
+        .collect();
+    if clean.is_empty() {
+        return Ok(Vec::new());
+    }
+    if clean.len() % 4 != 0 {
+        return Err("Invalid base64 length".to_string());
+    }
+    let val_of = |b: u8| -> Result<u8, String> {
+        match b {
+            b'A'..=b'Z' => Ok(b - b'A'),
+            b'a'..=b'z' => Ok(b - b'a' + 26),
+            b'0'..=b'9' => Ok(b - b'0' + 52),
+            b'+' => Ok(62),
+            b'/' => Ok(63),
+            _ => Err("Invalid base64 character".to_string()),
+        }
+    };
+    let mut out = Vec::with_capacity((clean.len() / 4) * 3);
+    for (idx, chunk) in clean.chunks_exact(4).enumerate() {
+        let is_last = (idx + 1) * 4 == clean.len();
+        if chunk[0] == b'=' || chunk[1] == b'=' || (!is_last && (chunk[2] == b'=' || chunk[3] == b'=')) {
+            return Err("Invalid base64 padding".to_string());
+        }
+        let v0 = val_of(chunk[0])? as u32;
+        let v1 = val_of(chunk[1])? as u32;
+        let pad2 = chunk[2] == b'=';
+        let pad3 = chunk[3] == b'=';
+        if pad2 && !pad3 {
+            return Err("Malformed base64 padding".to_string());
+        }
+        let v2 = if pad2 { 0 } else { val_of(chunk[2])? as u32 };
+        let v3 = if pad3 { 0 } else { val_of(chunk[3])? as u32 };
+        let triple = (v0 << 18) | (v1 << 12) | (v2 << 6) | v3;
+        out.push(((triple >> 16) & 0xff) as u8);
+        if !pad2 {
+            out.push(((triple >> 8) & 0xff) as u8);
+        }
+        if !pad3 {
+            out.push((triple & 0xff) as u8);
+        }
+    }
+    Ok(out)
 }
 
 pub fn resolve_safe_workspace_file(root: &Path, rel_path: &str) -> Result<PathBuf, String> {
@@ -257,10 +310,11 @@ pub fn read_photo_data_url_in_dir(root: &Path, rel_path: &str) -> Result<String,
     Ok(format!("data:{mime};base64,{}", encode_base64(&bytes)))
 }
 
-pub fn export_file_in_dir(
+fn write_export_bytes_in_dir(
     root: &Path,
     filename: &str,
-    content: &str,
+    bytes: &[u8],
+    allowed_exts: &[&str],
     subfolder: Option<&str>,
 ) -> Result<ExportFileResult, String> {
     let leaf = filename.rsplit(['/', '\\']).next().unwrap_or(filename);
@@ -274,7 +328,7 @@ pub fn export_file_in_dir(
     };
     let clean_stem = stem.trim_matches(['.', ' ']);
     let ext_lower = ext.to_ascii_lowercase();
-    if clean_stem.is_empty() || !matches!(ext_lower.as_str(), "csv" | "json" | "md" | "html" | "txt") {
+    if clean_stem.is_empty() || !allowed_exts.iter().any(|allowed| *allowed == ext_lower) {
         return Err("Invalid export filename or unsupported extension".to_string());
     }
     let final_name = format!("{clean_stem}.{ext_lower}");
@@ -292,7 +346,7 @@ pub fn export_file_in_dir(
     }
     fs::create_dir_all(&dir).map_err(|e| format!("Failed creating exports dir {}: {e}", dir.display()))?;
     let target = dir.join(&final_name);
-    fs::write(&target, content.as_bytes()).map_err(|e| format!("Failed writing export {}: {e}", target.display()))?;
+    fs::write(&target, bytes).map_err(|e| format!("Failed writing export {}: {e}", target.display()))?;
     let rel_path = target
         .strip_prefix(root)
         .map(|p| p.to_string_lossy().replace('\\', "/"))
@@ -300,8 +354,70 @@ pub fn export_file_in_dir(
     Ok(ExportFileResult {
         saved_path: target.to_string_lossy().into_owned(),
         rel_path,
-        bytes: content.len(),
+        bytes: bytes.len(),
     })
+}
+
+pub fn export_file_in_dir(
+    root: &Path,
+    filename: &str,
+    content: &str,
+    subfolder: Option<&str>,
+) -> Result<ExportFileResult, String> {
+    write_export_bytes_in_dir(
+        root,
+        filename,
+        content.as_bytes(),
+        &["csv", "json", "md", "html", "txt"],
+        subfolder,
+    )
+}
+
+pub fn export_binary_in_dir(
+    root: &Path,
+    filename: &str,
+    bytes: &[u8],
+    subfolder: Option<&str>,
+) -> Result<ExportFileResult, String> {
+    write_export_bytes_in_dir(
+        root,
+        filename,
+        bytes,
+        &["png", "jpg", "jpeg", "webp", "pdf"],
+        subfolder,
+    )
+}
+
+fn is_valid_pin_value(v: &Value) -> bool {
+    let has_non_empty_str = |key: &str| {
+        v.get(key)
+            .and_then(|x| x.as_str())
+            .map(|s| !s.trim().is_empty())
+            .unwrap_or(false)
+    };
+    has_non_empty_str("id") && has_non_empty_str("relPath")
+}
+
+pub fn load_photo_pins_from_file(path: &Path) -> Result<Vec<Value>, String> {
+    if !path.exists() {
+        return Ok(Vec::new());
+    }
+    let raw = fs::read_to_string(path).map_err(|e| format!("Failed reading {}: {e}", path.display()))?;
+    let val: Value = serde_json::from_str(&raw).map_err(|e| format!("Invalid PhotoPins JSON: {e}"))?;
+    let Some(arr) = val.as_array() else {
+        return Ok(Vec::new());
+    };
+    Ok(arr.iter().filter(|v| is_valid_pin_value(v)).cloned().collect())
+}
+
+pub fn save_photo_pins_to_file(path: &Path, pins: &[Value]) -> Result<usize, String> {
+    let valid: Vec<Value> = pins.iter().filter(|v| is_valid_pin_value(v)).cloned().collect();
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("Failed creating {}: {e}", parent.display()))?;
+    }
+    let pretty = serde_json::to_string_pretty(&valid).map_err(|e| format!("Serialize error: {e}"))?;
+    fs::write(path, pretty).map_err(|e| format!("Write error {}: {e}", path.display()))?;
+    Ok(valid.len())
 }
 
 fn spawn_detached(cmd: &mut Command) {
@@ -497,6 +613,45 @@ fn export_workspace_file(
 }
 
 #[tauri::command]
+fn export_workspace_png(
+    filename: String,
+    data_url: String,
+    subfolder: Option<String>,
+) -> Result<ExportFileResult, String> {
+    let root = resolve_workspace_root();
+    if !root.exists() {
+        return Err(format!("Workspace root not found: {}", root.display()));
+    }
+    let b64_payload = data_url
+        .split_once(";base64,")
+        .map(|(_, rest)| rest)
+        .unwrap_or(data_url.as_str());
+    let bytes = decode_base64(b64_payload)?;
+    if bytes.is_empty() {
+        return Err("Empty image payload".to_string());
+    }
+    if bytes.len() > MAX_EXPORT_PNG_BYTES {
+        return Err(format!("Image exceeds 30 MB limit ({} bytes)", bytes.len()));
+    }
+    export_binary_in_dir(&root, &filename, &bytes, subfolder.as_deref())
+}
+
+#[tauri::command]
+fn load_workspace_photo_pins() -> Result<Vec<Value>, String> {
+    let root = resolve_workspace_root();
+    load_photo_pins_from_file(&photo_pins_path_for(&root))
+}
+
+#[tauri::command]
+fn save_workspace_photo_pins(pins: Vec<Value>) -> Result<usize, String> {
+    let root = resolve_workspace_root();
+    if !root.exists() {
+        return Err(format!("Workspace root not found: {}", root.display()));
+    }
+    save_photo_pins_to_file(&photo_pins_path_for(&root), &pins)
+}
+
+#[tauri::command]
 fn open_workspace_file(rel_path: String) -> Result<(), String> {
     let root = resolve_workspace_root();
     let target = resolve_safe_workspace_file(&root, &rel_path)?;
@@ -544,7 +699,10 @@ pub fn run() {
             read_workspace_photo,
             export_workspace_file,
             open_workspace_file,
-            reveal_workspace_file
+            reveal_workspace_file,
+            export_workspace_png,
+            load_workspace_photo_pins,
+            save_workspace_photo_pins
         ])
         .run(tauri::generate_context!())
         .expect("error while running Property Twin Studio");
@@ -679,6 +837,62 @@ mod tests {
 
         let url = read_photo_data_url_in_dir(&tmp, "test.jpg").expect("read photo should succeed");
         assert_eq!(url, "data:image/jpeg;base64,Zm9vYmFy");
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn base64_round_trip_and_invalid_input() {
+        for raw in [b"".as_slice(), b"f", b"fo", b"foo", b"foobar"] {
+            let enc = encode_base64(raw);
+            let dec = decode_base64(&enc).expect("valid base64 should decode");
+            assert_eq!(dec.as_slice(), raw);
+        }
+        let all_bytes: Vec<u8> = (0u8..=255).collect();
+        let enc_all = encode_base64(&all_bytes);
+        assert_eq!(decode_base64(&enc_all).unwrap(), all_bytes);
+        assert!(decode_base64("!!!").is_err());
+    }
+
+    #[test]
+    fn export_binary_png_writes_and_rejects_bad_ext() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_png_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+
+        let png_bytes = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
+        let res = export_binary_in_dir(&tmp, "snap_01.png", &png_bytes, Some("Snapshots"))
+            .expect("png binary export should succeed");
+        assert_eq!(res.rel_path, "07 - 3D Model & Plans/Exports/Snapshots/snap_01.png");
+        assert_eq!(res.bytes, png_bytes.len());
+        assert_eq!(fs::read(&res.saved_path).unwrap(), png_bytes);
+
+        assert!(export_binary_in_dir(&tmp, "bad.exe", &png_bytes, None).is_err());
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn photo_pins_round_trip_save_and_load() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_pins_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let pins_path = photo_pins_path_for(&tmp);
+
+        let empty = load_photo_pins_from_file(&pins_path).expect("missing pins file should return empty");
+        assert!(empty.is_empty());
+
+        let input = vec![
+            json!({ "id": "PIN-01", "relPath": "a/b.jpg", "w": 240.0, "n": 640.0 }),
+            json!({ "id": "", "relPath": "invalid.jpg" }),
+            json!({ "id": "PIN-02", "relPath": "c/d.png", "w": 250.0, "n": 650.0 }),
+        ];
+        let written = save_photo_pins_to_file(&pins_path, &input).expect("save pins should succeed");
+        assert_eq!(written, 2);
+
+        let loaded = load_photo_pins_from_file(&pins_path).expect("reload pins should succeed");
+        assert_eq!(loaded.len(), 2);
+        assert_eq!(loaded[0]["id"], "PIN-01");
+        assert_eq!(loaded[1]["relPath"], "c/d.png");
 
         let _ = fs::remove_dir_all(&tmp);
     }
