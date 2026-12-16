@@ -69,19 +69,46 @@ pub struct ExportFileResult {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct AppSettings {
+    #[serde(default)]
     pub workspace_path: String,
+    #[serde(default = "default_theme_str")]
     pub theme: String,
+    #[serde(default = "default_contingency")]
     pub contingency_pct: f64,
+    #[serde(default = "default_auto_watch")]
     pub auto_watch_drive: bool,
+    #[serde(default)]
+    pub owner_name: String,
+    #[serde(default)]
+    pub owner_email: String,
+    #[serde(default)]
+    pub owner_phone: String,
+    #[serde(default)]
+    pub default_properties_dir: String,
+    #[serde(default)]
+    pub default_labor_rate: f64,
+    #[serde(default = "default_units_str")]
+    pub preferred_units: String,
 }
+
+fn default_theme_str() -> String { "dark".to_string() }
+fn default_contingency() -> f64 { 15.0 }
+fn default_auto_watch() -> bool { true }
+fn default_units_str() -> String { "imperial".to_string() }
 
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
             workspace_path: String::new(),
-            theme: "dark".to_string(),
-            contingency_pct: 15.0,
-            auto_watch_drive: true,
+            theme: default_theme_str(),
+            contingency_pct: default_contingency(),
+            auto_watch_drive: default_auto_watch(),
+            owner_name: String::new(),
+            owner_email: String::new(),
+            owner_phone: String::new(),
+            default_properties_dir: String::new(),
+            default_labor_rate: 0.0,
+            preferred_units: default_units_str(),
         }
     }
 }
@@ -165,6 +192,20 @@ pub fn sanitize_app_settings(mut s: AppSettings) -> AppSettings {
     } else {
         15.0
     };
+    s.owner_name = s.owner_name.trim().to_string();
+    s.owner_email = s.owner_email.trim().to_string();
+    s.owner_phone = s.owner_phone.trim().to_string();
+    s.default_properties_dir = s.default_properties_dir.trim().to_string();
+    s.default_labor_rate = if s.default_labor_rate.is_finite() {
+        s.default_labor_rate.clamp(0.0, 500.0)
+    } else {
+        0.0
+    };
+    s.preferred_units = if s.preferred_units.trim().eq_ignore_ascii_case("metric") {
+        "metric".to_string()
+    } else {
+        "imperial".to_string()
+    };
     s
 }
 
@@ -191,11 +232,30 @@ pub fn load_app_settings_from_registry(reg_path: &Path) -> AppSettings {
         .flatten()
         .map(|v| v != "false")
         .unwrap_or(true);
+    let owner_name = get_pref_db(&conn, "owner_name").ok().flatten().unwrap_or_default();
+    let owner_email = get_pref_db(&conn, "owner_email").ok().flatten().unwrap_or_default();
+    let owner_phone = get_pref_db(&conn, "owner_phone").ok().flatten().unwrap_or_default();
+    let default_properties_dir = get_pref_db(&conn, "default_properties_dir").ok().flatten().unwrap_or_default();
+    let default_labor_rate = get_pref_db(&conn, "default_labor_rate")
+        .ok()
+        .flatten()
+        .and_then(|v| v.parse::<f64>().ok())
+        .unwrap_or(0.0);
+    let preferred_units = get_pref_db(&conn, "preferred_units")
+        .ok()
+        .flatten()
+        .unwrap_or_else(|| "imperial".to_string());
     sanitize_app_settings(AppSettings {
         workspace_path: active_ws,
         theme,
         contingency_pct,
         auto_watch_drive,
+        owner_name,
+        owner_email,
+        owner_phone,
+        default_properties_dir,
+        default_labor_rate,
+        preferred_units,
     })
 }
 
@@ -209,6 +269,12 @@ pub fn save_app_settings_to_registry(reg_path: &Path, settings: &AppSettings) ->
         "auto_watch_drive",
         if clean.auto_watch_drive { "true" } else { "false" },
     )?;
+    set_pref_db(&conn, "owner_name", &clean.owner_name)?;
+    set_pref_db(&conn, "owner_email", &clean.owner_email)?;
+    set_pref_db(&conn, "owner_phone", &clean.owner_phone)?;
+    set_pref_db(&conn, "default_properties_dir", &clean.default_properties_dir)?;
+    set_pref_db(&conn, "default_labor_rate", &format!("{:.2}", clean.default_labor_rate))?;
+    set_pref_db(&conn, "preferred_units", &clean.preferred_units)?;
     if !clean.workspace_path.is_empty() {
         let ws = PathBuf::from(&clean.workspace_path);
         let prop = register_property_db(reg_path, &ws, "", "", "", true)?;
@@ -902,6 +968,79 @@ pub fn import_legacy_folder_into_db(root: &Path, db_path: &Path) -> Result<Legac
         }
     }
 
+    // Import structured property-seed.json if present (profile, structures, rooms, site_features, equipment, custom_gaps)
+    let seed_candidate = [plans_dir.join("property-seed.json"), root.join("property-seed.json")]
+        .into_iter()
+        .find(|p| p.is_file());
+    if let Some(seed_path) = seed_candidate {
+        if let Ok(raw) = fs::read_to_string(&seed_path) {
+            if let Ok(seed_val) = serde_json::from_str::<Value>(&raw) {
+                if let Some(p_val) = seed_val.get("profile") {
+                    if let Ok(seed_prof) = serde_json::from_value::<PropertyProfile>(p_val.clone()) {
+                        let cur_prof = get_profile_db(db_path)?;
+                        if cur_prof.updated_at == 0 || cur_prof.name == "New Property" {
+                            let _ = save_profile_db(db_path, &seed_prof);
+                            collections_imported += 1;
+                        }
+                    }
+                }
+                if list_structures_db(db_path)?.is_empty() {
+                    if let Some(arr) = seed_val.get("structures").and_then(|x| x.as_array()) {
+                        for sv in arr {
+                            if let Ok(st) = serde_json::from_value::<PropertyStructure>(sv.clone()) {
+                                let _ = save_structure_db(db_path, &st);
+                                collections_imported += 1;
+                            }
+                        }
+                    }
+                }
+                for (ns, key, req) in [
+                    ("rooms", "rooms", &["id", "name"][..]),
+                    ("site_features", "siteFeatures", &["id", "name"][..]),
+                    ("equipment", "equipment", &["code", "name"][..]),
+                    ("custom_gaps", "customGaps", &["id", "gapId"][..]),
+                ] {
+                    if load_collection_records_db(db_path, ns).unwrap_or_default().is_empty() {
+                        let arr_opt = seed_val.get(key).or_else(|| seed_val.get(ns)).and_then(|x| x.as_array());
+                        if let Some(arr) = arr_opt {
+                            collections_imported += save_collection_records_db(db_path, ns, arr, req).unwrap_or(0);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if load_collection_records_db(db_path, "equipment")?.is_empty() {
+        if let Some(eq_csv) = find_first_matching_file_recursive(root, |l| l == "equipment-inventory.csv") {
+            let rows = load_csv_table_from_file(&eq_csv)?;
+            let wrapped: Vec<Value> = rows
+                .into_iter()
+                .enumerate()
+                .map(|(i, m)| {
+                    let code = m.get("code").or_else(|| m.get("equip_id")).cloned().unwrap_or_else(|| format!("EQ-{i}"));
+                    let name = m.get("name").or_else(|| m.get("equipment")).or_else(|| m.get("item")).cloned().unwrap_or_else(|| code.clone());
+                    let location = m.get("location").or_else(|| m.get("building")).cloned().unwrap_or_default();
+                    let priority = m.get("priority").cloned().unwrap_or_else(|| "ACTIVE".to_string());
+                    let make_model = m.get("make_model").or_else(|| m.get("makeModel")).cloned().unwrap_or_default();
+                    let feed = m.get("feed").cloned().unwrap_or_default();
+                    let notes = m.get("notes").cloned().unwrap_or_default();
+                    serde_json::json!({
+                        "priority": priority,
+                        "code": code,
+                        "name": name,
+                        "location": location,
+                        "makeModel": make_model,
+                        "feed": feed,
+                        "notes": notes,
+                        "itemId": m.get("building_id").cloned().unwrap_or_else(|| "STR-01".to_string())
+                    })
+                })
+                .collect();
+            csv_rows_imported += save_collection_records_db(db_path, "equipment", &wrapped, &["code", "name"])?;
+        }
+    }
+
     Ok(LegacyImportResult {
         scenarios_imported,
         collections_imported,
@@ -1479,6 +1618,42 @@ fn save_workspace_contractor_quotes(items: Vec<Value>) -> Result<usize, String> 
     save_collection_records_db(&db, "contractor_quotes", &items, &["id", "wpCode", "vendor"])
 }
 
+#[tauri::command]
+fn load_property_rooms() -> Result<Vec<Value>, String> {
+    let Some((_, _, db)) = resolve_active_property_context() else { return Ok(Vec::new()); };
+    load_collection_records_db(&db, "rooms")
+}
+
+#[tauri::command]
+fn save_property_rooms(items: Vec<Value>) -> Result<usize, String> {
+    let (_, db) = resolve_active_workspace_and_db()?;
+    save_collection_records_db(&db, "rooms", &items, &["id", "name"])
+}
+
+#[tauri::command]
+fn load_property_site_features() -> Result<Vec<Value>, String> {
+    let Some((_, _, db)) = resolve_active_property_context() else { return Ok(Vec::new()); };
+    load_collection_records_db(&db, "site_features")
+}
+
+#[tauri::command]
+fn save_property_site_features(items: Vec<Value>) -> Result<usize, String> {
+    let (_, db) = resolve_active_workspace_and_db()?;
+    save_collection_records_db(&db, "site_features", &items, &["id", "name"])
+}
+
+#[tauri::command]
+fn load_property_custom_gaps() -> Result<Vec<Value>, String> {
+    let Some((_, _, db)) = resolve_active_property_context() else { return Ok(Vec::new()); };
+    load_collection_records_db(&db, "custom_gaps")
+}
+
+#[tauri::command]
+fn save_property_custom_gaps(items: Vec<Value>) -> Result<usize, String> {
+    let (_, db) = resolve_active_workspace_and_db()?;
+    save_collection_records_db(&db, "custom_gaps", &items, &["id", "gapId"])
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -1543,7 +1718,13 @@ pub fn run() {
             save_workspace_field_notes,
             append_field_capture_note_md,
             load_workspace_contractor_quotes,
-            save_workspace_contractor_quotes
+            save_workspace_contractor_quotes,
+            load_property_rooms,
+            save_property_rooms,
+            load_property_site_features,
+            save_property_site_features,
+            load_property_custom_gaps,
+            save_property_custom_gaps
         ])
         .run(tauri::generate_context!())
         .expect("error while running ParcelCraft");
@@ -1570,6 +1751,7 @@ mod tests {
             theme: "Light".to_string(),
             contingency_pct: f64::NAN,
             auto_watch_drive: false,
+            ..AppSettings::default()
         };
         let clean = sanitize_app_settings(dirty);
         assert_eq!(clean.workspace_path, "C:\\Temp\\OakLot");
@@ -1590,6 +1772,7 @@ mod tests {
                 theme: "light".to_string(),
                 contingency_pct: 22.5,
                 auto_watch_drive: false,
+                ..AppSettings::default()
             },
         )
         .unwrap();
@@ -1737,5 +1920,85 @@ mod tests {
         });
         assert_eq!(cb.diy_hourly_rate, 500.0);
         assert_eq!(cb.overrides.len(), 1);
+    }
+
+    #[test]
+    fn extended_settings_and_profile_fields_round_trip() {
+        let tmp = std::env::temp_dir().join(format!("pc_ext_prof_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+        let reg = tmp.join("registry.db");
+        let saved_cfg = save_app_settings_to_registry(
+            &reg,
+            &AppSettings {
+                workspace_path: tmp.to_string_lossy().into_owned(),
+                theme: "light".to_string(),
+                contingency_pct: 20.0,
+                auto_watch_drive: false,
+                owner_name: "Alex Rivera".to_string(),
+                owner_email: "alex@example.com".to_string(),
+                owner_phone: "555-0100".to_string(),
+                default_properties_dir: "C:\\Properties".to_string(),
+                default_labor_rate: 75.0,
+                preferred_units: "metric".to_string(),
+            },
+        )
+        .unwrap();
+        assert_eq!(saved_cfg.owner_name, "Alex Rivera");
+        let loaded_cfg = load_app_settings_from_registry(&reg);
+        assert_eq!(loaded_cfg.owner_email, "alex@example.com");
+        assert_eq!(loaded_cfg.default_labor_rate, 75.0);
+        assert_eq!(loaded_cfg.preferred_units, "metric");
+
+        let db = resolve_property_db_path(&tmp);
+        let mut prof = PropertyProfile::default();
+        prof.name = "Oak Creek".to_string();
+        prof.soil_primary = "Sandy Loam A".to_string();
+        prof.legal_setbacks = "50ft Front / 25ft Side".to_string();
+        prof.well_specs = "220ft Drilled".to_string();
+        prof.septic_specs = "1500-gal Concrete".to_string();
+        prof.fuel_specs = "500-gal LP Owned".to_string();
+        save_profile_db(&db, &prof).unwrap();
+
+        let got = get_profile_db(&db).unwrap();
+        assert_eq!(got.soil_primary, "Sandy Loam A");
+        assert_eq!(got.legal_setbacks, "50ft Front / 25ft Side");
+        assert_eq!(got.well_specs, "220ft Drilled");
+        assert_eq!(got.septic_specs, "1500-gal Concrete");
+        assert_eq!(got.fuel_specs, "500-gal LP Owned");
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn legacy_importer_ingests_property_seed_json() {
+        let tmp = std::env::temp_dir().join(format!("pc_seed_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let plans = tmp.join("07 - 3D Model & Plans");
+        fs::create_dir_all(&plans).unwrap();
+        fs::write(
+            plans.join("property-seed.json"),
+            r#"{
+              "profile": { "code": "SEED-01", "name": "Seeded Farm", "soilPrimary": "Loam", "wellSpecs": "180ft Well" },
+              "structures": [{ "id": "STR-01", "name": "Main House", "widthFt": 40, "lengthFt": 30 }],
+              "rooms": [{ "id": "RM-01", "name": "Kitchen", "structId": "STR-01", "level": "L1" }],
+              "siteFeatures": [{ "id": "SF-01", "kind": "Paddock / Fence", "name": "South Pasture" }],
+              "equipment": [{ "code": "EQ-1", "name": "Well Pump", "priority": "ACTIVE" }],
+              "customGaps": [{ "id": "CG-1", "gapId": "GAP-501", "targetName": "Well", "summary": "Verify HP" }]
+            }"#,
+        )
+        .unwrap();
+
+        let db = resolve_property_db_path(&tmp);
+        let res = import_legacy_folder_into_db(&tmp, &db).unwrap();
+        assert!(res.collections_imported >= 5);
+        let prof = get_profile_db(&db).unwrap();
+        assert_eq!(prof.name, "Seeded Farm");
+        assert_eq!(prof.soil_primary, "Loam");
+        assert_eq!(list_structures_db(&db).unwrap().len(), 1);
+        assert_eq!(load_collection_records_db(&db, "rooms").unwrap().len(), 1);
+        assert_eq!(load_collection_records_db(&db, "site_features").unwrap().len(), 1);
+        assert_eq!(load_collection_records_db(&db, "equipment").unwrap().len(), 1);
+        assert_eq!(load_collection_records_db(&db, "custom_gaps").unwrap().len(), 1);
+        let _ = fs::remove_dir_all(&tmp);
     }
 }

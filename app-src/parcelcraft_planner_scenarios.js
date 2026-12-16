@@ -57,7 +57,7 @@ const TOOL_SPECS = {
     { id: "4'-0\" High-Output LED Strip", lenFt: 4.0, wFt: 0.45, hFt: 0.22, unitCost: 85, hex: "#f8fafc" },
     { id: "8'-0\" Shop High-Bay LED", lenFt: 8.0, wFt: 0.50, hFt: 0.25, unitCost: 145, hex: "#e0f2fe" },
     { id: "6\" IC Recessed LED Downlight", lenFt: 0.65, wFt: 0.65, hFt: 0.22, unitCost: 42, hex: "#fef9c3" },
-    { id: "Exterior Twin LED Floodlight", lenFt: 0.85, wFt: 0.55, hFt: 0.45, unitCost: 95, hex: "#cbd5e1" }
+    { id: "Exterior Dual LED Floodlight", lenFt: 0.85, wFt: 0.55, hFt: 0.45, unitCost: 95, hex: "#cbd5e1" }
   ],
   wire_run: [
     { id: "12/2 Yellow NM-B (20A)", radFt: 0.045, unitCostLf: 2.1, hex: "#facc15" },
@@ -1201,7 +1201,7 @@ function buildScenarioInspectionChecklist(scen) {
   }
   if (discs.has("site") || tools.has("trench") || tools.has("concrete_slab") || tools.has("gravel_pad")) {
     steps.push(
-      { stepKey: "site_missdig", stage: "2. Site & Underground", codeRef: "MISS DIG 811", title: "MISS DIG 811 Stakeout & Private Utility Locate", detail: "Mark well line, septic field, 500g twin LP tank lines & buried feeders before digging." },
+      { stepKey: "site_missdig", stage: "2. Site & Underground", codeRef: "MISS DIG 811", title: "Call 811 Utility Locate & Private Line Stakeout", detail: "Mark well line, septic field, buried fuel tank lines & underground feeders before digging." },
       { stepKey: "site_frost", stage: "2. Site & Underground", codeRef: "MI IPC 305.4", title: "42\" Frost Depth / Compacted Base Verification", detail: "Verify ≥42\" (-3.5') burial depth for water trenches or compacted MDOT 21AA slab base prior to backfill." }
     );
   }
@@ -1277,7 +1277,7 @@ function importScenarioJsonText(rawText) {
 loadScenariosFromStorage();
 
 if (typeof window !== "undefined") {
-  window.__twinScenarioApi = {
+  window.__pcScenarioApi = {
     getState: () => SCEN_STATE,
     getActive: getActiveScenario,
     createScenario,

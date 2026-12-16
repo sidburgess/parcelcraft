@@ -7,6 +7,7 @@
 // ============================================================================
 
 const GAP_STATE_STORAGE_KEY = "parcelcraft_gap_state_v1";
+const CUSTOM_GAPS_STORAGE_KEY = "parcelcraft_custom_gaps_v1";
 const FIELD_NOTES_STORAGE_KEY = "parcelcraft_field_notes_v1";
 
 function _fdProfile() {
@@ -156,6 +157,58 @@ function _getSourceItemsDict(customDict) {
   return globalItems || FALLBACK_GAP_ITEMS;
 }
 
+function getCustomGapsList() {
+  const root = _fdRoot();
+  if (!Array.isArray(root.__customDataGaps)) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(CUSTOM_GAPS_STORAGE_KEY) || "[]");
+      root.__customDataGaps = Array.isArray(saved) ? saved : [];
+    } catch (e) {
+      root.__customDataGaps = [];
+    }
+  }
+  return root.__customDataGaps;
+}
+
+function saveCustomGapsList(list, persistRemote = true) {
+  const root = _fdRoot();
+  const clean = (Array.isArray(list) ? list : []).filter(
+    (x) => x && String(x.id || "").trim() && String(x.gapId || "").trim()
+  );
+  root.__customDataGaps = clean;
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(CUSTOM_GAPS_STORAGE_KEY, JSON.stringify(clean));
+  } catch (e) {}
+  if (persistRemote && typeof root.__persistCustomGaps === "function") {
+    root.__persistCustomGaps(clean);
+  }
+  return clean;
+}
+
+function addCustomDataGap(gapObj) {
+  if (!gapObj || !String(gapObj.gapId || "").trim()) return null;
+  const gapId = String(gapObj.gapId).trim().toUpperCase();
+  const item = {
+    id: String(gapObj.id || `CG-${gapId}`),
+    gapId,
+    itemId: String(gapObj.itemId || "STR-01").trim(),
+    itemName: String(gapObj.targetName || gapObj.itemName || "Custom Property Check").trim(),
+    group: String(gapObj.group || "Custom Check").trim(),
+    summary: String(gapObj.summary || "").trim(),
+    sources: String(gapObj.sources || "User Field Audit").trim()
+  };
+  const next = getCustomGapsList().filter((g) => g.gapId !== gapId);
+  next.push(item);
+  saveCustomGapsList(next, true);
+  return item;
+}
+
+function deleteCustomDataGap(gapIdOrId) {
+  const next = getCustomGapsList().filter((g) => g.id !== gapIdOrId && g.gapId !== gapIdOrId);
+  saveCustomGapsList(next, true);
+  return next.length;
+}
+
 function collectPropertyGapCatalog(itemsDict, gapStatesList) {
   const dict = _getSourceItemsDict(itemsDict);
   const states = Array.isArray(gapStatesList) ? gapStatesList : getGapStateList();
@@ -168,6 +221,7 @@ function collectPropertyGapCatalog(itemsDict, gapStatesList) {
   });
 
   const rows = [];
+  const seenGapIds = new Set();
   Object.values(dict).forEach((it) => {
     if (!it || !Array.isArray(it.gapIds) || it.gapIds.length === 0) return;
     const itemId = String(it.id || "");
@@ -176,6 +230,7 @@ function collectPropertyGapCatalog(itemsDict, gapStatesList) {
     it.gapIds.forEach((gid) => {
       const gapId = String(gid || "").trim();
       if (!gapId) return;
+      seenGapIds.add(gapId);
       const key = `${itemId}::${gapId}`;
       const st = stateById.get(key) || stateByGapId.get(gapId) || null;
       const status = st && ["open", "in_progress", "verified", "na"].includes(st.status)
@@ -192,8 +247,35 @@ function collectPropertyGapCatalog(itemsDict, gapStatesList) {
         status,
         capturedValue: String((st && st.capturedValue) || ""),
         note: String((st && st.note) || ""),
-        updatedAt: String((st && st.updatedAt) || "")
+        updatedAt: String((st && st.updatedAt) || ""),
+        isCustom: false
       });
+    });
+  });
+
+  getCustomGapsList().forEach((cg) => {
+    const gapId = String(cg.gapId || "").trim();
+    if (!gapId || seenGapIds.has(gapId)) return;
+    seenGapIds.add(gapId);
+    const key = `${cg.itemId || "CUSTOM"}::${gapId}`;
+    const st = stateById.get(key) || stateByGapId.get(gapId) || null;
+    const status = st && ["open", "in_progress", "verified", "na"].includes(st.status)
+      ? st.status
+      : "open";
+    rows.push({
+      id: key,
+      itemId: String(cg.itemId || "STR-01"),
+      itemName: String(cg.itemName || cg.targetName || "Custom Property Check"),
+      group: String(cg.group || "Custom Check"),
+      gapId,
+      summary: String(cg.summary || ""),
+      sources: String(cg.sources || "User Field Audit"),
+      status,
+      capturedValue: String((st && st.capturedValue) || ""),
+      note: String((st && st.note) || ""),
+      updatedAt: String((st && st.updatedAt) || ""),
+      isCustom: true,
+      customRecordId: cg.id
     });
   });
 
@@ -361,6 +443,15 @@ function buildPropertyMasterDossierHtml(opts) {
     ? _fdEsc(prof.safetyNotes)
     : `Design baseline: ${Number(prof.climateSnowPsf || 35)} psf ground snow / ${Number(prof.climateFrostIn || 36)}" frost depth. Review electrical panels and winterize shallow seasonal lines before freezing weather.`;
 
+  const cfg = (root.__desktopAppSettings && typeof root.__desktopAppSettings === "object") ? root.__desktopAppSettings : {};
+  const ownerContact = [cfg.ownerName, cfg.ownerEmail, cfg.ownerPhone].filter(Boolean).join(" · ");
+  const soilsLegal = [
+    prof.soilPrimary ? `Soils: ${prof.soilPrimary}${prof.soilSecondary ? " / " + prof.soilSecondary : ""}` : "",
+    prof.legalSetbacks ? `Setbacks: ${prof.legalSetbacks}` : "",
+    prof.wellSpecs ? `Well: ${prof.wellSpecs}` : "",
+    prof.septicSpecs ? `Septic: ${prof.septicSpecs}` : "",
+    prof.fuelSpecs ? `Fuel: ${prof.fuelSpecs}` : ""
+  ].filter(Boolean).join(" · ");
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -384,6 +475,7 @@ function buildPropertyMasterDossierHtml(opts) {
   <div class="no-print" style="float:right;"><button onclick="window.print()">Print / Save PDF</button></div>
   <h1>${_fdEsc(prof.code || "PROP")} Master Property Dossier &mdash; ${_fdEsc(prof.name || "Property")}</h1>
   <p><strong>Location:</strong> ${_fdEsc(prof.address || prof.municipality || "Unassigned")} ${prof.parcelId ? `(Parcel ID <code>${_fdEsc(prof.parcelId)}</code>, ` : "("}${Number(prof.acreage || 0).toFixed(2)} Acres)<br />
+  ${ownerContact ? `<strong>Owner:</strong> ${_fdEsc(ownerContact)}<br />` : ""}
   <strong>Datum:</strong> <code>${_fdEsc(prof.datumLabel || "FIN. GR. EL. 0'-0\"")}</code> &middot; <strong>Climate:</strong> ${Number(prof.climateSnowPsf || 35)} psf snow / ${Number(prof.climateFrostIn || 36)}" frost &middot; <strong>Generated:</strong> ${_fdEsc(generatedAt)}</p>
 
   <div class="kpi-row">
@@ -399,6 +491,7 @@ function buildPropertyMasterDossierHtml(opts) {
     ${prof.utilityElectric ? `<br /><strong>Electric:</strong> ${_fdEsc(prof.utilityElectric)}` : ""}
     ${prof.utilityFuel ? ` &middot; <strong>Fuel:</strong> ${_fdEsc(prof.utilityFuel)}` : ""}
     ${prof.utilityWater ? ` &middot; <strong>Water:</strong> ${_fdEsc(prof.utilityWater)}` : ""}
+    ${soilsLegal ? `<br /><strong>Site / Soils / Setbacks:</strong> ${_fdEsc(soilsLegal)}` : ""}
   </div>
 
   <h2>1. Buildings &amp; Property Assemblies Registry</h2>
@@ -617,6 +710,7 @@ function _renderFdocGapsTab(body, catalog, score) {
               <option value="na" ${r.status === "na" ? "selected" : ""}>N/A Closed</option>
             </select>
             <button class="ot-chip" onclick="flyToGapZone('${_fdEsc(r.itemId)}')">Fly 3D</button>
+            ${r.isCustom ? `<button class="ot-chip" onclick="deleteCustomDataGapUI('${_fdEsc(r.gapId)}')" title="Remove custom data gap">&times;</button>` : ""}
           </div>
         </div>
         <div style="font-size:12px; color:var(--muted-foreground);">${_fdEsc(r.summary)}</div>
@@ -630,6 +724,16 @@ function _renderFdocGapsTab(body, catalog, score) {
   body.innerHTML = `
     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:8px; margin-bottom:10px;">
       ${groupCards}
+    </div>
+    <div class="equip-row fdoc-add-gap-form" style="margin-bottom:8px;">
+      <div style="font-weight:700; font-size:12px; margin-bottom:4px;">+ Add Custom Field Verification Check / Data Gap</div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+        <input type="text" class="build-input fg-id" style="width:105px;" placeholder="GAP-901 *" />
+        <input type="text" class="build-input fg-target" style="width:155px;" placeholder="Target Building / Zone" />
+        <input type="text" class="build-input fg-group" style="width:130px;" value="Field Check" placeholder="Group" />
+        <input type="text" class="build-input fg-summary" style="flex:1; min-width:180px;" placeholder="Verification check or measurement needed *" />
+        <button class="ot-chip" data-active="true" onclick="submitAddCustomGapUI(this)">+ Add Gap</button>
+      </div>
     </div>
     <div class="equip-row" style="margin-bottom:10px; background:var(--muted);">
       <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
@@ -966,11 +1070,37 @@ function exportPropertyDossierHtml() {
   }
 }
 
+function submitAddCustomGapUI(btnEl) {
+  const form = btnEl ? btnEl.closest(".fdoc-add-gap-form") : document.querySelector("#fdoc-body .fdoc-add-gap-form");
+  if (!form) return;
+  const gapId = String(form.querySelector(".fg-id")?.value || "").trim();
+  const summary = String(form.querySelector(".fg-summary")?.value || "").trim();
+  if (!gapId || !summary) return;
+  addCustomDataGap({
+    gapId,
+    targetName: form.querySelector(".fg-target")?.value || "Property Field Check",
+    group: form.querySelector(".fg-group")?.value || "Field Check",
+    summary
+  });
+  renderFieldDocsModal();
+  renderEnhancedGapsPane();
+}
+
+function deleteCustomDataGapUI(gapId) {
+  deleteCustomDataGap(gapId);
+  renderFieldDocsModal();
+  renderEnhancedGapsPane();
+}
+
 if (typeof window !== "undefined") {
-  window.__twinFieldDocsApi = {
+  window.__pcFieldDocsApi = {
     FALLBACK_GAP_ITEMS,
     getGapStateList,
     saveGapStateList,
+    getCustomGapsList,
+    saveCustomGapsList,
+    addCustomDataGap,
+    deleteCustomDataGap,
     getFieldNotesList,
     saveFieldNotesList,
     collectPropertyGapCatalog,

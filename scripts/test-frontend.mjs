@@ -5,15 +5,15 @@ import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const enginePath = path.join(rootDir, "twin-src", "twin_engine_textures.js");
-const propMgrPath = path.join(rootDir, "twin-src", "twin_property_manager.js");
-const paramWorldPath = path.join(rootDir, "twin-src", "twin_parametric_world.js");
-const srcPath = path.join(rootDir, "twin-src", "twin_planner_scenarios.js");
-const guidesPath = path.join(rootDir, "twin-src", "twin_guides_coach.js");
-const wbsPath = path.join(rootDir, "twin-src", "twin_wbs_portfolio.js");
-const utilPath = path.join(rootDir, "twin-src", "twin_utilities_studio.js");
-const fieldDocsPath = path.join(rootDir, "twin-src", "twin_field_docs.js");
-const engCadPath = path.join(rootDir, "twin-src", "twin_engineering_cad.js");
+const enginePath = path.join(rootDir, "app-src", "parcelcraft_engine_textures.js");
+const propMgrPath = path.join(rootDir, "app-src", "parcelcraft_property_manager.js");
+const paramWorldPath = path.join(rootDir, "app-src", "parcelcraft_parametric_world.js");
+const srcPath = path.join(rootDir, "app-src", "parcelcraft_planner_scenarios.js");
+const guidesPath = path.join(rootDir, "app-src", "parcelcraft_guides_coach.js");
+const wbsPath = path.join(rootDir, "app-src", "parcelcraft_wbs_portfolio.js");
+const utilPath = path.join(rootDir, "app-src", "parcelcraft_utilities_studio.js");
+const fieldDocsPath = path.join(rootDir, "app-src", "parcelcraft_field_docs.js");
+const engCadPath = path.join(rootDir, "app-src", "parcelcraft_engineering_cad.js");
 
 const engineCode = fs.readFileSync(enginePath, "utf8");
 const propMgrCode = fs.readFileSync(propMgrPath, "utf8");
@@ -83,25 +83,25 @@ function makeSandbox() {
   };
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  vm.runInContext(engineCode, sandbox, { filename: "twin_engine_textures.js" });
-  vm.runInContext(propMgrCode, sandbox, { filename: "twin_property_manager.js" });
-  vm.runInContext(paramWorldCode, sandbox, { filename: "twin_parametric_world.js" });
-  vm.runInContext(srcCode, sandbox, { filename: "twin_planner_scenarios.js" });
-  vm.runInContext(guidesCode, sandbox, { filename: "twin_guides_coach.js" });
-  vm.runInContext(wbsCode, sandbox, { filename: "twin_wbs_portfolio.js" });
-  vm.runInContext(utilCode, sandbox, { filename: "twin_utilities_studio.js" });
-  vm.runInContext(fieldDocsCode, sandbox, { filename: "twin_field_docs.js" });
-  vm.runInContext(engCadCode, sandbox, { filename: "twin_engineering_cad.js" });
+  vm.runInContext(engineCode, sandbox, { filename: "parcelcraft_engine_textures.js" });
+  vm.runInContext(propMgrCode, sandbox, { filename: "parcelcraft_property_manager.js" });
+  vm.runInContext(paramWorldCode, sandbox, { filename: "parcelcraft_parametric_world.js" });
+  vm.runInContext(srcCode, sandbox, { filename: "parcelcraft_planner_scenarios.js" });
+  vm.runInContext(guidesCode, sandbox, { filename: "parcelcraft_guides_coach.js" });
+  vm.runInContext(wbsCode, sandbox, { filename: "parcelcraft_wbs_portfolio.js" });
+  vm.runInContext(utilCode, sandbox, { filename: "parcelcraft_utilities_studio.js" });
+  vm.runInContext(fieldDocsCode, sandbox, { filename: "parcelcraft_field_docs.js" });
+  vm.runInContext(engCadCode, sandbox, { filename: "parcelcraft_engineering_cad.js" });
   return {
     sandbox,
     winObj,
-    propApi: winObj.__parcelCraftPropertyApi,
-    api: winObj.__twinScenarioApi,
-    guidesApi: winObj.__twinGuidesApi,
-    wbsApi: winObj.__twinWbsApi,
-    utilApi: winObj.__twinUtilitiesApi,
-    fieldDocsApi: winObj.__twinFieldDocsApi,
-    engCadApi: winObj.__twinEngCadApi,
+    propApi: winObj.__pcPropertyApi,
+    api: winObj.__pcScenarioApi,
+    guidesApi: winObj.__pcGuidesApi,
+    wbsApi: winObj.__pcWbsApi,
+    utilApi: winObj.__pcUtilitiesApi,
+    fieldDocsApi: winObj.__pcFieldDocsApi,
+    engCadApi: winObj.__pcEngCadApi,
     memStore
   };
 }
@@ -325,13 +325,13 @@ check("13. WBS Option switching & Monthly Budget change portfolio totals & cash-
   assert.ok(mB.monthsToFund < mA.monthsToFund, "Doubling monthly budget should shorten runway");
 });
 
-check("14. WBS filtering & mapWbsToTwinTargetId target correct structures and rooms", () => {
+check("14. WBS filtering & mapWbsToTargetId target correct structures and rooms", () => {
   const { plan } = wbsApi.getWbsPlanData();
   const metrics = wbsApi.computeWbsPortfolioMetrics(plan, { monthlyBudgetUsd: 2500, workPackages: {} });
   const blockedOnly = wbsApi.filterWbsWorkPackages(plan, metrics, { readiness: "BLOCKED" });
   assert.ok(blockedOnly.length >= 1);
-  assert.equal(wbsApi.mapWbsToTwinTargetId({ structure_id: "STR-RES-1", zone_or_room: "Attached Garage" }), "RM-GARAGE");
-  assert.equal(wbsApi.mapWbsToTwinTargetId({ structure_id: "STR-07", zone_or_room: "Heated Shop Bay" }), "STR-07");
+  assert.equal(wbsApi.mapWbsToTargetId({ structure_id: "STR-RES-1", zone_or_room: "Attached Garage" }), "RM-GARAGE");
+  assert.equal(wbsApi.mapWbsToTargetId({ structure_id: "STR-07", zone_or_room: "Heated Shop Bay" }), "STR-07");
 });
 
 check("15. Electrical panel directory merges circuit edits, odd/even bus slots & flags FPE hazard", () => {
@@ -503,7 +503,7 @@ check("26. Dynamic property climate updates propagate into engineering calculato
   assert.equal(snap.startMonth, 5);
 });
 
-check("27. Zero-Hardcoded-Property Guard finds 0 forbidden strings across twin-src, src-tauri, build script & dist", () => {
+check("27. Zero-Hardcoded-Property & Zero-Alias Guard finds 0 forbidden strings across app-src, src-tauri, build script & dist", () => {
   const forbiddenPatterns = [
     ["72", "14"].join(""),
     ["PRP-", "0011"].join(""),
@@ -518,7 +518,8 @@ check("27. Zero-Hardcoded-Property Guard finds 0 forbidden strings across twin-s
     ["Great Lakes ", "Energy"].join(""),
     ["Top ", "Notch"].join(""),
     ["Stab-", "Lok"].join(""),
-    ["Property Twin ", "Studio"].join("")
+    ["Property Tw", "in Studio"].join(""),
+    ["tw", "in"].join("")
   ];
   const rx = new RegExp(`(${forbiddenPatterns.join("|")})|\\b${["HD", "NW"].join("")}\\b`, "i");
 
@@ -530,11 +531,11 @@ check("27. Zero-Hardcoded-Property Guard finds 0 forbidden strings across twin-s
       } else if (exts.some(ext => ent.name.endsWith(ext))) {
         const content = fs.readFileSync(full, "utf8");
         const hit = content.match(rx);
-        assert.equal(hit, null, `Found forbidden property string "${hit && hit[0]}" in ${path.relative(rootDir, full)}`);
+        assert.equal(hit, null, `Found forbidden string "${hit && hit[0]}" in ${path.relative(rootDir, full)}`);
       }
     }
   };
-  scanDir(path.join(rootDir, "twin-src"), [".js", ".html"]);
+  scanDir(path.join(rootDir, "app-src"), [".js", ".html"]);
   scanDir(path.join(rootDir, "src-tauri", "src"), [".rs"]);
   const buildScriptHit = fs.readFileSync(path.join(rootDir, "scripts", "build-web.mjs"), "utf8").match(rx);
   assert.equal(buildScriptHit, null, `Forbidden string in build-web.mjs: ${buildScriptHit && buildScriptHit[0]}`);
@@ -574,4 +575,95 @@ check("28. Custom Property Dossier HTML & AI Capture Prompt dynamically render a
   assert.match(html, /Check auxiliary barn sub-panel grounding/);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 28 test groups passed.`);
+check("29. Extended Property Profile (soils/legal/well/septic/fuel) + Rooms & Site Features CRUD", () => {
+  const saved = propApi.setActivePropertyProfile({
+    code: "CEDAR-1",
+    name: "Cedar Ridge",
+    soilPrimary: "Glacial Till Loam",
+    legalSetbacks: "40ft Front / 20ft Side",
+    wellSpecs: "210ft Steel Casing",
+    septicSpecs: "1500-gal Two-Chamber",
+    fuelSpecs: "500-gal Underground LP"
+  }, false);
+  assert.equal(saved.soilPrimary, "Glacial Till Loam");
+  assert.equal(saved.wellSpecs, "210ft Steel Casing");
+
+  propApi.savePropertyRoomsList([
+    { id: "RM-MUD", structId: "STR-RES-1", level: "L1", name: "Mudroom", widthFt: 12, lengthFt: 10, ceilingFt: 8, floorType: "Tile" }
+  ], false);
+  assert.equal(propApi.getPropertyRoomsList().length, 1);
+  assert.equal(propApi.getPropertyRoomsList()[0].name, "Mudroom");
+
+  propApi.savePropertySiteFeaturesList([
+    { id: "SF-FEN1", kind: "Paddock / Fence", name: "North Paddock Fence", dimsOrQty: "600 LF", location: "NE Pasture", status: "Verified" }
+  ], false);
+  assert.equal(propApi.getPropertySiteFeaturesList().length, 1);
+  assert.equal(propApi.getPropertySiteFeaturesList()[0].dimsOrQty, "600 LF");
+});
+
+check("30. Portfolio Work Package Add/Edit/Delete CRUD round-trips in memory & storage", () => {
+  const baseCount = wbsApi.getWbsPlanData().plan.work_packages.length;
+  const added = wbsApi.addOrUpdateWbsWorkPackage({
+    project_code: "WP-99-01",
+    project_title: "Solar Array Prep",
+    est_mid_usd: 8500,
+    diy_hours_est: 20
+  });
+  assert.equal(added.project_code, "WP-99-01");
+  assert.equal(wbsApi.getWbsPlanData().plan.work_packages.length, baseCount + 1);
+
+  const remCount = wbsApi.deleteWbsWorkPackage("WP-99-01");
+  assert.equal(remCount, baseCount);
+});
+
+check("31. Utilities Electrical Panel & Water Run Add/Delete CRUD updates merged registries", () => {
+  const pRow = utilApi.addOrUpdatePanelHeader({
+    panel_id: "PNL-BARN-100",
+    meter_id: "MTR-02",
+    building_id: "STR-BARN",
+    main_amps: "100A",
+    load_description: "Barn 100A Sub-Panel"
+  });
+  assert.equal(pRow.panel_id, "PNL-BARN-100");
+  assert.ok(utilApi.getMergedPanelCircuits().has("PNL-BARN-100"));
+  utilApi.deletePanelById("PNL-BARN-100");
+  assert.equal(utilApi.getMergedPanelCircuits().has("PNL-BARN-100"), false);
+
+  const wRow = utilApi.addOrUpdateWaterRun({
+    run_id: "W-BARN-2",
+    network_color: "Blue",
+    from_node: "Well Manifold",
+    to_node: "Barn Hydrant",
+    depth_ft_est: "4.5"
+  });
+  assert.equal(wRow.run_id, "W-BARN-2");
+  assert.ok(utilApi.getMergedWaterRuns().runs.some((r) => r.runId === "W-BARN-2"));
+  utilApi.deleteWaterRunById("W-BARN-2");
+  assert.equal(utilApi.getMergedWaterRuns().runs.some((r) => r.runId === "W-BARN-2"), false);
+});
+
+check("32. Custom Data Gap Add/Delete CRUD merges into catalog & Dossier renders Owner contact info", () => {
+  const addedGap = fieldDocsApi.addCustomDataGap({
+    gapId: "GAP-901",
+    targetName: "Workshop Roof",
+    group: "Buildings",
+    summary: "Measure ridge vent length"
+  });
+  assert.equal(addedGap.gapId, "GAP-901");
+  assert.ok(fieldDocsApi.collectPropertyGapCatalog().some((g) => g.gapId === "GAP-901"));
+
+  sandbox.window.__desktopAppSettings = {
+    ownerName: "Alex Rivera",
+    ownerEmail: "alex@example.com",
+    ownerPhone: "555-0100"
+  };
+  const html = fieldDocsApi.buildPropertyMasterDossierHtml();
+  assert.match(html, /Alex Rivera/);
+  assert.match(html, /alex@example\.com/);
+  assert.match(html, /Glacial Till Loam/);
+
+  fieldDocsApi.deleteCustomDataGap("GAP-901");
+  assert.equal(fieldDocsApi.collectPropertyGapCatalog().some((g) => g.gapId === "GAP-901"), false);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 32 test groups passed.`);

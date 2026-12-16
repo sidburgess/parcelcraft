@@ -106,12 +106,76 @@ function saveWaterWinterStateList(list) {
   if (typeof root.__persistWaterState === "function") root.__persistWaterState(clean);
 }
 
+const PANELS_ROWS_STORAGE_KEY = "parcelcraft_panels_rows_v1";
+const WATER_ROWS_STORAGE_KEY = "parcelcraft_water_rows_v1";
+
 function getRawPanelsData() {
   const root = getUtilRoot();
   if (Array.isArray(root.__drivePanelsRows) && root.__drivePanelsRows.length > 0) {
     return { rows: root.__drivePanelsRows, isLive: true };
   }
+  try {
+    const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(PANELS_ROWS_STORAGE_KEY) || "null") : null;
+    if (Array.isArray(saved) && saved.length > 0) {
+      root.__drivePanelsRows = saved;
+      return { rows: saved, isLive: true };
+    }
+  } catch (e) {}
   return { rows: FALLBACK_PANELS_ROWS, isLive: false };
+}
+
+function getEditablePanelsRows() {
+  return getRawPanelsData().rows.slice();
+}
+
+function saveEditablePanelsRows(rows, persistRemote = true) {
+  const root = getUtilRoot();
+  const clean = Array.isArray(rows) ? rows : [];
+  root.__drivePanelsRows = clean;
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(PANELS_ROWS_STORAGE_KEY, JSON.stringify(clean));
+  } catch (e) {}
+  if (persistRemote && typeof root.__persistPanelsRows === "function") {
+    root.__persistPanelsRows(clean);
+  }
+  return clean;
+}
+
+function addOrUpdatePanelHeader(panelInput) {
+  if (!panelInput || !String(panelInput.panel_id || "").trim()) return null;
+  const pid = String(panelInput.panel_id).trim().toUpperCase();
+  const rows = getEditablePanelsRows();
+  const row = {
+    id: `HDR-${pid}`,
+    meter_id: String(panelInput.meter_id || "MTR-01").trim(),
+    panel_id: pid,
+    building_id: String(panelInput.building_id || "STR-01").trim(),
+    panel_location: String(panelInput.panel_location || "Utility Wall").trim(),
+    main_amps: String(panelInput.main_amps || "200A").trim(),
+    breaker_slot: "MAIN-LUGS",
+    circuit_amps: String(panelInput.main_amps || "200").replace(/[^0-9]/g, "") || "200",
+    poles: "2",
+    wire_gauge_type: String(panelInput.wire_gauge_type || "4/0 SER").trim(),
+    routing_method: String(panelInput.routing_method || "Conduit").trim(),
+    load_description: String(panelInput.load_description || `${pid} Distribution Panel`).trim(),
+    gfci_afci: String(panelInput.gfci_afci || "None").trim(),
+    confidence: "USER-DB",
+    notes: String(panelInput.notes || "").trim()
+  };
+  const next = rows.filter((r) => !((r.panel_id || r.panelId) === pid && String(r.breaker_slot || "").toUpperCase().includes("MAIN")));
+  next.unshift(row);
+  saveEditablePanelsRows(next, true);
+  _utilSelectedPanel = pid;
+  return row;
+}
+
+function deletePanelById(panelId) {
+  const rows = getEditablePanelsRows().filter((r) => (r.panel_id || r.panelId) !== panelId);
+  saveEditablePanelsRows(rows, true);
+  const nextEdits = getPanelEditsList().filter((e) => e && e.panelId !== panelId);
+  savePanelEditsList(nextEdits);
+  _utilSelectedPanel = rows[0] ? (rows[0].panel_id || rows[0].panelId) : "";
+  return rows.length;
 }
 
 function getRawWaterData() {
@@ -119,7 +183,105 @@ function getRawWaterData() {
   if (Array.isArray(root.__driveWaterRows) && root.__driveWaterRows.length > 0) {
     return { rows: root.__driveWaterRows, isLive: true };
   }
+  try {
+    const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(WATER_ROWS_STORAGE_KEY) || "null") : null;
+    if (Array.isArray(saved) && saved.length > 0) {
+      root.__driveWaterRows = saved;
+      return { rows: saved, isLive: true };
+    }
+  } catch (e) {}
   return { rows: FALLBACK_WATER_ROWS, isLive: false };
+}
+
+function getEditableWaterRows() {
+  return getRawWaterData().rows.slice();
+}
+
+function saveEditableWaterRows(rows, persistRemote = true) {
+  const root = getUtilRoot();
+  const clean = Array.isArray(rows) ? rows : [];
+  root.__driveWaterRows = clean;
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(WATER_ROWS_STORAGE_KEY, JSON.stringify(clean));
+  } catch (e) {}
+  if (persistRemote && typeof root.__persistWaterRows === "function") {
+    root.__persistWaterRows(clean);
+  }
+  return clean;
+}
+
+function addOrUpdateWaterRun(runInput) {
+  if (!runInput || !String(runInput.run_id || "").trim()) return null;
+  const rid = String(runInput.run_id).trim().toUpperCase();
+  const row = {
+    id: rid,
+    run_id: rid,
+    network_color: String(runInput.network_color || "Blue").trim(),
+    zone: String(runInput.zone || "Outbuildings").trim(),
+    from_node: String(runInput.from_node || "Main Manifold").trim(),
+    to_node: String(runInput.to_node || "Yard Hydrant").trim(),
+    pipe_material_est: String(runInput.pipe_material_est || "HDPE / PEX").trim(),
+    diameter_est: String(runInput.diameter_est || "1 in").trim(),
+    depth_ft_est: String(runInput.depth_ft_est || "4.5").trim(),
+    outlet_type: String(runInput.outlet_type || "Frost-Free Hydrant").trim(),
+    fall_2026_winterized: runInput.winterized ? "Yes" : "No",
+    winterized_date: "",
+    confidence: "USER-DB",
+    notes: String(runInput.notes || "").trim()
+  };
+  const next = getEditableWaterRows().filter((r) => (r.run_id || r.id) !== rid);
+  next.push(row);
+  saveEditableWaterRows(next, true);
+  return row;
+}
+
+function deleteWaterRunById(runId) {
+  const next = getEditableWaterRows().filter((r) => (r.run_id || r.id) !== runId);
+  saveEditableWaterRows(next, true);
+  return next.length;
+}
+
+function saveNewPanelHeaderUI(btnEl) {
+  const form = btnEl ? btnEl.closest(".util-add-panel-form") : document.querySelector("#util-body .util-add-panel-form");
+  if (!form) return;
+  const pid = String(form.querySelector(".up-id")?.value || "").trim();
+  if (!pid) return;
+  addOrUpdatePanelHeader({
+    panel_id: pid,
+    meter_id: form.querySelector(".up-meter")?.value || "MTR-01",
+    building_id: form.querySelector(".up-bldg")?.value || "STR-01",
+    main_amps: form.querySelector(".up-amps")?.value || "200A",
+    panel_location: form.querySelector(".up-loc")?.value || "Utility Wall",
+    load_description: form.querySelector(".up-desc")?.value || `${pid} Panel`
+  });
+  renderUtilitiesModal();
+}
+
+function deleteSelectedPanelUI(panelId) {
+  deletePanelById(panelId);
+  renderUtilitiesModal();
+}
+
+function saveNewWaterRunUI(btnEl) {
+  const form = btnEl ? btnEl.closest(".util-add-water-form") : document.querySelector("#util-body .util-add-water-form");
+  if (!form) return;
+  const rid = String(form.querySelector(".uw-id")?.value || "").trim();
+  if (!rid) return;
+  addOrUpdateWaterRun({
+    run_id: rid,
+    network_color: form.querySelector(".uw-col")?.value || "Blue",
+    from_node: form.querySelector(".uw-from")?.value || "Source",
+    to_node: form.querySelector(".uw-to")?.value || "Destination",
+    depth_ft_est: form.querySelector(".uw-depth")?.value || "4.5",
+    outlet_type: form.querySelector(".uw-outlet")?.value || "Hydrant",
+    notes: form.querySelector(".uw-notes")?.value || ""
+  });
+  renderUtilitiesModal();
+}
+
+function deleteWaterRunUI(runId) {
+  deleteWaterRunById(runId);
+  renderUtilitiesModal();
 }
 
 function parseLeadingSlotNum(slotStr) {
@@ -516,6 +678,7 @@ function renderUtilitiesModal() {
           <div style="display:flex; gap:5px;">
             <button class="ot-chip" onclick="flyToUtilBuildingUI('${escUtil(p ? p.buildingId : "STR-01")}', false)">Fly 3D</button>
             <button class="ot-chip" data-active="true" onclick="printPanelDirectoryUI()">Print Panel Card</button>
+            ${p ? `<button class="ot-chip" onclick="deleteSelectedPanelUI('${escUtil(p.panelId)}')" title="Delete this panel from property DB">Delete Panel</button>` : ""}
           </div>
         </div>
         ${p ? `<div class="equip-meta" style="margin-top:4px;">${p.headerRow && p.headerRow.load_description ? `<strong>${escUtil(p.headerRow.load_description)}</strong> · ` : ""}Meter: <strong>${escUtil(p.meterId)}</strong> · Main: <strong>${escUtil(p.mainAmps)}</strong> · Location: ${escUtil(p.location)} · ${p.twoPoleCount} 2-Pole · ${p.gfciCount} GFCI</div>` : ""}
@@ -523,7 +686,7 @@ function renderUtilitiesModal() {
       ${hazardHtml}
       ${p ? `<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">${renderSide(p.oddSlots, "Left Bus (Odd Slots)")}${renderSide(p.evenSlots, "Right Bus (Even Slots)")}</div>` : ""}
       <div class="equip-row">
-        <div style="font-weight:700; margin-bottom:4px;">Log / Update Traced Circuit in ${escUtil(_utilSelectedPanel)}</div>
+        <div style="font-weight:700; margin-bottom:4px;">Log / Update Traced Circuit in ${escUtil(_utilSelectedPanel || "Panel")}</div>
         <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
           <input id="util-add-slot" type="text" class="build-input" style="width:74px;" placeholder="Slot #" />
           <input id="util-add-amps" type="text" class="build-input" style="width:66px;" value="20" placeholder="Amps" />
@@ -531,6 +694,18 @@ function renderUtilitiesModal() {
           <input id="util-add-wire" type="text" class="build-input" style="width:110px;" value="12/2 NM-B" placeholder="Wire" />
           <input id="util-add-desc" type="text" class="build-input" style="flex:1; min-width:160px;" placeholder="Load description (e.g., Well House GFI Outlets)" />
           <button id="btn-util-add-ckt" class="hdr-btn" data-active="true" onclick="saveCustomPanelCircuitUI()">Save Circuit</button>
+        </div>
+      </div>
+      <div class="equip-row util-add-panel-form">
+        <div style="font-weight:700; margin-bottom:4px;">+ Add Electrical Panel / Meter to Property DB</div>
+        <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+          <input type="text" class="build-input up-id" style="width:120px;" placeholder="PNL-BARN-100 *" />
+          <input type="text" class="build-input up-meter" style="width:86px;" value="MTR-01" placeholder="Meter" />
+          <input type="text" class="build-input up-bldg" style="width:86px;" value="STR-01" placeholder="Bldg ID" />
+          <input type="text" class="build-input up-amps" style="width:82px;" value="100A" placeholder="Main A" />
+          <input type="text" class="build-input up-loc" style="width:140px;" placeholder="Wall / Location" />
+          <input type="text" class="build-input up-desc" style="flex:1; min-width:140px;" placeholder="Panel description" />
+          <button class="ot-chip" data-active="true" onclick="saveNewPanelHeaderUI(this)">+ Add Panel</button>
         </div>
       </div>`;
     return;
@@ -629,17 +804,39 @@ function renderUtilitiesModal() {
               <span>Blown Out${r.date ? ` (${escUtil(r.date)})` : ""}</span>
             </label>
             <button class="ot-chip" onclick="flyToUtilBuildingUI('${escUtil((r.toNode.match(/STR-\d+/) || ["STR-01"])[0])}', true)">Water X-Ray 3D</button>
+            <button class="ot-chip" onclick="deleteWaterRunUI('${escUtil(r.runId)}')" title="Remove water line">&times;</button>
           </div>
         </div>
         <div class="equip-meta">${escUtil(r.networkColor)} Network · ${escUtil(r.zone)} · ${escUtil(r.material)} @ ${r.depthFt}' depth · ${escUtil(r.outletType)}</div>
         ${r.notes ? `<div style="font-size:11.5px; color:var(--foreground);">${escUtil(r.notes)}</div>` : ""}
-      </div>`).join("")}`;
+      </div>`).join("")}
+    <div class="equip-row util-add-water-form">
+      <div style="font-weight:700; margin-bottom:4px;">+ Add Buried Water Line / Yard Run to Property DB</div>
+      <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+        <input type="text" class="build-input uw-id" style="width:105px;" placeholder="W-BARN-2 *" />
+        <select class="build-select uw-col" style="width:105px;"><option value="Blue">Blue (Year-Round)</option><option value="Red">Red (Seasonal)</option></select>
+        <input type="text" class="build-input uw-from" style="width:130px;" placeholder="From Manifold" />
+        <input type="text" class="build-input uw-to" style="width:140px;" placeholder="To Building / Riser" />
+        <input type="number" step="0.5" class="build-input uw-depth" style="width:76px;" value="4.5" placeholder="Depth ft" />
+        <input type="text" class="build-input uw-outlet" style="width:130px;" placeholder="Outlet / Hydrant" />
+        <input type="text" class="build-input uw-notes" style="flex:1; min-width:120px;" placeholder="Notes" />
+        <button class="ot-chip" data-active="true" onclick="saveNewWaterRunUI(this)">+ Add Water Run</button>
+      </div>
+    </div>`;
 }
 
 if (typeof window !== "undefined") {
-  window.__twinUtilitiesApi = {
+  window.__pcUtilitiesApi = {
     FALLBACK_PANELS_ROWS,
     FALLBACK_WATER_ROWS,
+    getEditablePanelsRows,
+    saveEditablePanelsRows,
+    addOrUpdatePanelHeader,
+    deletePanelById,
+    getEditableWaterRows,
+    saveEditableWaterRows,
+    addOrUpdateWaterRun,
+    deleteWaterRunById,
     getMergedPanelCircuits,
     computeNec220LoadCalc,
     estimateActiveScenarioAddedVa,

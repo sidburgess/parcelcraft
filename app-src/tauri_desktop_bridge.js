@@ -629,15 +629,30 @@
   // 2B. Persistent Desktop Settings & Theme Controller
   // --------------------------------------------------------------------------
   const DEFAULT_WORKSPACE_PATH = "";
+  const APP_SETTINGS_LS_KEY = "parcelcraft_app_settings_v1";
+  let _lsAppSettings = {};
+  try {
+    _lsAppSettings = JSON.parse(localStorage.getItem(APP_SETTINGS_LS_KEY) || "{}") || {};
+  } catch (e) {}
   window.__desktopAppSettings = Object.assign(
     {
       workspacePath: DEFAULT_WORKSPACE_PATH,
       theme: "dark",
       contingencyPct: 15,
-      autoWatchDrive: true
+      autoWatchDrive: true,
+      ownerName: "",
+      ownerEmail: "",
+      ownerPhone: "",
+      defaultPropertiesDir: "",
+      defaultLaborRate: 0,
+      preferredUnits: "imperial"
     },
+    _lsAppSettings,
     window.__desktopAppSettings || {}
   );
+  if (window.__desktopAppSettings.theme === "light") {
+    applyThemeFromSettings("light");
+  }
 
   function applyThemeFromSettings(theme) {
     const isLight = String(theme || "").toLowerCase() === "light";
@@ -664,6 +679,12 @@
     const themeEl = document.getElementById("set-theme");
     const contEl = document.getElementById("set-contingency");
     const watchEl = document.getElementById("set-auto-watch");
+    const ownerEl = document.getElementById("set-owner-name");
+    const emailEl = document.getElementById("set-owner-email");
+    const phoneEl = document.getElementById("set-owner-phone");
+    const defDirEl = document.getElementById("set-default-props-dir");
+    const rateEl = document.getElementById("set-default-labor-rate");
+    const unitsEl = document.getElementById("set-units");
     if (pathEl) pathEl.value = cfg.workspacePath || (st && st.workspacePath) || "";
     if (statEl) {
       if (!hasTauri) statEl.textContent = "Browser Mode";
@@ -672,6 +693,12 @@
     if (themeEl) themeEl.value = cfg.theme === "light" ? "light" : "dark";
     if (contEl) contEl.value = String(cfg.contingencyPct !== undefined ? cfg.contingencyPct : 15);
     if (watchEl) watchEl.checked = cfg.autoWatchDrive !== false;
+    if (ownerEl) ownerEl.value = cfg.ownerName || "";
+    if (emailEl) emailEl.value = cfg.ownerEmail || "";
+    if (phoneEl) phoneEl.value = cfg.ownerPhone || "";
+    if (defDirEl) defDirEl.value = cfg.defaultPropertiesDir || "";
+    if (rateEl) rateEl.value = String(cfg.defaultLaborRate !== undefined ? cfg.defaultLaborRate : 0);
+    if (unitsEl) unitsEl.value = cfg.preferredUnits === "metric" ? "metric" : "imperial";
   }
 
   window.openDesktopSettingsModal = async function () {
@@ -706,14 +733,29 @@
     const themeEl = document.getElementById("set-theme");
     const contEl = document.getElementById("set-contingency");
     const watchEl = document.getElementById("set-auto-watch");
+    const ownerEl = document.getElementById("set-owner-name");
+    const emailEl = document.getElementById("set-owner-email");
+    const phoneEl = document.getElementById("set-owner-phone");
+    const defDirEl = document.getElementById("set-default-props-dir");
+    const rateEl = document.getElementById("set-default-labor-rate");
+    const unitsEl = document.getElementById("set-units");
 
     const contNum = parseFloat(contEl ? contEl.value : "15");
+    const rateNum = parseFloat(rateEl ? rateEl.value : "0");
     const nextCfg = {
       workspacePath: (pathEl && pathEl.value.trim()) || "",
       theme: themeEl && themeEl.value === "light" ? "light" : "dark",
       contingencyPct: Number.isFinite(contNum) ? Math.max(0, Math.min(100, contNum)) : 15,
-      autoWatchDrive: watchEl ? Boolean(watchEl.checked) : true
+      autoWatchDrive: watchEl ? Boolean(watchEl.checked) : true,
+      ownerName: (ownerEl && ownerEl.value.trim()) || "",
+      ownerEmail: (emailEl && emailEl.value.trim()) || "",
+      ownerPhone: (phoneEl && phoneEl.value.trim()) || "",
+      defaultPropertiesDir: (defDirEl && defDirEl.value.trim()) || "",
+      defaultLaborRate: Number.isFinite(rateNum) ? Math.max(0, Math.min(500, rateNum)) : 0,
+      preferredUnits: unitsEl && unitsEl.value === "metric" ? "metric" : "imperial"
     };
+
+    try { localStorage.setItem(APP_SETTINGS_LS_KEY, JSON.stringify(nextCfg)); } catch (e) {}
 
     if (hasTauri) {
       try {
@@ -737,8 +779,8 @@
     }
     window.closeDesktopSettingsModal();
     showDesktopToast(
-      "Desktop Settings Saved",
-      `${window.__desktopAppSettings.workspacePath} · ${window.__desktopAppSettings.contingencyPct}% contingency`,
+      "Settings Saved",
+      `${window.__desktopAppSettings.ownerName || "Preferences"} · ${window.__desktopAppSettings.contingencyPct}% contingency`,
       { hideFileActions: true }
     );
   };
@@ -1028,6 +1070,18 @@
       invoke("save_workspace_contractor_quotes", { items: items || [] }).catch(() => 0);
     window.__persistPropertyEquipment = (items) =>
       invoke("save_property_equipment", { items: items || [] }).catch(() => 0);
+    window.__persistPropertyRooms = (items) =>
+      invoke("save_property_rooms", { items: items || [] }).catch(() => 0);
+    window.__persistPropertySiteFeatures = (items) =>
+      invoke("save_property_site_features", { items: items || [] }).catch(() => 0);
+    window.__persistCustomGaps = (items) =>
+      invoke("save_property_custom_gaps", { items: items || [] }).catch(() => 0);
+    window.__persistWbsPlan = (plan) =>
+      invoke("save_workspace_wbs_plan", { plan: plan || { work_packages: [] } }).catch(() => null);
+    window.__persistPanelsRows = (rows) =>
+      invoke("save_workspace_panels_rows", { rows: rows || [] }).catch(() => 0);
+    window.__persistWaterRows = (rows) =>
+      invoke("save_workspace_water_rows", { rows: rows || [] }).catch(() => 0);
 
     window.__persistPropertyProfile = async (profile) => {
       try {
@@ -1203,6 +1257,9 @@
         window.__wbsPlanData = null;
         window.__drivePanelsRows = [];
         window.__driveWaterRows = [];
+        window.__activePropertyRooms = [];
+        window.__activePropertySiteFeatures = [];
+        window.__customDataGaps = [];
         window.__parcelCraftActiveRichPack = null;
         if (typeof SCEN_STATE !== "undefined") {
           SCEN_STATE.scenarios = createDefaultScenarios();
@@ -1221,11 +1278,23 @@
       const prof = await invoke("get_property_profile").catch(() => null);
       const structs = await invoke("list_property_structures").catch(() => []);
       const equip = await invoke("load_property_equipment").catch(() => []);
+      const rooms = await invoke("load_property_rooms").catch(() => []);
+      const siteFeatures = await invoke("load_property_site_features").catch(() => []);
+      const customGaps = await invoke("load_property_custom_gaps").catch(() => []);
       if (Array.isArray(structs)) {
         window.__activePropertyStructures = structs;
       }
       if (Array.isArray(equip)) {
         window.__activePropertyEquipment = equip;
+      }
+      if (Array.isArray(rooms)) {
+        window.__activePropertyRooms = rooms;
+      }
+      if (Array.isArray(siteFeatures)) {
+        window.__activePropertySiteFeatures = siteFeatures;
+      }
+      if (Array.isArray(customGaps)) {
+        window.__customDataGaps = customGaps;
       }
 
       // Check optional external Property Rich Pack (geometry + photo lenses + equipment)

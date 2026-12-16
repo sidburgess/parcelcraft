@@ -1330,51 +1330,71 @@ __HEAD_EXTRA__
   </div>
 </div>
 
-<!-- Desktop Settings Modal -->
+<!-- Desktop Settings & Owner Preferences Modal -->
 <div id="settings-modal" class="cmd-backdrop" onclick="if(event.target===this)closeDesktopSettingsModal()">
-  <div class="equip-box" style="width:560px;">
+  <div class="equip-box" style="width:620px;">
     <div class="equip-hdr">
-      <div style="font-size:14px; font-weight:700;">Desktop Settings &amp; Workspace</div>
+      <div style="font-size:14px; font-weight:700;">Account Preferences, Workspace &amp; SQLite Backups</div>
       <button class="close-btn" onclick="closeDesktopSettingsModal()" title="Close Settings (Esc)">&times;</button>
     </div>
-    <div class="equip-list" style="gap:12px;">
+    <div class="equip-list" style="gap:10px;">
+      <div class="equip-row">
+        <div style="font-weight:700; margin-bottom:6px;">Owner / Account Identity (Used on Plan Sheets, Bids &amp; Property Dossier)</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
+          <label style="font-size:11px;">Owner / Prepared By<input id="set-owner-name" type="text" class="build-input" placeholder="e.g., Alex Rivera" /></label>
+          <label style="font-size:11px;">Contact Email<input id="set-owner-email" type="email" class="build-input" placeholder="owner@example.com" /></label>
+          <label style="font-size:11px;">Contact Phone<input id="set-owner-phone" type="text" class="build-input" placeholder="(555) 555-0100" /></label>
+        </div>
+      </div>
       <div class="equip-row">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
           <label style="font-weight:700;">Active Property Workspace Folder</label>
           <span id="set-workspace-status" class="gap-chip">Checking…</span>
         </div>
-        <div style="display:flex; gap:6px;">
+        <div style="display:flex; gap:6px; margin-bottom:6px;">
           <input id="set-workspace-path" type="text" class="build-input" style="flex:1;" placeholder="C:\Properties\MyProperty" />
           <button onclick="openPropertyHubModal('switch')" class="ot-chip" title="Switch or create a property folder in Property Hub">Property Hub</button>
         </div>
+        <label style="font-size:11px; display:block;">Default Properties Library Folder (Wizard Default)<input id="set-default-props-dir" type="text" class="build-input" style="margin-top:3px;" placeholder="e.g., C:\Users\Name\Documents\ParcelCraft" /></label>
       </div>
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+      <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:8px;">
         <div class="equip-row">
-          <label style="font-weight:700; margin-bottom:4px;">Default UI Theme</label>
+          <label style="font-weight:700; margin-bottom:4px; font-size:11px;">UI Theme</label>
           <select id="set-theme" class="build-select">
             <option value="dark">Dark Blueprint</option>
             <option value="light">Light Paper</option>
           </select>
         </div>
         <div class="equip-row">
-          <label style="font-weight:700; margin-bottom:4px;">Roadmap Contingency (%)</label>
+          <label style="font-weight:700; margin-bottom:4px; font-size:11px;">Contingency (%)</label>
           <input id="set-contingency" type="number" min="0" max="100" step="1" value="15" class="build-input" />
+        </div>
+        <div class="equip-row">
+          <label style="font-weight:700; margin-bottom:4px; font-size:11px;">Default Rate ($/hr)</label>
+          <input id="set-default-labor-rate" type="number" min="0" max="500" step="5" value="0" class="build-input" />
+        </div>
+        <div class="equip-row">
+          <label style="font-weight:700; margin-bottom:4px; font-size:11px;">Display Units</label>
+          <select id="set-units" class="build-select">
+            <option value="imperial">US Imperial (ft/in)</option>
+            <option value="metric">Metric (m/mm)</option>
+          </select>
         </div>
       </div>
       <div class="equip-row">
         <label class="chk-line" style="font-weight:600;">
-          <span>Auto-Watch Google Drive for External Scenario, Pin &amp; Photo Changes (10s)</span>
+          <span>Auto-Watch Workspace Folder for External Scenario, Pin &amp; Photo Changes (10s)</span>
           <input id="set-auto-watch" type="checkbox" checked />
         </label>
       </div>
       <div class="equip-row">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
-          <label style="font-weight:700;">Drive Planning Data Backup</label>
+          <label style="font-weight:700;">Workspace SQLite Backup</label>
           <span id="set-backup-status" class="gap-chip">Ready</span>
         </div>
-        <div style="font-size:11px; color:var(--muted-foreground); margin-bottom:6px;">Snapshot all Scenarios, Photo Pins, Bookmarks, Service Log, Order List, Checklists &amp; Price Book to <code>07 - 3D Model &amp; Plans/Backups/</code>.</div>
+        <div style="font-size:11px; color:var(--muted-foreground); margin-bottom:6px;">Snapshot portable <code>parcelcraft.db</code> into workspace <code>Backups/</code>.</div>
         <div>
-          <button id="btn-backup-now" onclick="runWorkspaceBackupUI()" class="ot-chip" data-active="true">Backup Drive Data Now</button>
+          <button id="btn-backup-now" onclick="runWorkspaceBackupUI()" class="ot-chip" data-active="true">Snapshot SQLite DB Now</button>
         </div>
       </div>
     </div>
@@ -1607,6 +1627,7 @@ __HEAD_EXTRA__
         <button id="prop-tab-switch" onclick="setPropertyHubTab('switch')" class="seg-btn" data-active="true">🏘️ Properties &amp; Wizard</button>
         <button id="prop-tab-site" onclick="setPropertyHubTab('site')" class="seg-btn">🏗️ Site &amp; 3D Buildings</button>
         <button id="prop-tab-profile" onclick="setPropertyHubTab('profile')" class="seg-btn">🌡️ Profile &amp; Climate</button>
+        <button id="prop-tab-land" onclick="setPropertyHubTab('land')" class="seg-btn">🌿 Rooms &amp; Land</button>
       </div>
       <span class="equip-meta">SQLite Registry + Portable <code>parcelcraft.db</code></span>
     </div>

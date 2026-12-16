@@ -1780,7 +1780,7 @@ class MeshBuilder {
     const cx = -cw, cy = cn, ux = co, uy = si, vx = -si, vy = co;
     if (!this.catalogOnly) {
     const chCol = hexToRgba("#e2e8f0", ea), brCol = hexToRgba("#d4af37", ea), dkCol = hexToRgba("#334155", ea);
-    // Twin 3-1/2" Circular Rose Escutcheons + Central Spindle
+    // Dual 3-1/2" Circular Rose Escutcheons + Central Spindle
     this.addOrientedPrism(cx, cy, hz, vx, vy, 0, ux, uy, 0, 0, 0, 1, IN(1.75), IN(1.75), -IN(1.25), IN(1.25), 8, chCol, MAT.BRUSHED_STEEL, 1.0, true, true);
     // Exterior & Interior Contoured ADA Return Levers (4-3/4" long returning toward door face)
     [-1, 1].forEach(s => {

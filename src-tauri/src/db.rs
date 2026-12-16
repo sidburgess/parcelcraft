@@ -64,7 +64,52 @@ pub struct PropertyProfile {
     #[serde(default)]
     pub aerial_b64: String,
     #[serde(default)]
+    pub soil_primary: String,
+    #[serde(default)]
+    pub soil_secondary: String,
+    #[serde(default)]
+    pub soil_notes: String,
+    #[serde(default)]
+    pub legal_setbacks: String,
+    #[serde(default)]
+    pub legal_description: String,
+    #[serde(default)]
+    pub mineral_lease_notes: String,
+    #[serde(default)]
+    pub well_specs: String,
+    #[serde(default)]
+    pub septic_specs: String,
+    #[serde(default)]
+    pub fuel_specs: String,
+    #[serde(default)]
+    pub access_driveway_notes: String,
+    #[serde(default)]
     pub updated_at: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct PropertyProfileExtra {
+    #[serde(default)]
+    soil_primary: String,
+    #[serde(default)]
+    soil_secondary: String,
+    #[serde(default)]
+    soil_notes: String,
+    #[serde(default)]
+    legal_setbacks: String,
+    #[serde(default)]
+    legal_description: String,
+    #[serde(default)]
+    mineral_lease_notes: String,
+    #[serde(default)]
+    well_specs: String,
+    #[serde(default)]
+    septic_specs: String,
+    #[serde(default)]
+    fuel_specs: String,
+    #[serde(default)]
+    access_driveway_notes: String,
 }
 
 fn default_profile_code() -> String { "PROP-01".to_string() }
@@ -103,6 +148,16 @@ impl Default for PropertyProfile {
             safety_notes: String::new(),
             scene_mode: default_scene_mode(),
             aerial_b64: String::new(),
+            soil_primary: String::new(),
+            soil_secondary: String::new(),
+            soil_notes: String::new(),
+            legal_setbacks: String::new(),
+            legal_description: String::new(),
+            mineral_lease_notes: String::new(),
+            well_specs: String::new(),
+            septic_specs: String::new(),
+            fuel_specs: String::new(),
+            access_driveway_notes: String::new(),
             updated_at: 0,
         }
     }
@@ -250,6 +305,7 @@ pub fn open_property_db(db_path: &Path) -> Result<Connection, String> {
            safety_notes TEXT NOT NULL DEFAULT '',
            scene_mode TEXT NOT NULL DEFAULT 'parametric',
            aerial_b64 TEXT NOT NULL DEFAULT '',
+           extra_json TEXT NOT NULL DEFAULT '{}',
            updated_at INTEGER NOT NULL DEFAULT 0
          );
          CREATE TABLE IF NOT EXISTS structures (
@@ -294,6 +350,10 @@ pub fn open_property_db(db_path: &Path) -> Result<Connection, String> {
          );",
     )
     .map_err(|e| format!("Failed initializing property schema: {e}"))?;
+    let _ = conn.execute(
+        "ALTER TABLE property_profile ADD COLUMN extra_json TEXT NOT NULL DEFAULT '{}'",
+        [],
+    );
     Ok(conn)
 }
 
@@ -512,10 +572,12 @@ pub fn get_profile_db(db_path: &Path) -> Result<PropertyProfile, String> {
             "SELECT code, name, address, municipality, parcel_id, acreage, datum_label, datum_elev_ft,
                     latitude_deg, lot_width_ft, lot_depth_ft, climate_snow_psf, climate_frost_in,
                     frost_free_start_month, frost_free_end_month, utility_electric, utility_fuel,
-                    utility_water, safety_notes, scene_mode, aerial_b64, updated_at
+                    utility_water, safety_notes, scene_mode, aerial_b64, extra_json, updated_at
              FROM property_profile WHERE id = 1",
             [],
             |r| {
+                let extra_raw: String = r.get(21)?;
+                let extra: PropertyProfileExtra = serde_json::from_str(&extra_raw).unwrap_or_default();
                 Ok(PropertyProfile {
                     code: r.get(0)?,
                     name: r.get(1)?,
@@ -538,7 +600,17 @@ pub fn get_profile_db(db_path: &Path) -> Result<PropertyProfile, String> {
                     safety_notes: r.get(18)?,
                     scene_mode: r.get(19)?,
                     aerial_b64: r.get(20)?,
-                    updated_at: r.get::<_, i64>(21)? as u64,
+                    soil_primary: extra.soil_primary,
+                    soil_secondary: extra.soil_secondary,
+                    soil_notes: extra.soil_notes,
+                    legal_setbacks: extra.legal_setbacks,
+                    legal_description: extra.legal_description,
+                    mineral_lease_notes: extra.mineral_lease_notes,
+                    well_specs: extra.well_specs,
+                    septic_specs: extra.septic_specs,
+                    fuel_specs: extra.fuel_specs,
+                    access_driveway_notes: extra.access_driveway_notes,
+                    updated_at: r.get::<_, i64>(22)? as u64,
                 })
             },
         )
@@ -562,13 +634,27 @@ pub fn save_profile_db(db_path: &Path, profile: &PropertyProfile) -> Result<Prop
     clean.frost_free_end_month = clean.frost_free_end_month.clamp(1, 12);
     clean.updated_at = now_secs();
 
+    let extra = PropertyProfileExtra {
+        soil_primary: clean.soil_primary.clone(),
+        soil_secondary: clean.soil_secondary.clone(),
+        soil_notes: clean.soil_notes.clone(),
+        legal_setbacks: clean.legal_setbacks.clone(),
+        legal_description: clean.legal_description.clone(),
+        mineral_lease_notes: clean.mineral_lease_notes.clone(),
+        well_specs: clean.well_specs.clone(),
+        septic_specs: clean.septic_specs.clone(),
+        fuel_specs: clean.fuel_specs.clone(),
+        access_driveway_notes: clean.access_driveway_notes.clone(),
+    };
+    let extra_json = serde_json::to_string(&extra).unwrap_or_else(|_| "{}".to_string());
+
     conn.execute(
         "INSERT INTO property_profile (
            id, code, name, address, municipality, parcel_id, acreage, datum_label, datum_elev_ft,
            latitude_deg, lot_width_ft, lot_depth_ft, climate_snow_psf, climate_frost_in,
            frost_free_start_month, frost_free_end_month, utility_electric, utility_fuel,
-           utility_water, safety_notes, scene_mode, aerial_b64, updated_at
-         ) VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22)
+           utility_water, safety_notes, scene_mode, aerial_b64, extra_json, updated_at
+         ) VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23)
          ON CONFLICT(id) DO UPDATE SET
            code=excluded.code, name=excluded.name, address=excluded.address, municipality=excluded.municipality,
            parcel_id=excluded.parcel_id, acreage=excluded.acreage, datum_label=excluded.datum_label,
@@ -578,14 +664,15 @@ pub fn save_profile_db(db_path: &Path, profile: &PropertyProfile) -> Result<Prop
            frost_free_start_month=excluded.frost_free_start_month, frost_free_end_month=excluded.frost_free_end_month,
            utility_electric=excluded.utility_electric, utility_fuel=excluded.utility_fuel,
            utility_water=excluded.utility_water, safety_notes=excluded.safety_notes,
-           scene_mode=excluded.scene_mode, aerial_b64=excluded.aerial_b64, updated_at=excluded.updated_at",
+           scene_mode=excluded.scene_mode, aerial_b64=excluded.aerial_b64, extra_json=excluded.extra_json,
+           updated_at=excluded.updated_at",
         params![
             clean.code, clean.name, clean.address, clean.municipality, clean.parcel_id,
             clean.acreage, clean.datum_label, clean.datum_elev_ft, clean.latitude_deg,
             clean.lot_width_ft, clean.lot_depth_ft, clean.climate_snow_psf, clean.climate_frost_in,
             clean.frost_free_start_month, clean.frost_free_end_month, clean.utility_electric,
             clean.utility_fuel, clean.utility_water, clean.safety_notes, clean.scene_mode,
-            clean.aerial_b64, clean.updated_at as i64
+            clean.aerial_b64, extra_json, clean.updated_at as i64
         ],
     )
     .map_err(|e| format!("Save property_profile failed: {e}"))?;

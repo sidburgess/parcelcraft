@@ -5679,7 +5679,7 @@ function applyProvenanceTint() {
   gl.bindBuffer(gl.ARRAY_BUFFER, glBufs.transCol);  gl.bufferData(gl.ARRAY_BUFFER, MESH_ARENA.trans.C.subarray(0, MESH_ARENA.trans.count * 4), gl.STATIC_DRAW);
 }
 
-// Top-Level HTML Handlers for twin_shell_template.html
+// Top-Level HTML Handlers for shell_template.html
 function setTreeLens(lens) {
   if (!["assembly", "systems", "similar", "clashes", "verify"].includes(lens)) return;
   state.treeLens = lens;
@@ -5880,7 +5880,7 @@ function buildBomCsvString() {
   }
   return lines.join("\r\n");
 }
-if (typeof window !== "undefined") window.__twinBomCsvPreview = buildBomCsvString;
+if (typeof window !== "undefined") window.__pcBomCsvPreview = buildBomCsvString;
 
 function exportBomCsv() {
   const csvText = buildBomCsvString();
@@ -6164,7 +6164,7 @@ function buildEquipmentRegisterCsvString() {
   });
   return lines.join("\r\n");
 }
-if (typeof window !== "undefined") window.__twinEquipCsvPreview = buildEquipmentRegisterCsvString;
+if (typeof window !== "undefined") window.__pcEquipCsvPreview = buildEquipmentRegisterCsvString;
 
 function exportEquipmentRegisterCsv() {
   const csvText = buildEquipmentRegisterCsvString();
@@ -6613,6 +6613,8 @@ function exportActiveScenarioPlanSheetHtml() {
     : "";
 
   const propTitleHtml = escHtml(typeof getActivePropertyDisplayTitle === "function" ? getActivePropertyDisplayTitle() : "ParcelCraft Property");
+  const ownerName = (typeof window !== "undefined" && window.__desktopAppSettings && window.__desktopAppSettings.ownerName) ? String(window.__desktopAppSettings.ownerName).trim() : "";
+  const ownerSuffix = ownerName ? ` &middot; Owner: ${escHtml(ownerName)}` : "";
   const datumHtml = escHtml((typeof getActivePropertyProfile === "function" && getActivePropertyProfile().datumLabel) ? getActivePropertyProfile().datumLabel : "BM 0'-0\" = Site Grade");
   const html = `<!DOCTYPE html>
 <html lang="en">
@@ -6651,7 +6653,7 @@ function exportActiveScenarioPlanSheetHtml() {
   <section class="sheet">
     <div class="sheet-hdr">
       <div><h1>${escHtml(sc.name)}</h1><div style="color:#475569; margin-top:2px;">${escHtml(sc.desc || "Proposed Scope Plan Sheet")}</div></div>
-      <div class="sheet-meta"><div><strong>SHEET A-101 &middot; 3D OVERVIEW &middot; ${escHtml(sc.id)}</strong></div><div>Target: ${escHtml(sc.targetId || "STR-01")} &middot; Issued: ${today}</div><div>${propTitleHtml} &middot; ${datumHtml}</div></div>
+      <div class="sheet-meta"><div><strong>SHEET A-101 &middot; 3D OVERVIEW &middot; ${escHtml(sc.id)}</strong></div><div>Target: ${escHtml(sc.targetId || "STR-01")} &middot; Issued: ${today}${ownerSuffix}</div><div>${propTitleHtml} &middot; ${datumHtml}</div></div>
     </div>
     <img class="snap-img" src="${snaps.view3d}" alt="3D Plan View Snapshot" />
     <div class="kpi-grid">

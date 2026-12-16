@@ -117,7 +117,10 @@ const FALLBACK_WBS_PLAN = {
   ]
 };
 
+const WBS_PLAN_STORAGE_KEY = "parcelcraft_wbs_plan_v1";
 let _wbsActiveTab = "packages"; // "packages" | "cashflow" | "zones" | "audits"
+let _wbsShowAddForm = false;
+let _wbsEditingCode = null;
 let _wbsFilters = { structure: "ALL", tier: "ALL", readiness: "ALL", season: "ALL", zone: "ALL", query: "" };
 
 function getWbsRoot() {
@@ -131,7 +134,129 @@ function getWbsPlanData() {
   if (root.__wbsPlanData && Array.isArray(root.__wbsPlanData.work_packages)) {
     return { plan: root.__wbsPlanData, isLiveDrive: true };
   }
+  try {
+    const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(WBS_PLAN_STORAGE_KEY) || "null") : null;
+    if (saved && Array.isArray(saved.work_packages)) {
+      root.__wbsPlanData = saved;
+      return { plan: saved, isLiveDrive: true };
+    }
+  } catch (e) {}
   return { plan: FALLBACK_WBS_PLAN, isLiveDrive: false };
+}
+
+function saveWbsPlanData(nextPlan, persistRemote = true) {
+  const root = getWbsRoot();
+  const clean = nextPlan && Array.isArray(nextPlan.work_packages)
+    ? nextPlan
+    : { ...FALLBACK_WBS_PLAN, work_packages: [] };
+  root.__wbsPlanData = clean;
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(WBS_PLAN_STORAGE_KEY, JSON.stringify(clean));
+  } catch (e) {}
+  if (persistRemote && typeof root.__persistWbsPlan === "function") {
+    root.__persistWbsPlan(clean);
+  }
+  return clean;
+}
+
+function addOrUpdateWbsWorkPackage(wpInput) {
+  if (!wpInput || !String(wpInput.project_code || "").trim()) return null;
+  const code = String(wpInput.project_code).trim().toUpperCase();
+  const { plan } = getWbsPlanData();
+  const cloned = JSON.parse(JSON.stringify(plan));
+  const pkgs = cloned.work_packages || [];
+  const mid = Number(wpInput.est_mid_usd !== undefined ? wpInput.est_mid_usd : (wpInput.options && wpInput.options[0] ? wpInput.options[0].total_mid : 0)) || 0;
+  const hrs = Number(wpInput.diy_hours_est || 8) || 0;
+  const item = {
+    project_code: code,
+    wbs_zone: String(wpInput.wbs_zone || "WBS-01").trim(),
+    legacy_parent_prj: String(wpInput.legacy_parent_prj || "").trim(),
+    project_title: String(wpInput.project_title || code).trim(),
+    trade_discipline: String(wpInput.trade_discipline || "General Construction").trim(),
+    structure_id: String(wpInput.structure_id || "STR-01").trim(),
+    building_name: String(wpInput.building_name || wpInput.structure_id || "Main Property").trim(),
+    zone_or_room: String(wpInput.zone_or_room || "General").trim(),
+    phase_tier: String(wpInput.phase_tier || "Tier 1 - Site & Prep").trim(),
+    commitment_status: String(wpInput.commitment_status || "Planned").trim(),
+    upstream_prerequisites: String(wpInput.upstream_prerequisites || "NONE").trim() || "NONE",
+    unlocks_downstream: String(wpInput.unlocks_downstream || "NONE").trim() || "NONE",
+    critical_hold_point: String(wpInput.critical_hold_point || "").trim(),
+    season_window: String(wpInput.season_window || "Any Season").trim(),
+    reference_option_id: `OPT-${code.replace(/[^A-Z0-9]/g, "")}-A`,
+    diy_hours_est: hrs,
+    contractor_days_est: Number(wpInput.contractor_days_est || 0) || 0,
+    execution_order_rank: Number(wpInput.execution_order_rank || pkgs.length + 1) || pkgs.length + 1,
+    open_data_gaps: String(wpInput.open_data_gaps || "None").trim(),
+    actual_net_spend_to_date: Number(wpInput.actual_net_spend_to_date || 0) || 0,
+    options: Array.isArray(wpInput.options) && wpInput.options.length
+      ? wpInput.options
+      : [{
+          opt_id: `OPT-${code.replace(/[^A-Z0-9]/g, "")}-A`,
+          name: String(wpInput.option_name || "Baseline Scope"),
+          scope_type: "Capital Improvement",
+          tax_treat: "Capital Basis Eligible",
+          hrs,
+          days: Number(wpInput.contractor_days_est || 0) || 0,
+          total_low: Math.round(mid * 0.85),
+          total_high: Math.round(mid * 1.15),
+          total_mid: mid,
+          notes: String(wpInput.notes || "")
+        }]
+  };
+  const idx = pkgs.findIndex((p) => p.project_code === code);
+  if (idx >= 0) pkgs[idx] = item;
+  else pkgs.push(item);
+  cloned.work_packages = pkgs;
+  saveWbsPlanData(cloned, true);
+  return item;
+}
+
+function deleteWbsWorkPackage(code) {
+  const { plan } = getWbsPlanData();
+  const cloned = JSON.parse(JSON.stringify(plan));
+  cloned.work_packages = (cloned.work_packages || []).filter((p) => p.project_code !== code);
+  saveWbsPlanData(cloned, true);
+  return cloned.work_packages.length;
+}
+
+function toggleAddWbsPackageForm(editCode) {
+  if (editCode) {
+    _wbsEditingCode = editCode;
+    _wbsShowAddForm = true;
+  } else {
+    _wbsEditingCode = null;
+    _wbsShowAddForm = !_wbsShowAddForm;
+  }
+  renderWbsPortfolioModal();
+}
+
+function saveWbsWorkPackageFromUI(btnEl) {
+  const form = btnEl ? btnEl.closest(".wbs-crud-form") : document.querySelector("#wbs-body .wbs-crud-form");
+  if (!form) return;
+  const code = String(form.querySelector(".wbs-f-code")?.value || "").trim();
+  const title = String(form.querySelector(".wbs-f-title")?.value || "").trim();
+  if (!code || !title) return;
+  addOrUpdateWbsWorkPackage({
+    project_code: code,
+    project_title: title,
+    structure_id: form.querySelector(".wbs-f-struct")?.value || "STR-01",
+    zone_or_room: form.querySelector(".wbs-f-zone")?.value || "General",
+    trade_discipline: form.querySelector(".wbs-f-trade")?.value || "General Construction",
+    phase_tier: form.querySelector(".wbs-f-tier")?.value || "Tier 1 - Site & Prep",
+    upstream_prerequisites: form.querySelector(".wbs-f-prereq")?.value || "NONE",
+    season_window: form.querySelector(".wbs-f-season")?.value || "Any Season",
+    est_mid_usd: Number(form.querySelector(".wbs-f-mid")?.value || 1500) || 0,
+    diy_hours_est: Number(form.querySelector(".wbs-f-hrs")?.value || 8) || 0,
+    critical_hold_point: form.querySelector(".wbs-f-hold")?.value || ""
+  });
+  _wbsShowAddForm = false;
+  _wbsEditingCode = null;
+  renderWbsPortfolioModal();
+}
+
+function deleteWbsWorkPackageUI(code) {
+  deleteWbsWorkPackage(code);
+  renderWbsPortfolioModal();
 }
 
 function normalizeWbsState(raw) {
@@ -349,7 +474,7 @@ function filterWbsWorkPackages(planData, metrics, filters) {
   });
 }
 
-function mapWbsToTwinTargetId(wp) {
+function mapWbsToTargetId(wp) {
   if (!wp) return "STR-01";
   const st = String(wp.structure_id || "").toUpperCase();
   if (/^STR-0[2-8]$/.test(st)) return st;
@@ -370,7 +495,7 @@ function flyToWbsTarget(projectCode) {
   const { plan } = getWbsPlanData();
   const wp = (plan.work_packages || []).find(w => w.project_code === projectCode);
   if (!wp) return;
-  const targetId = mapWbsToTwinTargetId(wp);
+  const targetId = mapWbsToTargetId(wp);
   closeWbsPortfolioModal();
   if (typeof selectItem === "function") selectItem(targetId, true);
 }
@@ -380,7 +505,7 @@ function launch3DScenarioFromWp(projectCode) {
   const wp = (plan.work_packages || []).find(w => w.project_code === projectCode);
   if (!wp || typeof SCEN_STATE === "undefined") return null;
 
-  const targetId = mapWbsToTwinTargetId(wp);
+  const targetId = mapWbsToTargetId(wp);
   const existing = (SCEN_STATE.scenarios || []).find(
     s => !s.locked && (s.wbsCode === wp.project_code || (wp.legacy_parent_prj && s.id === wp.legacy_parent_prj))
   );
@@ -566,10 +691,40 @@ function renderWbsPortfolioModal() {
   if (_wbsActiveTab === "packages") {
     const list = filterWbsWorkPackages(plan, metrics, _wbsFilters);
     const readyColor = { DONE: "ACTIVE", READY: "ACTIVE", IN_PROGRESS: "MAINTENANCE", BLOCKED: "SAFETY", DEFERRED: "RETIRED" };
+    const editWp = _wbsEditingCode ? (plan.work_packages || []).find((x) => x.project_code === _wbsEditingCode) : null;
+    const editMid = editWp && editWp.options && editWp.options[0] ? Number(editWp.options[0].total_mid || 0) : 2500;
+    const addFormHtml = _wbsShowAddForm ? `
+      <div class="equip-row wbs-crud-form" style="border-color:var(--primary); gap:6px;">
+        <div style="font-weight:700; font-size:12px;">${editWp ? `Edit Work Package ${escWbs(editWp.project_code)}` : "Add New Work Package to Portfolio DB"}</div>
+        <div style="display:grid; grid-template-columns:120px 1fr 110px 130px; gap:6px;">
+          <input type="text" class="build-input wbs-f-code" placeholder="WP-99-01 *" value="${escWbs(editWp ? editWp.project_code : "")}" ${editWp ? "readonly" : ""} />
+          <input type="text" class="build-input wbs-f-title" placeholder="Work Package Title *" value="${escWbs(editWp ? editWp.project_title : "")}" />
+          <input type="text" class="build-input wbs-f-struct" placeholder="STR-01" value="${escWbs(editWp ? editWp.structure_id : "STR-01")}" />
+          <input type="text" class="build-input wbs-f-zone" placeholder="Room / Zone" value="${escWbs(editWp ? editWp.zone_or_room : "General")}" />
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr 120px 90px; gap:6px;">
+          <input type="text" class="build-input wbs-f-trade" placeholder="Trade Discipline" value="${escWbs(editWp ? editWp.trade_discipline : "General Construction")}" />
+          <input type="text" class="build-input wbs-f-tier" placeholder="Phase / Tier" value="${escWbs(editWp ? editWp.phase_tier : "Tier 1 - Site & Prep")}" />
+          <input type="number" step="50" class="build-input wbs-f-mid" placeholder="Est Mid $" value="${editMid}" />
+          <input type="number" step="1" class="build-input wbs-f-hrs" placeholder="DIY Hrs" value="${editWp ? editWp.diy_hours_est : 12}" />
+        </div>
+        <div style="display:grid; grid-template-columns:160px 180px 1fr auto; gap:6px; align-items:center;">
+          <input type="text" class="build-input wbs-f-prereq" placeholder="Prereqs (NONE)" value="${escWbs(editWp ? editWp.upstream_prerequisites : "NONE")}" />
+          <input type="text" class="build-input wbs-f-season" placeholder="Season Window" value="${escWbs(editWp ? editWp.season_window : "Any Season")}" />
+          <input type="text" class="build-input wbs-f-hold" placeholder="Critical Hold Point / Notes" value="${escWbs(editWp ? editWp.critical_hold_point : "")}" />
+          <div style="display:flex; gap:5px;">
+            <button class="hdr-btn" data-active="true" onclick="saveWbsWorkPackageFromUI(this)" style="height:26px;">Save WP</button>
+            <button class="ot-chip" onclick="toggleAddWbsPackageForm()">Cancel</button>
+          </div>
+        </div>
+      </div>` : "";
     let html = `
       <div class="equip-row" style="padding:7px 10px; border-color:var(--primary); font-size:11.5px;">
-        <div><strong>How to Use:</strong> Switch <strong>Option (A/B/C)</strong> on multi-option packages to simulate scope/cost · Mark upstream prerequisites <strong>Done</strong> to unlock <strong>BLOCKED</strong> downstream packages · Click <strong>+ Open in 3D Studio</strong> to build &amp; cost that scope in 3D. Showing <strong>${list.length} of ${metrics.totalCount}</strong> work packages${_wbsFilters.zone !== "ALL" ? ` in <strong>${escWbs(_wbsFilters.zone)}</strong> <button class="ot-chip" onclick="resetWbsFiltersUI()">Clear Zone</button>` : ""}.</div>
-      </div>`;
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <div>Showing <strong>${list.length} of ${metrics.totalCount}</strong> work packages${_wbsFilters.zone !== "ALL" ? ` in <strong>${escWbs(_wbsFilters.zone)}</strong> <button class="ot-chip" onclick="resetWbsFiltersUI()">Clear Zone</button>` : ""} · Switch options, mark prereqs Done, or click <strong>+ Open in 3D Studio</strong>.</div>
+          <button class="ot-chip" data-active="${_wbsShowAddForm}" onclick="toggleAddWbsPackageForm()">${_wbsShowAddForm ? "Close Form" : "+ Add Work Package"}</button>
+        </div>
+      </div>${addFormHtml}`;
 
     html += list.map(wp => {
       const r = metrics.byCode[wp.project_code];
@@ -588,8 +743,10 @@ function renderWbsPortfolioModal() {
             <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
               <strong style="color:#38bdf8; font-size:13px;">\$${r.mid.toLocaleString()}</strong>
               <span class="equip-meta">(${r.diyHrs}h)</span>
-              <button class="ot-chip" onclick="flyToWbsTarget('${escWbs(wp.project_code)}')" title="Fly 3D Camera to ${escWbs(mapWbsToTwinTargetId(wp))}">Fly 3D</button>
+              <button class="ot-chip" onclick="flyToWbsTarget('${escWbs(wp.project_code)}')" title="Fly 3D Camera to ${escWbs(mapWbsToTargetId(wp))}">Fly 3D</button>
+              <button class="ot-chip" onclick="toggleAddWbsPackageForm('${escWbs(wp.project_code)}')" title="Edit work package fields">Edit</button>
               <button class="ot-chip" data-active="true" onclick="launch3DScenarioFromWp('${escWbs(wp.project_code)}')" title="Open or create 3D modeling scenario for ${escWbs(wp.project_code)}">+ Open in 3D Studio</button>
+              <button class="ot-chip" onclick="deleteWbsWorkPackageUI('${escWbs(wp.project_code)}')" title="Delete work package">&times;</button>
             </div>
           </div>
 
@@ -769,16 +926,19 @@ function exportWbsCashflowMd() {
 }
 
 if (typeof window !== "undefined") {
-  window.__twinWbsApi = {
+  window.__pcWbsApi = {
     FALLBACK_WBS_PLAN,
     getWbsPlanData,
+    saveWbsPlanData,
+    addOrUpdateWbsWorkPackage,
+    deleteWbsWorkPackage,
     getWbsState,
     setWbsState,
     parseWpCodeList,
     getActiveWpOption,
     computeWbsPortfolioMetrics,
     filterWbsWorkPackages,
-    mapWbsToTwinTargetId,
+    mapWbsToTargetId,
     launch3DScenarioFromWp,
     openWbsPortfolioModal,
     closeWbsPortfolioModal

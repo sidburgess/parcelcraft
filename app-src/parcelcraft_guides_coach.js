@@ -821,7 +821,7 @@ if (typeof setInterval !== "undefined") {
 }
 
 if (typeof window !== "undefined") {
-  window.__twinGuidesApi = {
+  window.__pcGuidesApi = {
     STUDIO_GUIDES,
     getContextCoachMessage,
     openGuidesModal,

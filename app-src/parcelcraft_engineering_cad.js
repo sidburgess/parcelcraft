@@ -99,8 +99,8 @@ function _getActiveScenarioSafe(customScen) {
   if (customScen && typeof customScen === "object") return customScen;
   const root = _ecRoot();
   if (typeof getActiveScenario === "function") return getActiveScenario();
-  if (root.__twinScenarioApi && typeof root.__twinScenarioApi.getActiveScenario === "function") {
-    return root.__twinScenarioApi.getActiveScenario();
+  if (root.__pcScenarioApi && typeof root.__pcScenarioApi.getActiveScenario === "function") {
+    return root.__pcScenarioApi.getActiveScenario();
   }
   return { id: "as-built", name: "As-Built Baseline", elements: [] };
 }
@@ -110,8 +110,8 @@ function _getWbsPlanSafe(customPlan) {
   const root = _ecRoot();
   if (root.__wbsPlanData && Array.isArray(root.__wbsPlanData.work_packages)) return root.__wbsPlanData;
   if (typeof getWbsPlanData === "function") return getWbsPlanData().plan;
-  if (root.__twinWbsApi && typeof root.__twinWbsApi.getWbsPlanData === "function") {
-    return root.__twinWbsApi.getWbsPlanData().plan;
+  if (root.__pcWbsApi && typeof root.__pcWbsApi.getWbsPlanData === "function") {
+    return root.__pcWbsApi.getWbsPlanData().plan;
   }
   return { work_packages: [] };
 }
@@ -120,8 +120,8 @@ function _getWbsStateSafe(customState) {
   if (customState && typeof customState === "object") return customState;
   const root = _ecRoot();
   if (typeof getWbsState === "function") return getWbsState();
-  if (root.__twinWbsApi && typeof root.__twinWbsApi.getWbsState === "function") {
-    return root.__twinWbsApi.getWbsState();
+  if (root.__pcWbsApi && typeof root.__pcWbsApi.getWbsState === "function") {
+    return root.__pcWbsApi.getWbsState();
   }
   return { monthlyBudgetUsd: 2500, workPackages: {} };
 }
@@ -1056,7 +1056,7 @@ function exportContractorQuotesCsv() {
 }
 
 if (typeof window !== "undefined") {
-  window.__twinEngCadApi = {
+  window.__pcEngCadApi = {
     applyPropertyClimateToCalculators,
     buildScenarioDxf,
     buildScenarioSvgPlan,

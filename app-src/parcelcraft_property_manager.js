@@ -6,6 +6,8 @@
 const PROP_PROFILE_KEY = "parcelcraft_profile_v1";
 const PROP_STRUCTS_KEY = "parcelcraft_structures_v1";
 const PROP_REG_KEY = "parcelcraft_registry_v1";
+const PROP_ROOMS_KEY = "parcelcraft_rooms_v1";
+const PROP_SITE_FEAT_KEY = "parcelcraft_site_features_v1";
 
 const DEFAULT_PROPERTY_PROFILE = {
   code: "PROP-01",
@@ -28,7 +30,17 @@ const DEFAULT_PROPERTY_PROFILE = {
   utilityWater: "Municipal / Well Water",
   safetyNotes: "Log breaker hazards, frost valves, and structural notes in Equipment & Field Docs.",
   sceneMode: "parametric",
-  aerialB64: ""
+  aerialB64: "",
+  soilPrimary: "",
+  soilSecondary: "",
+  soilNotes: "",
+  legalSetbacks: "",
+  legalDescription: "",
+  mineralLeaseNotes: "",
+  wellSpecs: "",
+  septicSpecs: "",
+  fuelSpecs: "",
+  accessDrivewayNotes: ""
 };
 
 const DEFAULT_SAMPLE_STRUCTURES = [
@@ -165,6 +177,58 @@ function setPropertyStructuresList(list) {
   return clean;
 }
 
+function getPropertyRoomsList() {
+  const root = _pmRoot();
+  if (!Array.isArray(root.__activePropertyRooms)) {
+    try {
+      const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(PROP_ROOMS_KEY) || "[]") : [];
+      root.__activePropertyRooms = Array.isArray(saved) ? saved : [];
+    } catch (e) {
+      root.__activePropertyRooms = [];
+    }
+  }
+  return root.__activePropertyRooms;
+}
+
+function savePropertyRoomsList(list, persistRemote = true) {
+  const clean = Array.isArray(list) ? list : [];
+  const root = _pmRoot();
+  root.__activePropertyRooms = clean;
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(PROP_ROOMS_KEY, JSON.stringify(clean));
+  } catch (e) {}
+  if (persistRemote && typeof root.__persistPropertyRooms === "function") {
+    root.__persistPropertyRooms(clean);
+  }
+  return clean;
+}
+
+function getPropertySiteFeaturesList() {
+  const root = _pmRoot();
+  if (!Array.isArray(root.__activePropertySiteFeatures)) {
+    try {
+      const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(PROP_SITE_FEAT_KEY) || "[]") : [];
+      root.__activePropertySiteFeatures = Array.isArray(saved) ? saved : [];
+    } catch (e) {
+      root.__activePropertySiteFeatures = [];
+    }
+  }
+  return root.__activePropertySiteFeatures;
+}
+
+function savePropertySiteFeaturesList(list, persistRemote = true) {
+  const clean = Array.isArray(list) ? list : [];
+  const root = _pmRoot();
+  root.__activePropertySiteFeatures = clean;
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(PROP_SITE_FEAT_KEY, JSON.stringify(clean));
+  } catch (e) {}
+  if (persistRemote && typeof root.__persistPropertySiteFeatures === "function") {
+    root.__persistPropertySiteFeatures(clean);
+  }
+  return clean;
+}
+
 function getRegisteredPropertiesList() {
   const root = _pmRoot();
   if (!Array.isArray(root.__registeredProperties)) {
@@ -225,22 +289,25 @@ function renderPropertyHubModal() {
   const body = document.getElementById("prop-body");
   if (!body) return;
 
-  [["switch", "prop-tab-switch"], ["site", "prop-tab-site"], ["profile", "prop-tab-profile"]].forEach(([t, id]) => {
+  [["switch", "prop-tab-switch"], ["site", "prop-tab-site"], ["profile", "prop-tab-profile"], ["land", "prop-tab-land"]].forEach(([t, id]) => {
     const b = document.getElementById(id);
     if (b) b.setAttribute("data-active", _propActiveTab === t ? "true" : "false");
   });
 
   const p = getActivePropertyProfile();
+  const structs = getPropertyStructuresList();
   const badge = document.getElementById("prop-active-badge");
   if (badge) {
     badge.className = "equip-badge ACTIVE";
-    badge.textContent = `${p.code} · ${p.name} (${getPropertyStructuresList().length} Structures)`;
+    badge.textContent = `${p.code} · ${p.name} (${structs.length} Structures · ${getPropertyRoomsList().length} Rooms)`;
   }
 
   if (_propActiveTab === "switch") {
     _renderPropSwitchTab(body, p);
   } else if (_propActiveTab === "site") {
     _renderPropSiteTab(body, p);
+  } else if (_propActiveTab === "land") {
+    _renderPropLandTab(body, p, structs);
   } else {
     _renderPropProfileTab(body, p);
   }
@@ -395,10 +462,104 @@ function _renderPropProfileTab(body, prof) {
         <label>Electric Utility<input data-prop-role="pr-elec" type="text" class="build-input" value="${_pmEsc(prof.utilityElectric)}" /></label>
         <label>Fuel / Gas Utility<input data-prop-role="pr-fuel" type="text" class="build-input" value="${_pmEsc(prof.utilityFuel)}" /></label>
         <label>Water / Well / Septic<input data-prop-role="pr-water" type="text" class="build-input" value="${_pmEsc(prof.utilityWater)}" /></label>
+        <label>Primary Soil Classification<input data-prop-role="pr-soil-pri" type="text" class="build-input" value="${_pmEsc(prof.soilPrimary)}" placeholder="e.g., Sandy Loam A 0-6%" /></label>
+        <label>Secondary Soil Classification<input data-prop-role="pr-soil-sec" type="text" class="build-input" value="${_pmEsc(prof.soilSecondary)}" placeholder="e.g., Loam Slope / Clay Till" /></label>
+        <label>Soil Bearing &amp; Aquifer Notes<input data-prop-role="pr-soil-notes" type="text" class="build-input" value="${_pmEsc(prof.soilNotes)}" /></label>
+        <label>Setbacks &amp; Right-of-Way<input data-prop-role="pr-setbacks" type="text" class="build-input" value="${_pmEsc(prof.legalSetbacks)}" placeholder="e.g., 50ft Front / 25ft Side" /></label>
+        <label>Deed / Legal Description<input data-prop-role="pr-legal-desc" type="text" class="build-input" value="${_pmEsc(prof.legalDescription)}" /></label>
+        <label>Easements / Mineral Leases<input data-prop-role="pr-mineral" type="text" class="build-input" value="${_pmEsc(prof.mineralLeaseNotes)}" /></label>
+        <label>Well Specs (Depth / Nitrate)<input data-prop-role="pr-well" type="text" class="build-input" value="${_pmEsc(prof.wellSpecs)}" /></label>
+        <label>Septic Tank &amp; Drainfield Specs<input data-prop-role="pr-septic" type="text" class="build-input" value="${_pmEsc(prof.septicSpecs)}" /></label>
+        <label>Fuel / LP Storage Tanks<input data-prop-role="pr-fuel-sp" type="text" class="build-input" value="${_pmEsc(prof.fuelSpecs)}" /></label>
+        <label style="grid-column:span 3;">Access, Driveways, Culverts &amp; Frontage Notes<input data-prop-role="pr-access" type="text" class="build-input" value="${_pmEsc(prof.accessDrivewayNotes)}" /></label>
         <label style="grid-column:span 3;">Safety &amp; Critical Advisories (appears in Property Dossier)<input data-prop-role="pr-safety" type="text" class="build-input" value="${_pmEsc(prof.safetyNotes)}" /></label>
       </div>
       <div style="margin-top:10px; display:flex; gap:8px;">
         <button class="ot-chip" data-active="true" onclick="submitSavePropertyProfile()">Save Property Profile to DB</button>
+      </div>
+    </div>
+  `;
+}
+
+function _renderPropLandTab(body, prof, structs) {
+  const rooms = getPropertyRoomsList();
+  const features = getPropertySiteFeaturesList();
+  const structOpts = (structs.length ? structs : DEFAULT_SAMPLE_STRUCTURES)
+    .map((s) => `<option value="${_pmEsc(s.id)}">${_pmEsc(s.id + " — " + s.name)}</option>`)
+    .join("");
+  const kindOpts = ["Paddock / Fence", "Driveway / Culvert", "Forestry / Trees", "Well / Septic / Tank", "Soil / Legal / GIS", "Photo Lens"]
+    .map((k) => `<option value="${k}">${k}</option>`)
+    .join("");
+
+  const roomsHtml = rooms.length === 0
+    ? `<div class="equip-meta">No rooms recorded yet. Add interior rooms/zones above.</div>`
+    : rooms.map((r) => `
+      <div class="equip-row" style="padding:7px 9px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+          <div>
+            <span class="gap-chip">${_pmEsc(r.structId || "STR-01")} · ${_pmEsc(r.level || "L1")}</span>
+            <strong>${_pmEsc(r.name)}</strong>
+            <span class="equip-meta"> · ${Number(r.widthFt || 0)}' &times; ${Number(r.lengthFt || 0)}' · Clg ${Number(r.ceilingFt || 8)}' · ${_pmEsc(r.floorType || "Finished")}</span>
+          </div>
+          <button class="ot-chip" onclick="deletePropertyRoomUI('${_pmEsc(r.id)}')">Delete</button>
+        </div>
+        ${r.notes ? `<div class="equip-meta">${_pmEsc(r.notes)}</div>` : ""}
+      </div>`).join("");
+
+  const featHtml = features.length === 0
+    ? `<div class="equip-meta">No site features recorded yet. Add paddocks, fences, driveways, wells, forestry blocks, or GIS zones above.</div>`
+    : features.map((f) => `
+      <div class="equip-row" style="padding:7px 9px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+          <div>
+            <span class="equip-badge ACTIVE">${_pmEsc(f.kind || "Site")}</span>
+            <strong>${_pmEsc(f.name)}</strong>
+            ${f.dimsOrQty ? `<span class="equip-meta"> · ${_pmEsc(f.dimsOrQty)}</span>` : ""}
+          </div>
+          <button class="ot-chip" onclick="deletePropertySiteFeatureUI('${_pmEsc(f.id)}')">Delete</button>
+        </div>
+        <div class="equip-meta">${f.location ? `<strong>Loc:</strong> ${_pmEsc(f.location)} · ` : ""}${f.status ? `<strong>Status:</strong> ${_pmEsc(f.status)}` : ""}</div>
+        ${f.notes ? `<div class="equip-meta">${_pmEsc(f.notes)}</div>` : ""}
+      </div>`).join("");
+
+  body.innerHTML = `
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <div class="insp-card" style="margin:0; padding:10px;">
+          <div style="font-weight:700; font-size:12px; margin-bottom:6px;">Rooms &amp; Interior Zones (${rooms.length})</div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:11px;">
+            <label>Building<select data-prop-role="rm-struct" class="build-select">${structOpts}</select></label>
+            <label>Level<select data-prop-role="rm-level" class="build-select"><option value="L1">L1 Main</option><option value="L2">L2 Upper</option><option value="B1">B1 Basement</option><option value="ATTIC">Attic</option><option value="GARAGE">Garage / Bay</option></select></label>
+            <label style="grid-column:span 2;">Room Name<input data-prop-role="rm-name" type="text" class="build-input" placeholder="e.g., Mudroom / Mechanical Room" /></label>
+            <label>Width (ft)<input data-prop-role="rm-w" type="number" class="build-input" value="12" /></label>
+            <label>Length (ft)<input data-prop-role="rm-l" type="number" class="build-input" value="14" /></label>
+            <label>Ceiling (ft)<input data-prop-role="rm-clg" type="number" step="0.5" class="build-input" value="8" /></label>
+            <label>Finish<input data-prop-role="rm-floor" type="text" class="build-input" value="Hardwood / Concrete" /></label>
+            <label style="grid-column:span 2;">Room Notes / MEP<input data-prop-role="rm-notes" type="text" class="build-input" placeholder="Floor drain, sub-panel, egress…" /></label>
+          </div>
+          <div style="margin-top:8px;">
+            <button class="ot-chip" data-active="true" onclick="submitAddPropertyRoomUI()">+ Add Room</button>
+          </div>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:5px; max-height:240px; overflow-y:auto;">${roomsHtml}</div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <div class="insp-card" style="margin:0; padding:10px;">
+          <div style="font-weight:700; font-size:12px; margin-bottom:6px;">Land, Paddocks, Drives, Utilities &amp; GIS (${features.length})</div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:11px;">
+            <label>Feature Type<select data-prop-role="sf-kind" class="build-select">${kindOpts}</select></label>
+            <label>Dimensions / Qty<input data-prop-role="sf-dims" type="text" class="build-input" placeholder="e.g., 600 LF · 200' Radius" /></label>
+            <label style="grid-column:span 2;">Feature Name<input data-prop-role="sf-name" type="text" class="build-input" placeholder="e.g., North Paddock Fence" /></label>
+            <label>Location / Quadrant<input data-prop-role="sf-loc" type="text" class="build-input" placeholder="e.g., NE Pasture / Frontage" /></label>
+            <label>Status<input data-prop-role="sf-status" type="text" class="build-input" value="Verified" /></label>
+            <label style="grid-column:span 2;">Details / Notes<input data-prop-role="sf-notes" type="text" class="build-input" placeholder="Material, setback rule, valve location…" /></label>
+          </div>
+          <div style="margin-top:8px;">
+            <button class="ot-chip" data-active="true" onclick="submitAddSiteFeatureUI()">+ Add Site Feature</button>
+          </div>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:5px; max-height:240px; overflow-y:auto;">${featHtml}</div>
       </div>
     </div>
   `;
@@ -569,6 +730,16 @@ function submitSavePropertyProfile() {
     utilityElectric: String(body.querySelector("[data-prop-role='pr-elec']")?.value || "").trim(),
     utilityFuel: String(body.querySelector("[data-prop-role='pr-fuel']")?.value || "").trim(),
     utilityWater: String(body.querySelector("[data-prop-role='pr-water']")?.value || "").trim(),
+    soilPrimary: String(body.querySelector("[data-prop-role='pr-soil-pri']")?.value || "").trim(),
+    soilSecondary: String(body.querySelector("[data-prop-role='pr-soil-sec']")?.value || "").trim(),
+    soilNotes: String(body.querySelector("[data-prop-role='pr-soil-notes']")?.value || "").trim(),
+    legalSetbacks: String(body.querySelector("[data-prop-role='pr-setbacks']")?.value || "").trim(),
+    legalDescription: String(body.querySelector("[data-prop-role='pr-legal-desc']")?.value || "").trim(),
+    mineralLeaseNotes: String(body.querySelector("[data-prop-role='pr-mineral']")?.value || "").trim(),
+    wellSpecs: String(body.querySelector("[data-prop-role='pr-well']")?.value || "").trim(),
+    septicSpecs: String(body.querySelector("[data-prop-role='pr-septic']")?.value || "").trim(),
+    fuelSpecs: String(body.querySelector("[data-prop-role='pr-fuel-sp']")?.value || "").trim(),
+    accessDrivewayNotes: String(body.querySelector("[data-prop-role='pr-access']")?.value || "").trim(),
     safetyNotes: String(body.querySelector("[data-prop-role='pr-safety']")?.value || "").trim()
   };
   setActivePropertyProfile(next, true);
@@ -578,14 +749,70 @@ function submitSavePropertyProfile() {
   }
 }
 
+function submitAddPropertyRoomUI() {
+  const body = document.getElementById("prop-body");
+  if (!body) return;
+  const name = String(body.querySelector("[data-prop-role='rm-name']")?.value || "").trim();
+  if (!name) return;
+  const rm = {
+    id: `RM-${Date.now().toString(36).toUpperCase()}`,
+    structId: String(body.querySelector("[data-prop-role='rm-struct']")?.value || "STR-01").trim(),
+    level: String(body.querySelector("[data-prop-role='rm-level']")?.value || "L1").trim(),
+    name,
+    widthFt: Number(body.querySelector("[data-prop-role='rm-w']")?.value || 12) || 12,
+    lengthFt: Number(body.querySelector("[data-prop-role='rm-l']")?.value || 14) || 14,
+    ceilingFt: Number(body.querySelector("[data-prop-role='rm-clg']")?.value || 8) || 8,
+    floorType: String(body.querySelector("[data-prop-role='rm-floor']")?.value || "Finished").trim(),
+    notes: String(body.querySelector("[data-prop-role='rm-notes']")?.value || "").trim()
+  };
+  const next = getPropertyRoomsList().slice();
+  next.push(rm);
+  savePropertyRoomsList(next, true);
+  renderPropertyHubModal();
+}
+
+function deletePropertyRoomUI(roomId) {
+  savePropertyRoomsList(getPropertyRoomsList().filter((r) => r.id !== roomId), true);
+  renderPropertyHubModal();
+}
+
+function submitAddSiteFeatureUI() {
+  const body = document.getElementById("prop-body");
+  if (!body) return;
+  const name = String(body.querySelector("[data-prop-role='sf-name']")?.value || "").trim();
+  if (!name) return;
+  const feat = {
+    id: `SF-${Date.now().toString(36).toUpperCase()}`,
+    kind: String(body.querySelector("[data-prop-role='sf-kind']")?.value || "Site").trim(),
+    name,
+    dimsOrQty: String(body.querySelector("[data-prop-role='sf-dims']")?.value || "").trim(),
+    location: String(body.querySelector("[data-prop-role='sf-loc']")?.value || "").trim(),
+    status: String(body.querySelector("[data-prop-role='sf-status']")?.value || "Verified").trim(),
+    notes: String(body.querySelector("[data-prop-role='sf-notes']")?.value || "").trim()
+  };
+  const next = getPropertySiteFeaturesList().slice();
+  next.push(feat);
+  savePropertySiteFeaturesList(next, true);
+  renderPropertyHubModal();
+}
+
+function deletePropertySiteFeatureUI(featId) {
+  savePropertySiteFeaturesList(getPropertySiteFeaturesList().filter((f) => f.id !== featId), true);
+  renderPropertyHubModal();
+}
+
 if (typeof window !== "undefined") {
-  window.__parcelCraftPropertyApi = {
+  window.__pcPropertyApi = {
     DEFAULT_PROPERTY_PROFILE,
     DEFAULT_SAMPLE_STRUCTURES,
     getActivePropertyProfile,
     setActivePropertyProfile,
     getPropertyStructuresList,
     setPropertyStructuresList,
+    getPropertyRoomsList,
+    savePropertyRoomsList,
+    getPropertySiteFeaturesList,
+    savePropertySiteFeaturesList,
     getActivePropertySlug,
     getActivePropertyDisplayTitle,
     syncPropertyHeaderBranding,
@@ -594,4 +821,5 @@ if (typeof window !== "undefined") {
     setPropertyHubTab,
     renderPropertyHubModal
   };
+  window.__parcelCraftPropertyApi = window.__pcPropertyApi;
 }

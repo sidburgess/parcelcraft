@@ -3,24 +3,24 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const srcDir = path.join(rootDir, "twin-src");
+const srcDir = path.join(rootDir, "app-src");
 const distDir = path.join(rootDir, "dist");
 
 const jsOrder = [
-  "twin_engine_textures.js",
-  "twin_property_manager.js",
-  "twin_parametric_world.js",
-  "twin_planner_scenarios.js",
-  "twin_guides_coach.js",
-  "twin_wbs_portfolio.js",
-  "twin_utilities_studio.js",
-  "twin_field_docs.js",
-  "twin_engineering_cad.js",
-  "twin_ux_controller.js",
+  "parcelcraft_engine_textures.js",
+  "parcelcraft_property_manager.js",
+  "parcelcraft_parametric_world.js",
+  "parcelcraft_planner_scenarios.js",
+  "parcelcraft_guides_coach.js",
+  "parcelcraft_wbs_portfolio.js",
+  "parcelcraft_utilities_studio.js",
+  "parcelcraft_field_docs.js",
+  "parcelcraft_engineering_cad.js",
+  "parcelcraft_ux_controller.js",
   "tauri_desktop_bridge.js"
 ];
 
-const shell = fs.readFileSync(path.join(srcDir, "twin_shell_template.html"), "utf8");
+const shell = fs.readFileSync(path.join(srcDir, "shell_template.html"), "utf8");
 const fullJs = jsOrder
   .map((f) => fs.readFileSync(path.join(srcDir, f), "utf8"))
   .join("\n");
@@ -64,7 +64,8 @@ const forbiddenPatterns = [
   ["Great Lakes ", "Energy"].join(""),
   ["Top ", "Notch"].join(""),
   ["Stab-", "Lok"].join(""),
-  ["Property Twin ", "Studio"].join("")
+  ["Property Tw", "in Studio"].join(""),
+  ["tw", "in"].join("")
 ];
 const forbiddenRx = new RegExp(`(${forbiddenPatterns.join("|")})|\\b${["HD", "NW"].join("")}\\b`, "i");
 
@@ -72,7 +73,7 @@ for (const file of fs.readdirSync(srcDir)) {
   const txt = fs.readFileSync(path.join(srcDir, file), "utf8");
   const m = txt.match(forbiddenRx);
   if (m) {
-    throw new Error(`Zero-Hardcoded-Property Guard failed in twin-src/${file}: matched "${m[0]}"`);
+    throw new Error(`Zero-Hardcoded-Property Guard failed in app-src/${file}: matched "${m[0]}"`);
   }
 }
 const distHit = outHtml.match(forbiddenRx);
