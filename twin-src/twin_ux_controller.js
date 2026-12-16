@@ -2357,6 +2357,7 @@ function setNavMode(mode, skipFlight = false) {
     }
     requestRender();
   }
+  if (typeof updateContextCoach === "function") updateContextCoach();
 }
 
 function syncNavModeButtons() {
@@ -2410,6 +2411,7 @@ function setLeftTab(tab) {
   if (state.leftTab === "photos" && typeof openAndRefreshPhotoVault === "function") openAndRefreshPhotoVault();
   if (state.leftTab === "docs" && typeof openAndRefreshDocVault === "function") openAndRefreshDocVault();
   if (state.leftTab === "gaps") renderGapsPane();
+  if (typeof updateContextCoach === "function") updateContextCoach();
   requestRender();
 }
 
@@ -2577,6 +2579,7 @@ function selectItem(id, fly = false, fromTree = false) {
   } else {
     requestRender();
   }
+  if (typeof updateContextCoach === "function") updateContextCoach();
 }
 
 if (typeof ITEMS !== "undefined" && !ITEMS["SITE-CIVIL"]) {
@@ -6319,6 +6322,7 @@ function setPlannerSubTab(tab) {
   if (sDiv) sDiv.style.display = SCEN_STATE.activeTab === "scenarios" ? "block" : "none";
   if (bDiv) bDiv.style.display = SCEN_STATE.activeTab === "build" ? "block" : "none";
   renderPlannerPane();
+  if (typeof updateContextCoach === "function") updateContextCoach();
 }
 
 function setScenarioViewMode(mode) {
@@ -6369,6 +6373,7 @@ function confirmNewScenarioUI() {
 function cancelNewScenarioUI() {
   _showInlineNewScen = false;
   renderPlannerPane();
+  if (typeof updateContextCoach === "function") updateContextCoach();
 }
 
 function cloneActiveScenarioUI() {
@@ -6396,6 +6401,7 @@ function confirmRenameScenarioUI() {
 function cancelRenameScenarioUI() {
   _inlineRenameScenId = null;
   renderPlannerPane();
+  if (typeof updateContextCoach === "function") updateContextCoach();
 }
 
 function deleteScenarioUI(id) {
@@ -6407,6 +6413,7 @@ function mergeIntoActiveScenarioUI() {
   if (isBaselineScenarioActive()) return;
   _showInlineMergeBox = !_showInlineMergeBox;
   renderPlannerPane();
+  if (typeof updateContextCoach === "function") updateContextCoach();
 }
 
 function confirmMergeScenarioUI() {
@@ -6813,6 +6820,7 @@ function selectProposedElementUI(elId, flyTo = false) {
     }
   }
   renderPlannerPane();
+  if (typeof updateContextCoach === "function") updateContextCoach();
 }
 
 function deleteProposedElementUI(elId) {
@@ -6868,6 +6876,7 @@ function onBuildWorkZChange(val) {
     renderBuildToolsUI();
     requestRender();
   }
+  if (typeof updateContextCoach === "function") updateContextCoach();
 }
 
 function setBuildWorkZ(z) {
@@ -6963,19 +6972,29 @@ function renderBuildToolsUI() {
 
   const grid = document.getElementById("build-tool-grid");
   if (grid) {
+    const modeTagMap = { point1: "1-Click", line2: "2-Pt", rect2: "Area", lineOrRect: "2-Pt", poly: "Multi-Pt" };
     const tList = BUILD_TOOLS.filter(t => t.disc === SCEN_STATE.buildMode);
-    grid.innerHTML = tList.map(t =>
-      `<button onclick="setActiveBuildTool('${t.id}')" class="build-btn" data-active="${SCEN_STATE.activeTool === t.id ? "true" : "false"}" title="${escHtml(t.hint)}">${escHtml(t.label)}</button>`
-    ).join("");
+    grid.innerHTML = tList.map(t => {
+      const mTag = modeTagMap[t.mode] || "";
+      return `<button onclick="setActiveBuildTool('${t.id}')" class="build-btn" data-active="${SCEN_STATE.activeTool === t.id ? "true" : "false"}" title="${escHtml(t.hint)}"><span>${escHtml(t.label)}</span>${mTag ? `<span class="tool-mode-tag">${mTag}</span>` : ""}</button>`;
+    }).join("");
   }
 
   const kitsGrid = document.getElementById("build-kits-grid");
   if (kitsGrid && typeof BUILD_TEMPLATE_KITS !== "undefined") {
     const kits = BUILD_TEMPLATE_KITS.filter(k => k.disc === SCEN_STATE.buildMode);
-    kitsGrid.innerHTML = kits.map(k =>
-      `<button onclick="placeBuildKitAtView('${escHtml(k.id)}')" class="build-btn" title="${escHtml(k.desc)}">+ ${escHtml(k.label)}</button>`
-    ).join("") || `<span style="font-size:11px; color:var(--muted-foreground);">No kits for this trade</span>`;
+    kitsGrid.innerHTML = kits.map(k => {
+      let kitCost = 0;
+      (k.items || []).forEach(it => {
+        kitCost += computeElementTakeoff({
+          tool: it.tool, disc: it.disc, spec: it.spec, pts: it.pts,
+          z0: it.dz0 || 0, z1: it.dz1 !== undefined ? it.dz1 : 8
+        }).matCost;
+      });
+      return `<button onclick="placeBuildKitAtView('${escHtml(k.id)}')" class="kit-card-btn" title="${escHtml(k.desc)}"><span class="kit-card-title">+ ${escHtml(k.label)}</span><span class="kit-card-meta">${k.items.length} pcs · ~\$${kitCost.toLocaleString()}</span></button>`;
+    }).join("") || `<span style="font-size:11px; color:var(--muted-foreground);">No kits for this trade</span>`;
   }
+  if (typeof updateContextCoach === "function") updateContextCoach();
 
   const tool = getBuildToolInfo(SCEN_STATE.activeTool);
   const specs = TOOL_SPECS[SCEN_STATE.activeTool];
@@ -8608,11 +8627,19 @@ function convertTapeToBuildElement() {
 }
 function updateMeasureBanner() {
   const el = document.getElementById("measure-readout");
-  if (!state.measureMode) { el.style.display = "none"; return; }
+  if (!state.measureMode) {
+    el.style.display = "none";
+    if (typeof updateContextCoach === "function") updateContextCoach();
+    return;
+  }
   el.style.display = "flex";
   const pts = [...state.measurePts];
   if (state.measureHover) pts.push(state.measureHover);
-  if (pts.length < 2) { el.innerHTML = `<span>Click start point on ground or building (Esc to exit)</span>`; return; }
+  if (pts.length < 2) {
+    el.innerHTML = `<span>Click start point on ground or building (Esc to exit)</span>`;
+    if (typeof updateContextCoach === "function") updateContextCoach();
+    return;
+  }
   let total = 0;
   for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i].x - pts[i-1].x, pts[i].y - pts[i-1].y);
   const a = pts[pts.length - 2], b = pts[pts.length - 1];
@@ -8622,6 +8649,7 @@ function updateMeasureBanner() {
     ? ` <select style="margin-left:8px; height:22px; font-size:11px; border-radius:4px; background:var(--background); color:var(--foreground); border:1px solid var(--border);"><option value="stud_wall">Stud Wall</option><option value="wire_run">Wire / Conduit</option><option value="water_pipe">Water PEX/Cu</option><option value="dwv_pipe">PVC DWV Drain</option><option value="gas_pipe">LP Gas Line</option><option value="duct_run">Duct / Flue</option><option value="fence_run">Fence Run</option><option value="trench">Utility Trench</option></select><button onclick="convertTapeToBuildElement()" class="ot-chip" data-active="true" style="margin-left:4px; height:22px;">Build Along Tape</button>`
     : "";
   el.innerHTML = `<span>Horiz: <strong>${total.toFixed(1)}'</strong> (${fmtArchFtIn(total, false)}) · ΔW=${dW >= 0 ? '+' : ''}${dW.toFixed(1)}' · ΔN=${dN >= 0 ? '+' : ''}${dN.toFixed(1)}'${Math.abs(dZ) > 0.1 ? ' · ΔEL=' + fmtArchFtIn(dZ) : ''}</span>${buildUi} <button onclick="clearMeasure()" style="margin-left:8px; text-decoration:underline; background:none; border:none; color:inherit; cursor:pointer; font-size:12px;">Reset</button>`;
+  if (typeof updateContextCoach === "function") updateContextCoach();
 }
 
 // ============================================================================
@@ -9029,6 +9057,11 @@ window.addEventListener("keydown", e => {
     if (e.key === "Escape") closeCostBookModal();
     return;
   }
+  const gdModal = document.getElementById("guide-modal");
+  if (gdModal && gdModal.style.display === "flex") {
+    if (e.key === "Escape" && typeof closeGuidesModal === "function") closeGuidesModal();
+    return;
+  }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !typing) {
     e.preventDefault();
     if (e.shiftKey) redoScenarioEdit(); else undoScenarioEdit();
@@ -9054,6 +9087,11 @@ window.addEventListener("keydown", e => {
   if (e.key === "Enter" && typeof SCEN_STATE !== "undefined" && state.leftTab === "planner" && SCEN_STATE.draftPts.length >= 2) {
     e.preventDefault();
     finishBuildDraftRun();
+    return;
+  }
+  if (e.key === "?" && !typing && typeof openGuidesModal === "function") {
+    e.preventDefault();
+    openGuidesModal();
     return;
   }
   if (e.key === "Escape") {

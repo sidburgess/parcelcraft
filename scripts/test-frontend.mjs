@@ -6,7 +6,9 @@ import { fileURLToPath } from "node:url";
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const srcPath = path.join(rootDir, "twin-src", "twin_planner_scenarios.js");
+const guidesPath = path.join(rootDir, "twin-src", "twin_guides_coach.js");
 const srcCode = fs.readFileSync(srcPath, "utf8");
+const guidesCode = fs.readFileSync(guidesPath, "utf8");
 
 function makeSandbox() {
   const memStore = new Map();
@@ -40,7 +42,8 @@ function makeSandbox() {
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(srcCode, sandbox, { filename: "twin_planner_scenarios.js" });
-  return { sandbox, api: winObj.__twinScenarioApi, memStore };
+  vm.runInContext(guidesCode, sandbox, { filename: "twin_guides_coach.js" });
+  return { sandbox, api: winObj.__twinScenarioApi, guidesApi: winObj.__twinGuidesApi, memStore };
 }
 
 let passed = 0;
@@ -50,7 +53,7 @@ function check(name, fn) {
   console.log(`  PASS: ${name}`);
 }
 
-const { api } = makeSandbox();
+const { api, guidesApi } = makeSandbox();
 
 check("1. Default scenarios load with locked As-Built first + 5 unlocked projects", () => {
   const st = api.getState();
@@ -172,4 +175,64 @@ check("9. BOM CSV export emits header and properly quotes descriptions/items", (
   assert.equal(lines.some((l) => l.includes("DEMOLISH") && l.includes("RM-GARAGE::GDO-WEST")), true);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 9 test groups passed.`);
+check("10. Interactive Studio Guides cover all 7 topics with valid steps and action keys", () => {
+  assert.equal(guidesApi.STUDIO_GUIDES.length, 7);
+  const validActions = new Set([
+    "open_bookmarks", "cut_l1", "toggle_mep", "open_planner", "clone_garage",
+    "open_build_kits", "open_photos", "open_gaps", "open_tree_verify",
+    "open_tree_systems", "open_qa", "open_shop", "open_checklist",
+    "open_costbook", "open_roadmap", "open_settings", "start_tape"
+  ]);
+  for (const g of guidesApi.STUDIO_GUIDES) {
+    assert.ok(g.id && g.title && g.short);
+    if (!g.isShortcuts) {
+      assert.ok(Array.isArray(g.steps) && g.steps.length >= 2, `Guide ${g.id} should have steps`);
+      for (const st of g.steps) {
+        assert.ok(st.id && st.title && st.detail && st.tip);
+        assert.equal(validActions.has(st.actionKey), true, `Unknown actionKey ${st.actionKey}`);
+      }
+    } else {
+      assert.ok(Array.isArray(g.groups) && g.groups.length === 3);
+    }
+  }
+});
+
+check("11. Context Coach computes accurate hints across Orbit, Walk, Plan, Tape & Build tools", () => {
+  const orbitMsg = guidesApi.getContextCoachMessage({ navMode: "orbit", baselineLocked: true });
+  assert.equal(orbitMsg.badge, "ORBIT");
+  assert.match(orbitMsg.text, /inspect/i);
+
+  const walkMsg = guidesApi.getContextCoachMessage({ navMode: "walk", baselineLocked: true });
+  assert.equal(walkMsg.badge, "WALK");
+
+  const planMsg = guidesApi.getContextCoachMessage({ navMode: "plan", baselineLocked: true });
+  assert.equal(planMsg.badge, "2D PLAN");
+
+  const tape0 = guidesApi.getContextCoachMessage({ measureMode: true, measurePtCount: 0, unlockedScenario: true });
+  assert.equal(tape0.badge, "TAPE");
+  assert.match(tape0.text, /Start Point/);
+
+  const tape2 = guidesApi.getContextCoachMessage({ measureMode: true, measurePtCount: 2, unlockedScenario: true });
+  assert.match(tape2.text, /Build Along Tape/);
+
+  const wallStep1 = guidesApi.getContextCoachMessage({
+    plannerOpen: true, baselineLocked: false, activeTool: "stud_wall", toolLabel: "Stud Wall", toolMode: "line2", draftCount: 0
+  });
+  assert.match(wallStep1.text, /Step 1 of 2/);
+
+  const wallStep2 = guidesApi.getContextCoachMessage({
+    plannerOpen: true, baselineLocked: false, activeTool: "stud_wall", toolLabel: "Stud Wall", toolMode: "line2", draftCount: 1, magnetSnapActive: true
+  });
+  assert.match(wallStep2.text, /Step 2 of 2/);
+  assert.match(wallStep2.text, /Snap/i);
+
+  const wirePoly = guidesApi.getContextCoachMessage({
+    plannerOpen: true, baselineLocked: false, activeTool: "wire_run", toolLabel: "Wire / Conduit", toolMode: "poly", draftCount: 3
+  });
+  assert.match(wirePoly.text, /Enter/);
+
+  const editSel = guidesApi.getContextCoachMessage({ baselineLocked: false, selectedElementId: "EL-1" });
+  assert.equal(editSel.badge, "EDIT ELEMENT");
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 11 test groups passed.`);
