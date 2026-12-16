@@ -192,6 +192,7 @@ let hudLabels = [];
 let labelRects = [];
 let lensPinRects = [];
 let customPinRects = [];
+let vertexHandleRects = [];
 let cam = {};
 
 // O(1) Part Lookup Maps & Chunked Spatial Fastener Raycast Index
@@ -876,6 +877,10 @@ function pickExplodedPartOrFastener(r, assembledMode = false) {
 }
 
 function pickAt(sx, sy) {
+  for (let i = vertexHandleRects.length - 1; i >= 0; i--) {
+    const vh = vertexHandleRects[i];
+    if (sx >= vh.x && sx <= vh.x + vh.wBox && sy >= vh.y && sy <= vh.y + vh.hBox) return { vertexHandle: vh, id: null, pt: null };
+  }
   for (let i = lensPinRects.length - 1; i >= 0; i--) {
     const lp = lensPinRects[i];
     if (sx >= lp.x && sx <= lp.x + lp.w && sy >= lp.y && sy <= lp.y + lp.h) return { lensIdx: lp.idx, id: null, pt: null };
@@ -1354,6 +1359,7 @@ function renderLoop(now) {
   labelRects = [];
   lensPinRects = [];
   customPinRects = [];
+  vertexHandleRects = [];
 
   drawArchitecturalDatumHUD(W, H, light);
 
@@ -6568,17 +6574,97 @@ function captureViewportSnapshotPng() {
   }
 }
 
+function captureMultiViewSnapshots(sc) {
+  const saved = {
+    target: { x: state.target.x, y: state.target.y, z: state.target.z },
+    az: state.az,
+    el: state.el,
+    dist: state.dist,
+    ortho: state.ortho,
+    navMode: state.navMode,
+    elevView: state.elevView,
+    cutZ: state.cutZ,
+    archLevel: state.archLevel,
+    stripSheathing: state.stripSheathing,
+    secMode: state.secMode
+  };
+  let view3d = "", viewPlan = "", viewElev = "";
+  try {
+    flight = null;
+    view3d = renderCompositeSnapshotDataUrl(`${sc.name} — 3D Perspective`);
+
+    const bk = sc.targetId === "STR-01" ? "HOUSE" : sc.targetId;
+    const sb = (typeof STRUCT_BOUNDS !== "undefined" && STRUCT_BOUNDS[bk]) ? STRUCT_BOUNDS[bk] : null;
+    let cx = saved.target.x, cy = saved.target.y, cz = saved.target.z, span = 80;
+    if (sb) {
+      cx = 0.5 * (sb[0] + sb[1]);
+      cy = 0.5 * (sb[2] + sb[3]);
+      span = Math.max(46, Math.max(sb[1] - sb[0], sb[3] - sb[2]) * 1.35);
+    } else if (sc.elements && sc.elements.length > 0) {
+      let sw = 0, sn = 0, cnt = 0;
+      sc.elements.forEach(el => (el.pts || []).forEach(p => { sw += p[0]; sn += p[1]; cnt++; }));
+      if (cnt > 0) { cx = -(sw / cnt); cy = sn / cnt; }
+    }
+
+    state.navMode = "orbit";
+    state.secMode = 0;
+    state.target = { x: cx, y: cy, z: 4.0 };
+    state.ortho = true;
+    state.elevView = "plan";
+    state.az = 0.0;
+    state.el = 1.568;
+    state.dist = span;
+    if (bk === "HOUSE") {
+      setArchLevel("L1", true);
+    } else {
+      setArchLevel("FULL", true);
+    }
+    viewPlan = renderCompositeSnapshotDataUrl(`${sc.name} — Top Plan`);
+
+    state.az = 0.0;
+    state.el = 0.03;
+    state.dist = span;
+    state.target = { x: cx, y: cy, z: 6.5 };
+    setArchLevel("FULL", true);
+    viewElev = renderCompositeSnapshotDataUrl(`${sc.name} — South Elevation`);
+  } finally {
+    flight = null;
+    state.target = saved.target;
+    state.az = saved.az;
+    state.el = saved.el;
+    state.dist = saved.dist;
+    state.ortho = saved.ortho;
+    state.navMode = saved.navMode;
+    state.elevView = saved.elevView;
+    state.secMode = saved.secMode;
+    setArchLevel(saved.archLevel || "FULL", true);
+    state.cutZ = saved.cutZ;
+    state.stripSheathing = saved.stripSheathing;
+    syncStoreyPoleUI();
+    render();
+  }
+  return { view3d, viewPlan, viewElev };
+}
+
 function exportActiveScenarioPlanSheetHtml() {
   const sc = getActiveScenario();
   if (!sc) return;
   const tk = computeScenarioTakeoff(sc);
-  const imgUrl = renderCompositeSnapshotDataUrl(sc.name);
+  const qa = runScenarioPreflightQA(sc);
+  const shop = buildAggregatedShoppingList([sc], 10);
+  const snaps = captureMultiViewSnapshots(sc);
   const today = new Date().toISOString().slice(0, 10);
   const discRowsHtml = BUILD_DISCIPLINES.map(d => {
     const row = tk.byDisc && tk.byDisc[d.id];
     if (!row || row.count === 0) return "";
     return `<tr><td>${escHtml(d.icon + " " + d.label)}</td><td>${row.count}</td><td>\$${Math.round(row.matCost).toLocaleString()}</td><td>${row.laborHrs.toFixed(1)}h</td></tr>`;
   }).join("");
+  const orderRowsHtml = shop.items.map(it => `
+    <tr><td>${escHtml(it.aisle)}</td><td><strong>${escHtml(it.item)}</strong></td><td>${it.orderQty} ${escHtml(it.unit)}</td><td>${escHtml(it.packNote)}</td><td>\$${it.estCost.toLocaleString()}</td></tr>
+  `).join("");
+  const qaRowsHtml = qa.findings.slice(0, 25).map(f => `
+    <tr><td><strong>${escHtml(f.severity)}</strong></td><td>${escHtml(f.code)}</td><td>${escHtml(f.elName)}</td><td>${escHtml(f.detail)}</td></tr>
+  `).join("");
   const scopeRowsHtml = (sc.elements || []).map(el => {
     const etk = computeElementTakeoff(el);
     const dInfo = getBuildDiscInfo(el.disc);
@@ -6593,23 +6679,25 @@ function exportActiveScenarioPlanSheetHtml() {
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<title>Contractor Plan Sheet — ${escHtml(sc.name)}</title>
+<title>3-Sheet Contractor Drawing Package — ${escHtml(sc.name)}</title>
 <style>
   @page { size: landscape; margin: 0.4in; }
   * { box-sizing: border-box; }
   body { font-family: system-ui, -apple-system, Segoe UI, sans-serif; color: #0f172a; background: #ffffff; margin: 0; padding: 20px; font-size: 12px; }
   .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 8px; background: #f8fafc; }
   .print-btn { padding: 7px 14px; border-radius: 6px; border: none; background: #2563eb; color: #ffffff; font-weight: 700; cursor: pointer; font-size: 12px; }
-  @media print { .no-print { display: none !important; } body { padding: 0; } }
+  .sheet { margin-bottom: 28px; }
+  @media print { .no-print { display: none !important; } body { padding: 0; } .sheet { page-break-after: always; margin-bottom: 0; } .sheet:last-child { page-break-after: auto; } }
   .sheet-hdr { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px solid #0f172a; padding-bottom: 8px; margin-bottom: 12px; }
   .sheet-hdr h1 { margin: 0; font-size: 20px; }
   .sheet-meta { text-align: right; font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: #334155; }
   .snap-img { width: 100%; border: 1px solid #94a3b8; border-radius: 6px; margin-bottom: 12px; display: block; }
+  .two-up { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
   .kpi-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 14px; }
   .kpi { border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 10px; background: #f8fafc; }
   .kpi-lbl { font-size: 11px; color: #475569; font-weight: 700; text-transform: uppercase; }
   .kpi-val { font-size: 17px; font-weight: 800; margin-top: 2px; }
-  h2 { font-size: 14px; margin: 14px 0 6px 0; border-bottom: 1px solid #cbd5e1; padding-bottom: 3px; }
+  h2 { font-size: 14px; margin: 12px 0 6px 0; border-bottom: 1px solid #cbd5e1; padding-bottom: 3px; }
   table { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 11px; }
   th, td { border: 1px solid #cbd5e1; padding: 5px 7px; text-align: left; }
   th { background: #e2e8f0; font-weight: 700; }
@@ -6617,35 +6705,49 @@ function exportActiveScenarioPlanSheetHtml() {
 </head>
 <body>
   <div class="toolbar no-print">
-    <div><strong>7214 S M-66 Hwy · Architectural Contractor Plan Sheet</strong> — Use Print / Save as PDF in Windows to issue hardcopies</div>
-    <button class="print-btn" onclick="window.print()">Print / Save as PDF</button>
+    <div><strong>7214 S M-66 Hwy · 3-Sheet Architectural Contractor Drawing Package</strong> — Use Print / Save as PDF in Windows</div>
+    <button class="print-btn" onclick="window.print()">Print / Save as PDF (3 Sheets)</button>
   </div>
-  <div class="sheet-hdr">
-    <div>
-      <h1>${escHtml(sc.name)}</h1>
-      <div style="color:#475569; margin-top:2px;">${escHtml(sc.desc || "Proposed Scope Plan Sheet")}</div>
+
+  <section class="sheet">
+    <div class="sheet-hdr">
+      <div><h1>${escHtml(sc.name)}</h1><div style="color:#475569; margin-top:2px;">${escHtml(sc.desc || "Proposed Scope Plan Sheet")}</div></div>
+      <div class="sheet-meta"><div><strong>SHEET A-101 · 3D OVERVIEW · ${escHtml(sc.id)}</strong></div><div>Target: ${escHtml(sc.targetId || "STR-01")} · Issued: ${today}</div><div>7214 S M-66 Hwy (PRP-0011) · BM 0'-0" = M-66 Grade</div></div>
     </div>
-    <div class="sheet-meta">
-      <div><strong>SHEET A-101 · ${escHtml(sc.id)}</strong></div>
-      <div>Target: ${escHtml(sc.targetId || "STR-01")} · Issued: ${today}</div>
-      <div>7214 S M-66 Hwy (PRP-0011) · BM 0'-0" = M-66 Grade</div>
+    <img class="snap-img" src="${snaps.view3d}" alt="3D Plan View Snapshot" />
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-lbl">Elements</div><div class="kpi-val">${tk.elementCount}</div></div>
+      <div class="kpi"><div class="kpi-lbl">Est. Materials</div><div class="kpi-val">\$${tk.totalMatCost.toLocaleString()}</div></div>
+      <div class="kpi"><div class="kpi-lbl">Est. DIY Labor</div><div class="kpi-val">${tk.totalLaborHrs}h</div></div>
+      <div class="kpi"><div class="kpi-lbl">Code QA</div><div class="kpi-val">${qa.errorCount} Err / ${qa.warnCount} Warn</div></div>
+      <div class="kpi"><div class="kpi-lbl">Order SKUs (+10%)</div><div class="kpi-val">${shop.totalSkus} · \$${shop.grandEstCost.toLocaleString()}</div></div>
     </div>
-  </div>
-  <img class="snap-img" src="${imgUrl}" alt="3D Plan View Snapshot" />
-  <div class="kpi-grid">
-    <div class="kpi"><div class="kpi-lbl">Elements</div><div class="kpi-val">${tk.elementCount}</div></div>
-    <div class="kpi"><div class="kpi-lbl">Demolished</div><div class="kpi-val">${tk.demoCount}</div></div>
-    <div class="kpi"><div class="kpi-lbl">Est. Materials</div><div class="kpi-val">\$${tk.totalMatCost.toLocaleString()}</div></div>
-    <div class="kpi"><div class="kpi-lbl">Est. DIY Labor</div><div class="kpi-val">${tk.totalLaborHrs}h</div></div>
-    <div class="kpi"><div class="kpi-lbl">Framing / Runs</div><div class="kpi-val">${tk.studs} studs · ${tk.pipeWireLf} LF</div></div>
-  </div>
-  ${discRowsHtml ? `<h2>Cost Breakdown by Discipline</h2><table><thead><tr><th>Discipline</th><th>Items</th><th>Est. Material Cost</th><th>DIY Labor</th></tr></thead><tbody>${discRowsHtml}</tbody></table>` : ""}
-  <h2>Scope &amp; Construction Schedule</h2>
-  <table>
-    <thead><tr><th>Phase</th><th>Discipline</th><th>Element</th><th>Specification</th><th>Elevation</th><th>Takeoff / Qty</th><th>Est. Cost</th><th>Field Notes</th></tr></thead>
-    <tbody>${scopeRowsHtml || `<tr><td colspan="8" style="text-align:center;color:#64748b;">No proposed elements in this scenario yet.</td></tr>`}</tbody>
-  </table>
-  ${demoHtml}
+  </section>
+
+  <section class="sheet">
+    <div class="sheet-hdr">
+      <div><h1>Orthographic Plan &amp; Elevation Views</h1></div>
+      <div class="sheet-meta"><div><strong>SHEET A-102 · ORTHO PLAN &amp; ELEVATION · ${escHtml(sc.id)}</strong></div><div>7214 S M-66 Hwy (PRP-0011) · ${today}</div></div>
+    </div>
+    <div class="two-up">
+      <div><img class="snap-img" src="${snaps.viewPlan}" alt="Orthographic Plan" /></div>
+      <div><img class="snap-img" src="${snaps.viewElev}" alt="Cardinal Elevation" /></div>
+    </div>
+    ${discRowsHtml ? `<h2>Cost Breakdown by Discipline</h2><table><thead><tr><th>Discipline</th><th>Items</th><th>Est. Material Cost</th><th>DIY Labor</th></tr></thead><tbody>${discRowsHtml}</tbody></table>` : ""}
+  </section>
+
+  <section class="sheet">
+    <div class="sheet-hdr">
+      <div><h1>Material Order, Code QA &amp; Scope Schedule</h1></div>
+      <div class="sheet-meta"><div><strong>SHEET A-103 · SCHEDULE &amp; ORDER · ${escHtml(sc.id)}</strong></div><div>7214 S M-66 Hwy (PRP-0011) · ${today}</div></div>
+    </div>
+    <h2>Aggregated Store Order List (+10% Waste Factor · Est. \$${shop.grandEstCost.toLocaleString()})</h2>
+    <table><thead><tr><th>Aisle</th><th>Material / SKU</th><th>Order Qty</th><th>Pack Note</th><th>Est. Cost</th></tr></thead><tbody>${orderRowsHtml || `<tr><td colspan="5" style="text-align:center;color:#64748b;">No order items.</td></tr>`}</tbody></table>
+    ${qaRowsHtml ? `<h2>Pre-Flight Code &amp; Clash QA Findings (${qa.errorCount} Errors, ${qa.warnCount} Warnings, ${qa.infoCount} Info)</h2><table><thead><tr><th>Severity</th><th>Code</th><th>Element</th><th>Finding</th></tr></thead><tbody>${qaRowsHtml}</tbody></table>` : ""}
+    <h2>Scope &amp; Construction Schedule</h2>
+    <table><thead><tr><th>Phase</th><th>Discipline</th><th>Element</th><th>Specification</th><th>Elevation</th><th>Takeoff / Qty</th><th>Est. Cost</th><th>Field Notes</th></tr></thead><tbody>${scopeRowsHtml || `<tr><td colspan="8" style="text-align:center;color:#64748b;">No proposed elements in this scenario yet.</td></tr>`}</tbody></table>
+    ${demoHtml}
+  </section>
 </body>
 </html>`;
 
@@ -6653,7 +6755,7 @@ function exportActiveScenarioPlanSheetHtml() {
   triggerTextDownload(`7214_M66_${slug}_Plan_Sheet.html`, html, "text/html", "Sheets");
   const btn = document.getElementById("btn-scen-sheet");
   if (btn) {
-    btn.textContent = "Sheet ✓";
+    btn.textContent = "3-Sheet ✓";
     setTimeout(() => { btn.textContent = "Plan Sheet"; }, 1500);
   }
 }
@@ -7057,6 +7159,34 @@ function duplicateSelectedProposedElement() {
   syncScenarioAfterMutation(false);
 }
 
+function extendSelectedProposedVertex() {
+  const sc = getActiveScenario();
+  if (!sc || sc.locked || !SCEN_STATE.selectedElementId) return;
+  const el = sc.elements.find(x => x.id === SCEN_STATE.selectedElementId);
+  if (!el || !el.pts || el.pts.length < 2) return;
+  pushScenarioUndo();
+  const a = el.pts[el.pts.length - 2];
+  const b = el.pts[el.pts.length - 1];
+  const dw = Number((b[0] - a[0]).toFixed(2)) || 4.0;
+  const dn = Number((b[1] - a[1]).toFixed(2)) || 0;
+  const stepW = Math.abs(dw) >= Math.abs(dn) ? Math.sign(dw) * 4.0 : 0;
+  const stepN = Math.abs(dn) > Math.abs(dw) ? Math.sign(dn) * 4.0 : 0;
+  el.pts.push([Number((b[0] + stepW).toFixed(2)), Number((b[1] + stepN).toFixed(2)), b[2] !== undefined ? b[2] : el.z0]);
+  saveScenariosToStorage();
+  syncScenarioAfterMutation(false);
+}
+
+function trimSelectedProposedVertex() {
+  const sc = getActiveScenario();
+  if (!sc || sc.locked || !SCEN_STATE.selectedElementId) return;
+  const el = sc.elements.find(x => x.id === SCEN_STATE.selectedElementId);
+  if (!el || !el.pts || el.pts.length <= 2) return;
+  pushScenarioUndo();
+  el.pts.pop();
+  saveScenariosToStorage();
+  syncScenarioAfterMutation(false);
+}
+
 function buildSelectedProposedCardHtml() {
   if (typeof SCEN_STATE === "undefined" || !SCEN_STATE.selectedElementId) return "";
   const sc = getActiveScenario();
@@ -7069,6 +7199,16 @@ function buildSelectedProposedCardHtml() {
   const specOpts = specs.map(sp => `<option value="${escHtml(sp.id)}" ${sp.id === el.spec ? "selected" : ""}>${escHtml(sp.id)}</option>`).join("");
   const specFieldHtml = specOpts
     ? `<div style="margin-bottom:6px;"><div style="font-size:12px; color:var(--muted-foreground); margin-bottom:2px;">Spec / Material</div><select id="prop-edit-spec" class="build-select" onchange="updateSelectedProposedField('spec', this.value)">${specOpts}</select></div>`
+    : "";
+  const isPoly = ["wire_run", "water_pipe", "dwv_pipe", "gas_pipe", "duct_run", "trench"].includes(el.tool);
+  const polyBtns = isPoly
+    ? `<div style="display:flex; gap:4px; margin-bottom:6px;">
+        <button onclick="extendSelectedProposedVertex()" class="ot-chip" title="Append a new 4' vertex segment">+ Extend Pt</button>
+        ${el.pts.length > 2 ? `<button onclick="trimSelectedProposedVertex()" class="ot-chip" title="Remove final vertex">- Drop Last Pt</button>` : ""}
+      </div>`
+    : "";
+  const vertexHint = (el.pts && el.pts.length >= 2)
+    ? `<div style="font-size:11px; color:#38bdf8; margin-bottom:6px;">Tip: Drag cyan V1/V2 vertex handles in 3D to stretch</div>`
     : "";
   return `
     <div class="insp-card" style="border-color:${dInfo.hex}; box-shadow:0 0 0 1px ${dInfo.hex};">
@@ -7109,6 +7249,8 @@ function buildSelectedProposedCardHtml() {
         <input id="prop-edit-notes" type="text" class="build-input" value="${escHtml(el.notes || "")}" placeholder="e.g., 20A GFCI circuit #14, PT lumber..." onchange="updateSelectedProposedField('notes', this.value)" />
       </div>
       <div style="font-size:12px; margin-bottom:6px; font-family:ui-monospace,SFMono-Regular,Consolas,monospace;">Takeoff: ${escHtml(tk.summary)} · ${tk.laborHrs}h DIY</div>
+      ${vertexHint}
+      ${polyBtns}
       <div style="display:flex; flex-wrap:wrap; gap:3px; margin-bottom:6px;">
         <button onclick="nudgeSelectedProposed(0.5, 0, 0)" class="ot-chip">W +0.5'</button>
         <button onclick="nudgeSelectedProposed(-0.5, 0, 0)" class="ot-chip">W -0.5'</button>
@@ -7448,6 +7590,281 @@ function exportRoadmapBriefMd() {
 }
 
 // ============================================================================
+// Proposed Scenario Pre-Flight Code & Clash QA Modal
+// ============================================================================
+function runScenarioPreflightQA(scen) {
+  const sc = scen || getActiveScenario();
+  const findings = [];
+  if (!sc || sc.locked) {
+    return { findings, errorCount: 0, warnCount: 0, infoCount: 0, passedCount: 0 };
+  }
+  const cat = ensurePropertyCatalog();
+  const openings = cat && Array.isArray(cat.openings) ? cat.openings : [];
+  const hb = (typeof STRUCT_BOUNDS !== "undefined" && STRUCT_BOUNDS.HOUSE) ? STRUCT_BOUNDS.HOUSE : null;
+  let errorCount = 0, warnCount = 0, infoCount = 0, passedCount = 0;
+
+  const pushFinding = (severity, code, el, detail) => {
+    if (severity === "ERROR") errorCount++;
+    else if (severity === "WARN") warnCount++;
+    else infoCount++;
+    findings.push({ severity, code, elId: el.id, elName: el.name, disc: el.disc, detail });
+  };
+
+  (sc.elements || []).forEach(el => {
+    const startErrs = errorCount + warnCount;
+    const pts = el.pts || [];
+    const z0 = Number(el.z0 !== undefined ? el.z0 : 0.67);
+    const z1 = Number(el.z1 !== undefined ? el.z1 : z0 + 8.0);
+
+    if (pts.length >= 2 && elementPolylineLength(pts) < 0.5) {
+      pushFinding("ERROR", "BIM-GEO-01", el, `Zero-length or <0.5' geometry (${elementPolylineLength(pts).toFixed(2)}' span).`);
+    }
+    if (["stud_wall", "opening", "post", "liner_wall"].includes(el.tool) && z1 <= z0) {
+      pushFinding("ERROR", "BIM-GEO-02", el, `Top Z1 (${z1.toFixed(1)}') must exceed Base Z0 (${z0.toFixed(1)}').`);
+    }
+
+    if (el.tool !== "opening" && pts.length >= 1 && openings.length > 0) {
+      const zMid = 0.5 * (z0 + z1);
+      const samplePts = [];
+      for (let i = 0; i < pts.length; i++) {
+        samplePts.push(pts[i]);
+        if (i + 1 < pts.length) {
+          samplePts.push([0.5 * (pts[i][0] + pts[i + 1][0]), 0.5 * (pts[i][1] + pts[i + 1][1]), zMid]);
+        }
+      }
+      for (const sp of samplePts) {
+        const sx = -sp[0], sy = sp[1], sz = sp[2] !== undefined ? sp[2] : zMid;
+        const hitOp = openings.find(op => pointObbDist(sx, sy, sz, op, 0.05, 0.05, 0.05) <= 0.01);
+        if (hitOp) {
+          pushFinding("ERROR", "IRC R311 / NEC", el, `Intersects existing opening (${hitOp.wallDesc || hitOp.kind}) at EL ${sz.toFixed(1)}'.`);
+          break;
+        }
+      }
+    }
+
+    if (el.tool === "panel") {
+      const floorZ = z0 < -1.0 ? -8.0 : 0.67;
+      const topAff = z1 - floorZ;
+      const botAff = z0 - floorZ;
+      if (topAff > 6.58 || botAff < 1.5) {
+        pushFinding("WARN", "NEC 110.26 / 404.8", el, `Panel spans ${botAff.toFixed(1)}'–${topAff.toFixed(1)}' AFF (target working range 1.5'–6.5' AFF).`);
+      }
+    }
+
+    if (el.tool === "trench" || (el.tool === "water_pipe" && z0 < 0 && pts[0] && hb && (-pts[0][0] < hb[0] || -pts[0][0] > hb[1] || pts[0][1] < hb[2] || pts[0][1] > hb[3]))) {
+      if (z0 > -3.5) {
+        pushFinding("WARN", "IPC 305.4 (MI 42\")", el, `Burial EL ${z0.toFixed(1)}' is shallower than Michigan -3.5' (42") frost line.`);
+      }
+    }
+
+    if (!String(el.notes || "").trim()) {
+      pushFinding("INFO", "SCOPE-NOTE", el, `Add contractor spec notes (circuit #, lumber grade, or inspection note).`);
+    }
+
+    if ((errorCount + warnCount) === startErrs) passedCount++;
+  });
+
+  return { findings, errorCount, warnCount, infoCount, passedCount };
+}
+
+function openPreflightQaModal() {
+  const modal = document.getElementById("preflight-modal");
+  if (!modal) return;
+  modal.style.display = "flex";
+  renderPreflightQaModal();
+}
+
+function closePreflightQaModal() {
+  const modal = document.getElementById("preflight-modal");
+  if (modal) modal.style.display = "none";
+}
+
+function renderPreflightQaModal() {
+  const bar = document.getElementById("qa-summary-bar");
+  const body = document.getElementById("qa-body");
+  if (!bar || !body) return;
+  const sc = getActiveScenario();
+  if (!sc || sc.locked) {
+    bar.innerHTML = `<span class="gap-chip">Select a Proposed Scenario first</span>`;
+    body.innerHTML = `<div class="equip-row"><div class="equip-prose">As-Built Baseline is locked. Switch to any planned project scenario (e.g. <strong>PRJ-2026-06</strong>) to run automated clash and IRC/NEC Pre-Flight checks.</div></div>`;
+    return;
+  }
+  const qa = runScenarioPreflightQA(sc);
+  bar.innerHTML = `
+    <span style="font-weight:700;">${escHtml(sc.name)}</span>
+    <span class="equip-badge SAFETY">${qa.errorCount} Errors</span>
+    <span class="equip-badge MAINTENANCE">${qa.warnCount} Warnings</span>
+    <span class="gap-chip">${qa.infoCount} Notes</span>
+    <span class="equip-badge ACTIVE">${qa.passedCount} / ${sc.elements.length} Clear</span>`;
+
+  if (!qa.findings.length) {
+    body.innerHTML = `<div class="equip-row" style="border-color:#10b981;"><div style="font-weight:700;color:#10b981;">All Clear — Zero Code or Opening Clashes Found</div><div class="equip-meta">All ${sc.elements.length} elements in ${escHtml(sc.name)} passed geometry, opening clearance, NEC height, frost depth, and scope note checks.</div></div>`;
+    return;
+  }
+  const sevBadge = { ERROR: "SAFETY", WARN: "MAINTENANCE", INFO: "RETIRED" };
+  body.innerHTML = qa.findings.map(f => `
+    <div class="equip-row">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <span class="equip-badge ${sevBadge[f.severity] || "RETIRED"}">${escHtml(f.severity)}</span>
+          <span class="gap-chip">${escHtml(f.code)}</span>
+          <strong>${escHtml(f.elName)}</strong>
+        </div>
+        <button onclick="closePreflightQaModal(); selectProposedElementUI('${escHtml(f.elId)}', true);" class="ot-chip" data-active="true">Fly To &rarr;</button>
+      </div>
+      <div class="equip-meta">${escHtml(f.detail)}</div>
+    </div>`).join("");
+}
+
+function exportPreflightQaCsv() {
+  const sc = getActiveScenario();
+  if (!sc) return;
+  const qa = runScenarioPreflightQA(sc);
+  const lines = [["Severity", "Code Rule", "Element", "Discipline", "Element ID", "Finding"].map(csvEsc).join(",")];
+  qa.findings.forEach(f => {
+    lines.push([f.severity, f.code, f.elName, f.disc, f.elId, f.detail].map(csvEsc).join(","));
+  });
+  const slug = sc.id.replace(/[^A-Za-z0-9_-]/g, "_");
+  triggerCsvDownload(`7214_M66_${slug}_Preflight_QA.csv`, lines.join("\r\n"), "Scenarios");
+  const btn = document.getElementById("btn-qa-export");
+  if (btn) {
+    btn.textContent = "Exported ✓";
+    setTimeout(() => { btn.textContent = "Export QA CSV"; }, 1600);
+  }
+}
+
+// ============================================================================
+// Smart Hardware Store Order List & Purchase Tracker Modal
+// ============================================================================
+let _shopScopeMode = "active";
+
+function getShoppingCheckedSet() {
+  const list = (typeof window !== "undefined" && Array.isArray(window.__shoppingChecklist)) ? window.__shoppingChecklist : [];
+  return new Set(list.filter(x => x && x.checked).map(x => x.skuKey));
+}
+
+function persistShoppingListChecks(checkedSet) {
+  const arr = Array.from(checkedSet).map(skuKey => ({ id: "SH-" + skuKey, skuKey, checked: true }));
+  if (typeof window !== "undefined") {
+    window.__shoppingChecklist = arr;
+    if (typeof window.__persistShoppingChecklist === "function") {
+      window.__persistShoppingChecklist();
+    } else {
+      try { localStorage.setItem("prp0011_shopping_v1", JSON.stringify(arr)); } catch (e) {}
+    }
+  }
+}
+
+function getShoppingScopeScenarios() {
+  if (_shopScopeMode === "roadmap") {
+    return ensureRoadmapSelectionInit().filter(s => _roadmapSelectedIds.has(s.id));
+  }
+  const sc = getActiveScenario();
+  return (sc && !sc.locked) ? [sc] : [];
+}
+
+function openShoppingListModal(scopeMode) {
+  const modal = document.getElementById("shopping-modal");
+  if (!modal) return;
+  if (scopeMode) _shopScopeMode = scopeMode;
+  const sel = document.getElementById("shop-scope-select");
+  if (sel) sel.value = _shopScopeMode;
+  modal.style.display = "flex";
+  renderShoppingListModal();
+}
+
+function closeShoppingListModal() {
+  const modal = document.getElementById("shopping-modal");
+  if (modal) modal.style.display = "none";
+}
+
+function onShoppingScopeChange(mode) {
+  _shopScopeMode = mode || "active";
+  renderShoppingListModal();
+}
+
+function toggleShoppingSkuChecked(skuKey) {
+  const set = getShoppingCheckedSet();
+  if (set.has(skuKey)) set.delete(skuKey);
+  else set.add(skuKey);
+  persistShoppingListChecks(set);
+  renderShoppingListModal();
+}
+
+function clearShoppingChecksUI() {
+  persistShoppingListChecks(new Set());
+  renderShoppingListModal();
+}
+
+function renderShoppingListModal() {
+  const body = document.getElementById("shopping-body");
+  const statEl = document.getElementById("shop-progress-stat");
+  const wasteSel = document.getElementById("shop-waste-select");
+  if (!body || !statEl) return;
+  const wastePct = parseFloat(wasteSel ? wasteSel.value : "10") || 0;
+  const scens = getShoppingScopeScenarios();
+  if (!scens.length) {
+    statEl.textContent = "0 SKUs";
+    body.innerHTML = `<div class="equip-row"><div class="equip-prose">Select a proposed scenario (or check scenarios in Roadmap) to build your hardware store order list.</div></div>`;
+    return;
+  }
+  const shop = buildAggregatedShoppingList(scens, wastePct);
+  const checked = getShoppingCheckedSet();
+  let boughtCount = 0, remainingCost = 0;
+  const byAisle = new Map();
+  shop.items.forEach(it => {
+    const isBought = checked.has(it.skuKey);
+    if (isBought) boughtCount++;
+    else remainingCost += it.estCost;
+    if (!byAisle.has(it.aisle)) byAisle.set(it.aisle, []);
+    byAisle.get(it.aisle).push(it);
+  });
+  statEl.textContent = `${boughtCount}/${shop.totalSkus} purchased · \$${remainingCost.toLocaleString()} left (of \$${shop.grandEstCost.toLocaleString()})`;
+
+  let html = "";
+  for (const [aisle, rows] of byAisle.entries()) {
+    html += `
+      <div class="equip-row">
+        <div style="font-weight:700; margin-bottom:4px; color:#38bdf8;">${escHtml(aisle)} (${rows.length} SKUs)</div>
+        <table class="cmp-table">
+          <thead><tr><th style="width:28px;">Got</th><th>SKU / Material</th><th>Order Qty</th><th>Pack / Purchasing Note</th><th>Est. Cost</th></tr></thead>
+          <tbody>
+            ${rows.map(it => {
+              const isBought = checked.has(it.skuKey);
+              return `<tr style="${isBought ? "opacity:0.48; text-decoration:line-through;" : ""}">
+                <td><input type="checkbox" ${isBought ? "checked" : ""} onchange="toggleShoppingSkuChecked('${escHtml(it.skuKey)}')" /></td>
+                <td><strong>${escHtml(it.item)}</strong><div style="font-size:11px;color:var(--muted-foreground);">${escHtml(it.sources.join(", "))}</div></td>
+                <td><strong>${it.orderQty} ${escHtml(it.unit)}</strong></td>
+                <td>${escHtml(it.packNote)}</td>
+                <td>\$${it.estCost.toLocaleString()}</td>
+              </tr>`;
+            }).join("")}
+          </tbody>
+        </table>
+      </div>`;
+  }
+  body.innerHTML = html || `<div class="equip-row"><div class="equip-meta">No billable SKUs found.</div></div>`;
+}
+
+function exportShoppingListCsv() {
+  const wastePct = parseFloat(document.getElementById("shop-waste-select")?.value || "10") || 0;
+  const scens = getShoppingScopeScenarios();
+  const shop = buildAggregatedShoppingList(scens, wastePct);
+  const checked = getShoppingCheckedSet();
+  const today = new Date().toISOString().slice(0, 10);
+  const lines = [["Purchased", "Store Aisle", "Material / SKU", "Order Qty", "Unit", "Pack Note", "Unit Price ($)", "Est. Cost ($)", "Scenarios"].map(csvEsc).join(",")];
+  shop.items.forEach(it => {
+    lines.push([checked.has(it.skuKey) ? "YES" : "NO", it.aisle, it.item, it.orderQty, it.unit, it.packNote, it.unitPrice, it.estCost, it.sources.join(" | ")].map(csvEsc).join(","));
+  });
+  triggerCsvDownload(`7214_M66_Order_List_${_shopScopeMode}_${today}.csv`, lines.join("\r\n"), "Orders");
+  const btn = document.getElementById("btn-shop-export");
+  if (btn) {
+    btn.textContent = "Exported ✓";
+    setTimeout(() => { btn.textContent = "Export Order CSV"; }, 1600);
+  }
+}
+
+// ============================================================================
 // Viewport Workplane Intersection, Grid Snap, Ortho Lock & Rubber-Band HUD
 // ============================================================================
 function getBuildWorldSnapPoint(sx, sy, shiftDown = false, zOverride = null) {
@@ -7561,6 +7978,62 @@ function drawBuildModeHUD(W, H, light) {
         ctx.fillText(lbl, pp.x, pp.y - 13);
         ctx.restore();
       }
+    }
+  }
+  if (typeof drag !== "undefined" && drag && drag.kind === "scen_vertex" && drag.moved && typeof SCEN_STATE !== "undefined") {
+    const sc = getActiveScenario();
+    const el = sc && sc.elements ? sc.elements.find(x => x.id === drag.elId) : null;
+    if (el && el.pts && el.pts[drag.vIdx]) {
+      const vp = el.pts[drag.vIdx];
+      const pp = projectPt2D(-vp[0], vp[1], vp[2] !== undefined ? vp[2] : el.z0);
+      if (pp) {
+        const etk = computeElementTakeoff(el);
+        const lbl = `${etk.summary} · ~\$${etk.matCost}`;
+        ctx.save();
+        ctx.font = "700 11px ui-monospace, SFMono-Regular, Consolas, monospace";
+        const tw = ctx.measureText(lbl).width + 12;
+        ctx.fillStyle = "rgba(15,23,42,0.92)";
+        ctx.strokeStyle = "#22d3ee";
+        ctx.lineWidth = 1.4;
+        ctx.fillRect(pp.x - tw * 0.5, pp.y - 28, tw, 18);
+        ctx.strokeRect(pp.x - tw * 0.5, pp.y - 28, tw, 18);
+        ctx.fillStyle = "#22d3ee";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(lbl, pp.x, pp.y - 19);
+        ctx.restore();
+      }
+    }
+  }
+  if (typeof SCEN_STATE !== "undefined" && !isBaselineScenarioActive() && SCEN_STATE.selectedElementId && (state.leftTab === "planner" || (typeof drag !== "undefined" && drag && drag.kind === "scen_vertex"))) {
+    const sc = getActiveScenario();
+    const selEl = sc && sc.elements ? sc.elements.find(x => x.id === SCEN_STATE.selectedElementId) : null;
+    if (selEl && Array.isArray(selEl.pts) && selEl.pts.length >= 2) {
+      ctx.save();
+      selEl.pts.forEach((p, vi) => {
+        const z = p[2] !== undefined ? p[2] : (selEl.z0 !== undefined ? selEl.z0 : 0.67);
+        const pp = projectPt2D(-p[0], p[1], z);
+        if (!pp) return;
+        const isHot = typeof drag !== "undefined" && drag && drag.kind === "scen_vertex" && drag.vIdx === vi;
+        vertexHandleRects.push({ elId: selEl.id, vIdx: vi, w: p[0], n: p[1], z, x: pp.x - 10, y: pp.y - 10, wBox: 20, hBox: 20 });
+        ctx.fillStyle = isHot ? "#f59e0b" : "#06b6d4";
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(pp.x, pp.y, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.arc(pp.x, pp.y, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.font = "700 10px ui-monospace, Consolas, monospace";
+        ctx.fillStyle = "#ffffff";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "bottom";
+        ctx.fillText(`V${vi + 1}`, pp.x + 9, pp.y - 4);
+      });
+      ctx.restore();
     }
   }
   if (state.leftTab !== "planner" || SCEN_STATE.activeTool === "select") return;
@@ -7818,6 +8291,28 @@ glCanvas.addEventListener("mousedown", e => {
   if (e.button === 0 && !e.shiftKey) {
     const rect = glCanvas.getBoundingClientRect();
     const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+    const vhHit = pickAt(sx, sy);
+    if (vhHit && vhHit.vertexHandle && typeof SCEN_STATE !== "undefined" && !isBaselineScenarioActive()) {
+      const vh = vhHit.vertexHandle;
+      const sc = getActiveScenario();
+      const el = sc && sc.elements ? sc.elements.find(x => x.id === vh.elId) : null;
+      if (el && el.pts && el.pts[vh.vIdx]) {
+        drag = {
+          kind: "scen_vertex",
+          elId: vh.elId,
+          vIdx: vh.vIdx,
+          z0: vh.z,
+          origPt: [...el.pts[vh.vIdx]],
+          pushedUndo: false,
+          x0: e.clientX,
+          y0: e.clientY,
+          moved: false
+        };
+        glCanvas.style.cursor = "move";
+        requestRender();
+        return;
+      }
+    }
     const dragEl = getDraggableProposedElement(sx, sy, e.altKey);
     if (dragEl && Array.isArray(dragEl.pts) && dragEl.pts.length > 0) {
       const startSnap = getBuildWorldSnapPoint(sx, sy, false, dragEl.z0);
@@ -7874,6 +8369,13 @@ function runDeferredHoverPick() {
   }
 
   const hit = pickAt(sx, sy);
+  if (hit && hit.vertexHandle) {
+    const vh = hit.vertexHandle;
+    tooltip.textContent = `Drag Vertex V${vh.vIdx + 1} (W ${vh.w.toFixed(1)}' · N ${vh.n.toFixed(1)}')`;
+    tooltip.style.left = (lastHoverClientX + 12) + "px"; tooltip.style.top = (lastHoverClientY + 12) + "px";
+    tooltip.style.display = "block"; glCanvas.style.cursor = "move";
+    return;
+  }
   if (hit && hit.lensIdx !== undefined && typeof PHOTO_LENSES !== "undefined") {
     if (state.hoveredPart) { state.hoveredPart = null; requestRender(); }
     tooltip.textContent = "Photo Lens: " + PHOTO_LENSES[hit.lensIdx].title;
@@ -7920,6 +8422,36 @@ function runDeferredHoverPick() {
 }
 
 window.addEventListener("mousemove", e => {
+  if (drag && drag.kind === "scen_vertex") {
+    if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 3) drag.moved = true;
+    const rect = glCanvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+    const curSnap = getBuildWorldSnapPoint(sx, sy, false, drag.z0);
+    if (drag.moved && curSnap) {
+      const sc = getActiveScenario();
+      const el = sc && sc.elements ? sc.elements.find(x => x.id === drag.elId) : null;
+      if (el && el.pts && el.pts[drag.vIdx]) {
+        let nw = curSnap[0], nn = curSnap[1];
+        if (e.shiftKey && el.pts.length >= 2) {
+          const refIdx = drag.vIdx > 0 ? drag.vIdx - 1 : 1;
+          const refPt = el.pts[refIdx];
+          if (refPt) {
+            if (Math.abs(nw - refPt[0]) >= Math.abs(nn - refPt[1])) nn = refPt[1];
+            else nw = refPt[0];
+          }
+        }
+        if (!drag.pushedUndo) {
+          pushScenarioUndo();
+          drag.pushedUndo = true;
+        }
+        el.pts[drag.vIdx] = [nw, nn, drag.origPt[2]];
+        sceneDirty = true;
+        shadowDirty = true;
+        requestRender();
+      }
+    }
+    return;
+  }
   if (drag && drag.kind === "scen_elem") {
     if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 4) drag.moved = true;
     const rect = glCanvas.getBoundingClientRect();
@@ -7989,6 +8521,16 @@ window.addEventListener("mousemove", e => {
 window.addEventListener("mouseup", e => {
   flushDeferredInspectorSync();
   if (!drag) return;
+  if (drag.kind === "scen_vertex") {
+    const didMove = drag.pushedUndo;
+    drag = null;
+    glCanvas.style.cursor = state.measureMode ? "crosshair" : "grab";
+    if (didMove) {
+      saveScenariosToStorage();
+      syncScenarioAfterMutation(false);
+    }
+    return;
+  }
   if (drag.kind === "scen_elem") {
     const didMove = drag.pushedUndo;
     const elId = drag.elId;
@@ -8118,6 +8660,16 @@ window.addEventListener("keydown", e => {
   const bmModal = document.getElementById("bookmark-modal");
   if (bmModal && bmModal.style.display === "flex") {
     if (e.key === "Escape") closeBookmarkModal();
+    return;
+  }
+  const qaModal = document.getElementById("preflight-modal");
+  if (qaModal && qaModal.style.display === "flex") {
+    if (e.key === "Escape") closePreflightQaModal();
+    return;
+  }
+  const shopModal = document.getElementById("shopping-modal");
+  if (shopModal && shopModal.style.display === "flex") {
+    if (e.key === "Escape") closeShoppingListModal();
     return;
   }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !typing) {

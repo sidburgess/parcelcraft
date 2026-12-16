@@ -949,6 +949,14 @@
       window.__maintenanceLog = [];
     }
   }
+  if (!Array.isArray(window.__shoppingChecklist)) {
+    try {
+      const saved = JSON.parse(localStorage.getItem("prp0011_shopping_v1") || "[]");
+      window.__shoppingChecklist = Array.isArray(saved) ? saved : [];
+    } catch (e) {
+      window.__shoppingChecklist = [];
+    }
+  }
 
   if (hasTauri) {
     window.__persistCustomBookmarks = () =>
@@ -960,6 +968,8 @@
         .catch(() => 0);
     window.__persistMaintenanceLog = () =>
       invoke("save_workspace_maintenance_log", { entries: window.__maintenanceLog || [] }).catch(() => 0);
+    window.__persistShoppingChecklist = () =>
+      invoke("save_workspace_shopping_checklist", { items: window.__shoppingChecklist || [] }).catch(() => 0);
   }
 
   if (!hasTauri) return;
@@ -1063,6 +1073,14 @@
         const eqModal = document.getElementById("equip-modal");
         if (eqModal && eqModal.style.display === "flex" && typeof renderEquipmentRegister === "function") {
           renderEquipmentRegister();
+        }
+      }
+      const driveShop = await invoke("load_workspace_shopping_checklist").catch(() => []);
+      if (Array.isArray(driveShop)) {
+        window.__shoppingChecklist = driveShop;
+        const shModal = document.getElementById("shopping-modal");
+        if (shModal && shModal.style.display === "flex" && typeof renderShoppingListModal === "function") {
+          renderShoppingListModal();
         }
       }
       mergeDriveScenariosIntoState(driveScenarios, status, !fromSettingsChange);

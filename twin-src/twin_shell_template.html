@@ -763,11 +763,13 @@ __HEAD_EXTRA__
               <button id="btn-scen-clone" onclick="cloneActiveScenarioUI()" class="ot-chip">Clone</button>
               <button id="btn-scen-compare" onclick="openScenarioCompareModal()" class="ot-chip">Compare</button>
               <button id="btn-scen-roadmap" onclick="openRoadmapModal()" class="ot-chip" title="Multi-Scenario Master Project Roadmap &amp; Budget Roll-Up">Roadmap</button>
+              <button id="btn-scen-qa" onclick="openPreflightQaModal()" class="ot-chip" title="Run Proposed Scenario Clash &amp; IRC/NEC Code Pre-Flight QA">Code QA</button>
+              <button id="btn-scen-shop" onclick="openShoppingListModal('active')" class="ot-chip" title="Aggregated Hardware Store Order List &amp; Purchase Checklist">Order List</button>
               <button id="btn-scen-merge" onclick="mergeIntoActiveScenarioUI()" class="ot-chip">Merge</button>
               <button id="btn-scen-export" onclick="exportActiveScenarioJson()" class="ot-chip">JSON</button>
               <button id="btn-scen-bom" onclick="exportActiveScenarioBomCsv()" class="ot-chip">BOM CSV</button>
               <button id="btn-scen-report" onclick="exportActiveScenarioReportMd()" class="ot-chip" title="Export full Markdown project scope &amp; takeoff brief to Drive">Scope MD</button>
-              <button id="btn-scen-sheet" onclick="exportActiveScenarioPlanSheetHtml()" class="ot-chip" title="Export Printable 3D Architectural Contractor Plan Sheet (HTML/PDF) to Drive">Plan Sheet</button>
+              <button id="btn-scen-sheet" onclick="exportActiveScenarioPlanSheetHtml()" class="ot-chip" title="Export 3-Sheet Printable AIA Contractor Drawing Package (3D + Ortho Plan + Elevation + Takeoff &amp; Code QA)">Plan Sheet</button>
               <button id="btn-scen-import" onclick="triggerScenarioImport()" class="ot-chip">Import</button>
               <input id="scenario-import-file" type="file" accept=".json" style="display:none;" onchange="onScenarioFileImport(this)" />
             </div>
@@ -917,6 +919,7 @@ __HEAD_EXTRA__
               • <strong>J:</strong> Open <strong>Drive Docs &amp; Manuals Vault</strong> (PDFs, warranties, receipts &amp; exports)<br/>
               • <strong>C:</strong> Save <strong>3D Architectural Snapshot (.png)</strong> with Title Block to Drive<br/>
               • <strong>Drag Proposed Element (Build Select / Alt+Drag):</strong> Move walls, fixtures &amp; runs live on snapped workplane<br/>
+              • <strong>Drag Cyan Vertex Handles:</strong> Stretch any wall, beam, slab corner, or pipe/wire endpoint live in 3D<br/>
               • <strong>Ctrl+Z / Ctrl+Y:</strong> Undo / Redo Scenario Build Edit · <strong>Enter:</strong> Finish Run<br/>
               • <strong>T:</strong> Trees · <strong>G:</strong> Grid · <strong>M:</strong> Tape · <strong>N:</strong> North
             </div>
@@ -1164,6 +1167,7 @@ __HEAD_EXTRA__
     <div class="equip-hdr">
       <div style="font-size:14px; font-weight:700;">Master Property Project Roadmap &mdash; 7214 S M-66 Hwy</div>
       <div style="display:flex; align-items:center; gap:6px;">
+        <button id="btn-roadmap-shop" onclick="openShoppingListModal('roadmap')" class="ot-chip" style="height:26px;" title="Generate combined hardware store shopping list for all checked Roadmap scenarios">Order List</button>
         <button id="btn-roadmap-csv" onclick="exportRoadmapCsv()" class="ot-chip" style="height:26px;">Export Roadmap CSV</button>
         <button id="btn-roadmap-md" onclick="exportRoadmapBriefMd()" class="ot-chip" style="height:26px;">Export Roadmap MD</button>
         <button class="close-btn" onclick="closeRoadmapModal()" title="Close Roadmap (Esc)">&times;</button>
@@ -1231,6 +1235,50 @@ __HEAD_EXTRA__
       <button id="btn-bm-add" onclick="saveCurrentCameraBookmarkUI()" class="hdr-btn" data-active="true">Save Current View</button>
     </div>
     <div id="bookmark-list" class="equip-list"></div>
+  </div>
+</div>
+
+<!-- Proposed Scenario Pre-Flight Code & Clash QA Modal -->
+<div id="preflight-modal" class="cmd-backdrop" onclick="if(event.target===this)closePreflightQaModal()">
+  <div class="equip-box" style="width:820px;">
+    <div class="equip-hdr">
+      <div style="font-size:14px; font-weight:700;">Scenario Pre-Flight Code &amp; Clash QA</div>
+      <div style="display:flex; align-items:center; gap:6px;">
+        <button id="btn-qa-export" onclick="exportPreflightQaCsv()" class="ot-chip" style="height:26px;">Export QA CSV</button>
+        <button class="close-btn" onclick="closePreflightQaModal()" title="Close Pre-Flight QA (Esc)">&times;</button>
+      </div>
+    </div>
+    <div id="qa-summary-bar" class="equip-tools"></div>
+    <div id="qa-body" class="equip-list"></div>
+  </div>
+</div>
+
+<!-- Hardware Store Order List & Purchase Tracker Modal -->
+<div id="shopping-modal" class="cmd-backdrop" onclick="if(event.target===this)closeShoppingListModal()">
+  <div class="equip-box" style="width:880px;">
+    <div class="equip-hdr">
+      <div style="font-size:14px; font-weight:700;">Hardware Store Order List &amp; Purchase Tracker</div>
+      <div style="display:flex; align-items:center; gap:6px;">
+        <button id="btn-shop-export" onclick="exportShoppingListCsv()" class="ot-chip" style="height:26px;">Export Order CSV</button>
+        <button class="close-btn" onclick="closeShoppingListModal()" title="Close Order List (Esc)">&times;</button>
+      </div>
+    </div>
+    <div class="equip-tools">
+      <span style="font-weight:700;">Scope:</span>
+      <select id="shop-scope-select" class="build-select" style="width:185px;" onchange="onShoppingScopeChange(this.value)">
+        <option value="active">Active Scenario Only</option>
+        <option value="roadmap">Roadmap Selected Projects</option>
+      </select>
+      <span style="font-weight:700;">Waste %:</span>
+      <select id="shop-waste-select" class="build-select" style="width:76px;" onchange="renderShoppingListModal()">
+        <option value="0">0%</option>
+        <option value="10" selected>10%</option>
+        <option value="15">15%</option>
+      </select>
+      <span id="shop-progress-stat" class="gap-chip">0 SKUs</span>
+      <button onclick="clearShoppingChecksUI()" class="ot-chip" title="Uncheck all purchased items">Clear Checks</button>
+    </div>
+    <div id="shopping-body" class="equip-list"></div>
   </div>
 </div>
 

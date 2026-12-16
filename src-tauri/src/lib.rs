@@ -171,6 +171,10 @@ fn maintenance_log_path_for(root: &Path) -> PathBuf {
     root.join("07 - 3D Model & Plans").join("MaintenanceLog.json")
 }
 
+fn shopping_checklist_path_for(root: &Path) -> PathBuf {
+    root.join("07 - 3D Model & Plans").join("ShoppingChecklist.json")
+}
+
 pub fn encode_base64(bytes: &[u8]) -> String {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(((bytes.len() + 2) / 3) * 4);
@@ -617,6 +621,14 @@ pub fn save_maintenance_log_to_file(path: &Path, items: &[Value]) -> Result<usiz
     save_json_records_to_file(path, items, &["id", "code", "date"])
 }
 
+pub fn load_shopping_checklist_from_file(path: &Path) -> Result<Vec<Value>, String> {
+    load_json_records_from_file(path, &["id", "skuKey"])
+}
+
+pub fn save_shopping_checklist_to_file(path: &Path, items: &[Value]) -> Result<usize, String> {
+    save_json_records_to_file(path, items, &["id", "skuKey"])
+}
+
 fn spawn_detached(cmd: &mut Command) {
     #[cfg(windows)]
     {
@@ -1014,6 +1026,21 @@ fn save_workspace_maintenance_log(entries: Vec<Value>) -> Result<usize, String> 
     save_maintenance_log_to_file(&maintenance_log_path_for(&root), &entries)
 }
 
+#[tauri::command]
+fn load_workspace_shopping_checklist() -> Result<Vec<Value>, String> {
+    let root = resolve_workspace_root();
+    load_shopping_checklist_from_file(&shopping_checklist_path_for(&root))
+}
+
+#[tauri::command]
+fn save_workspace_shopping_checklist(items: Vec<Value>) -> Result<usize, String> {
+    let root = resolve_workspace_root();
+    if !root.exists() {
+        return Err(format!("Workspace root not found: {}", root.display()));
+    }
+    save_shopping_checklist_to_file(&shopping_checklist_path_for(&root), &items)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -1038,7 +1065,9 @@ pub fn run() {
             load_workspace_bookmarks,
             save_workspace_bookmarks,
             load_workspace_maintenance_log,
-            save_workspace_maintenance_log
+            save_workspace_maintenance_log,
+            load_workspace_shopping_checklist,
+            save_workspace_shopping_checklist
         ])
         .run(tauri::generate_context!())
         .expect("error while running Property Twin Studio");
@@ -1372,6 +1401,61 @@ mod tests {
         let loaded = load_maintenance_log_from_file(&path).unwrap();
         assert_eq!(loaded.len(), 2);
         assert_eq!(loaded[1]["code"], "HVAC-01");
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn shopping_checklist_round_trip_save_and_load() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_shop_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let path = shopping_checklist_path_for(&tmp);
+        assert!(load_shopping_checklist_from_file(&path).unwrap().is_empty());
+
+        let items = vec![
+            json!({ "id": "SH-1", "skuKey": "studs-2x4x8", "checked": true }),
+            json!({ "id": "SH-BAD", "skuKey": "" }),
+            json!({ "id": "SH-2", "skuKey": "wire-12-2-250", "checked": false }),
+        ];
+        assert_eq!(save_shopping_checklist_to_file(&path, &items).unwrap(), 2);
+        let loaded = load_shopping_checklist_from_file(&path).unwrap();
+        assert_eq!(loaded.len(), 2);
+        assert_eq!(loaded[0]["skuKey"], "studs-2x4x8");
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn sanitize_app_settings_handles_nan_and_negative_contingency() {
+        let nan_cfg = sanitize_app_settings(AppSettings {
+            workspace_path: "D:\\Custom\\PRP".to_string(),
+            theme: "LIGHT".to_string(),
+            contingency_pct: f64::NAN,
+            auto_watch_drive: true,
+        });
+        assert_eq!(nan_cfg.theme, "light");
+        assert_eq!(nan_cfg.contingency_pct, 15.0);
+
+        let neg_cfg = sanitize_app_settings(AppSettings {
+            workspace_path: "D:\\Custom\\PRP".to_string(),
+            theme: "dark".to_string(),
+            contingency_pct: -5.0,
+            auto_watch_drive: false,
+        });
+        assert_eq!(neg_cfg.contingency_pct, 0.0);
+    }
+
+    #[test]
+    fn export_file_in_dir_allows_orders_and_sheets_subfolders() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_subexp_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+
+        let ord = export_file_in_dir(&tmp, "order.csv", "Aisle,Item\n", Some("Orders")).unwrap();
+        assert_eq!(ord.rel_path, "07 - 3D Model & Plans/Exports/Orders/order.csv");
+
+        let sh = export_file_in_dir(&tmp, "sheet.html", "<html></html>", Some("Sheets")).unwrap();
+        assert_eq!(sh.rel_path, "07 - 3D Model & Plans/Exports/Sheets/sheet.html");
 
         let _ = fs::remove_dir_all(&tmp);
     }

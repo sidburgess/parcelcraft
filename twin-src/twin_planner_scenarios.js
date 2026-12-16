@@ -669,6 +669,127 @@ function computeScenarioComparison(idA, idB) {
   return { scA, scB, tkA, tkB, discRows };
 }
 
+function buildAggregatedShoppingList(scenarios, wastePct = 10) {
+  const list = Array.isArray(scenarios) ? scenarios.filter(Boolean) : [];
+  const wMul = 1 + Math.max(0, Number(wastePct) || 0) / 100;
+  const skuMap = new Map();
+  const discAisle = {
+    framing: "Lumber & Framing",
+    envelope: "Drywall & Envelope",
+    electrical: "Electrical",
+    plumbing: "Plumbing & LP Gas",
+    hvac: "HVAC",
+    site: "Site & Concrete"
+  };
+
+  const addSku = (skuKey, aisle, item, unit, rawQty, unitPrice, scenName, packSize = 1, packUnit = null) => {
+    const cleanQty = Number(rawQty || 0);
+    if (cleanQty <= 0) return;
+    let rec = skuMap.get(skuKey);
+    if (!rec) {
+      rec = {
+        skuKey,
+        aisle,
+        item,
+        unit,
+        rawQty: 0,
+        packSize,
+        packUnit,
+        unitPrice: Number(unitPrice || 0),
+        sources: new Set()
+      };
+      skuMap.set(skuKey, rec);
+    }
+    rec.rawQty += cleanQty;
+    if (scenName) rec.sources.add(scenName);
+  };
+
+  list.forEach((sc) => {
+    (sc.elements || []).forEach((el) => {
+      const tk = computeElementTakeoff(el);
+      const spec = getToolSpec(el.tool, el.spec);
+      const aisle = discAisle[el.disc] || "General Building";
+      const sName = sc.name;
+
+      if (el.tool === "stud_wall") {
+        const is2x6 = String(el.spec || "").includes("2x6");
+        const studLabel = is2x6 ? "2×6×8' Kiln-Dried SPF Studs" : "2×4×8' Kiln-Dried SPF Studs";
+        const plateLabel = is2x6 ? "2×6×8' Plates (Top/Double/Bottom)" : "2×4×8' Plates (Top/Double/Bottom)";
+        addSku(studLabel.toLowerCase(), "Lumber & Framing", studLabel, "ea", tk.studs, is2x6 ? 6.5 : 4.25, sName);
+        addSku(plateLabel.toLowerCase(), "Lumber & Framing", plateLabel, "ea (8' bd)", Math.ceil(tk.plateLf / 8), is2x6 ? 7.25 : 4.75, sName);
+        if (tk.drySheets > 0) {
+          addSku("drywall-4x8-sheet", "Drywall & Envelope", "4'×8' 1/2\" Drywall Sheet", "sheet", tk.drySheets, 14.5, sName);
+          addSku("joint-compound-5gal", "Drywall & Envelope", "5-Gal All-Purpose Joint Compound", "bucket", tk.drySheets / 14, 21.0, sName);
+          addSku("drywall-screws-5lb", "Drywall & Envelope", "5-lb Box #6×1-5/8\" Drywall Screws", "box", tk.drySheets / 20, 26.0, sName);
+        }
+      } else if (el.tool === "liner_wall") {
+        addSku(`liner-${el.spec}`, "Drywall & Envelope", `${el.spec} (4'×8' Sheet)`, "sheet", tk.drySheets, 18.0, sName);
+      } else if (el.tool === "platform") {
+        addSku("osb-subfloor-34", "Lumber & Framing", "4'×8' 3/4\" T&G OSB Subfloor", "sheet", tk.drySheets, 32.0, sName);
+        const joistEst = Math.max(4, Math.ceil((tk.qty || 16) / 14));
+        addSku("joist-2x10-12", "Lumber & Framing", "2×10×12' SPF Floor/Ceiling Joists", "ea", joistEst, 21.0, sName);
+      } else if (el.tool === "wire_run") {
+        const isSpool = String(el.spec || "").includes("NM-B") || String(el.spec || "").includes("SER");
+        addSku(`wire-${el.spec}`, "Electrical", `${el.spec}`, "LF", tk.pipeWireLf, (spec && spec.unitCostLf) || 2.1, sName, isSpool ? 250 : 10, isSpool ? "250' spool" : "10' stick");
+      } else if (el.tool === "water_pipe" || el.tool === "dwv_pipe" || el.tool === "gas_pipe") {
+        const isCoil = String(el.spec || "").includes("PEX") || String(el.spec || "").includes("CSST") || String(el.spec || "").includes("HDPE");
+        addSku(`pipe-${el.spec}`, "Plumbing & LP Gas", `${el.spec}`, "LF", tk.pipeWireLf, (spec && spec.unitCostLf) || 3.5, sName, isCoil ? 100 : 10, isCoil ? "100' coil" : "10' stick");
+      } else if (el.tool === "duct_run") {
+        const isFlex = String(el.spec || "").includes("Flex");
+        addSku(`duct-${el.spec}`, "HVAC", `${el.spec}`, "LF", tk.pipeWireLf, (spec && spec.unitCostLf) || 6.5, sName, isFlex ? 25 : 10, isFlex ? "25' box" : "10' stick");
+      } else if (el.tool === "concrete_slab") {
+        addSku(`conc-${el.spec}`, "Site & Concrete", `${el.spec} Ready-Mix`, "CY", tk.concreteCy, 175.0, sName);
+      } else if (el.tool === "gravel_pad") {
+        const tons = tk.concreteCy * 1.4;
+        addSku("gravel-21aa", "Site & Concrete", "MDOT 21AA Crushed Limestone Gravel", "ton", tons, 32.0, sName);
+      } else if (el.tool === "fence_run") {
+        const posts = Math.ceil((tk.pipeWireLf / 1.1) / 8) + 1;
+        addSku(`fence-${el.spec}`, "Site & Concrete", `${el.spec}`, "LF", tk.pipeWireLf, (spec && spec.unitCostLf) || 10.5, sName, 100, "100' roll");
+        addSku("fence-pt-post", "Site & Concrete", "4\"×8' Treated Fence Line Post", "ea", posts, 16.0, sName);
+      } else {
+        const unitPrice = tk.qty > 0 ? tk.matCost / tk.qty : tk.matCost;
+        addSku(`${el.tool}-${el.spec || el.name}`, aisle, el.spec || el.name, tk.unit, tk.qty || 1, unitPrice, sName);
+      }
+    });
+  });
+
+  const items = [];
+  let grandEstCost = 0;
+  for (const rec of skuMap.values()) {
+    let orderQty;
+    let packNote = "";
+    if (rec.packSize > 1 && rec.packUnit) {
+      const scaledLf = rec.rawQty * wMul;
+      const packs = Math.ceil(scaledLf / rec.packSize);
+      orderQty = Number(scaledLf.toFixed(1));
+      packNote = `Order ${packs} × ${rec.packUnit}`;
+    } else if (rec.unit === "CY") {
+      orderQty = Number((rec.rawQty * wMul).toFixed(2));
+      packNote = orderQty < 2.0 ? `≈ ${Math.ceil(orderQty * 45)} × 80-lb bags` : "Bulk truck delivery";
+    } else {
+      orderQty = Math.ceil(rec.rawQty * wMul);
+      packNote = `${rec.rawQty.toFixed(1).replace(/\.0$/, "")} net + ${Math.round((wMul - 1) * 100)}% waste`;
+    }
+    const estCost = Math.round(orderQty * rec.unitPrice);
+    grandEstCost += estCost;
+    items.push({
+      skuKey: rec.skuKey,
+      aisle: rec.aisle,
+      item: rec.item,
+      unit: rec.unit,
+      rawQty: Number(rec.rawQty.toFixed(2)),
+      orderQty,
+      packNote,
+      unitPrice: Number(rec.unitPrice.toFixed(2)),
+      estCost,
+      sources: Array.from(rec.sources)
+    });
+  }
+
+  items.sort((a, b) => a.aisle.localeCompare(b.aisle) || b.estCost - a.estCost || a.item.localeCompare(b.item));
+  return { items, grandEstCost, totalSkus: items.length, wastePct: Number(wastePct) || 0 };
+}
+
 function buildScenarioBomCsvString(scen) {
   const sc = scen || getActiveScenario();
   const qFn = (v) => {
@@ -953,6 +1074,7 @@ if (typeof window !== "undefined") {
     mergeScenarios,
     computeScenarioTakeoff,
     computeScenarioComparison,
+    buildAggregatedShoppingList,
     buildScenarioBomCsvString,
     undoScenarioEdit,
     redoScenarioEdit
