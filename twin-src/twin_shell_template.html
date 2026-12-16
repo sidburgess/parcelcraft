@@ -516,6 +516,9 @@ __HEAD_EXTRA__
       <button id="tab-btn-docs" onclick="setLeftTab('docs')" class="rail-btn" title="Drive Documents, Manuals &amp; Exports Vault (Shortcut: J)">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
       </button>
+      <button id="tab-btn-bookmarks" onclick="openBookmarkModal()" class="rail-btn" title="Saved 3D Camera Views &amp; Bookmarks (Bookmarks.json)">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+      </button>
       <button id="tab-btn-layers" onclick="setLeftTab('layers')" class="rail-btn" title="Architectural Levels, Cutaways, Trees &amp; Utility Layers">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
       </button>
@@ -765,6 +768,8 @@ __HEAD_EXTRA__
               <button id="btn-scen-roadmap" onclick="openRoadmapModal()" class="ot-chip" title="Multi-Scenario Master Project Roadmap &amp; Budget Roll-Up">Roadmap</button>
               <button id="btn-scen-qa" onclick="openPreflightQaModal()" class="ot-chip" title="Run Proposed Scenario Clash &amp; IRC/NEC Code Pre-Flight QA">Code QA</button>
               <button id="btn-scen-shop" onclick="openShoppingListModal('active')" class="ot-chip" title="Aggregated Hardware Store Order List &amp; Purchase Checklist">Order List</button>
+              <button id="btn-scen-checklist" onclick="openInspectionChecklistModal()" class="ot-chip" title="Trade Rough-In &amp; Antrim County Permit Inspection Checklist">Checklist</button>
+              <button id="btn-scen-costbook" onclick="openCostBookModal()" class="ot-chip" title="Customize Local Material Unit Prices &amp; DIY Labor Rate (CostBook.json)">Price Book</button>
               <button id="btn-scen-merge" onclick="mergeIntoActiveScenarioUI()" class="ot-chip">Merge</button>
               <button id="btn-scen-export" onclick="exportActiveScenarioJson()" class="ot-chip">JSON</button>
               <button id="btn-scen-bom" onclick="exportActiveScenarioBomCsv()" class="ot-chip">BOM CSV</button>
@@ -830,6 +835,9 @@ __HEAD_EXTRA__
 
               <div class="ctrl-title" style="margin-bottom:4px;"><span id="build-disc-tools-title">Framing Tools</span></div>
               <div id="build-tool-grid" class="build-tool-grid"></div>
+
+              <div class="ctrl-title" style="margin-bottom:4px; margin-top:4px;"><span>Quick Assembly Kits (1-Click)</span><span style="font-size:11px; color:var(--muted-foreground);">At View</span></div>
+              <div id="build-kits-grid" class="build-tool-grid" style="margin-bottom:7px;"></div>
 
               <div id="build-draft-bar" class="insp-card" style="padding:7px 9px; margin-bottom:8px; border-color:#38bdf8;">
                 <div id="build-draft-msg" style="font-size:12px; font-weight:600; margin-bottom:5px;">Pick a tool above, then click the 3D model</div>
@@ -920,6 +928,7 @@ __HEAD_EXTRA__
               • <strong>C:</strong> Save <strong>3D Architectural Snapshot (.png)</strong> with Title Block to Drive<br/>
               • <strong>Drag Proposed Element (Build Select / Alt+Drag):</strong> Move walls, fixtures &amp; runs live on snapped workplane<br/>
               • <strong>Drag Cyan Vertex Handles:</strong> Stretch any wall, beam, slab corner, or pipe/wire endpoint live in 3D<br/>
+              • <strong>Endpoint Snap &amp; Tape-&gt;Build:</strong> Snaps within 1.5' of existing vertices (<strong>Alt</strong> to bypass); measure with <strong>M</strong> then click <strong>Build Along Tape</strong><br/>
               • <strong>Ctrl+Z / Ctrl+Y:</strong> Undo / Redo Scenario Build Edit · <strong>Enter:</strong> Finish Run<br/>
               • <strong>T:</strong> Trees · <strong>G:</strong> Grid · <strong>M:</strong> Tape · <strong>N:</strong> North
             </div>
@@ -1215,6 +1224,16 @@ __HEAD_EXTRA__
           <input id="set-auto-watch" type="checkbox" checked />
         </label>
       </div>
+      <div class="equip-row">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
+          <label style="font-weight:700;">Drive Planning Data Backup</label>
+          <span id="set-backup-status" class="gap-chip">Ready</span>
+        </div>
+        <div style="font-size:11px; color:var(--muted-foreground); margin-bottom:6px;">Snapshot all Scenarios, Photo Pins, Bookmarks, Service Log, Order List, Checklists &amp; Price Book to <code>07 - 3D Model &amp; Plans/Backups/</code>.</div>
+        <div>
+          <button id="btn-backup-now" onclick="runWorkspaceBackupUI()" class="ot-chip" data-active="true">Backup Drive Data Now</button>
+        </div>
+      </div>
     </div>
     <div style="padding:10px 14px; border-top:1px solid var(--border); display:flex; justify-content:flex-end; gap:8px; background:var(--card);">
       <button onclick="closeDesktopSettingsModal()" class="hdr-btn">Cancel</button>
@@ -1279,6 +1298,41 @@ __HEAD_EXTRA__
       <button onclick="clearShoppingChecksUI()" class="ot-chip" title="Uncheck all purchased items">Clear Checks</button>
     </div>
     <div id="shopping-body" class="equip-list"></div>
+  </div>
+</div>
+
+<!-- Trade Rough-In & Antrim County Permit Inspection Checklist Modal -->
+<div id="checklist-modal" class="cmd-backdrop" onclick="if(event.target===this)closeInspectionChecklistModal()">
+  <div class="equip-box" style="width:820px;">
+    <div class="equip-hdr">
+      <div style="font-size:14px; font-weight:700;">Trade Rough-In &amp; Permit Inspection Checklist</div>
+      <div style="display:flex; align-items:center; gap:6px;">
+        <button id="btn-chk-export" onclick="exportInspectionChecklistCsv()" class="ot-chip" style="height:26px;">Export Checklist CSV</button>
+        <button class="close-btn" onclick="closeInspectionChecklistModal()" title="Close Checklist (Esc)">&times;</button>
+      </div>
+    </div>
+    <div id="chk-summary-bar" class="equip-tools"></div>
+    <div id="chk-body" class="equip-list"></div>
+  </div>
+</div>
+
+<!-- Local Hardware Price Book & Labor Valuation Modal -->
+<div id="costbook-modal" class="cmd-backdrop" onclick="if(event.target===this)closeCostBookModal()">
+  <div class="equip-box" style="width:840px;">
+    <div class="equip-hdr">
+      <div style="font-size:14px; font-weight:700;">Local Material Price Book &amp; Labor Rate (CostBook.json)</div>
+      <div style="display:flex; align-items:center; gap:6px;">
+        <button id="btn-cb-reset" onclick="resetCostBookDefaultsUI()" class="ot-chip" style="height:26px;">Reset Defaults</button>
+        <button id="btn-cb-save" onclick="saveCostBookModalUI()" class="hdr-btn" data-active="true" style="height:26px;">Save Prices</button>
+        <button class="close-btn" onclick="closeCostBookModal()" title="Close Price Book (Esc)">&times;</button>
+      </div>
+    </div>
+    <div class="equip-tools">
+      <span style="font-weight:700;">DIY / Contractor Rate ($/hr):</span>
+      <input id="cb-labor-rate" type="number" min="0" max="500" step="5" value="0" class="build-input" style="width:88px;" title="0 = Materials Only; >0 adds labor valuation across scenarios &amp; Roadmap" />
+      <input id="cb-search" type="text" class="build-input" style="flex:1;" placeholder="Filter materials, conduit, PEX, lumber, breakers, concrete…" oninput="renderCostBookModal()" />
+    </div>
+    <div id="cb-body" class="equip-list"></div>
   </div>
 </div>
 

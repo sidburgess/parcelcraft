@@ -188,6 +188,78 @@ const SCEN_STATE = {
   version: 0
 };
 
+const COSTBOOK_STORAGE_KEY = "prp0011_costbook_v1";
+
+function getCostBookRoot() {
+  if (typeof window !== "undefined") return window;
+  if (typeof globalThis !== "undefined") return globalThis;
+  return {};
+}
+
+function normalizeCostBook(raw) {
+  const rateNum = Number(raw && raw.diyHourlyRate);
+  const diyHourlyRate = Number.isFinite(rateNum) && rateNum >= 0 ? Math.min(500, rateNum) : 0;
+  const overrides = {};
+  if (raw && raw.overrides && typeof raw.overrides === "object") {
+    for (const [k, v] of Object.entries(raw.overrides)) {
+      const key = String(k || "").trim();
+      const num = Number(v);
+      if (key && Number.isFinite(num) && num > 0) {
+        overrides[key] = Math.min(100000, num);
+      }
+    }
+  }
+  return { diyHourlyRate, overrides };
+}
+
+function getCostBookData() {
+  const root = getCostBookRoot();
+  if (!root.__costBook) {
+    let parsed = null;
+    try {
+      if (typeof localStorage !== "undefined") {
+        parsed = JSON.parse(localStorage.getItem(COSTBOOK_STORAGE_KEY) || "null");
+      }
+    } catch (e) {}
+    root.__costBook = normalizeCostBook(parsed || {});
+  }
+  return root.__costBook;
+}
+
+function setCostBookData(nextData, persistLocal = true) {
+  const clean = normalizeCostBook(nextData || {});
+  getCostBookRoot().__costBook = clean;
+  if (persistLocal) {
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem(COSTBOOK_STORAGE_KEY, JSON.stringify(clean));
+      }
+    } catch (e) {}
+  }
+  return clean;
+}
+
+function getCostBookLaborRate() {
+  return Number(getCostBookData().diyHourlyRate || 0);
+}
+
+function getSpecBaseUnitPrice(spec) {
+  if (!spec) return 0;
+  if (spec.unitCostLf !== undefined) return Number(spec.unitCostLf) || 0;
+  if (spec.unitCostSf !== undefined) return Number(spec.unitCostSf) || 0;
+  if (spec.unitCost !== undefined) return Number(spec.unitCost) || 0;
+  return 0;
+}
+
+function getEffectiveSpecCost(toolId, spec) {
+  const cb = getCostBookData();
+  if (spec && toolId) {
+    const ov = cb.overrides[`${toolId}::${spec.id}`];
+    if (ov > 0) return ov;
+  }
+  return getSpecBaseUnitPrice(spec);
+}
+
 function getToolSpec(toolId, specName) {
   const arr = TOOL_SPECS[toolId];
   if (!arr || !arr.length) return null;
@@ -441,9 +513,15 @@ function redoScenarioEdit() {
   return true;
 }
 
+let _scenUidCounter = 0;
+function nextScenarioUid(prefix) {
+  _scenUidCounter = (_scenUidCounter + 1) % 1679616;
+  return `${prefix}-${Date.now().toString(36).toUpperCase()}-${_scenUidCounter.toString(36).toUpperCase()}`;
+}
+
 function createScenario(name, opts = {}) {
   const nName = String(name || "").trim() || `Project Scenario ${SCEN_STATE.scenarios.length}`;
-  const id = `SCEN-${Date.now().toString(36).toUpperCase()}`;
+  const id = nextScenarioUid("SCEN");
   const newScen = {
     id,
     name: nName,
@@ -547,7 +625,7 @@ function computeElementTakeoff(el) {
     drySheets = (spec && spec.lined) ? Math.ceil((len * h * 2.0) / 32.0) : 0;
     qty = Number(len.toFixed(1));
     unit = "LF";
-    matCost = el.unitCostOverride > 0 ? (el.unitCostOverride * len) : (len * ((spec && spec.unitCostLf) || 12));
+    matCost = el.unitCostOverride > 0 ? (el.unitCostOverride * len) : (len * (getEffectiveSpecCost(el.tool, spec) || 12));
     laborHrs = Math.max(1.0, len * (drySheets > 0 ? 0.55 : 0.30));
     return { qty, unit, matCost: Math.round(matCost), laborHrs: Number(laborHrs.toFixed(1)), studs, plateLf: Number(plateLf.toFixed(1)), drySheets, concreteCy: 0, pipeWireLf: 0,
       summary: `${len.toFixed(1)}' LF · ${studs} studs · ${plateLf.toFixed(0)}' plates${drySheets ? ` · ${drySheets} drywall sheets` : ""}` };
@@ -559,7 +637,7 @@ function computeElementTakeoff(el) {
     drySheets = Math.ceil(area / 32.0);
     qty = Math.round(area);
     unit = "SF";
-    matCost = el.unitCostOverride > 0 ? (el.unitCostOverride * area) : (area * ((spec && spec.unitCostSf) || 2.35));
+    matCost = el.unitCostOverride > 0 ? (el.unitCostOverride * area) : (area * (getEffectiveSpecCost(el.tool, spec) || 2.35));
     laborHrs = Math.max(1.0, area * 0.045);
     return { qty, unit, matCost: Math.round(matCost), laborHrs: Number(laborHrs.toFixed(1)), studs: 0, plateLf: 0, drySheets, concreteCy: 0, pipeWireLf: 0,
       summary: `${area.toFixed(0)} SF (${len.toFixed(1)}' × ${h.toFixed(1)}') · ${drySheets} sheets` };
@@ -574,7 +652,7 @@ function computeElementTakeoff(el) {
     }
     qty = Math.round(area);
     unit = "SF";
-    matCost = el.unitCostOverride > 0 ? (el.unitCostOverride * area) : (area * ((spec && spec.unitCostSf) || 2.0));
+    matCost = el.unitCostOverride > 0 ? (el.unitCostOverride * area) : (area * (getEffectiveSpecCost(el.tool, spec) || 2.0));
     laborHrs = Math.max(0.8, area * 0.028);
     return { qty, unit, matCost: Math.round(matCost), laborHrs: Number(laborHrs.toFixed(1)), studs: 0, plateLf: 0, drySheets: 0, concreteCy: 0, pipeWireLf: 0,
       summary: `${area.toFixed(0)} SF · ${el.spec}` };
@@ -589,7 +667,7 @@ function computeElementTakeoff(el) {
     const subSheets = el.tool === "platform" ? Math.ceil(area / 32.0) : 0;
     qty = Math.round(area);
     unit = "SF";
-    matCost = el.unitCostOverride > 0 ? (el.unitCostOverride * area) : (area * ((spec && spec.unitCostSf) || 6.5));
+    matCost = el.unitCostOverride > 0 ? (el.unitCostOverride * area) : (area * (getEffectiveSpecCost(el.tool, spec) || 6.5));
     laborHrs = Math.max(2.0, area * 0.055);
     return { qty, unit, matCost: Math.round(matCost), laborHrs: Number(laborHrs.toFixed(1)), studs: 0, plateLf: 0, drySheets: subSheets, concreteCy, pipeWireLf: 0,
       summary: `${dx.toFixed(1)}' × ${dy.toFixed(1)}' = ${area.toFixed(0)} SF${concreteCy ? ` · ${concreteCy} CY` : ` · ${subSheets} OSB sheets`}` };
@@ -600,7 +678,7 @@ function computeElementTakeoff(el) {
     pipeWireLf = Number((len * 1.10).toFixed(1));
     qty = pipeWireLf;
     unit = "LF";
-    matCost = el.unitCostOverride > 0 ? (el.unitCostOverride * pipeWireLf) : (pipeWireLf * ((spec && spec.unitCostLf) || 4.5));
+    matCost = el.unitCostOverride > 0 ? (el.unitCostOverride * pipeWireLf) : (pipeWireLf * (getEffectiveSpecCost(el.tool, spec) || 4.5));
     laborHrs = Math.max(0.6, pipeWireLf * 0.065);
     const extras = el.tool === "fence_run" ? ` · ${Math.ceil(len / 8) + 1} posts` : (pts.length > 2 ? ` · ${pts.length - 2} elbows/bends` : "");
     return { qty, unit, matCost: Math.round(matCost), laborHrs: Number(laborHrs.toFixed(1)), studs: 0, plateLf: 0, drySheets: 0, concreteCy: 0, pipeWireLf,
@@ -608,7 +686,7 @@ function computeElementTakeoff(el) {
   }
 
   // Point 1x discrete item (panel, device, light, opening, post, plumb_fix, hvac_unit, register)
-  matCost = el.unitCostOverride > 0 ? el.unitCostOverride : ((spec && spec.unitCost) || 125);
+  matCost = el.unitCostOverride > 0 ? el.unitCostOverride : (getEffectiveSpecCost(el.tool, spec) || 125);
   laborHrs = el.tool === "panel" ? 8.0 : (el.tool === "hvac_unit" ? 6.0 : (el.tool === "plumb_fix" ? 3.5 : 1.5));
   return { qty: 1, unit: "ea", matCost: Math.round(matCost), laborHrs, studs: 0, plateLf: 0, drySheets: 0, concreteCy: 0, pipeWireLf: 0,
     summary: `1 ea · ${el.spec || el.name}` };
@@ -730,13 +808,13 @@ function buildAggregatedShoppingList(scenarios, wastePct = 10) {
         addSku("joist-2x10-12", "Lumber & Framing", "2×10×12' SPF Floor/Ceiling Joists", "ea", joistEst, 21.0, sName);
       } else if (el.tool === "wire_run") {
         const isSpool = String(el.spec || "").includes("NM-B") || String(el.spec || "").includes("SER");
-        addSku(`wire-${el.spec}`, "Electrical", `${el.spec}`, "LF", tk.pipeWireLf, (spec && spec.unitCostLf) || 2.1, sName, isSpool ? 250 : 10, isSpool ? "250' spool" : "10' stick");
+        addSku(`wire-${el.spec}`, "Electrical", `${el.spec}`, "LF", tk.pipeWireLf, getEffectiveSpecCost(el.tool, spec) || 2.1, sName, isSpool ? 250 : 10, isSpool ? "250' spool" : "10' stick");
       } else if (el.tool === "water_pipe" || el.tool === "dwv_pipe" || el.tool === "gas_pipe") {
         const isCoil = String(el.spec || "").includes("PEX") || String(el.spec || "").includes("CSST") || String(el.spec || "").includes("HDPE");
-        addSku(`pipe-${el.spec}`, "Plumbing & LP Gas", `${el.spec}`, "LF", tk.pipeWireLf, (spec && spec.unitCostLf) || 3.5, sName, isCoil ? 100 : 10, isCoil ? "100' coil" : "10' stick");
+        addSku(`pipe-${el.spec}`, "Plumbing & LP Gas", `${el.spec}`, "LF", tk.pipeWireLf, getEffectiveSpecCost(el.tool, spec) || 3.5, sName, isCoil ? 100 : 10, isCoil ? "100' coil" : "10' stick");
       } else if (el.tool === "duct_run") {
         const isFlex = String(el.spec || "").includes("Flex");
-        addSku(`duct-${el.spec}`, "HVAC", `${el.spec}`, "LF", tk.pipeWireLf, (spec && spec.unitCostLf) || 6.5, sName, isFlex ? 25 : 10, isFlex ? "25' box" : "10' stick");
+        addSku(`duct-${el.spec}`, "HVAC", `${el.spec}`, "LF", tk.pipeWireLf, getEffectiveSpecCost(el.tool, spec) || 6.5, sName, isFlex ? 25 : 10, isFlex ? "25' box" : "10' stick");
       } else if (el.tool === "concrete_slab") {
         addSku(`conc-${el.spec}`, "Site & Concrete", `${el.spec} Ready-Mix`, "CY", tk.concreteCy, 175.0, sName);
       } else if (el.tool === "gravel_pad") {
@@ -744,7 +822,7 @@ function buildAggregatedShoppingList(scenarios, wastePct = 10) {
         addSku("gravel-21aa", "Site & Concrete", "MDOT 21AA Crushed Limestone Gravel", "ton", tons, 32.0, sName);
       } else if (el.tool === "fence_run") {
         const posts = Math.ceil((tk.pipeWireLf / 1.1) / 8) + 1;
-        addSku(`fence-${el.spec}`, "Site & Concrete", `${el.spec}`, "LF", tk.pipeWireLf, (spec && spec.unitCostLf) || 10.5, sName, 100, "100' roll");
+        addSku(`fence-${el.spec}`, "Site & Concrete", `${el.spec}`, "LF", tk.pipeWireLf, getEffectiveSpecCost(el.tool, spec) || 10.5, sName, 100, "100' roll");
         addSku("fence-pt-post", "Site & Concrete", "4\"×8' Treated Fence Line Post", "ea", posts, 16.0, sName);
       } else {
         const unitPrice = tk.qty > 0 ? tk.matCost / tk.qty : tk.matCost;
@@ -1025,6 +1103,203 @@ function emitActiveScenarioGeometry(mb, renderState) {
   });
 }
 
+// ============================================================================
+// Quick Assembly Kits (9 Calibrated Multi-Element Parametric Templates)
+// ============================================================================
+const BUILD_TEMPLATE_KITS = [
+  {
+    id: "kit_room_12x12", disc: "framing", label: "12'×12' Framed Room Box",
+    desc: "4 enclosed 2×4 drywall stud walls + 36\" walk door",
+    items: [
+      { disc: "framing", tool: "stud_wall", name: "Room South Wall (12')", spec: "2x4 @ 16\" O.C. + Drywall", dz0: 0, dz1: 8, pts: [[-6, -6], [6, -6]] },
+      { disc: "framing", tool: "stud_wall", name: "Room North Wall (12')", spec: "2x4 @ 16\" O.C. + Drywall", dz0: 0, dz1: 8, pts: [[-6, 6], [6, 6]] },
+      { disc: "framing", tool: "stud_wall", name: "Room West Wall (12')", spec: "2x4 @ 16\" O.C. + Drywall", dz0: 0, dz1: 8, pts: [[-6, -6], [-6, 6]] },
+      { disc: "framing", tool: "stud_wall", name: "Room East Wall (12')", spec: "2x4 @ 16\" O.C. + Drywall", dz0: 0, dz1: 8, pts: [[6, -6], [6, 6]] },
+      { disc: "framing", tool: "opening", name: "36\"×80\" Walk Door Entry", spec: "36\"×80\" Interior Walk Door", dz0: 0, dz1: 6.67, pts: [[0, -6]] }
+    ]
+  },
+  {
+    id: "kit_loft_10x16", disc: "framing", label: "10'×16' Storage Loft",
+    desc: "2×10 joist deck + Double 2×10 girder + 2 6×6 posts",
+    items: [
+      { disc: "framing", tool: "platform", name: "10'×16' Loft Joist & OSB Deck", spec: "2×10 Joists @ 16\" + 3/4\" T&G OSB", dz0: 8, dz1: 8.85, pts: [[-8, -5], [8, 5]] },
+      { disc: "framing", tool: "beam", name: "Loft Carrying Girder (16')", spec: "Double 2×10 SPF Girder", dz0: 7.2, dz1: 8.0, pts: [[-8, -5], [8, -5]] },
+      { disc: "framing", tool: "post", name: "Loft Corner Post West", spec: "6×6 PT Structural Post", dz0: 0, dz1: 7.2, pts: [[-7.5, -5]] },
+      { disc: "framing", tool: "post", name: "Loft Corner Post East", spec: "6×6 PT Structural Post", dz0: 0, dz1: 7.2, pts: [[7.5, -5]] }
+    ]
+  },
+  {
+    id: "kit_shop_20a_bench", disc: "electrical", label: "Shop 20A Workbench Pack",
+    desc: "2 WR-GFCI quad boxes + 4' LED light + 12/2 NM-B run",
+    items: [
+      { disc: "electrical", tool: "device", name: "Workbench West 20A WR-GFCI Quad", spec: "20A WR-GFCI Quad Box", dz0: 3.5, dz1: 3.92, pts: [[-6, 0]] },
+      { disc: "electrical", tool: "device", name: "Workbench East 20A WR-GFCI Quad", spec: "20A WR-GFCI Quad Box", dz0: 3.5, dz1: 3.92, pts: [[6, 0]] },
+      { disc: "electrical", tool: "light", name: "Workbench 4' Task LED Strip", spec: "4'-0\" High-Output LED Strip", dz0: 8.0, dz1: 8.22, pts: [[0, 0]] },
+      { disc: "electrical", tool: "wire_run", name: "12/2 NM-B Bench Homerun", spec: "12/2 Yellow NM-B (20A)", dz0: 3.8, dz1: 8.0, pts: [[-6, 0, 3.8], [-6, 0, 8.0], [6, 0, 8.0], [6, 0, 3.8]] }
+    ]
+  },
+  {
+    id: "kit_barn_100a_sub", disc: "electrical", label: "100A Barn Sub-Panel Pack",
+    desc: "100A sub-panel + 6/3 SER feeder + 240V 50A outlet",
+    items: [
+      { disc: "electrical", tool: "panel", name: "100A Sub-Panel Load Center", spec: "100A Shop Sub-Panel", dz0: 4.0, dz1: 6.0, pts: [[-5, 0]] },
+      { disc: "electrical", tool: "device", name: "240V 50A Welder/EV Outlet", spec: "240V 50A NEMA 14-50 (EV/Welder)", dz0: 4.0, dz1: 4.48, pts: [[5, 0]] },
+      { disc: "electrical", tool: "wire_run", name: "6/3 SER 50A Sub-Panel Feeder", spec: "6/3 SER 50A Feeder", dz0: 4.4, dz1: 7.5, pts: [[-5, 0, 6.0], [-5, 0, 7.5], [5, 0, 7.5], [5, 0, 4.4]] }
+    ]
+  },
+  {
+    id: "kit_utility_sink", disc: "plumbing", label: "Utility Sink + PEX/DWV",
+    desc: "24\" scrub sink + 1/2\" PEX-B supply + 2\" PVC DWV drain",
+    items: [
+      { disc: "plumbing", tool: "plumb_fix", name: "24\" Laundry Scrub Sink", spec: "24\" Laundry Utility Scrub Sink", dz0: 0, dz1: 2.9, pts: [[0, 0]] },
+      { disc: "plumbing", tool: "water_pipe", name: "1/2\" PEX-B Sink Supply Branch", spec: "1/2\" PEX-B Fixture Branch", dz0: 1.5, dz1: 2.0, pts: [[-6, 0, 1.5], [0, 0, 1.5]] },
+      { disc: "plumbing", tool: "dwv_pipe", name: "2\" Sch 40 PVC Sink Drain", spec: "2\" White Sch 40 PVC Drain", dz0: -0.5, dz1: 1.2, pts: [[0, 0, 1.2], [0, 0, -0.5], [6, 0, -0.7]] }
+    ]
+  },
+  {
+    id: "kit_tankless_wh", disc: "plumbing", label: "Tankless LP Heater Station",
+    desc: "199k BTU heater + hot PEX + black-iron LP gas + PVC flue",
+    items: [
+      { disc: "plumbing", tool: "plumb_fix", name: "199k BTU Tankless LP Water Heater", spec: "Tankless LP Water Heater (199k BTU)", dz0: 3.5, dz1: 5.9, pts: [[0, 0]] },
+      { disc: "plumbing", tool: "water_pipe", name: "3/4\" Red PEX-B Hot Main", spec: "3/4\" Red PEX-B Hot Main", dz0: 3.2, dz1: 6.5, pts: [[0, 0, 3.4], [6, 0, 3.4], [6, 0, 6.5]] },
+      { disc: "plumbing", tool: "gas_pipe", name: "3/4\" Black-Iron LP Supply Line", spec: "3/4\" Sch 40 Black-Iron LP Main", dz0: 3.2, dz1: 6.5, pts: [[-5, 0, 6.5], [-5, 0, 3.2], [0, 0, 3.2]] },
+      { disc: "hvac", tool: "duct_run", name: "2\" Sch 40 PVC Direct-Vent Flue", spec: "2\" Sch 40 PVC Direct-Vent Flue", dz0: 6.0, dz1: 8.5, pts: [[0, 0, 6.0], [0, 0, 8.2], [0, -4, 8.2]] }
+    ]
+  },
+  {
+    id: "kit_minisplit_zone", disc: "hvac", label: "Mini-Split + Condensate Zone",
+    desc: "Indoor head + 60A disconnect + 3/4\" PVC condensate drain",
+    items: [
+      { disc: "hvac", tool: "hvac_unit", name: "Wall-Mount Mini-Split Head", spec: "Wall-Mount Mini-Split Indoor Head", dz0: 7.0, dz1: 8.0, pts: [[0, 0]] },
+      { disc: "electrical", tool: "panel", name: "60A Mini-Split Service Disconnect", spec: "60A Disconnect / Spa Box", dz0: 4.5, dz1: 5.6, pts: [[4, -2]] },
+      { disc: "plumbing", tool: "dwv_pipe", name: "Mini-Split 3/4\" Condensate Drain", spec: "3/4\" PVC Condensate Drain", dz0: 0.2, dz1: 7.0, pts: [[0, 0, 7.0], [4, 0, 7.0], [4, 0, 0.2]] }
+    ]
+  },
+  {
+    id: "kit_crawl_encap", disc: "envelope", label: "16'×20' Crawl Encapsulation",
+    desc: "20-mil floor liner + 2\" spray-foam rim + 70-pt dehumidifier",
+    items: [
+      { disc: "envelope", tool: "insulation", name: "16'×20' 20-mil Vapor Liner", spec: "20-mil Encapsulation Liner", dz0: 0, dz1: 0.08, pts: [[-10, -8], [10, 8]] },
+      { disc: "envelope", tool: "insulation", name: "North Rim-Joist 2\" Spray Foam", spec: "2\" Closed-Cell Spray Foam", dz0: 2.0, dz1: 3.1, pts: [[-10, 8], [10, 8]] },
+      { disc: "envelope", tool: "insulation", name: "South Rim-Joist 2\" Spray Foam", spec: "2\" Closed-Cell Spray Foam", dz0: 2.0, dz1: 3.1, pts: [[-10, -8], [10, -8]] },
+      { disc: "hvac", tool: "hvac_unit", name: "70-Pt Crawlspace Dehumidifier", spec: "Crawlspace Dehumidifier (70-Pt)", dz0: 0.1, dz1: 1.55, pts: [[0, 0]] }
+    ]
+  },
+  {
+    id: "kit_paddock_40x40", disc: "site", label: "40'×40' Paddock + Hydrant",
+    desc: "40'×40' woven-wire perimeter fence + frost-free hydrant + water line",
+    items: [
+      { disc: "site", tool: "fence_run", name: "Paddock South Fence (40')", spec: "4' Woven-Wire + PT Posts @ 8'", dz0: 0, dz1: 4.0, pts: [[-20, -20], [20, -20]] },
+      { disc: "site", tool: "fence_run", name: "Paddock North Fence (40')", spec: "4' Woven-Wire + PT Posts @ 8'", dz0: 0, dz1: 4.0, pts: [[-20, 20], [20, 20]] },
+      { disc: "site", tool: "fence_run", name: "Paddock West Fence (40')", spec: "4' Woven-Wire + PT Posts @ 8'", dz0: 0, dz1: 4.0, pts: [[-20, -20], [-20, 20]] },
+      { disc: "site", tool: "fence_run", name: "Paddock East Fence (40')", spec: "4' Woven-Wire + PT Posts @ 8'", dz0: 0, dz1: 4.0, pts: [[20, -20], [20, 20]] },
+      { disc: "plumbing", tool: "plumb_fix", name: "Frost-Free Yard Hydrant (6')", spec: "Frost-Free Yard Hydrant (6')", dz0: 0, dz1: 3.0, pts: [[0, -18]] },
+      { disc: "plumbing", tool: "water_pipe", name: "1\" HDPE Trench Water Line", spec: "1\" HDPE Yard Trench Water Line", dz0: -3.8, dz1: 0, pts: [[-25, -18, -3.8], [0, -18, -3.8], [0, -18, 0]] }
+    ]
+  }
+];
+
+function placeTemplateKitInActiveScenario(kitId, centerW, centerN, baseZ) {
+  const sc = getActiveScenario();
+  if (!sc || sc.locked) return [];
+  const kit = BUILD_TEMPLATE_KITS.find(k => k.id === kitId);
+  if (!kit) return [];
+  const cw = Number.isFinite(Number(centerW)) ? Number(centerW) : 225;
+  const cn = Number.isFinite(Number(centerN)) ? Number(centerN) : 608;
+  const bz = Number.isFinite(Number(baseZ)) ? Number(baseZ) : Number(SCEN_STATE.workZ || 0.67);
+  pushScenarioUndo();
+  const stamp = nextScenarioUid("EL-KIT");
+  const added = kit.items.map((item, idx) => {
+    const z0 = Number((bz + (item.dz0 || 0)).toFixed(2));
+    const z1 = Number((bz + (item.dz1 !== undefined ? item.dz1 : 8)).toFixed(2));
+    const pts = item.pts.map(p => [
+      Number((cw + p[0]).toFixed(2)),
+      Number((cn + p[1]).toFixed(2)),
+      p[2] !== undefined ? Number((bz + p[2]).toFixed(2)) : z0
+    ]);
+    const el = {
+      id: `${stamp}-${idx + 1}`,
+      disc: item.disc,
+      tool: item.tool,
+      name: item.name,
+      spec: item.spec,
+      phase: SCEN_STATE.phaseTag || "Phase 1",
+      pts,
+      z0,
+      z1,
+      rotDeg: Number(SCEN_STATE.rotDeg || 0),
+      notes: `Kit: ${kit.label}`
+    };
+    sc.elements.push(el);
+    return el;
+  });
+  SCEN_STATE.draftPts = [];
+  SCEN_STATE.selectedElementId = added[0] ? added[0].id : null;
+  SCEN_STATE.viewMode = "proposed";
+  SCEN_STATE.version++;
+  saveScenariosToStorage();
+  return added;
+}
+
+// ============================================================================
+// Auto-Generated Trade Rough-In & Antrim County Permit Inspection Checklist
+// ============================================================================
+function buildScenarioInspectionChecklist(scen) {
+  const sc = scen || getActiveScenario();
+  if (!sc || sc.locked || (!(sc.elements && sc.elements.length) && !(sc.demolishedIds && sc.demolishedIds.length))) {
+    return [];
+  }
+  const els = sc.elements || [];
+  const demos = sc.demolishedIds || [];
+  const discs = new Set(els.map(e => e.disc));
+  const tools = new Set(els.map(e => e.tool));
+  const steps = [];
+
+  if (demos.length > 0) {
+    steps.push(
+      { stepKey: "demo_isolation", stage: "1. Demo & Make-Safe", codeRef: "MI OSHA / Safety", title: "Lockout/Tagout & Disconnect Utilities Before Demo", detail: `Verify zero voltage / capped water / closed LP gas before removing ${demos.length} baseline item(s).` },
+      { stepKey: "demo_disposal", stage: "1. Demo & Make-Safe", codeRef: "Scope Verification", title: "Verify Safe Removal of Flagged As-Built Equipment", detail: `Confirm clean demolition of ${demos.slice(0, 3).join(", ")}${demos.length > 3 ? "…" : ""}.` }
+    );
+  }
+  if (discs.has("site") || tools.has("trench") || tools.has("concrete_slab") || tools.has("gravel_pad")) {
+    steps.push(
+      { stepKey: "site_missdig", stage: "2. Site & Underground", codeRef: "MISS DIG 811", title: "MISS DIG 811 Stakeout & Private Utility Locate", detail: "Mark well line, septic field, 500g twin LP tank lines & buried feeders before digging." },
+      { stepKey: "site_frost", stage: "2. Site & Underground", codeRef: "MI IPC 305.4", title: "42\" Frost Depth / Compacted Base Verification", detail: "Verify ≥42\" (-3.5') burial depth for water trenches or compacted MDOT 21AA slab base prior to backfill." }
+    );
+  }
+  if (discs.has("framing")) {
+    steps.push(
+      { stepKey: "frame_structural", stage: "3. Framing Rough-In", codeRef: "MI IRC R602", title: "Plate Anchor, Stud Spacing & Header Schedule Check", detail: "Verify sole/double top plates, king/jack studs at openings, and Simpson fasteners on beams/posts." },
+      { stepKey: "frame_fireblock", stage: "3. Framing Rough-In", codeRef: "MI IRC R302.11", title: "Draftstop & Fireblocking Concealed Cavities", detail: "Install approved blocking at top/bottom plates, soffits, and vertical chase penetrations." }
+    );
+  }
+  if (discs.has("electrical")) {
+    steps.push(
+      { stepKey: "elec_permit_rough", stage: "4. Electrical Rough-In", codeRef: "NEC 110.26 / 300.4", title: "Antrim County Electrical Rough-In & Nail Plates", detail: "Verify 36\"×30\" working clearance at panels, 1/16\" steel stud nail plates, and box fill." },
+      { stepKey: "elec_gfci_afci", stage: "4. Electrical Rough-In", codeRef: "NEC 210.8 / 210.12", title: "GFCI/AFCI Protection & Grounding Electrode Continuity", detail: "Verify WR-GFCI in wet/garage bays, dedicated 240V 50A breaker sizing & panel grounding." }
+    );
+  }
+  if (discs.has("plumbing")) {
+    steps.push(
+      { stepKey: "plumb_pressure", stage: "5. Plumbing & LP Rough-In", codeRef: "MI IPC 312 / IFGC", title: "80 PSI Hydro / Air Pressure & DWV Slope Test", detail: "Hold working pressure on PEX manifolds/lines, verify 1/4\"/ft DWV slope, and 10 PSI LP gas leak test." }
+    );
+  }
+  if (discs.has("hvac")) {
+    steps.push(
+      { stepKey: "hvac_venting", stage: "6. HVAC Rough-In", codeRef: "MI IMC 504 / M1801", title: "Flue Clearance, Condensate Routing & Equipment Drain", detail: "Verify 2\" PVC exhaust slope/termination clearance and positive condensate slope to sump/drain." }
+    );
+  }
+  if (discs.has("envelope")) {
+    steps.push(
+      { stepKey: "env_fire_vapor", stage: "7. Insulation & Fire Liner", codeRef: "MI IRC R302.6", title: "Garage Fire Separation & Vapor Seam Inspection", detail: "Inspect 5/8\" Type-X drywall fastening or 20-mil crawlspace liner seam tape & rim spray foam before paint/cover." }
+    );
+  }
+  steps.push(
+    { stepKey: "final_commission", stage: "8. Final Trim & Sign-Off", codeRef: "Antrim Final / Drive", title: "Functional Load Test & Drive Photo Archive", detail: "Test GFCIs, fixtures, heaters/units under load, photograph closed work into Drive Vault & file permit sign-off." }
+  );
+  return steps;
+}
+
 function getScenarioHudColor(discId) {
   return getBuildDiscInfo(discId).hex || "#38bdf8";
 }
@@ -1076,6 +1351,14 @@ if (typeof window !== "undefined") {
     computeScenarioComparison,
     buildAggregatedShoppingList,
     buildScenarioBomCsvString,
+    BUILD_TEMPLATE_KITS,
+    placeTemplateKitInActiveScenario,
+    buildScenarioInspectionChecklist,
+    getCostBookData,
+    setCostBookData,
+    getCostBookLaborRate,
+    getEffectiveSpecCost,
+    getSpecBaseUnitPrice,
     undoScenarioEdit,
     redoScenarioEdit
   };

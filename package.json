@@ -1,9 +1,10 @@
 {
   "name": "property-twin-studio",
-  "version": "0.6.0",
+  "version": "1.0.0",
   "private": true,
   "scripts": {
     "build:web": "node scripts/build-web.mjs",
+    "test": "node scripts/test-frontend.mjs",
     "tauri": "tauri",
     "build:exe": "npm run build:web && npx tauri build"
   },

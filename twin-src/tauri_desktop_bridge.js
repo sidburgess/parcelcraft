@@ -743,6 +743,28 @@
     );
   };
 
+  window.runWorkspaceBackupUI = async function () {
+    const statEl = document.getElementById("set-backup-status");
+    const btnEl = document.getElementById("btn-backup-now");
+    if (!hasTauri) {
+      if (statEl) statEl.textContent = "Desktop App Only";
+      showDesktopToast("Backup Available in Desktop App", "Launch Property Twin Studio.exe to snapshot JSON files into Google Drive Backups/.", { hideFileActions: true });
+      return;
+    }
+    if (btnEl) btnEl.disabled = true;
+    if (statEl) statEl.textContent = "Backing up…";
+    try {
+      const res = await invoke("backup_workspace_metadata");
+      if (statEl) statEl.textContent = `✓ ${res.fileCount} files backed up`;
+      showDesktopToast("Drive Backup Complete", `${res.fileCount} files -> ${res.relPath}`, { hideFileActions: true });
+    } catch (err) {
+      if (statEl) statEl.textContent = "Backup Failed";
+      showDesktopToast("Backup Error", String(err || "Unable to create backup"), { hideFileActions: true });
+    } finally {
+      if (btnEl) btnEl.disabled = false;
+    }
+  };
+
   window.openAndRefreshPhotoVault = openAndRefreshPhotoVault;
   window.refreshPhotoVault = refreshPhotoVault;
   window.setPhotoVaultCategory = setPhotoVaultCategory;
@@ -957,6 +979,14 @@
       window.__shoppingChecklist = [];
     }
   }
+  if (!Array.isArray(window.__inspectionChecklists)) {
+    try {
+      const saved = JSON.parse(localStorage.getItem("prp0011_inspections_v1") || "[]");
+      window.__inspectionChecklists = Array.isArray(saved) ? saved : [];
+    } catch (e) {
+      window.__inspectionChecklists = [];
+    }
+  }
 
   if (hasTauri) {
     window.__persistCustomBookmarks = () =>
@@ -970,6 +1000,10 @@
       invoke("save_workspace_maintenance_log", { entries: window.__maintenanceLog || [] }).catch(() => 0);
     window.__persistShoppingChecklist = () =>
       invoke("save_workspace_shopping_checklist", { items: window.__shoppingChecklist || [] }).catch(() => 0);
+    window.__persistInspectionChecklists = () =>
+      invoke("save_workspace_inspection_checklists", { items: window.__inspectionChecklists || [] }).catch(() => 0);
+    window.__persistCostBook = (costBook) =>
+      invoke("save_workspace_cost_book", { costBook: costBook || { diyHourlyRate: 0, overrides: {} } }).catch(() => null);
   }
 
   if (!hasTauri) return;
@@ -1082,6 +1116,18 @@
         if (shModal && shModal.style.display === "flex" && typeof renderShoppingListModal === "function") {
           renderShoppingListModal();
         }
+      }
+      const driveChk = await invoke("load_workspace_inspection_checklists").catch(() => []);
+      if (Array.isArray(driveChk)) {
+        window.__inspectionChecklists = driveChk;
+        const chkModal = document.getElementById("checklist-modal");
+        if (chkModal && chkModal.style.display === "flex" && typeof renderInspectionChecklistModal === "function") {
+          renderInspectionChecklistModal();
+        }
+      }
+      const driveCostBook = await invoke("load_workspace_cost_book").catch(() => null);
+      if (driveCostBook && typeof setCostBookData === "function") {
+        setCostBookData(driveCostBook, true);
       }
       mergeDriveScenariosIntoState(driveScenarios, status, !fromSettingsChange);
       updateBrandPillTooltip(status);

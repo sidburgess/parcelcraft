@@ -1,11 +1,11 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use std::time::UNIX_EPOCH;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 const DEFAULT_WORKSPACE: &str = r"c:\Users\sidbu\My Drive\03 - Property\PRP-0011 - 7214 S M-66 Hwy";
 const MAX_PHOTO_BYTES: u64 = 25 * 1024 * 1024;
@@ -83,6 +83,73 @@ pub struct WorkspaceDigest {
     pub scenario_count: usize,
     pub scenario_sig: u64,
     pub pins_sig: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CostBookData {
+    #[serde(default)]
+    pub diy_hourly_rate: f64,
+    #[serde(default)]
+    pub overrides: BTreeMap<String, f64>,
+}
+
+impl Default for CostBookData {
+    fn default() -> Self {
+        Self {
+            diy_hourly_rate: 0.0,
+            overrides: BTreeMap::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupResult {
+    pub backup_dir: String,
+    pub rel_path: String,
+    pub file_count: usize,
+    pub total_bytes: u64,
+}
+
+pub fn sanitize_cost_book(mut cb: CostBookData) -> CostBookData {
+    cb.diy_hourly_rate = if cb.diy_hourly_rate.is_finite() {
+        cb.diy_hourly_rate.clamp(0.0, 500.0)
+    } else {
+        0.0
+    };
+    let clean_overrides = cb
+        .overrides
+        .into_iter()
+        .filter_map(|(k, v)| {
+            let trimmed = k.trim();
+            if trimmed.is_empty() || !v.is_finite() || v <= 0.0 {
+                None
+            } else {
+                Some((trimmed.to_string(), v.clamp(0.01, 100000.0)))
+            }
+        })
+        .collect();
+    cb.overrides = clean_overrides;
+    cb
+}
+
+pub fn load_cost_book_from_file(path: &Path) -> CostBookData {
+    let Ok(raw) = fs::read_to_string(path) else {
+        return CostBookData::default();
+    };
+    let parsed: CostBookData = serde_json::from_str(&raw).unwrap_or_default();
+    sanitize_cost_book(parsed)
+}
+
+pub fn save_cost_book_to_file(path: &Path, data: &CostBookData) -> Result<CostBookData, String> {
+    let clean = sanitize_cost_book(data.clone());
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("Failed creating {}: {e}", parent.display()))?;
+    }
+    let pretty = serde_json::to_string_pretty(&clean).map_err(|e| format!("Serialize cost book error: {e}"))?;
+    fs::write(path, pretty).map_err(|e| format!("Write error {}: {e}", path.display()))?;
+    Ok(clean)
 }
 
 fn settings_file_path() -> PathBuf {
@@ -173,6 +240,18 @@ fn maintenance_log_path_for(root: &Path) -> PathBuf {
 
 fn shopping_checklist_path_for(root: &Path) -> PathBuf {
     root.join("07 - 3D Model & Plans").join("ShoppingChecklist.json")
+}
+
+fn inspection_checklists_path_for(root: &Path) -> PathBuf {
+    root.join("07 - 3D Model & Plans").join("InspectionChecklists.json")
+}
+
+fn cost_book_path_for(root: &Path) -> PathBuf {
+    root.join("07 - 3D Model & Plans").join("CostBook.json")
+}
+
+fn backups_dir_for(root: &Path) -> PathBuf {
+    root.join("07 - 3D Model & Plans").join("Backups")
 }
 
 pub fn encode_base64(bytes: &[u8]) -> String {
@@ -424,7 +503,7 @@ fn walk_workspace_files(root: &Path, skip_dirs: &[&str], exts: &[&str]) -> Vec<W
 pub fn index_photos_in_dir(root: &Path) -> Result<Vec<WorkspacePhoto>, String> {
     let files = walk_workspace_files(
         root,
-        &["node_modules", "target", "scenarios", "exports"],
+        &["node_modules", "target", "scenarios", "exports", "backups"],
         &["jpg", "jpeg", "png", "webp"],
     );
     Ok(files
@@ -447,7 +526,7 @@ pub fn index_photos_in_dir(root: &Path) -> Result<Vec<WorkspacePhoto>, String> {
 pub fn index_documents_in_dir(root: &Path) -> Result<Vec<WorkspaceDocument>, String> {
     let files = walk_workspace_files(
         root,
-        &["node_modules", "target", "scenarios"],
+        &["node_modules", "target", "scenarios", "backups"],
         &["pdf", "md", "csv", "xlsx", "xls", "docx", "doc", "txt", "html"],
     );
     Ok(files
@@ -627,6 +706,96 @@ pub fn load_shopping_checklist_from_file(path: &Path) -> Result<Vec<Value>, Stri
 
 pub fn save_shopping_checklist_to_file(path: &Path, items: &[Value]) -> Result<usize, String> {
     save_json_records_to_file(path, items, &["id", "skuKey"])
+}
+
+pub fn load_inspection_checklists_from_file(path: &Path) -> Result<Vec<Value>, String> {
+    load_json_records_from_file(path, &["id", "scenarioId", "stepKey"])
+}
+
+pub fn save_inspection_checklists_to_file(path: &Path, items: &[Value]) -> Result<usize, String> {
+    save_json_records_to_file(path, items, &["id", "scenarioId", "stepKey"])
+}
+
+pub fn backup_workspace_metadata_in_dir(root: &Path) -> Result<BackupResult, String> {
+    if !root.exists() {
+        return Err(format!("Workspace root not found: {}", root.display()));
+    }
+    let epoch_secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let backups_root = backups_dir_for(root);
+    let base_name = format!("backup_{epoch_secs}");
+    let mut backup_dir = backups_root.join(&base_name);
+    let mut suffix = 1usize;
+    while backup_dir.exists() {
+        backup_dir = backups_root.join(format!("{base_name}_{suffix}"));
+        suffix += 1;
+    }
+    fs::create_dir_all(&backup_dir)
+        .map_err(|e| format!("Failed creating backup dir {}: {e}", backup_dir.display()))?;
+
+    let mut file_count = 0usize;
+    let mut total_bytes = 0u64;
+
+    let src_scen_dir = scenarios_dir_for(root);
+    if src_scen_dir.exists() {
+        let dst_scen_dir = backup_dir.join("Scenarios");
+        fs::create_dir_all(&dst_scen_dir)
+            .map_err(|e| format!("Failed creating {}: {e}", dst_scen_dir.display()))?;
+        if let Ok(entries) = fs::read_dir(&src_scen_dir) {
+            for entry in entries.flatten() {
+                let p = entry.path();
+                let is_json = p
+                    .extension()
+                    .and_then(|s| s.to_str())
+                    .map(|e| e.eq_ignore_ascii_case("json"))
+                    .unwrap_or(false);
+                if !p.is_file() || !is_json {
+                    continue;
+                }
+                if let Some(name) = p.file_name() {
+                    let dst = dst_scen_dir.join(name);
+                    let copied = fs::copy(&p, &dst)
+                        .map_err(|e| format!("Failed copying scenario {}: {e}", p.display()))?;
+                    file_count += 1;
+                    total_bytes += copied;
+                }
+            }
+        }
+    }
+
+    let root_jsons = [
+        "PhotoPins.json",
+        "Bookmarks.json",
+        "MaintenanceLog.json",
+        "ShoppingChecklist.json",
+        "InspectionChecklists.json",
+        "CostBook.json",
+    ];
+    let plans_dir = root.join("07 - 3D Model & Plans");
+    for fname in root_jsons {
+        let src = plans_dir.join(fname);
+        if src.is_file() {
+            let dst = backup_dir.join(fname);
+            let copied = fs::copy(&src, &dst)
+                .map_err(|e| format!("Failed copying {}: {e}", src.display()))?;
+            file_count += 1;
+            total_bytes += copied;
+        }
+    }
+
+    let rel_path = backup_dir
+        .strip_prefix(root)
+        .map(|p| p.to_string_lossy().replace('\\', "/"))
+        .unwrap_or_else(|_| backup_dir.to_string_lossy().replace('\\', "/"));
+
+    Ok(BackupResult {
+        backup_dir: backup_dir.to_string_lossy().into_owned(),
+        rel_path,
+        file_count,
+        total_bytes,
+    })
 }
 
 fn spawn_detached(cmd: &mut Command) {
@@ -1041,6 +1210,42 @@ fn save_workspace_shopping_checklist(items: Vec<Value>) -> Result<usize, String>
     save_shopping_checklist_to_file(&shopping_checklist_path_for(&root), &items)
 }
 
+#[tauri::command]
+fn load_workspace_inspection_checklists() -> Result<Vec<Value>, String> {
+    let root = resolve_workspace_root();
+    load_inspection_checklists_from_file(&inspection_checklists_path_for(&root))
+}
+
+#[tauri::command]
+fn save_workspace_inspection_checklists(items: Vec<Value>) -> Result<usize, String> {
+    let root = resolve_workspace_root();
+    if !root.exists() {
+        return Err(format!("Workspace root not found: {}", root.display()));
+    }
+    save_inspection_checklists_to_file(&inspection_checklists_path_for(&root), &items)
+}
+
+#[tauri::command]
+fn load_workspace_cost_book() -> CostBookData {
+    let root = resolve_workspace_root();
+    load_cost_book_from_file(&cost_book_path_for(&root))
+}
+
+#[tauri::command]
+fn save_workspace_cost_book(cost_book: CostBookData) -> Result<CostBookData, String> {
+    let root = resolve_workspace_root();
+    if !root.exists() {
+        return Err(format!("Workspace root not found: {}", root.display()));
+    }
+    save_cost_book_to_file(&cost_book_path_for(&root), &cost_book)
+}
+
+#[tauri::command]
+fn backup_workspace_metadata() -> Result<BackupResult, String> {
+    let root = resolve_workspace_root();
+    backup_workspace_metadata_in_dir(&root)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -1067,7 +1272,12 @@ pub fn run() {
             load_workspace_maintenance_log,
             save_workspace_maintenance_log,
             load_workspace_shopping_checklist,
-            save_workspace_shopping_checklist
+            save_workspace_shopping_checklist,
+            load_workspace_inspection_checklists,
+            save_workspace_inspection_checklists,
+            load_workspace_cost_book,
+            save_workspace_cost_book,
+            backup_workspace_metadata
         ])
         .run(tauri::generate_context!())
         .expect("error while running Property Twin Studio");
@@ -1456,6 +1666,148 @@ mod tests {
 
         let sh = export_file_in_dir(&tmp, "sheet.html", "<html></html>", Some("Sheets")).unwrap();
         assert_eq!(sh.rel_path, "07 - 3D Model & Plans/Exports/Sheets/sheet.html");
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn inspection_checklists_round_trip() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_chk_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let path = inspection_checklists_path_for(&tmp);
+        assert!(load_inspection_checklists_from_file(&path).unwrap().is_empty());
+
+        let items = vec![
+            json!({ "id": "PRJ-2026-06::elec_rough", "scenarioId": "PRJ-2026-06", "stepKey": "elec_rough", "done": true, "checkedAt": "2026-12-16" }),
+            json!({ "id": "BAD", "scenarioId": "", "stepKey": "elec_rough" }),
+            json!({ "id": "PRJ-2026-06::final_trim", "scenarioId": "PRJ-2026-06", "stepKey": "final_trim", "done": false }),
+        ];
+        assert_eq!(save_inspection_checklists_to_file(&path, &items).unwrap(), 2);
+        let loaded = load_inspection_checklists_from_file(&path).unwrap();
+        assert_eq!(loaded.len(), 2);
+        assert_eq!(loaded[0]["stepKey"], "elec_rough");
+        assert_eq!(loaded[1]["done"], false);
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn cost_book_round_trip_and_sanitization() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_cb_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let path = cost_book_path_for(&tmp);
+        assert_eq!(load_cost_book_from_file(&path), CostBookData::default());
+
+        let mut raw_overrides = BTreeMap::new();
+        raw_overrides.insert("stud_wall::2x4 @ 16\" O.C.".to_string(), 19.25);
+        raw_overrides.insert("   ".to_string(), 50.0);
+        raw_overrides.insert("bad::neg".to_string(), -10.0);
+        raw_overrides.insert("bad::nan".to_string(), f64::NAN);
+
+        let dirty = CostBookData {
+            diy_hourly_rate: 999.0,
+            overrides: raw_overrides,
+        };
+        let saved = save_cost_book_to_file(&path, &dirty).expect("cost book save should succeed");
+        assert_eq!(saved.diy_hourly_rate, 500.0);
+        assert_eq!(saved.overrides.len(), 1);
+        assert_eq!(saved.overrides.get("stud_wall::2x4 @ 16\" O.C."), Some(&19.25));
+
+        let reloaded = load_cost_book_from_file(&path);
+        assert_eq!(reloaded, saved);
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn backup_workspace_metadata_copies_all_data_and_skips_missing() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_bk_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+
+        let scens = vec![
+            json!({ "id": "PRJ-1", "name": "One", "elements": [] }),
+            json!({ "id": "PRJ-2", "name": "Two", "elements": [] }),
+        ];
+        sync_scenarios_in_dir(&scenarios_dir_for(&tmp), &scens).unwrap();
+        save_bookmarks_to_file(&bookmarks_path_for(&tmp), &[json!({ "id": "BM-1", "label": "View" })]).unwrap();
+        save_cost_book_to_file(&cost_book_path_for(&tmp), &CostBookData::default()).unwrap();
+
+        let res = backup_workspace_metadata_in_dir(&tmp).expect("backup should succeed");
+        assert_eq!(res.file_count, 4);
+        assert!(res.total_bytes > 0);
+        assert!(res.rel_path.starts_with("07 - 3D Model & Plans/Backups/backup_"));
+        let bk = Path::new(&res.backup_dir);
+        assert!(bk.join("Scenarios").join("PRJ-1.json").is_file());
+        assert!(bk.join("Scenarios").join("PRJ-2.json").is_file());
+        assert!(bk.join("Bookmarks.json").is_file());
+        assert!(bk.join("CostBook.json").is_file());
+        assert!(!bk.join("PhotoPins.json").exists());
+
+        let missing_root = tmp.join("nonexistent_root");
+        assert!(backup_workspace_metadata_in_dir(&missing_root).is_err());
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn walk_workspace_skips_backups_folder() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_skipbk_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+
+        let bk_dir = backups_dir_for(&tmp).join("backup_123");
+        let real_dir = tmp.join("05 - Equipment, Manuals & Appliances");
+        fs::create_dir_all(&bk_dir).unwrap();
+        fs::create_dir_all(&real_dir).unwrap();
+
+        fs::write(bk_dir.join("old_shot.jpg"), b"x").unwrap();
+        fs::write(bk_dir.join("old_doc.pdf"), b"y").unwrap();
+        fs::write(real_dir.join("real_shot.jpg"), b"x").unwrap();
+        fs::write(real_dir.join("real_doc.pdf"), b"y").unwrap();
+
+        let photos = index_photos_in_dir(&tmp).unwrap();
+        assert_eq!(photos.len(), 1);
+        assert_eq!(photos[0].file_name, "real_shot.jpg");
+
+        let docs = index_documents_in_dir(&tmp).unwrap();
+        assert_eq!(docs.len(), 1);
+        assert_eq!(docs[0].file_name, "real_doc.pdf");
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn compute_workspace_digest_ignores_non_json_in_scenarios() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_dig_nonjson_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let sc_dir = scenarios_dir_for(&tmp);
+        fs::create_dir_all(&sc_dir).unwrap();
+        fs::write(sc_dir.join("README.txt"), b"ignore me").unwrap();
+
+        let d0 = compute_workspace_digest(&tmp);
+        assert_eq!(d0.scenario_count, 0);
+        assert_eq!(d0.scenario_sig, 0);
+
+        fs::write(sc_dir.join("PRJ-1.json"), b"{}").unwrap();
+        let d1 = compute_workspace_digest(&tmp);
+        assert_eq!(d1.scenario_count, 1);
+        assert_ne!(d1.scenario_sig, 0);
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn resolve_safe_workspace_file_rejects_dot_and_empty() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_dot_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+        fs::write(tmp.join("ok.txt"), b"ok").unwrap();
+
+        assert!(resolve_safe_workspace_file(&tmp, "").is_err());
+        assert!(resolve_safe_workspace_file(&tmp, "   ").is_err());
+        assert!(resolve_safe_workspace_file(&tmp, ".").is_err());
+        assert!(resolve_safe_workspace_file(&tmp, "./ok.txt").is_err());
+        assert!(resolve_safe_workspace_file(&tmp, "ok.txt").is_ok());
 
         let _ = fs::remove_dir_all(&tmp);
     }

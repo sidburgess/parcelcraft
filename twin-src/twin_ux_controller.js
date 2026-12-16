@@ -6969,6 +6969,14 @@ function renderBuildToolsUI() {
     ).join("");
   }
 
+  const kitsGrid = document.getElementById("build-kits-grid");
+  if (kitsGrid && typeof BUILD_TEMPLATE_KITS !== "undefined") {
+    const kits = BUILD_TEMPLATE_KITS.filter(k => k.disc === SCEN_STATE.buildMode);
+    kitsGrid.innerHTML = kits.map(k =>
+      `<button onclick="placeBuildKitAtView('${escHtml(k.id)}')" class="build-btn" title="${escHtml(k.desc)}">+ ${escHtml(k.label)}</button>`
+    ).join("") || `<span style="font-size:11px; color:var(--muted-foreground);">No kits for this trade</span>`;
+  }
+
   const tool = getBuildToolInfo(SCEN_STATE.activeTool);
   const specs = TOOL_SPECS[SCEN_STATE.activeTool];
   const specWrap = document.getElementById("bparam-spec-wrap");
@@ -7049,19 +7057,21 @@ function renderPlannerPane() {
   }
 
   const sListEl = document.getElementById("scenario-list");
+  const cbLaborRate = typeof getCostBookLaborRate === "function" ? getCostBookLaborRate() : 0;
   if (sListEl) {
     sListEl.innerHTML = SCEN_STATE.scenarios.map(s => {
       const tk = computeScenarioTakeoff(s);
       const isAct = s.id === sc.id;
+      const laborCost = Math.round(tk.totalLaborHrs * cbLaborRate);
       return `
         <div class="scen-card ${isAct ? "active" : ""}" onclick="selectScenarioById('${escHtml(s.id)}', true)">
           <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px; margin-bottom:3px;">
             <strong style="font-size:12px;">${escHtml(s.name)}</strong>
-            <span class="scen-pill">${s.locked ? "LOCKED" : `~\$${tk.totalMatCost.toLocaleString()}`}</span>
+            <span class="scen-pill">${s.locked ? "LOCKED" : `~\$${(tk.totalMatCost + laborCost).toLocaleString()}`}</span>
           </div>
           <div style="font-size:12px; color:var(--muted-foreground); margin-bottom:4px;">${escHtml(s.desc || "")}</div>
           <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:12px;">
-            <span style="color:var(--muted-foreground);">+${tk.elementCount} built · -${tk.demoCount} demo · ${tk.totalLaborHrs}h DIY</span>
+            <span style="color:var(--muted-foreground);">+${tk.elementCount} built · -${tk.demoCount} demo · ${tk.totalLaborHrs}h${laborCost > 0 ? ` (\$${laborCost.toLocaleString()})` : ""}</span>
             ${!s.locked ? `<span style="display:inline-flex; gap:4px;" onclick="event.stopPropagation()">
               <button onclick="startRenameScenarioUI('${escHtml(s.id)}')" class="ot-chip">Rename</button>
               <button onclick="deleteScenarioUI('${escHtml(s.id)}')" class="ot-chip">Del</button>
@@ -7506,11 +7516,13 @@ function renderRoadmapModal() {
       </div>`
     : "";
 
+  const rmLaborRate = typeof getCostBookLaborRate === "function" ? getCostBookLaborRate() : 0;
+  const rmLaborTotal = Math.round(r.grandLaborHrs * rmLaborRate);
   body.innerHTML = `
     <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:8px;">
       <div class="equip-row"><div class="equip-meta">Selected Scenarios</div><div style="font-size:16px;font-weight:700;">${r.scenarios.length} / ${custom.length}</div></div>
-      <div class="equip-row"><div class="equip-meta">Combined Material Budget</div><div style="font-size:16px;font-weight:700;color:#38bdf8;">\$${Math.round(r.grandMatCost).toLocaleString()}</div><div class="equip-meta">With ${r.contingencyPct}% Contingency: <strong>\$${r.grandTotalWithContingency.toLocaleString()}</strong></div></div>
-      <div class="equip-row"><div class="equip-meta">Combined DIY Labor</div><div style="font-size:16px;font-weight:700;">${r.grandLaborHrs} hrs</div></div>
+      <div class="equip-row"><div class="equip-meta">Combined Material Budget</div><div style="font-size:16px;font-weight:700;color:#38bdf8;">\$${Math.round(r.grandMatCost).toLocaleString()}</div><div class="equip-meta">With ${r.contingencyPct}% Contingency: <strong>\$${(r.grandTotalWithContingency + rmLaborTotal).toLocaleString()}</strong></div></div>
+      <div class="equip-row"><div class="equip-meta">Combined DIY Labor</div><div style="font-size:16px;font-weight:700;">${r.grandLaborHrs} hrs</div>${rmLaborRate > 0 ? `<div class="equip-meta">+\$${rmLaborTotal.toLocaleString()} @ \$${rmLaborRate}/hr</div>` : ""}</div>
       <div class="equip-row"><div class="equip-meta">Total Scope Items</div><div style="font-size:16px;font-weight:700;">${r.totalElements} (+${r.totalDemolished} demo)</div></div>
     </div>
     <div class="equip-row">
@@ -7865,9 +7877,240 @@ function exportShoppingListCsv() {
 }
 
 // ============================================================================
+// Quick Assembly Kit Placement, Inspection Checklists & Local Price Book Modals
+// ============================================================================
+function placeBuildKitAtView(kitId) {
+  if (isBaselineScenarioActive()) {
+    setPlannerSubTab("build");
+    return;
+  }
+  const step = SCEN_STATE.snapFt || 0.5;
+  const cw = Math.round((-state.target.x) / step) * step;
+  const cn = Math.round(state.target.y / step) * step;
+  const added = placeTemplateKitInActiveScenario(kitId, cw, cn, SCEN_STATE.workZ);
+  if (!added || !added.length) return;
+  syncScenarioAfterMutation(false);
+  selectProposedElementUI(added[0].id, false);
+  const kit = (typeof BUILD_TEMPLATE_KITS !== "undefined") ? BUILD_TEMPLATE_KITS.find(k => k.id === kitId) : null;
+  if (typeof showDesktopToast === "function") {
+    showDesktopToast("Quick Kit Placed", `${kit ? kit.label : kitId} (+${added.length} elements at current view)`, { hideFileActions: true });
+  }
+}
+
+function getInspectionCheckedMap() {
+  const list = (typeof window !== "undefined" && Array.isArray(window.__inspectionChecklists)) ? window.__inspectionChecklists : [];
+  const map = new Map();
+  list.forEach(r => { if (r && r.id) map.set(r.id, r); });
+  return map;
+}
+
+function persistInspectionChecklistMap(map) {
+  const arr = Array.from(map.values());
+  if (typeof window !== "undefined") {
+    window.__inspectionChecklists = arr;
+    if (typeof window.__persistInspectionChecklists === "function") {
+      window.__persistInspectionChecklists();
+    } else {
+      try { localStorage.setItem("prp0011_inspections_v1", JSON.stringify(arr)); } catch (e) {}
+    }
+  }
+}
+
+function openInspectionChecklistModal() {
+  const modal = document.getElementById("checklist-modal");
+  if (!modal) return;
+  modal.style.display = "flex";
+  renderInspectionChecklistModal();
+}
+
+function closeInspectionChecklistModal() {
+  const modal = document.getElementById("checklist-modal");
+  if (modal) modal.style.display = "none";
+}
+
+function toggleInspectionStepUI(scenId, stepKey) {
+  const id = `${scenId}::${stepKey}`;
+  const map = getInspectionCheckedMap();
+  const prev = map.get(id);
+  const nextDone = !(prev && prev.done);
+  map.set(id, {
+    id,
+    scenarioId: scenId,
+    stepKey,
+    done: nextDone,
+    checkedAt: nextDone ? new Date().toISOString().slice(0, 10) : ""
+  });
+  persistInspectionChecklistMap(map);
+  renderInspectionChecklistModal();
+}
+
+function renderInspectionChecklistModal() {
+  const bar = document.getElementById("chk-summary-bar");
+  const body = document.getElementById("chk-body");
+  if (!bar || !body) return;
+  const sc = getActiveScenario();
+  if (!sc || sc.locked) {
+    bar.innerHTML = `<span class="gap-chip">Select a Proposed Scenario first</span>`;
+    body.innerHTML = `<div class="equip-row"><div class="equip-prose">As-Built Baseline is locked. Select any proposed project scenario to generate its sequenced Antrim County / IRC / NEC rough-in and final inspection checklist.</div></div>`;
+    return;
+  }
+  const steps = buildScenarioInspectionChecklist(sc);
+  const map = getInspectionCheckedMap();
+  let doneCnt = 0;
+  const byStage = new Map();
+  steps.forEach(st => {
+    const rec = map.get(`${sc.id}::${st.stepKey}`);
+    const isDone = Boolean(rec && rec.done);
+    if (isDone) doneCnt++;
+    if (!byStage.has(st.stage)) byStage.set(st.stage, []);
+    byStage.get(st.stage).push({ st, isDone, checkedAt: rec ? rec.checkedAt : "" });
+  });
+
+  bar.innerHTML = `
+    <span style="font-weight:700;">${escHtml(sc.name)}</span>
+    <span class="equip-badge ${doneCnt === steps.length && steps.length ? "ACTIVE" : "MAINTENANCE"}">${doneCnt} / ${steps.length} Signed Off</span>`;
+
+  let html = "";
+  for (const [stage, rows] of byStage.entries()) {
+    html += `
+      <div class="equip-row">
+        <div style="font-weight:700; color:#38bdf8; margin-bottom:4px;">${escHtml(stage)}</div>
+        ${rows.map(({ st, isDone, checkedAt }) => `
+          <label style="display:flex; align-items:flex-start; gap:8px; padding:5px 0; border-bottom:1px solid var(--border); cursor:pointer; ${isDone ? "opacity:0.65;" : ""}">
+            <input type="checkbox" ${isDone ? "checked" : ""} onchange="toggleInspectionStepUI('${escHtml(sc.id)}', '${escHtml(st.stepKey)}')" style="margin-top:3px;" />
+            <div style="flex:1;">
+              <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                <strong>${escHtml(st.title)}</strong>
+                <span class="gap-chip">${escHtml(st.codeRef)}${checkedAt ? ` · ✓ ${escHtml(checkedAt)}` : ""}</span>
+              </div>
+              <div class="equip-meta">${escHtml(st.detail)}</div>
+            </div>
+          </label>`).join("")}
+      </div>`;
+  }
+  body.innerHTML = html || `<div class="equip-row"><div class="equip-meta">Add elements to this scenario to populate trade inspection steps.</div></div>`;
+}
+
+function exportInspectionChecklistCsv() {
+  const sc = getActiveScenario();
+  if (!sc || sc.locked) return;
+  const steps = buildScenarioInspectionChecklist(sc);
+  const map = getInspectionCheckedMap();
+  const lines = [["Scenario", "Stage", "Code Ref", "Checklist Item", "Signed Off", "Date", "Details"].map(csvEsc).join(",")];
+  steps.forEach(st => {
+    const rec = map.get(`${sc.id}::${st.stepKey}`);
+    lines.push([sc.name, st.stage, st.codeRef, st.title, (rec && rec.done) ? "YES" : "NO", (rec && rec.checkedAt) || "", st.detail].map(csvEsc).join(","));
+  });
+  const slug = sc.id.replace(/[^A-Za-z0-9_-]/g, "_");
+  triggerCsvDownload(`7214_M66_${slug}_Inspections.csv`, lines.join("\r\n"), "Checklists");
+  const btn = document.getElementById("btn-chk-export");
+  if (btn) {
+    btn.textContent = "Exported ✓";
+    setTimeout(() => { btn.textContent = "Export Checklist CSV"; }, 1600);
+  }
+}
+
+function openCostBookModal() {
+  const modal = document.getElementById("costbook-modal");
+  if (!modal) return;
+  const cb = getCostBookData();
+  const lr = document.getElementById("cb-labor-rate");
+  if (lr) lr.value = String(cb.diyHourlyRate || 0);
+  modal.style.display = "flex";
+  renderCostBookModal();
+}
+
+function closeCostBookModal() {
+  const modal = document.getElementById("costbook-modal");
+  if (modal) modal.style.display = "none";
+}
+
+function renderCostBookModal() {
+  const body = document.getElementById("cb-body");
+  if (!body) return;
+  const q = String(document.getElementById("cb-search")?.value || "").trim().toLowerCase();
+  const cb = getCostBookData();
+
+  let html = "";
+  BUILD_DISCIPLINES.forEach(d => {
+    const tools = BUILD_TOOLS.filter(t => t.disc === d.id && Array.isArray(TOOL_SPECS[t.id]));
+    const rows = [];
+    tools.forEach(t => {
+      TOOL_SPECS[t.id].forEach(spec => {
+        const key = `${t.id}::${spec.id}`;
+        const unitLbl = spec.unitCostLf !== undefined ? "$/LF" : (spec.unitCostSf !== undefined ? "$/SF" : "$/ea");
+        const baseP = getSpecBaseUnitPrice(spec);
+        const curOv = cb.overrides[key];
+        const hay = `${d.label} ${t.label} ${spec.id}`.toLowerCase();
+        if (q && !hay.includes(q)) return;
+        rows.push({ key, toolLabel: t.label, specId: spec.id, unitLbl, baseP, curOv });
+      });
+    });
+    if (!rows.length) return;
+    html += `
+      <div class="equip-row">
+        <div style="font-weight:700; color:#38bdf8; margin-bottom:4px;">${d.icon} ${escHtml(d.label)}</div>
+        <table class="cmp-table">
+          <thead><tr><th>Tool</th><th>Material / Spec</th><th>Unit</th><th>Default</th><th>Custom Price Override</th></tr></thead>
+          <tbody>
+            ${rows.map(r => `
+              <tr>
+                <td>${escHtml(r.toolLabel)}</td>
+                <td><strong>${escHtml(r.specId)}</strong></td>
+                <td>${escHtml(r.unitLbl)}</td>
+                <td>\$${r.baseP.toFixed(2)}</td>
+                <td><input type="number" step="0.05" min="0" class="build-input" style="width:110px; height:24px;" data-cb-key="${escHtml(r.key)}" value="${r.curOv > 0 ? r.curOv : ""}" placeholder="${r.baseP.toFixed(2)}" /></td>
+              </tr>`).join("")}
+          </tbody>
+        </table>
+      </div>`;
+  });
+  body.innerHTML = html || `<div class="equip-row"><div class="equip-meta">No matching materials found.</div></div>`;
+}
+
+function applyCostBookRefreshAndPersist(saved) {
+  if (typeof window !== "undefined" && typeof window.__persistCostBook === "function") {
+    window.__persistCostBook(saved);
+  }
+  syncScenarioAfterMutation(false);
+  const rmModal = document.getElementById("roadmap-modal");
+  if (rmModal && rmModal.style.display === "flex") renderRoadmapModal();
+  const cmpModal = document.getElementById("scenario-compare-modal");
+  if (cmpModal && cmpModal.style.display === "flex") renderScenarioCompareBody();
+  const shModal = document.getElementById("shopping-modal");
+  if (shModal && shModal.style.display === "flex") renderShoppingListModal();
+}
+
+function saveCostBookModalUI() {
+  const rate = parseFloat(document.getElementById("cb-labor-rate")?.value || "0") || 0;
+  const overrides = {};
+  document.querySelectorAll("#cb-body input[data-cb-key]").forEach(inp => {
+    const key = inp.getAttribute("data-cb-key");
+    const val = parseFloat(inp.value);
+    if (key && Number.isFinite(val) && val > 0) {
+      overrides[key] = val;
+    }
+  });
+  const saved = setCostBookData({ diyHourlyRate: rate, overrides }, true);
+  applyCostBookRefreshAndPersist(saved);
+  closeCostBookModal();
+  if (typeof showDesktopToast === "function") {
+    showDesktopToast("Price Book Updated", `${Object.keys(saved.overrides).length} custom rate(s) · \$${saved.diyHourlyRate}/hr labor`, { hideFileActions: true });
+  }
+}
+
+function resetCostBookDefaultsUI() {
+  const saved = setCostBookData({ diyHourlyRate: 0, overrides: {} }, true);
+  const lr = document.getElementById("cb-labor-rate");
+  if (lr) lr.value = "0";
+  renderCostBookModal();
+  applyCostBookRefreshAndPersist(saved);
+}
+
+// ============================================================================
 // Viewport Workplane Intersection, Grid Snap, Ortho Lock & Rubber-Band HUD
 // ============================================================================
-function getBuildWorldSnapPoint(sx, sy, shiftDown = false, zOverride = null) {
+function getBuildWorldSnapPoint(sx, sy, shiftDown = false, zOverride = null, altDown = false) {
   const r = screenRay(sx, sy);
   let rawX = null, rawY = null, zVal = zOverride !== null ? zOverride : SCEN_STATE.workZ;
   if (Math.abs(r.dz) > 1e-4) {
@@ -7883,11 +8126,38 @@ function getBuildWorldSnapPoint(sx, sy, shiftDown = false, zOverride = null) {
     rawX = gp.x; rawY = gp.y;
   }
   let w = -rawX, n = rawY;
-  const step = SCEN_STATE.snapFt || 0.5;
-  w = Math.round(w / step) * step;
-  n = Math.round(n / step) * step;
+  SCEN_STATE.magnetSnapActive = false;
 
-  if ((SCEN_STATE.orthoLock || shiftDown) && SCEN_STATE.draftPts.length > 0) {
+  if (!altDown) {
+    const candPts = [];
+    const sc = getActiveScenario();
+    if (sc && !sc.locked && Array.isArray(sc.elements)) {
+      sc.elements.forEach(el => {
+        if (drag && drag.kind === "scen_elem" && drag.elId === el.id) return;
+        (el.pts || []).forEach(p => candPts.push(p));
+      });
+    }
+    (SCEN_STATE.draftPts || []).forEach(p => candPts.push(p));
+    let bestD = 1.5, bestPt = null;
+    for (let i = 0; i < candPts.length; i++) {
+      const cp = candPts[i];
+      const d = Math.hypot(w - cp[0], n - cp[1]);
+      if (d < bestD) { bestD = d; bestPt = cp; }
+    }
+    if (bestPt) {
+      w = bestPt[0];
+      n = bestPt[1];
+      SCEN_STATE.magnetSnapActive = true;
+    }
+  }
+
+  if (!SCEN_STATE.magnetSnapActive) {
+    const step = SCEN_STATE.snapFt || 0.5;
+    w = Math.round(w / step) * step;
+    n = Math.round(n / step) * step;
+  }
+
+  if ((SCEN_STATE.orthoLock || shiftDown) && SCEN_STATE.draftPts.length > 0 && !SCEN_STATE.magnetSnapActive) {
     const last = SCEN_STATE.draftPts[SCEN_STATE.draftPts.length - 1];
     const dw = w - last[0], dn = n - last[1];
     if (Math.abs(dw) >= Math.abs(dn)) n = last[1];
@@ -7896,7 +8166,7 @@ function getBuildWorldSnapPoint(sx, sy, shiftDown = false, zOverride = null) {
   return [Number(w.toFixed(2)), Number(n.toFixed(2)), Number(zVal.toFixed(2))];
 }
 
-function handleBuildModeCanvasClick(sx, sy, shiftDown) {
+function handleBuildModeCanvasClick(sx, sy, shiftDown, altDown = false) {
   if (isBaselineScenarioActive()) {
     setPlannerSubTab("build");
     return false;
@@ -7915,7 +8185,7 @@ function handleBuildModeCanvasClick(sx, sy, shiftDown) {
     }
     return true;
   }
-  const pt = getBuildWorldSnapPoint(sx, sy, shiftDown);
+  const pt = getBuildWorldSnapPoint(sx, sy, shiftDown, null, altDown);
   if (!pt) return true;
   const tool = getBuildToolInfo(toolId);
   if (tool.mode === "point1") {
@@ -8045,19 +8315,25 @@ function drawBuildModeHUD(W, H, light) {
     const p = projectPt2D(-w, n, z);
     if (p) {
       ctx.save();
-      ctx.strokeStyle = col;
-      ctx.lineWidth = 1.8;
+      const isMag = Boolean(SCEN_STATE.magnetSnapActive);
+      const hudCol = isMag ? "#10b981" : col;
+      ctx.strokeStyle = hudCol;
+      ctx.lineWidth = isMag ? 2.2 : 1.8;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
+      if (isMag) {
+        ctx.moveTo(p.x, p.y - 9); ctx.lineTo(p.x + 9, p.y); ctx.lineTo(p.x, p.y + 9); ctx.lineTo(p.x - 9, p.y); ctx.closePath();
+      } else {
+        ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
+      }
       ctx.moveTo(p.x - 10, p.y); ctx.lineTo(p.x + 10, p.y);
       ctx.moveTo(p.x, p.y - 10); ctx.lineTo(p.x, p.y + 10);
       ctx.stroke();
-      const lbl = `W ${w.toFixed(1)}' · N ${n.toFixed(1)}' · EL ${z.toFixed(1)}'`;
+      const lbl = `${isMag ? "SNAP · " : ""}W ${w.toFixed(1)}' · N ${n.toFixed(1)}' · EL ${z.toFixed(1)}'`;
       ctx.font = "600 11px ui-monospace, SFMono-Regular, Consolas, monospace";
       const tw = ctx.measureText(lbl).width + 10;
       ctx.fillStyle = "rgba(15,23,42,0.88)";
       ctx.fillRect(p.x + 10, p.y - 22, tw, 18);
-      ctx.fillStyle = col;
+      ctx.fillStyle = hudCol;
       ctx.fillText(lbl, p.x + 15, p.y - 13);
       ctx.restore();
     }
@@ -8114,7 +8390,8 @@ function drawBuildModeHUD(W, H, light) {
           for (let i = 1; i < pts.length; i++) {
             totalLen += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
           }
-          const estCost = (spec && spec.unitCostLf) ? Math.round(totalLen * spec.unitCostLf) : 0;
+          const rate = getEffectiveSpecCost(tool.id, spec);
+          const estCost = (spec && spec.unitCostLf && rate > 0) ? Math.round(totalLen * rate) : 0;
           const mx = 0.5 * (sA.x + sB.x), my = 0.5 * (sA.y + sB.y) - 12;
           const lbl = `${segLen.toFixed(1)}'${pts.length > 2 ? ` (Total ${totalLen.toFixed(1)}')` : ""}${estCost > 0 ? ` · ~\$${estCost}` : ""}`;
           ctx.font = "700 11px ui-monospace, SFMono-Regular, Consolas, monospace";
@@ -8263,6 +8540,72 @@ function toggleMeasure() {
   updateMeasureBanner(); requestRender();
 }
 function clearMeasure() { state.measurePts = []; state.measureHover = null; updateMeasureBanner(); requestRender(); }
+function convertTapeToBuildElement() {
+  if (!state.measurePts || state.measurePts.length < 2 || isBaselineScenarioActive()) return;
+  const sc = getActiveScenario();
+  if (!sc || sc.locked) return;
+  const el = document.getElementById("measure-readout");
+  const sel = el ? el.querySelector("select") : null;
+  const toolId = (sel && sel.value) ? sel.value : "stud_wall";
+  const tool = getBuildToolInfo(toolId);
+  const spec = getToolSpec(toolId);
+  const worldPts = state.measurePts.map(p => [
+    Number((-p.x).toFixed(2)),
+    Number(p.y.toFixed(2)),
+    Number((p.z !== undefined ? p.z : SCEN_STATE.workZ).toFixed(2))
+  ]);
+  pushScenarioUndo();
+  const stamp = Date.now().toString(36).toUpperCase().slice(-5);
+  let lastAdded = null;
+  if (tool.mode === "poly") {
+    lastAdded = {
+      id: `EL-TP-${stamp}`,
+      disc: tool.disc,
+      tool: toolId,
+      name: `${spec ? spec.id : tool.label} (Survey Tape)`,
+      spec: spec ? spec.id : tool.label,
+      phase: SCEN_STATE.phaseTag || "Phase 1",
+      pts: worldPts,
+      z0: worldPts[0][2],
+      z1: Number((worldPts[0][2] + ((spec && spec.hFt) || SCEN_STATE.heightFt)).toFixed(2)),
+      rotDeg: 0,
+      notes: "Converted directly from 3D Survey Tape measurement"
+    };
+    sc.elements.push(lastAdded);
+  } else {
+    for (let i = 0; i < worldPts.length - 1; i++) {
+      const a = worldPts[i], b = worldPts[i + 1];
+      const z0 = Math.min(a[2], b[2]);
+      lastAdded = {
+        id: `EL-TP-${stamp}-${i + 1}`,
+        disc: tool.disc,
+        tool: toolId,
+        name: `${spec ? spec.id : tool.label} (Tape Seg ${i + 1})`,
+        spec: spec ? spec.id : tool.label,
+        phase: SCEN_STATE.phaseTag || "Phase 1",
+        pts: [a, b],
+        z0,
+        z1: Number((z0 + ((spec && spec.hFt) || SCEN_STATE.heightFt)).toFixed(2)),
+        rotDeg: 0,
+        notes: "Converted directly from 3D Survey Tape measurement"
+      };
+      sc.elements.push(lastAdded);
+    }
+  }
+  SCEN_STATE.selectedElementId = lastAdded ? lastAdded.id : null;
+  SCEN_STATE.viewMode = "proposed";
+  SCEN_STATE.version++;
+  saveScenariosToStorage();
+  state.measureMode = false;
+  state.measurePts = [];
+  state.measureHover = null;
+  document.getElementById("btn-measure")?.setAttribute("data-active", "false");
+  updateMeasureBanner();
+  if (state.leftTab !== "planner") setLeftTab("planner");
+  setPlannerSubTab("build");
+  syncScenarioAfterMutation(false);
+  if (lastAdded) selectProposedElementUI(lastAdded.id, false);
+}
 function updateMeasureBanner() {
   const el = document.getElementById("measure-readout");
   if (!state.measureMode) { el.style.display = "none"; return; }
@@ -8274,7 +8617,11 @@ function updateMeasureBanner() {
   for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i].x - pts[i-1].x, pts[i].y - pts[i-1].y);
   const a = pts[pts.length - 2], b = pts[pts.length - 1];
   const dW = (-b.x) - (-a.x), dN = b.y - a.y, dZ = (b.z || 0) - (a.z || 0);
-  el.innerHTML = `<span>Horiz: <strong>${total.toFixed(1)}'</strong> (${fmtArchFtIn(total, false)}) · ΔW=${dW >= 0 ? '+' : ''}${dW.toFixed(1)}' · ΔN=${dN >= 0 ? '+' : ''}${dN.toFixed(1)}'${Math.abs(dZ) > 0.1 ? ' · ΔEL=' + fmtArchFtIn(dZ) : ''}</span> <button onclick="clearMeasure()" style="margin-left:8px; text-decoration:underline; background:none; border:none; color:inherit; cursor:pointer; font-size:12px;">Reset</button>`;
+  const canBuild = state.measurePts.length >= 2 && typeof isBaselineScenarioActive === "function" && !isBaselineScenarioActive();
+  const buildUi = canBuild
+    ? ` <select style="margin-left:8px; height:22px; font-size:11px; border-radius:4px; background:var(--background); color:var(--foreground); border:1px solid var(--border);"><option value="stud_wall">Stud Wall</option><option value="wire_run">Wire / Conduit</option><option value="water_pipe">Water PEX/Cu</option><option value="dwv_pipe">PVC DWV Drain</option><option value="gas_pipe">LP Gas Line</option><option value="duct_run">Duct / Flue</option><option value="fence_run">Fence Run</option><option value="trench">Utility Trench</option></select><button onclick="convertTapeToBuildElement()" class="ot-chip" data-active="true" style="margin-left:4px; height:22px;">Build Along Tape</button>`
+    : "";
+  el.innerHTML = `<span>Horiz: <strong>${total.toFixed(1)}'</strong> (${fmtArchFtIn(total, false)}) · ΔW=${dW >= 0 ? '+' : ''}${dW.toFixed(1)}' · ΔN=${dN >= 0 ? '+' : ''}${dN.toFixed(1)}'${Math.abs(dZ) > 0.1 ? ' · ΔEL=' + fmtArchFtIn(dZ) : ''}</span>${buildUi} <button onclick="clearMeasure()" style="margin-left:8px; text-decoration:underline; background:none; border:none; color:inherit; cursor:pointer; font-size:12px;">Reset</button>`;
 }
 
 // ============================================================================
@@ -8353,7 +8700,7 @@ function runDeferredHoverPick() {
 
   const gp = screenToGround(sx, sy);
   if (typeof SCEN_STATE !== "undefined" && state.leftTab === "planner" && SCEN_STATE.activeTool !== "select" && SCEN_STATE.activeTool !== "demo") {
-    SCEN_STATE.hoverWorldPt = getBuildWorldSnapPoint(sx, sy, false);
+    SCEN_STATE.hoverWorldPt = getBuildWorldSnapPoint(sx, sy, keysHeld.has("shift"), null, keysHeld.has("alt"));
     requestRender();
   } else if (typeof SCEN_STATE !== "undefined" && SCEN_STATE.hoverWorldPt) {
     SCEN_STATE.hoverWorldPt = null;
@@ -8552,7 +8899,7 @@ window.addEventListener("mouseup", e => {
 
   if (wasClick && sx >= 0 && sy >= 0 && sx <= rect.width && sy <= rect.height) {
     if (typeof SCEN_STATE !== "undefined" && state.leftTab === "planner" && SCEN_STATE.activeTool !== "select") {
-      if (handleBuildModeCanvasClick(sx, sy, e.shiftKey)) return;
+      if (handleBuildModeCanvasClick(sx, sy, e.shiftKey, e.altKey)) return;
     }
     const hit = pickAt(sx, sy);
     if (hit && hit.lensIdx !== undefined) { activatePhotoLens(hit.lensIdx); return; }
@@ -8670,6 +9017,16 @@ window.addEventListener("keydown", e => {
   const shopModal = document.getElementById("shopping-modal");
   if (shopModal && shopModal.style.display === "flex") {
     if (e.key === "Escape") closeShoppingListModal();
+    return;
+  }
+  const chkModal = document.getElementById("checklist-modal");
+  if (chkModal && chkModal.style.display === "flex") {
+    if (e.key === "Escape") closeInspectionChecklistModal();
+    return;
+  }
+  const cbModal = document.getElementById("costbook-modal");
+  if (cbModal && cbModal.style.display === "flex") {
+    if (e.key === "Escape") closeCostBookModal();
     return;
   }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !typing) {
