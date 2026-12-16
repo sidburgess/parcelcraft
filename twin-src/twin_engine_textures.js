@@ -1,193 +1,54 @@
 // ============================================================================
-// PART 1: AIA ARCHITECTURAL DATUM SYSTEM, CATALOG & SECTION-CUT PBR SHADERS
-// ============================================================================
-// Site Benchmark Datum (BM 0'-0"):
-//   Compound Reference Grade at House STR-01 = EL. 0'-0" (= 1,134.4' NAVD88 per USGS 3DEP 1m LiDAR; S M-66 = 1,130.5' NAVD88)
-//   Horizontal Geodetic Grid: Datum (W=0'-0", N=0'-0") at SE Parcel Corner on S M-66 33-ft West ROW
-//     (lonW0 = -85.0510127°, S M-66 Centerline @ W = -33'-0"; Wetzel Lake Rd Centerline @ N = 1,650'-0", lat = 44.9314435°)
-//   Standard AIA Elevation Abbreviations Used Across All Structures:
-//     B.O.F. = Bottom of Footing       T.O.S. = Top of Concrete Slab
-//     FIN.GR.= Finished Site Grade     F.F.E. = Finished Floor Elevation
-//     T.O.W. = Top of Stem Wall        A.F.F. = Above Finished Floor
-//     T.O.P. = Top of Wall Plate       B.O.T. = Bottom of Roof Truss (Attic Floor/Liner)
-//     T.O.R. = Top of Roof Ridge
+// PART 1: AIA ARCHITECTURAL DATUM SYSTEM, GENERIC RUNTIME REGISTRIES & SHADERS
+//   All property-specific coordinates, structures, photos & presets are loaded
+//   dynamically at runtime from SQLite (parcelcraft.db) or external property pack.
 // ============================================================================
 
-const GROUND_JPG_B64 = "__GROUND_B64__";
+var GROUND_JPG_B64 = "";
+var CLEAN_SAT_JPG_B64 = "";
+var PHOTO_LENSES = [];
+var HOUSE_XFORM = Object.freeze({ x0: 0, y0: 0, x1: 0, y1: 0, deg: 0, rad: 0, co: 1, si: 0 });
+var STRUCT_BOUNDS = {};
+var BARN_SPECS = [];
+var VIEW_PRESETS = [];
+var ITEMS = {};
 
-const HW = w => w - 30.0;
-const HN = n => n + 52.5;
+var STRUCT_DATUMS = {
+  "DEFAULT": [
+    { z: 20.0, tag: "T.O.R. Max", sub: "+20'-0\"" },
+    { z: 12.0, tag: "B.O.T. Truss", sub: "+12'-0\"" },
+    { z: 9.0,  tag: "T.O.P. Plate", sub: "+9'-0\"" },
+    { z: 4.5,  tag: "L1 Plan Cut", sub: "+4'-6\"" },
+    { z: 0.0,  tag: "FIN. GR.", sub: "0'-0\" BM" },
+    { z: -4.0, tag: "Frost Depth", sub: "-4'-0\"" },
+    { z: -8.0, tag: "B1 Footing", sub: "-8'-0\"" }
+  ]
+};
 
-// Exact Pure Rigid-Body Euclidean Geodetic Calibration for STR-01 House (Zero Scale Distortion: scale = 1.000000!)
-// Calibrated directly against USGS/ESRI 1ft/px Orthophoto + Listing Drone Aerials:
-//   Local House Pivot (wRaw=200.0, nRaw=565.0 -> x0=-170.0, y0=617.5) -> True Geodetic (X1=-158.6, Y1=609.6, deg=-3.8° CCW)
-const HOUSE_XFORM = Object.freeze({
-  x0: -170.0, y0: 617.5,
-  x1: -158.6, y1: 609.6,
-  deg: -3.8,
-  rad: -3.8 * Math.PI / 180.0,
-  co: Math.cos(-3.8 * Math.PI / 180.0),
-  si: Math.sin(-3.8 * Math.PI / 180.0)
-});
-function houseXY(x, y) {
-  const dx = x - HOUSE_XFORM.x0, dy = y - HOUSE_XFORM.y0;
-  return [
-    HOUSE_XFORM.x1 + dx * HOUSE_XFORM.co - dy * HOUSE_XFORM.si,
-    HOUSE_XFORM.y1 + dx * HOUSE_XFORM.si + dy * HOUSE_XFORM.co
-  ];
-}
-function houseWN(wRaw, nRaw) {
-  const [wx, wy] = houseXY(-HW(wRaw), HN(nRaw));
-  return [-wx, wy];
-}
-function HTarget(wRaw, nRaw, z) {
-  const [w, n] = houseWN(wRaw, nRaw);
-  return { w, n, z };
-}
-function HFocus(wRaw, nRaw, z, dist) {
-  const [w, n] = houseWN(wRaw, nRaw);
-  return { w, n, z, dist };
-}
-// Rigidly transform interior/porch/garage STR-01 PHOTO_LENSES into calibrated geodetic (W, N, yaw)
-if (typeof PHOTO_LENSES !== "undefined" && Array.isArray(PHOTO_LENSES)) {
-  const houseLensIds = new Set(["LENS-PORCH", "LENS-KITCH", "LENS-DINING", "LENS-LIVING", "LENS-OFFICE", "LENS-BATH", "LENS-GARAGE-INT"]);
-  PHOTO_LENSES.forEach(pl => {
-    if (houseLensIds.has(pl.id)) {
-      const [wx, wy] = houseXY(-pl.w, pl.n);
-      pl.w = Number((-wx).toFixed(2));
-      pl.n = Number(wy.toFixed(2));
-      pl.yaw = Number((pl.yaw + HOUSE_XFORM.rad).toFixed(4));
-    }
-  });
+function getDatumProfileForSelection(selId) {
+  if (selId && STRUCT_DATUMS[selId]) return STRUCT_DATUMS[selId];
+  return STRUCT_DATUMS.DEFAULT;
 }
 
-// Format decimal feet into true Architectural Feet-Inches ("+8'-10\"", "-8'-0\"", "0'-0\"")
+function sampleLidarDZ() { return 0.0; }
+
 function fmtArchFtIn(ft, showPlus = true) {
   if (Math.abs(ft) < 0.02) return "0'-0\"";
   const sign = ft < 0 ? "-" : (showPlus ? "+" : "");
   const totalIn = Math.round(Math.abs(ft) * 12);
   const f = Math.floor(totalIn / 12);
   const inch = totalIn % 12;
-  return `${sign}${f}'-${inch}"`;
+  return sign + f + "'-" + inch + "\"";
 }
 
-// Canonical Multi-Building Architectural Datum Levels (AIA Storey Schedule)
 const ARCH_LEVELS = [
-  { id: "FULL",  code: "FULL",  short: "Full Roof",     zCut: 32.0, stripSheathing: false, elevRef: 21.0,  aia: "T.O.R. Full Envelope", desc: "Uncut exterior roofs & ridges across all structures" },
-  { id: "ATTIC", code: "ATTIC", short: "Attic / Truss", zCut: 32.0, stripSheathing: true,  elevRef: 12.0,  aia: "B.O.T. Attic & Truss Space", desc: "Strips roof sheathing to expose House attic joists/rafters & Barn Fink trusses" },
-  { id: "TOP",   code: "T.O.P.",short: "Top of Plate",  zCut: 8.75, stripSheathing: true,  elevRef: 8.83,  aia: "EL. +8'-10\" T.O.P. Cut", desc: "High dollhouse cut just below House ceiling plate (keeps upper cabinets & pendants)" },
-  { id: "L1",    code: "L1",    short: "L1 Plan (4' AFF)",zCut: 4.67, stripSheathing: true, elevRef: 4.67,  aia: "EL. +4'-8\" (4'-0\" A.F.F. Plan)", desc: "Standard AIA 4'-0\" A.F.F. architectural floor-plan section cut through all doors & windows" },
-  { id: "GRADE", code: "GR",    short: "Grade / Slab",  zCut: 0.35, stripSheathing: true,  elevRef: 0.0,   aia: "EL. 0'-0\" Finished Grade", desc: "Slices at site grade to expose Basement, frost walls & slab footprints" },
-  { id: "B1",    code: "B1",    short: "B1 / Subgrade", zCut: 0.15, stripSheathing: true,  elevRef: -8.0,  aia: "EL. -8'-0\" B1 T.O.S. & Subgrade", desc: "Exposes House Lower Level (-8'-0\"), footings (-8'-8\") & buried utilities" }
+  { id: "FULL",  code: "FULL",  short: "Full Roof",       zCut: 40.0, stripSheathing: false, elevRef: 20.0, aia: "T.O.R. Full Envelope", desc: "Uncut exterior roofs & ridges across all structures" },
+  { id: "ATTIC", code: "ATTIC", short: "Attic / Truss",   zCut: 40.0, stripSheathing: true,  elevRef: 12.0, aia: "B.O.T. Attic & Truss Space", desc: "Strips roof sheathing to expose attic rafters & trusses" },
+  { id: "TOP",   code: "T.O.P.",short: "Top of Plate",    zCut: 8.75, stripSheathing: true,  elevRef: 8.83, aia: "T.O.P. Wall Plate Cut", desc: "High dollhouse cut just below ceiling plate" },
+  { id: "L1",    code: "L1",    short: "L1 Plan (4' AFF)",zCut: 4.5,  stripSheathing: true,  elevRef: 4.5,  aia: "4'-0\" A.F.F. Plan Cut", desc: "Standard AIA 4'-0\" A.F.F. architectural floor-plan section cut" },
+  { id: "GRADE", code: "GR",    short: "Grade / Slab",    zCut: 0.35, stripSheathing: true,  elevRef: 0.0,  aia: "EL. 0'-0\" Finished Grade", desc: "Slices at site grade to expose slab footprints & foundations" },
+  { id: "B1",    code: "B1",    short: "B1 / Subgrade",   zCut: 0.15, stripSheathing: true,  elevRef: -8.0, aia: "B1 Subgrade Cut", desc: "Exposes basement slabs, footings & buried utilities" }
 ];
-
-// Per-Structure Vertical Datum Markers for the Interactive Storey Pole & Orthographic Elevations!
-const STRUCT_DATUMS = {
-  "DEFAULT": [
-    { z: 21.0,  tag: "T.O.R. Shop",     sub: "+21'-0\"" },
-    { z: 15.83, tag: "T.O.R. House",    sub: "+15'-10\"" },
-    { z: 12.0,  tag: "B.O.T. Barns",    sub: "+12'-0\" Attic" },
-    { z: 8.83,  tag: "T.O.P. House",    sub: "+8'-10\" Attic" },
-    { z: 4.67,  tag: "L1 Plan Cut",     sub: "+4'-8\" (4' AFF)" },
-    { z: 0.67,  tag: "L1 F.F.E.",       sub: "+0'-8\"" },
-    { z: 0.0,   tag: "FIN. GR.",        sub: "0'-0\" BM" },
-    { z: -4.5,  tag: "Water Mains",     sub: "-4'-6\" Frost" },
-    { z: -8.0,  tag: "B1 T.O.S.",       sub: "-8'-0\" Bsmt" }
-  ],
-  "HOUSE": [
-    { z: 19.5,  tag: "T.O. Flue",       sub: "+19'-6\"" },
-    { z: 15.83, tag: "T.O.R. Main",     sub: "+15'-10\"" },
-    { z: 8.83,  tag: "T.O.P. / Attic",  sub: "+8'-10\"" },
-    { z: 4.67,  tag: "4'-0\" A.F.F.",   sub: "+4'-8\" Plan" },
-    { z: 0.67,  tag: "L1 F.F.E.",       sub: "+0'-8\"" },
-    { z: 0.0,   tag: "FIN. GR.",        sub: "0'-0\"" },
-    { z: -8.0,  tag: "B1 T.O.S.",       sub: "-8'-0\"" },
-    { z: -8.67, tag: "B.O.F.",          sub: "-8'-8\"" }
-  ],
-  "STR-02": [
-    { z: 18.5,  tag: "T.O.R. Ridge",    sub: "+18'-6\"" },
-    { z: 12.0,  tag: "B.O.T. / Attic",  sub: "+12'-0\" Liner" },
-    { z: 8.33,  tag: "O.H.D. Head",     sub: "+8'-4\"" },
-    { z: 4.33,  tag: "4'-0\" A.F.F.",   sub: "+4'-4\" Plan" },
-    { z: 0.33,  tag: "T.O.S. Slab",     sub: "+0'-4\"" },
-    { z: 0.0,   tag: "FIN. GR.",        sub: "0'-0\"" },
-    { z: -4.0,  tag: "B.O.F. Frost",    sub: "-4'-0\"" }
-  ],
-  "STR-03": [
-    { z: 20.5,  tag: "T.O.R. Ridge",    sub: "+20'-6\"" },
-    { z: 12.0,  tag: "B.O.T. Truss",    sub: "+12'-0\" Attic" },
-    { z: 6.83,  tag: "Vent Sill",       sub: "+6'-10\"" },
-    { z: 2.0,   tag: "T.O.W. Stem",     sub: "+2'-0\" CMU" },
-    { z: 0.0,   tag: "FIN. GR.",        sub: "0'-0\"" },
-    { z: -4.0,  tag: "B.O.F. Post",     sub: "-4'-0\"" }
-  ],
-  "STR-07": [
-    { z: 21.0,  tag: "T.O.R. Ridge",    sub: "+21'-0\"" },
-    { z: 13.0,  tag: "B.O.T. Truss",    sub: "+13'-0\" Attic" },
-    { z: 11.6,  tag: "Shop Door Hd",    sub: "+11'-7\"" },
-    { z: 4.33,  tag: "4'-0\" A.F.F.",   sub: "+4'-4\" Plan" },
-    { z: 0.33,  tag: "T.O.S. Shop",     sub: "+0'-4\" Slab" },
-    { z: 0.0,   tag: "FIN. GR.",        sub: "0'-0\"" },
-    { z: -4.0,  tag: "B.O.F. Frost",    sub: "-4'-0\"" }
-  ],
-  "STR-11": [
-    { z: 12.5,  tag: "T.O.R. Cabin",    sub: "+12'-6\"" },
-    { z: 10.17, tag: "T.O.P. Cabin",    sub: "+10'-2\"" },
-    { z: 8.0,   tag: "Balcony Rail",    sub: "+8'-0\"" },
-    { z: 5.17,  tag: "Deck F.F.E.",     sub: "+5'-2\" Stilts" },
-    { z: 0.67,  tag: "Sandbox Curb",    sub: "+0'-8\"" },
-    { z: 0.0,   tag: "FIN. GR.",        sub: "0'-0\"" },
-    { z: -3.5,  tag: "B.O.F. Posts",    sub: "-3'-6\"" }
-  ],
-  "UTIL-WELL": [
-    { z: 1.85,   tag: "Wellhead Cap",   sub: "+1'-10\"" },
-    { z: 0.0,    tag: "FIN. GR.",       sub: "0'-0\" (1135.8')" },
-    { z: -4.5,   tag: "Pitless Line",   sub: "-4'-6\" Frost" },
-    { z: -28.0,  tag: "Sand/Gravel",    sub: "-28'-0\" Drift" },
-    { z: -90.0,  tag: "Clay Cap Top",   sub: "-90'-0\" Till" },
-    { z: -104.0, tag: "Static Water",   sub: "-104'-0\" SWL" },
-    { z: -133.0, tag: "Confined Aq.",   sub: "-133'-0\" Sand" },
-    { z: -140.0, tag: "Well Screen",    sub: "-140'-0\" TD" }
-  ]
-};
-
-function getDatumProfileForSelection(selId) {
-  if (!selId) return STRUCT_DATUMS.DEFAULT;
-  if (selId.startsWith("RM-")) return STRUCT_DATUMS.HOUSE;
-  if (STRUCT_DATUMS[selId]) return STRUCT_DATUMS[selId];
-  if (selId === "STR-04" || selId === "STR-08") return STRUCT_DATUMS["STR-03"];
-  if (selId === "STR-05" || selId === "STR-06") return STRUCT_DATUMS["STR-02"];
-  return STRUCT_DATUMS.DEFAULT;
-}
-
-// Bilinear USGS 3DEP 1-meter LiDAR elevation delta (dZ in ft relative to BM 0'-0" = 1,135.8' NAVD88)
-function sampleLidarDZ(w, n) {
-  if (typeof LIDAR_DEM === "undefined") return 0.0;
-  const fc = Math.max(0.0, Math.min(LIDAR_DEM.cols - 1, (LIDAR_DEM.wMax - w) / (LIDAR_DEM.wMax - LIDAR_DEM.wMin) * (LIDAR_DEM.cols - 1)));
-  const fr = Math.max(0.0, Math.min(LIDAR_DEM.rows - 1, (LIDAR_DEM.nMax - n) / (LIDAR_DEM.nMax - LIDAR_DEM.nMin) * (LIDAR_DEM.rows - 1)));
-  const c0 = Math.floor(fc), c1 = Math.min(LIDAR_DEM.cols - 1, c0 + 1), tc = fc - c0;
-  const r0 = Math.floor(fr), r1 = Math.min(LIDAR_DEM.rows - 1, r0 + 1), tr = fr - r0;
-  const C = LIDAR_DEM.cols;
-  const v0 = LIDAR_DEM.dz[r0 * C + c0] * (1 - tc) + LIDAR_DEM.dz[r0 * C + c1] * tc;
-  const v1 = LIDAR_DEM.dz[r1 * C + c0] * (1 - tc) + LIDAR_DEM.dz[r1 * C + c1] * tc;
-  return v0 * (1 - tr) + v1 * tr;
-}
-
-// Bounding footprints in World (X = -W, Y = N) for Scoped Building Section Cuts!
-const STRUCT_BOUNDS = {
-  "HOUSE":  [-244.0, -112.0, 548.0, 672.0],
-  "STR-10": [-198.0, -104.0, 666.0, 756.0],
-  "STR-03": [-638.0, -434.0, 354.0, 430.0],
-  "STR-04": [-614.0, -410.0, 527.0, 602.0],
-  "STR-05": [-470.0, -411.0, 635.0, 678.0],
-  "STR-02": [-334.0, -275.0, 655.0, 702.0],
-  "STR-06": [-290.0, -176.0, 784.0, 832.0],
-  "STR-07": [-329.0, -165.0, 838.0, 902.0],
-  "STR-08": [-123.0, -72.0, 1038.0, 1190.0],
-  "STR-09": [-662.0, -640.0, 737.0, 755.0],
-  "STR-11": [-350.0, -327.0, 601.0, 619.0]
-};
-
 const MAT = {
   FLAT: 0, LAP_WHITE: 1, SHINGLE: 2, WOOD_RED: 3,
   STEEL_RIB: 4, CORRUGATED: 5, CMU_BLOCK: 6, CONCRETE: 7,
@@ -217,7 +78,7 @@ const STD = Object.freeze({
   POST_4X4: IN(3.50),                          // 4×4 nom = 3-1/2" × 3-1/2"
   POST_6X6: IN(5.50),                          // 6×6 nom = 5-1/2" × 5-1/2"
 
-  // 2. Standard Framing On-Center (O.C.) Spacings (IRC / NFBA / MI 70 psf Ground Snow)
+  // 2. Standard Framing On-Center (O.C.) Spacings (IRC / NFBA)
   STUD_OC: IN(16.0),           // 16.0" O.C. IRC wall studs (1.3333')
   JOIST_OC: IN(16.0),          // 16.0" O.C. 2×10 floor joists
   TRUSS_IRC_OC: IN(24.0),      // 24.0" (2'-0") O.C. light-frame engineered trusses
@@ -267,7 +128,7 @@ const STD = Object.freeze({
   FTG_THK: IN(8.0),            // 8.0" poured concrete footing thickness
   POST_PAD_R: IN(8.0),         // 16.0" diameter (8.0" radius) × 6.0" precast concrete post pad
   POST_PAD_THK: IN(6.0),
-  FROST_MI: IN(48.0),          // 48.0" (4'-0") Antrim County Michigan code frost depth
+  FROST_REF: IN(48.0),         // 48.0" (4'-0") Cold-climate reference frost depth
   SLAB_4IN: IN(4.0),           // 4.0" concrete floor slab
   W8X18_D: IN(8.14),           // AISC W8×18 steel girder depth (8.14" × 5.25" flange)
   W8X18_BF: IN(5.25),
@@ -302,610 +163,19 @@ const ASM = Object.freeze({
   IRC_ROOF_ABOVE_CHORD: STD.OSB_ROOF_1_2 + STD.SHINGLE_STACK                           // 0.7500" (0.0625')
 });
 
-// Canonical Outbuilding Structural Catalog (Geodetic Ortho-Calibrated · Zero Fabricated Offsets)
-const BARN_SPECS = [
-  { id:"STR-03", label:"Building 1", sub:"T.O.W. +2'-0\" · B.O.T. +12' · T.O.R. +20'-6\"", cw:536.0, cn:397.5, lx:192.0, ly:52.0, deg:-6.2, eave:12.0, ridge:20.5, rx:true,  wall:"#8f1d1d", roof:"#f1f5f9", wMat:MAT.STEEL_RIB, gMat:MAT.STEEL_RIB, stem:MAT.CMU_BLOCK, concFloor:false, linerZ:null, curtain:[6.83, 11.5] },
-  { id:"STR-04", label:"Building 2", sub:"T.O.W. +2'-0\" · B.O.T. +12' · T.O.R. +20'-6\"", cw:512.0, cn:570.0, lx:192.0, ly:52.0, deg:-5.7, eave:12.0, ridge:20.5, rx:true,  wall:"#8f1d1d", roof:"#f1f5f9", wMat:MAT.STEEL_RIB, gMat:MAT.STEEL_RIB, stem:MAT.CMU_BLOCK, concFloor:false, linerZ:null, curtain:[6.83, 11.5] },
-  { id:"STR-05", label:"Building 3", sub:"Liner +10'-0\" · T.O.R. +15'-6\"",               cw:440.5, cn:660.0, lx:51.0,  ly:36.0, deg:-3.3, eave:10.0, ridge:15.5, rx:true,  wall:"#991b1b", roof:"#f1f5f9", wMat:MAT.STEEL_RIB, gMat:MAT.STEEL_RIB, stem:MAT.CMU_BLOCK, concFloor:false, linerZ:9.85 },
-  { id:"STR-02", label:"Building 4", sub:"Liner +11'-8\" · Attic +12'..+18'-6\"",          cw:304.5, cn:682.0, lx:50.0,  ly:40.0, deg:-3.4, eave:12.0, ridge:18.5, rx:true,  wall:"#a32a29", roof:"#f8fafc", wMat:MAT.WOOD_RED,  gMat:MAT.WOOD_RED,  stem:MAT.CONCRETE,  concFloor:true,  linerZ:11.67, pilot:true },
-  { id:"STR-06", label:"Building 5", sub:"T.O.S. +0'-4\" · B.O.T. +12'-0\" · T.O.R. +18'-0\"", cw:254.0, cn:808.5, lx:62.0,  ly:36.0, deg:-3.2, eave:12.0, ridge:18.0, rx:true,  wall:"#9e2a2b", roof:"#94a3b8", wMat:MAT.WOOD_RED,  gMat:MAT.CORRUGATED,stem:MAT.CONCRETE,  concFloor:true,  linerZ:null },
-  { id:"STR-07", label:"Building 6 (Shop)", sub:"T.O.S. +0'-4\" · B.O.T. +13' · T.O.R. +21'",cw:247.2,cn:870.0, lx:153.0, ly:48.0, deg:-4.5, eave:13.0, ridge:21.0, rx:true,  wall:"#e5eaf0", roof:"#f8fafc", wMat:MAT.STEEL_RIB, gMat:MAT.STEEL_RIB, stem:MAT.CONCRETE,  concFloor:true,  linerZ:null },
-  { id:"STR-08", label:"Building 7 (MTR-02)", sub:"B.O.T. +13'-0\" · T.O.R. +20'-0\"",     cw:97.8,  cn:1113.5,lx:40.0,  ly:144.0,deg:-0.4, eave:13.0, ridge:20.0, rx:false, wall:"#e5eaf0", roof:"#f8fafc", wMat:MAT.STEEL_RIB, gMat:MAT.STEEL_RIB, stem:MAT.CMU_BLOCK, concFloor:false, linerZ:null },
-  { id:"STR-09", label:"Pasture Shelter", sub:"Skid 0'-0\" · T.O.R. +11'-0\"",             cw:651.0, cn:746.0, lx:16.0,  ly:12.0, deg:-5.0, eave:8.0,  ridge:11.0, rx:true,  wall:"#7f1d1d", roof:"#f1f5f9", wMat:MAT.WOOD_RED,  gMat:MAT.WOOD_RED,  stem:MAT.CONCRETE,  concFloor:false, linerZ:null, skid:true }
-];
 
-// Parametric Standards-Based Assembly Stack-Up & Fastener Takeoff Engine
-function computeStandardAssemblyBOM(selId) {
-  if (!selId) return null;
-  const b = BARN_SPECS.find(x => x.id === selId);
-  if (b) {
-    const runL = b.rx ? b.lx : b.ly, spanW = b.rx ? b.ly : b.lx;
-    const stemH = b.skid ? 0.35 : (b.stem === MAT.CMU_BLOCK ? 2.0 : 0.85);
-    const wallH = b.eave - stemH, rise = b.ridge - b.eave;
-    const pitch12 = ((rise / (spanW * 0.5)) * 12).toFixed(1);
-    const slopeLen = Math.hypot(spanW * 0.5 + 1.0, rise);
-    const postBays = Math.round(runL / STD.POST_NFBA_OC);
-    const sidePosts = (postBays + 1) * 2;
-    const gablePosts = Math.max(2, Math.round(spanW / 12.0) - 1) * 2;
-    const totalPosts = sidePosts + gablePosts;
-    const trussCount = Math.round(runL / STD.TRUSS_NFBA_OC) + 1;
-    const gussetPlates = trussCount * 8; // 2 heels + 1 peak + 5 web joints × 2 faces = 8 pairs
-    const purlinRowsPerSlope = Math.floor(slopeLen / STD.PURLIN_OC) + 1;
-    const totalPurlinRows = purlinRowsPerSlope * 2;
-    const purlinLF = Math.round(totalPurlinRows * (runL + 2.0));
-    const girtRows = Math.floor(wallH / STD.GIRT_OC) + 1;
-    const girtLF = Math.round(girtRows * (runL * 2 + spanW * 2));
-    const roofSheetsPerSlope = Math.ceil((runL + 2.0) / STD.STEEL_COV_W);
-    const totalRoofSheets = roofSheetsPerSlope * 2;
-    const isSteelWall = (b.wMat === MAT.STEEL_RIB);
-    const wallSheetsSide = Math.ceil(runL / STD.STEEL_COV_W) * 2;
-    const wallSheetsGable = Math.ceil(spanW / STD.STEEL_COV_W) * 2;
-    const totalWallSheets = isSteelWall ? (wallSheetsSide + wallSheetsGable) : 0;
-    const osbWallSheets = isSteelWall ? 0 : Math.ceil(((runL + spanW) * 2 * wallH + spanW * rise) / 32.0);
-    // Exact #10-14 × 1-1/2" EPDM screw count: 4 major ribs per 36" sheet (+1 sidelap screw at eave/ridge) × purlin/girt rows
-    const roofScrews = totalRoofSheets * ((purlinRowsPerSlope - 2) * 4 + 2 * 5);
-    const effSideGirtRows = b.curtain ? Math.max(2, girtRows - 2) : girtRows;
-    const wallScrews = isSteelWall
-      ? (wallSheetsSide * effSideGirtRows * 4 + wallSheetsGable * (girtRows + 2) * 4)
-      : 0;
-    const stitchScrews = Math.round(((roofSheetsPerSlope - 1) * 2 * (slopeLen / STD.STITCH_OC)) + ((runL + 2.0) / STD.STEEL_RIB_OC) * 2);
-    const framingNails16d = (totalPurlinRows * trussCount * 2) + (girtRows * totalPosts * 2);
-    return {
-      code: isSteelWall ? "NFBA Post-Frame · 29-Ga Ag-Panel · MI 70 psf Snow" : "Post/Stud Hybrid · Lap Siding + 29-Ga Roof · MI 70 psf",
-      explodable: true,
-      targetKey: b.id,
-      wallStack: isSteelWall
-        ? `7.75" (0.646') = 29-ga Steel (0.014", 3/4" rib @ 9" O.C.) + 2×6 Flat Girt (1.50"×5.50" @ 24" O.C.) + 6×6 PT Post (5.50"×5.50" @ 8'-0" O.C.)`
-        : `6.44" (0.536') = 8"-Exp Wood Lap (0.50") + 7/16" APA OSB (0.438") + 2×6 Framing (1.50"×5.50" @ 16"/24" O.C.)`,
-      roofStack: `7.75" (0.646') = 29-ga Steel (36" net cov, 3/4" rib @ 9" O.C.) + 2×4 Flat Purlin (1.50"×3.50" @ 24" O.C.) + 2×6 Fink Truss Chord (1.50"×5.50" @ 4'-0" O.C., ${pitch12}:12 pitch)`,
-      foundStack: b.skid
-        ? `6×6 Pressure-Treated Ground Skids (5.50"×5.50") @ Grade EL. 0'-0"`
-        : `16"×6" Precast Post Pads @ EL. -4'-0" (48" MI Frost) + ${b.stem === MAT.CMU_BLOCK ? '3-Course 8" Nom CMU (7.625"×7.625"×15.625" = 24.0")' : 'Poured Concrete Frost Curb + 4.0" Slab'}`,
-      bom: [
-        ["Primary Columns", `${totalPosts} × 6×6 PT Posts (5.50"×5.50") @ 8'-0" O.C.`],
-        ["Truss Carriers", `2-Ply 2×10 (3.00"×9.25") × ${(runL * 2).toFixed(0)} LF + ${sidePosts * 2} × 1/2" Bolts`],
-        ["Roof Trusses", `${trussCount} × ${spanW.toFixed(0)}'-Span 2×6 Fink Trusses @ 4'-0" O.C. (${gussetPlates} 20-ga Plates)`],
-        ["Roof Purlins", `${totalPurlinRows} Rows × 2×4 (1.50"×3.50") @ 24.0" O.C. (${purlinLF.toLocaleString()} LF)`],
-        [isSteelWall ? "Wall Girts" : "Wall Sheathing", isSteelWall ? `${girtRows} Rows × 2×6 (1.50"×5.50") @ 24.0" O.C. (${girtLF.toLocaleString()} LF)` : `${osbWallSheets} Sheets × 4'×8' 7/16" APA OSB + Lap Siding`],
-        ["29-Ga Roof Panels", `${totalRoofSheets} Sheets × 36.0" Net Cov × ${slopeLen.toFixed(1)}' (${roofSheetsPerSlope}/slope)`],
-        ...(isSteelWall ? [["29-Ga Wall Panels", `${totalWallSheets} Sheets × 36.0" Net Cov (Sides + Mitered Gables)`]] : []),
-        ["#10×1-1/2\" EPDM Screws", `${(roofScrews + wallScrews).toLocaleString()} Screws (${roofScrews.toLocaleString()} roof + ${wallScrews.toLocaleString()} wall @ 9"×24")`],
-        ["#12×3/4\" Stitch Screws", `${stitchScrews.toLocaleString()} Sidelap & Vented Ridge-Cap Screws`],
-        ["16d Ring-Shank Nails", `${framingNails16d.toLocaleString()} HDG Framing Nails (2 per purlin/girt node)`]
-      ]
-    };
-  }
-  if (selId === "STR-11") {
-    return {
-      code: "IRC Light-Frame Timber Cabin · 5/8\" T1-11 & Shingles",
-      explodable: true,
-      targetKey: "STR-11",
-      wallStack: `4.125" (0.344') = 5/8" T1-11 Grooved Plywood (0.625", grooves @ 8" O.C.) + 2×4 Studs (1.50"×3.50" @ 16.0" O.C.)`,
-      roofStack: `4.25" (0.354') = Arch. Shingles (5" exp, 0.25") + 1/2" APA OSB (0.50") + 2×4 Rafters (1.50"×3.50" @ 24.0" O.C.)`,
-      foundStack: `6 × 6×6 PT Stilts (5.50"×5.50") embedded to EL. -3'-6" + 2×6 Deck Joists @ 16.0" O.C.`,
-      bom: [
-        ["Support Stilts", `6 × 6×6 PT Posts (5.50"×5.50") + 12 × 2×6 Knee Braces (24 × 1/2" Lag Bolts)`],
-        ["Cabin Studs & Plates", `26 × 2×4 Studs (1.50"×3.50") @ 16.0" O.C. + Double 2×4 Top Plates`],
-        ["T1-11 Wall Panels", `8 Sheets × 4'×8' × 5/8" Grooved Plywood (~288 × 8d Galv Nails @ 6"/12")`],
-        ["Roof Framing & Deck", `5 × 2×6 Rafter Trusses @ 24.0" O.C. + 4 Sheets × 4'×8' 1/2" APA OSB + Ice/Synthetic Underlayment`],
-        ["Individual Shingles", `66 × 39-3/8"×13-1/4" Laminated Arch. Shingles + 6 Starter Strips + 19 × 12"×12" Ridge Caps (~326 × 1-1/4" Roofing Nails)`]
-      ]
-    };
-  }
-  if (selId === "RM-PORCH") {
-    return {
-      code: "IRC R507 / R602 / R905 · Enclosed 3-Season Sun Room / Screened Porch · MI 70 psf Snow",
-      explodable: true,
-      targetKey: "HOUSE",
-      wallStack: `3.50" (0.292') = 4×4 PT Structural Posts (3.50"×3.50") + 2×4 Knee Wall (16.0" O.C.) w/ 3-Course 1×8 Treated Lap Siding + 7 Removable 1"×1-1/2" Extruded-Aluminum 18×16 Fiberglass Screen Panels`,
-      roofStack: `7.25" (0.604') = 36" White 29-Ga Ribbed Steel Panels (#10-14 EPDM Screws) + Ice/Synthetic Underlayment + 1/2" APA OSB + 2×6 Trusses (@ 24.0" O.C.) + White Beadboard Ceiling Soffit`,
-      foundStack: `18"×8" Frost Strip Footing @ EL. -4'-4" (48" MI Frost) + 8" CMU Frost Stem Wall + 1/2"×10" J-Bolts + 4" MDOT 21AA Gravel + Saw-Cut 4.0" Broom-Finished Concrete Slab`,
-      bom: [
-        ["Frost Foundation & Slab", `39 LF × 18"×8" Strip Footing + 8" CMU Stem Wall + 11 × 1/2"×10" J-Bolts + 179 SF 4.0" Concrete Slab (2 Control-Jointed Bays)`],
-        ["4×4 Posts & Headers", `10 × 4×4 PT Posts (3.50"×3.50" × 7'-9") + 10 × ABA44Z ZMAX Standoff Bases + 3 × 2-Ply 2×6 Headers + 2×6 House Ledger`],
-        ["2×4 Knee Wall & Lap", `23 × 2×4 Cripple Studs @ 16.0" O.C. + PT Sole/Sill Plates + 9 Treated 1×8 Lap Boards + 69 × 8d HDG Siding Nails`],
-        ["Screen Panels & Doors", `7 × Extruded-Aluminum 18×16 Charcoal Fiberglass Screen Panels + 2 × 2'-10"×6'-8" Hinged Aluminum Screen Doors (6 Stainless Butt Hinges + 2 Latches)`],
-        ["Ceiling & Roof Framing", `4 × Vented Beadboard Ceiling Soffits + 8 × 2×6 Trusses @ 24.0" O.C. (64 Gussets + 16 H2.5A Clips) + 6 Sheets 4'×8' 1/2" OSB`],
-        ["29-Ga Steel Roof & Screws", `12 × 36.0" White 29-Ga Ribbed Steel Roof Sheets + Vented Ridge Cap + 10' Drip Edge + ~156 × #10-14 × 1-1/2" EPDM Rubber-Washered Screws`]
-      ]
-    };
-  }
-  if (selId.startsWith("RM-")) {
-    const isGar = selId === "RM-GARAGE";
-    return {
-      code: "IRC Light-Frame Residential (1978) · AWC NDS · MI 70 psf Snow",
-      explodable: true,
-      targetKey: "HOUSE",
-      wallStack: isGar
-        ? `4.438" (0.370') S/W/N Exposed = 12'×8" Lap Siding Planks (0.50") + 7/16" OSB (0.438") + 2×4 Studs (1.50"×3.50" @ 16.0" O.C.) | East Fire-Wall = 4.625" w/ 5/8" Type X`
-        : `4.938" (0.411') = 12'×8" Lap Siding Planks (0.50") + 7/16" APA OSB (0.438") + 2×4 Studs (1.50"×3.50" @ 16.0" O.C. w/ R-13) + 1/2" Gypsum (0.50")`,
-      roofStack: `6.25" (0.521') = 39-3/8"×13-1/4" Arch. Shingles (5-5/8" exp) + 6' Ice/Water Shield & Synthetic Underlayment + 1/2" APA OSB (0.50") + 2×6 Trusses (@ 24.0" O.C.)`,
-      foundStack: `20"×8" Strip Footing @ EL. -8'-8" + 12-Course 8" CMU Wall (7.625" actual) + W8×18 Steel Girder + 2×10 Joists (1.50"×9.25") @ 16.0" O.C. + 3/4" T&G Subfloor`,
-      bom: [
-        ["Foundation CMU", `~1,080 × 8"×8"×16" CMU Blocks (7.625"×7.625"×15.625") + 2×8 PT Sill + 1/2"×10" J-Bolts`],
-        ["L1 Floor Framing", `W8×18 Steel Girder + 68 × 2×10 Joists (1.50"×9.25") @ 16.0" O.C. + 58 Sheets 3/4" T&G`],
-        ["Exterior 2×4 Studs", `~236 × 2×4 Studs (1.50"×3.50") @ 16.0" O.C. + Single Bot / Double Top Plates`],
-        ["Wall OSB & Lap Planks", `~68 Sheets 4'×8' 7/16" OSB + ~245 Individual 12'×8" Staggered Lap Siding Planks + 16 Low-E Vinyl Windows`],
-        ["Front Porch & Back Deck", `East Porch (3 Piers, 12 Joists + LUS28Z, 13 Planks, 45 Balusters, 312 Screws) + North 2-Tier Back Deck (6 Piers, 24 Lag Bolts, 24 Joists + LUS28Z, 35 Planks, 56 Balusters, 796 Screws)`],
-        ["South Sun Room & Chimney", `15'×12' Sun Room (10 × 4×4 Posts, 7 Screen Panels, 2 Doors, 12 × 36" Steel Sheets) + 3-Flue Masonry Chimney`],
-        ["Engineered Trusses", `64 × 2×6/2×4 Wood Fink Trusses @ 24.0" O.C. across 5 Gable Wings`],
-        ["Underlayment & Drip Edge", `36" Self-Adhered Ice & Water Barrier (6' Eaves) + 36" Synthetic Felt + 10' Type-D Drip Edge`],
-        ["Individual Arch. Shingles", `~2,370 × 39-3/8"×13-1/4" Laminated Shingles + 92 Starter Strips + 254 × 12"×12" Ridge Caps`],
-        ["11-Ga × 1-1/4\" Roof Nails", `~10,360 Hot-Dip Galvanized 3/8"-Head Roofing Nails (4 Nails per Shingle per IRC R905.2.6)`]
-      ]
-    };
-  }
+function computeStandardAssemblyBOM() {
   return null;
 }
 
-const VIEW_PRESETS = [
-  { id: "compound", group: "Overview & Survey", label: "Compound Overview (Full)", target: { w: 225, n: 695, z: 4 }, az: 0.22, el: 0.68, dist: 430, ortho: false, lvl: "FULL" },
-  { id: "estateL1", group: "Overview & Survey", label: "All Buildings — L1 Plan Cut (+4'-8\")", target: { w: 255, n: 705, z: 2 }, az: 0.12, el: 0.92, dist: 440, ortho: false, lvl: "L1" },
-  { id: "estateAttic",group:"Overview & Survey",label: "All Buildings — Attic & Truss Framing", target: { w: 255, n: 705, z: 8 }, az: 0.24, el: 0.66, dist: 420, ortho: false, lvl: "ATTIC" },
-  { id: "parcel",   group: "Overview & Survey", label: "Full 44.18-Acre Parcel", target: { w: 700, n: 675, z: 0 }, az: 0.08, el: 1.05, dist: 1650, ortho: false, lvl: "FULL" },
-  { id: "plan2d",   group: "Overview & Survey", label: "2D Architectural Site Plan (North-Up)", target: { w: 305, n: 695, z: 0 }, az: 0.0, el: 1.568, dist: 620, ortho: true, lvl: "L1" },
-
-  { id: "houseExt", group: "STR-01 Main House", label: "House Exterior (Full T.O.R. +15'-10\")", target: HTarget(212, 581, 6), az: 0.62, el: 0.44, dist: 145, ortho: false, lvl: "FULL" },
-  { id: "houseAttic",group:"STR-01 Main House", label: "House L2 Attic & Roof Framing (+8'-10\")", target: HTarget(217, 568, 9), az: 0.35, el: 0.64, dist: 105, ortho: false, lvl: "ATTIC", sel: "RM-LIVING" },
-  { id: "house1st", group: "STR-01 Main House", label: "House L1 Plan Cut (4'-0\" A.F.F.)", target: HTarget(215, 568, 3), az: 0.22, el: 0.92, dist: 94, ortho: false, lvl: "L1" },
-  { id: "rmLiving", group: "STR-01 Main House", label: "Living Room, Hearth & Closets", target: HTarget(194, 555, 3.5), az: 0.55, el: 0.62, dist: 34, ortho: false, lvl: "TOP", sel: "RM-LIVING" },
-  { id: "rmOffice", group: "STR-01 Main House", label: "1st-Floor East Office", target: HTarget(193, 570, 3.5), az: -0.55, el: 0.66, dist: 28, ortho: false, lvl: "TOP", sel: "RM-OFFICE1" },
-  { id: "rmBedrooms",group:"STR-01 Main House", label: "Knotty-Pine Bedrooms 2 & 4 + Hall Bath", target: HTarget(201, 581, 3.5), az: 0.35, el: 0.72, dist: 36, ortho: false, lvl: "TOP", sel: "RM-BED4" },
-  { id: "rmPrimary",group: "STR-01 Main House", label: "Primary Suite, Split Vanity & Gas WH #2", target: HTarget(193, 600, 3.5), az: -0.62, el: 0.66, dist: 36, ortho: false, lvl: "TOP", sel: "RM-PRIMARY" },
-  { id: "rmKitchen",group: "STR-01 Main House", label: "Kitchen, Pantry & Grey Deck", target: HTarget(221, 556, 3.5), az: 2.45, el: 0.58, dist: 38, ortho: false, lvl: "TOP", sel: "RM-KITCHEN" },
-  { id: "rmUtility",group: "STR-01 Main House", label: "Laundry, Mudroom & Seafoam Half Bath", target: HTarget(236, 554, 3.5), az: 0.45, el: 0.74, dist: 28, ortho: false, lvl: "TOP", sel: "RM-UTILITY" },
-  { id: "rmGarage", group: "STR-01 Main House", label: "Attached Garage — Dual Bays & QO Panel", target: HTarget(253, 555, 4.0), az: 0.65, el: 0.62, dist: 42, ortho: false, lvl: "TOP", sel: "RM-GARAGE" },
-  { id: "houseLL",  group: "STR-01 Main House", label: "House B1 — Well Alcove, Furnaces & FPE Panel", target: HTarget(200, 566, 4 - 8), az: 0.42, el: 0.78, dist: 72, ortho: false, lvl: "B1", sel: "RM-LL-MECH" },
-
-  { id: "bldg1",    group: "Outbuildings (1–7)", label: "Building 1 (SW 52×192 Barn)", target: { w: 525, n: 392, z: 8 }, az: 0.85, el: 0.36, dist: 210, ortho: false, sel: "STR-03" },
-  { id: "bldg2",    group: "Outbuildings (1–7)", label: "Building 2 (MW 52×192 Barn)", target: { w: 500, n: 564.5, z: 8 }, az: 0.92, el: 0.34, dist: 205, ortho: false, sel: "STR-04" },
-  { id: "bldg3",    group: "Outbuildings (1–7)", label: "Building 3 (NW 36×51 Brooder)", target: { w: 440.5, n: 656.5, z: 6 }, az: 0.88, el: 0.38, dist: 120, ortho: false, sel: "STR-05" },
-  { id: "bldg4",    group: "Outbuildings (1–7)", label: "Building 4 (40×50 + Amana Furnace)", target: { w: 304.5, n: 678.5, z: 6 }, az: 1.05, el: 0.32, dist: 95, ortho: false, sel: "STR-02" },
-  { id: "bldg4Attic",group:"Outbuildings (1–7)", label: "Building 4 — Attic Truss & Liner", target: { w: 304.5, n: 678.5, z: 11 }, az: 0.85, el: 0.56, dist: 82, ortho: false, lvl: "ATTIC", sel: "STR-02" },
-  { id: "bldg5",    group: "Outbuildings (1–7)", label: "Building 5 (Central + RV Pad)", target: { w: 238, n: 808.5, z: 6 }, az: 0.85, el: 0.38, dist: 135, ortho: false, sel: "STR-06" },
-  { id: "bldg6",    group: "Outbuildings (1–7)", label: "Building 6 (48×153 Concrete Shop)", target: { w: 235, n: 870.0, z: 8 }, az: 0.95, el: 0.34, dist: 185, ortho: false, sel: "STR-07" },
-  { id: "bldg6Exp", group: "Outbuildings (1–7)", label: "Building 6 Shop — Exploded Assembly & Screws", target: { w: 247.2, n: 870.0, z: 12 }, az: 0.88, el: 0.36, dist: 195, ortho: false, sel: "STR-07", explode: 0.72 },
-  { id: "bldg7",    group: "Outbuildings (1–7)", label: "Building 7 (NE 40×144 M-66 Barn)", target: { w: 97.8, n: 1113.5, z: 8 }, az: 0.65, el: 0.36, dist: 195, ortho: false, sel: "STR-08" },
-  { id: "court",    group: "Outbuildings (1–7)", label: "Outdoor Full-Court Sport Court", target: { w: 152.2, n: 710.4, z: 3 }, az: -0.45, el: 0.42, dist: 125, ortho: false, sel: "STR-10" },
-  { id: "playhouse",group: "Outbuildings (1–7)", label: "Elevated Stilted Playhouse & Sandbox", target: { w: 338.5, n: 610.0, z: 6 }, az: 1.15, el: 0.32, dist: 46, ortho: false, sel: "STR-11" },
-
-  { id: "septic",   group: "Utilities & Land", label: "Septic Tank, Well & Drain Field (-5'-2\")", target: HTarget(222, 578, 0), az: 2.65, el: 0.58, dist: 88, ortho: false, xrayGround: true, sel: "UTIL-SEPTIC" },
-  { id: "aquifer",  group: "Utilities & Land", label: "140' Wellogic Aquifer & Clay Cap Borehole", target: HTarget(214.6, 565.4, -62), az: 0.55, el: 0.28, dist: 185, ortho: false, xrayGround: true, sel: "UTIL-WELL" },
-  { id: "water",    group: "Utilities & Land", label: "Underground Water Network (-4'-6\")", target: { w: 350, n: 660, z: 0 }, az: 0.15, el: 0.85, dist: 680, ortho: false, xrayGround: true, sel: "WATER-BLUE" },
-  { id: "paddocks", group: "Utilities & Land", label: "Rotational Paddocks & Transfer Alleys (SP-1..5 & NP-1..7)", target: { w: 585, n: 685, z: 0 }, az: 0.02, el: 1.38, dist: 1320, ortho: false },
-  { id: "pines",    group: "Utilities & Land", label: "Red Pine Plantation (~6.5 Ac Closed Canopy)", target: { w: 1095, n: 355, z: 24 }, az: 0.62, el: 0.48, dist: 560, ortho: false, sel: "LAND-PINES" },
-
-  { id: "gisTopo",  group: "GIS & Engineering Lenses", label: "USGS 3DEP 1m LiDAR Contours & Runoff", target: { w: 620, n: 675, z: 0 }, az: 0.15, el: 0.96, dist: 1450, ortho: false, gisLens: "topo" },
-  { id: "gisSoil",  group: "GIS & Engineering Lenses", label: "USDA SSURGO Soil Survey & Percolation", target: { w: 680, n: 675, z: 0 }, az: 0.05, el: 1.15, dist: 1520, ortho: false, gisLens: "soil", sel: "GIS-SOIL-B" },
-  { id: "gisLegal", group: "GIS & Engineering Lenses", label: "200' Mineral Setbacks, Gas Well & ROW", target: { w: 460, n: 615, z: 0 }, az: 0.12, el: 1.02, dist: 1480, ortho: false, gisLens: "legal", sel: "GIS-MINERAL" },
-  { id: "gisSolar", group: "GIS & Engineering Lenses", label: "Lake-Effect Wind, 70 psf Snow & Solar PV", target: { w: 355, n: 660, z: 12 }, az: 0.35, el: 0.68, dist: 840, ortho: false, gisLens: "climate" }
-];
-
-const ITEMS = {
-  "STR-10": {
-    id: "STR-10", group: "Grounds & Land", name: "Outdoor Full-Court Sport Court",
-    status: "verified", confidence: "GEODETIC ORTHO + DRONE VERIFIED",
-    focus: { w: 152.2, n: 710.4, z: 2, dist: 120 },
-    elevations: "T.O.S. +0'-2\" · Rim +10'-2\" · Fence T.O.P. +8'-0\"",
-    dims: "45'-0\" × 82'-0\" Paved Slab (3,690 sq ft) · Center (W=152.2', N=710.4') · Rotated +37.5° WSW→ENE (~22' Lawn NNE of Primary Wing)",
-    materials: "Poured concrete/asphalt court slab · Painted keys & 3-pt arcs · Wood-post & galvanized top-rail WSW wire backstop fence",
-    mep: "None (Daylight court · ~22 ft NNE of Primary Suite across mowed lawn)",
-    gapIds: [],
-    gapsSummary: "Sport court geodetic footprint, ~22' lawn clearance from House, 2 hoops, and WSW backstop verified! Playhouse mapped separately at STR-11.",
-    sources: "USGS/ESRI 1ft/px Ortho · Listing-Aerial-North-Rear-and-Garage.png · Video 225e53b3*.mp4",
-    notes: "Full 2-hoop basketball & sport court: WSW end has wood-post & top-rail wire backstop fence (~22' clear of Primary Suite North gable) and gooseneck pole w/ white backboard; ENE end has black pole w/ arched white backboard."
-  },
-  "STR-11": {
-    id: "STR-11", group: "Grounds & Land", name: "Elevated Stilted Wood Playhouse & Ground Sandbox",
-    status: "verified", confidence: "PHOTO + MLS VERIFIED",
-    focus: { w: 338.5, n: 610.0, z: 6, dist: 45 },
-    elevations: "B.O.F. -3'-6\" · Sandbox +0'-8\" · Balcony F.F.E. +5'-2\" · Rail +8'-0\" · T.O.R. +12'-6\"",
-    dims: "~8'-4\" × 11'-6\" Overall (8'×8' Cabin + 3'-6\" Balcony) · Grove at (W=338.5', N=610.0')",
-    materials: "6 treated wood 6×6 posts w/ diagonal knee-braces · Ground wood sandbox w/ plank cover · Weathered grey railed deck · Red vertical grooved T1-11 cabin & shingle gable roof",
-    mep: "Unpowered · Rear treated-wood rung ladder · Front entry door & square side windows",
-    gapIds: [],
-    gapsSummary: "Verified on-site in 2026-12-03 photos (PXL_20261203_210024959 & 210038539.jpg) — GAP-051 closed!",
-    sources: "PXL_20261203_210024959.jpg · PXL_20261203_210038539.jpg · MLS Listing Remarks",
-    notes: "Tucked into the pine/hardwood grove just WSW of the Attached Garage; red gable of Building 4/5 visible ENE through the trees."
-  },
-  "RM-LIVING": {
-    id: "RM-LIVING", group: "STR-01 House (L1 · +0'-8\" F.F.E.)", name: "Living Room, Entry Foyer & Coat Closet",
-    status: "partial", confidence: "PHOTO + PLAN VERIFIED",
-    focus: HFocus(194, 555, 3.5, 34),
-    elevations: "L1 F.F.E. +0'-8\" · T.O.P. / Attic +8'-10\" · T.O.R. +15'-10\" · Chimney +19'-6\"",
-    dims: "17'-2\" N–S × 12'-1\" E–W · Survey W=181.0'–193.5', N=609.0'–626.3'",
-    materials: "Skip-trowel ceiling · Smooth off-white drywall · Tan cut-pile carpet · Stacked-ledgestone full-width hearth",
-    mep: "Cast-iron wood fireplace insert (double doors + hearth vent) · 3-flue chimney · Flush dome light · N return grille",
-    gapIds: ["GAP-065", "GAP-036", "GAP-037"],
-    gapsSummary: "Measure exact A.F.F. ceiling height, window sill/head heights, and fireplace insert plate.",
-    sources: "14 Living Room Photos (2026-12-03) · Harr Creative 1st-Floor Plan",
-    notes: "East front wall faces S M-66 Hwy w/ wood deck, 3-part picture window, and white 3-lite entry door. Directly behind the door swing sits the 3'-6\"×2'-11\" South-facing Coat Closet."
-  },
-  "RM-OFFICE1": {
-    id: "RM-OFFICE1", group: "STR-01 House (L1 · +0'-8\" F.F.E.)", name: "1st-Floor East Office",
-    status: "partial", confidence: "PHOTO + PLAN VERIFIED",
-    focus: HFocus(193, 571, 3.5, 28),
-    elevations: "L1 F.F.E. +0'-8\" · T.O.P. / Attic Joists +8'-10\" · T.O.R. +15'-10\"",
-    dims: "10'-2\" E–W × 10'-6\" N–S (+ 7'-0\"×2'-11\" Closet Alcove) · W=181.0'–191.7'",
-    materials: "Light-grey painted vertical grooved T1-11 wood paneling (~8\" spacing) on all 4 walls & ceiling · Berber carpet",
-    mep: "Centered rectangular wrap-around LED fixture · High-wall HVAC supply · Portable AC vented at East window",
-    gapIds: ["GAP-061"],
-    gapsSummary: "Tape-verify A.F.F. ceiling height, East window sill/head height, and receptacle offsets.",
-    sources: "11 Office Photos (2026-12-03) · Harr Creative 1st-Floor Plan ('Bedroom 3')",
-    notes: "Open 2'-11\"-deep closet alcove on South wall fitted with 4 full-width white shelves. Switch Level to 'ATTIC' to inspect overhead ceiling joists, insulation & rafters."
-  },
-  "RM-DINING": {
-    id: "RM-DINING", group: "STR-01 House (L1 · +0'-8\" F.F.E.)", name: "Dining Room & Double Pass-Through Stairwell",
-    status: "partial", confidence: "PHOTO + PLAN VERIFIED",
-    focus: HFocus(207, 554, 3.5, 34),
-    elevations: "L1 F.F.E. +0'-8\" · Sill +3'-10\" · T.O.P. +8'-10\" · Stair run to B1 (-8'-0\")",
-    dims: "19'-4\" N–S × 9'-3\" E–W · Survey W=193.5'–205.8', N=609.0'–628.4'",
-    materials: "Dark charcoal/espresso wood-look plank · Skip-trowel ceiling · White bullnose pass-through sills",
-    mep: "2 flush ceiling dome lights · Baseboard supply register · Multi-gang switches by Porch door",
-    gapIds: ["GAP-065"],
-    gapsSummary: "Tape-verify ceiling height and pass-through sill/head elevations A.F.F.",
-    sources: "DiningRoom_01.jpg · LivingRoom_PassThrough_13.jpg · PXL_20260530_150349400.jpg",
-    notes: "Double-sided half-wall stairwell box links Living & Dining and descends 8'-8\" to B1 Lower Level."
-  },
-  "RM-PORCH": {
-    id: "RM-PORCH", group: "STR-01 House (L1 · +0'-8\" F.F.E.)", name: "Screened Porch (South-East)",
-    status: "partial", confidence: "PHOTO + GIS VERIFIED",
-    focus: HFocus(205, 539, 3.5, 36),
-    elevations: "T.O.S. +0'-5\" · Knee-Wall +2'-4\" · Eave +8'-2\" · T.O.R. +10'-5\"",
-    dims: "15'-0\" E–W × 11'-11\" N–S · Survey W=190.5'–205.5', N=597.1'–609.0'",
-    materials: "Poured concrete slab floor · 3-board pressure-treated wood knee-wall · Treated posts & full-height screens · White metal roof",
-    mep: "Morning East sun exposure · East & West storm/screen exterior doors",
-    gapIds: ["GAP-065"],
-    gapsSummary: "Measure knee-wall height and porch plate/ridge elevation.",
-    sources: "ScreenedPorch_01.jpg · Listing Aerial · GIS Ortho Map",
-    notes: "Steps down 3\" from Dining F.F.E. onto poured concrete porch slab overlooking East perennial garden."
-  },
-  "RM-KITCHEN": {
-    id: "RM-KITCHEN", group: "STR-01 House (L1 · +0'-8\" F.F.E.)", name: "Kitchen, Breakfast & Two-Tier Grey Deck",
-    status: "partial", confidence: "PHOTO + VIDEO VERIFIED",
-    focus: HFocus(221, 556, 3.5, 38),
-    elevations: "Crawlspace Sand -3'-8\" · L1 F.F.E. +0'-8\" · Upper Deck +0'-6\" · Lower Deck +0'-3\" · T.O.P. +8'-10\" · T.O.R. +14'-7\"",
-    dims: "17'-8\" E–W × 19'-2\" N–S · 1990 Crawlspace Below w/ Garage East CMU Cutout · Survey W=205.8'–223.4', N=609.0'–628.2'",
-    materials: "L1: Weathered grey/taupe LVP · Honey-oak cabinets · Dark laminate · Subway tile · N shiplap · 1990 Crawlspace Below ([PHOTO-VERIFIED 2026-12-13]): Uninsulated 2×10 joists @ 16\" O.C. + 3/4\" APA OSB (NER-124), bare dry sand floor, 1\" pink XPS perimeter foam on 8\" CMU stem walls w/ vent cutouts",
-    mep: "L1: 3 black wire-cage pendants + cans · GE Range (APP-03) + SS Hood · Fridge (APP-04) · DW (APP-07) · 1990 Crawlspace Below: Suspended horizontal Amana 90%+ LP Furnace #2 (QO Ckt 7) on Unistrut/threaded rods + UL 181 flex ducts + Copper/Legend valve -> Blue PEX manifold + 3\"/2\" PVC DWV cleanout + grey PVC conduit",
-    gapIds: ["GAP-064", "GAP-060", "GAP-036", "GAP-037", "GAP-038"],
-    gapsSummary: "1990 West-Addition crawlspace framing, 1\" pink XPS, horizontal Amana LP Furnace #2, flex ducts, copper/PEX manifold & PVC DWV verified (2026-12-13)! Appliance serials still optional.",
-    sources: "PXL_20261213_234354046..234510073.jpg · Kitchen_Dining_01.jpg · PXL_20260530_113456311 & 113515280",
-    notes: "Countertops at 3'-0\" A.F.F. (EL. +3'-8\"); 1990 West-Addition crawlspace is accessed via a knocked-out 3-course opening in the Garage East 8\" CMU stem wall."
-  },
-  "RM-UTILITY": {
-    id: "RM-UTILITY", group: "STR-01 House (L1 · +0'-8\" F.F.E.)", name: "Walk-In Pantry, Laundry Mudroom & Half Bath",
-    status: "verified", confidence: "PHOTO VERIFIED (2026-12-05)",
-    focus: HFocus(236, 555, 3.5, 32),
-    elevations: "L1 F.F.E. +0'-8\" · T.O.P. / Attic +8'-10\" · T.O.R. +14'-7\"",
-    dims: "Pantry: 6'-0\"×5'-5\" · Laundry: 6'-4\"×11'-5\" · Half Bath: 6'-0\"×5'-0\"",
-    materials: "Pantry: 6-tier white L-shelving · Mudroom: white shiplap coat/boot cubby & black floor register · Laundry: built-in speckled laminate counter w/ grey drop-in sink · Half Bath: 8\"×8\" seafoam tile, oak trim & ivy border",
-    mep: "Graphite front-load Washer & Dryer (APP-01, APP-02) w/ recessed washer box · Built-in utility sink + GFCI · Half Bath white pedestal sink, oak medicine cabinet, toilet & 2-gang ivory switch · Fed by Square D QO Panel (Ckts 5, 16, 18, 20 & 17/19)",
-    gapIds: ["GAP-064"],
-    gapsSummary: "Laundry, Mudroom & Half Bath fully photo-verified (2026-12-05)! Snap Washer/Dryer model stickers inside door rims if desired.",
-    sources: "PXL_20261205_003319..003356.jpg ([57..73]) · Pantry_01..02.jpg · Harr Creative Plan",
-    notes: "All 1990 West-Addition utility & half-bath branch circuits (Recepts #18–23, Washer Ckt 20, 30A Dryer Ckt 17/19) trace directly to the Garage Square D QOC24U panel."
-  },
-  "RM-GARAGE": {
-    id: "RM-GARAGE", group: "STR-01 House (L1 · +0'-5\" T.O.S.)", name: "Attached 2.5-Car Cross-Gable Garage",
-    status: "verified", confidence: "PHOTO + ENVELOPE + DIRECTORY VERIFIED",
-    focus: HFocus(254, 554, 4, 44),
-    elevations: "B.O.F. -4'-0\" · T.O.S. +0'-5\" · Stem Curb +1'-6\" · T.O.P. +8'-10\" · T.O.R. +15'-5\"",
-    dims: "22'-10\" E–W × 19'-6\" N–S int (24'×23.4' ext) · Ceiling 8'-6\" · Survey W=234.8'–258.8', N=607.2'–630.6'",
-    materials: "Exterior ([PHOTO-VERIFIED 2026-12-12]): Pale mist blue-grey Double-4 (~4\" exposure) horizontal vinyl lap siding w/ matching corner posts, white soffits & arched-top 9-lite burgundy steel NW walk door · Interior: 2-course 8\" hollow CMU curb (perlite core fill in progress), 2×8 PT mudsill, active Dec 2026 3.5\" R-15 Rockwool batts + orange fireblock air-sealing in outer 2×4 studs @ 16\" O.C. over OSB, compact low 1-over-1 wood windows (~36\" sill / ~73\" head), white drywall E fire-wall/ceiling & TWO 9'×7' steel sectional doors",
-    mep: "Square D QO 24-Space Load Center PNL-STR01-GAR (Cat. QOC24U — feeds entire 1990 West Addition including Crawlspace Amana LP Furnace #2 Ckt 7!) · Chamberlain (East) + ~1990 Genie (West) openers · Crawlspace Furnace #2 2\" PVC ceiling flue -> N gable cap",
-    gapIds: ["GAP-070"],
-    gapsSummary: "Exterior Double-4 vinyl siding, active R-15 Rockwool + fireblock foam, 2×8 mudsill, low windows & QOC24U directory verified (2026-12-12)! Only external MTR-01 main service disconnect rating remains.",
-    sources: "PXL_20261212_204110148..204121539.jpg · PXL_20261205_003430945 & 003438728.jpg · PXL_20261203_210224383.jpg",
-    notes: "PNL-STR01-GAR feeds the entire 1990 West Addition; East CMU curb holds a 3-course knocked-out crawlspace access opening with plugged foam test ports."
-  },
-  "RM-PRIMARY": {
-    id: "RM-PRIMARY", group: "STR-01 House (L1 · +0'-8\" F.F.E.)", name: "Primary Bedroom Suite, Dressing Vanity & Gas WH Closet",
-    status: "verified", confidence: "PHOTO + SUB-PANEL VERIFIED (2026-12-05)",
-    focus: HFocus(193, 600, 3.5, 40),
-    elevations: "L1 F.F.E. +0'-8\" · T.O.P. / Attic +8'-10\" · T.O.R. +14'-10\" · NE Galv B-Vent +17'-6\"",
-    dims: "Bed + Study Nook: 16'-5\"×19'-7\" · Dual NE Closets · Split Dressing Vanity · En-Suite Bath + Gas WH Closet",
-    materials: "Sage/olive painted drywall w/ medium honey-oak trim · Swirled plaster ceiling · Plush warm beige carpet · Diamond-pattern vinyl in En-Suite Bath · Louvered solid oak utility door",
-    mep: "Dedicated Bradford White LP Gas Atmospheric-Vent Water Heater #2 inside Primary Bath louvered closet (vents through NE galvanized roof stack!) · Flush Westinghouse 5-circuit Sub-Panel PNL-STR01-PRI in Primary Hall Linen Closet · 5-blade ceiling fan + 2 domes + twin vanity sconces + bath exhaust fan",
-    gapIds: [],
-    gapsSummary: "Primary Suite, Linen Sub-Panel (Westinghouse), Split Vanity, En-Suite Shower/Toilet & Bradford White LP Water Heater #2 verified (2026-12-05 — GAP-066 closed)!",
-    sources: "PXL_20261205_003609..003745.jpg ([112..136]) · Harr Creative Plan · Drone Aerials",
-    notes: "Built as a ~late-1970s/early-1980s NE addition (Westinghouse '676 15' flush sub-panel in entry linen closet) with its own dedicated Bradford White propane water heater so hot water is instantaneous at the far NE wing."
-  },
-  "RM-BED2": {
-    id: "RM-BED2", group: "STR-01 House (L1 · +0'-8\" F.F.E.)", name: "Bedroom 2 (East Golden Knotty-Pine Cabin Room)",
-    status: "verified", confidence: "PHOTO VERIFIED (2026-12-05)",
-    focus: HFocus(193, 583, 3.5, 30),
-    elevations: "L1 F.F.E. +0'-8\" · T.O.P. / Attic +8'-10\" · T.O.R. +15'-10\"",
-    dims: "11'-4\" × 10'-5\" (+ Birch Double-Door North Closet) · Survey W=181.0'–191.7', N=639.7'–654.0'",
-    materials: "1960 golden honey vertical knotty-pine T&G walls (E/S/W) & T&G pine ceiling · White drywall North closet wall w/ flush birch doors & wire shelving · Blush/rose-taupe carpet",
-    mep: "Original 1960 brown metal perimeter baseboard supply diffuser centered under East bronze window · Ceiling flush dome light · 1960 sparse branch outlets",
-    gapIds: [],
-    gapsSummary: "Bedroom 2 knotty-pine walls/ceiling, East window baseboard register, and birch closet verified (2026-12-05 — GAP-067 closed)!",
-    sources: "PXL_20261205_003548..003604.jpg ([103..111]) · Harr Creative Plan",
-    notes: "Preserves original 1960 golden knotty-pine tongue-and-groove cabin walls and ceiling, paired with a white drywall closet partition along the Primary Suite entry hall."
-  },
-  "RM-BED4": {
-    id: "RM-BED4", group: "STR-01 House (L1 · +0'-8\" F.F.E.)", name: "Bedroom 4 (Reddish Knotty-Pine), North Hall & Full Bath",
-    status: "verified", confidence: "PHOTO VERIFIED (2026-12-05)",
-    focus: HFocus(208, 576, 3.5, 34),
-    elevations: "L1 F.F.E. +0'-8\" · Wainscot +3'-8\" · Hall Attic Hatch +8'-10\" · T.O.R. +15'-10\"",
-    dims: "Full Hall Bath: 7'-0\"×10'-6\" · Bed 4: 12'-11\"×10'-6\" (+ Sliding Knotty-Pine Closet)",
-    materials: "Bed 4: 1960 reddish-amber vertical knotty-pine T&G on ALL walls, ceiling & sliding closet + 4 wood shelves · Full Bath: 12\"×12\" cream tile, beadboard wainscot, 4\"×4\" tub tile w/ black diamonds",
-    mep: "Bed 4: 1960 perimeter baseboard diffuser under window + high-wall brown return grille above door + brass ceiling light · Bath: 3-light vanity bar, exhaust fan, 20A GFCI, chrome lever shower valve & handheld wand",
-    gapIds: [],
-    gapsSummary: "Full Hall Bath, North Hallway, and Bedroom 4 knotty-pine interior & closet verified (2026-12-05 — GAP-067 closed)!",
-    sources: "PXL_20261205_003445..003544.jpg ([85..102]) · FullHallBath_01.jpg · Hallway_01.jpg",
-    notes: "Bedroom 4 retains 100% original 1960 reddish knotty-pine tongue-and-groove plank walls, ceiling, and sliding bypass closet doors."
-  },
-  "RM-LL-FAM": {
-    id: "RM-LL-FAM", group: "STR-01 House (B1 · -8'-0\" T.O.S.)", name: "Lower Level Family Room, Central Hall & SE Office",
-    status: "verified", confidence: "PHOTO + TAPE VERIFIED (2026-12-13)",
-    focus: HFocus(198, 572, -4, 48),
-    elevations: "B.O.F. -8'-8\" · B1 T.O.S. -8'-0\" · B.O. Joist -0'-8\" (88.0\" = 7'-4\" Clear!) · L1 F.F.E. +0'-8\"",
-    dims: "NE Family Room: 16'-2\"×24'-2\" · Central Hall + Closet · SE Office: 15'-5\"×11'-2\" (+ CMU Root Cellar) · 88.0\" Slab-to-Joist Clear",
-    materials: "Family Room: country-blue upper walls w/ house border, 1970s woodgrain wainscot, wood-boxed center column, drywall beam soffit & beige carpet (NO wood stove; zero moisture intrusion observed 2026-12-13!) · SE Office: 2'×2' acoustic grid ceiling, grooved paneling & CMU cold closet",
-    mep: "Family Room: 2 square recessed ceiling light boxes, 2 ceiling supply registers, NW louvered bifold crouch-doorway (+7.0\" step-up curb into NW Well Vault) · SE Office: high-wall grilles & outlets · Hall: T&G wood wall, globe light & built-in cabinet",
-    gapIds: [],
-    gapsSummary: "Basement Family Room, Central Hall, SE Office, 88.0\" (7'-4\") slab-to-joist height & dry moisture baseline verified (2026-12-13)!",
-    sources: "Owner Measurement (2026-12-13) · PXL_20261205_002759..002935 & 003130..003219.jpg · Harr Creative Plan",
-    notes: "Measured vertical structural clearance from basement slab to bottom of 1st-floor joists is 88.0\" (7'-4\"), with zero visible signs of moisture intrusion or efflorescence."
-  },
-  "RM-LL-MECH": {
-    id: "RM-LL-MECH", group: "STR-01 House (B1 · -8'-0\" T.O.S.)", name: "Basement Mech Corridor, Storage 2 & NW Underground Well Vault",
-    status: "verified", confidence: "PHOTO + BLOCK-COUNT + PANEL VERIFIED (2026-12-14)",
-    focus: HFocus(206, 558, -4, 42),
-    elevations: "B.O.F. -8'-8\" · B1 T.O.S. -8'-0\" (88.0\" Clear to Joists) · Well Vault Sand -7'-5\" (+7\" Curb) to Lid -2'-0\"",
-    dims: "Storage 1 (SW Mech): 25'-4\"×8'-2\" · Storage 2 (WH/Freezer): 7'-9\"×10'-10\" · NW Well Vault ([PHOTO + OWNER-VERIFIED 2026-12-14]): Exact 3.5×4.0 CMU Blocks = 4'-8\" (56\") E–W × 5'-4\" (64\") N–S × 5'-5\" (64\"–66\") H",
-    materials: "Unfinished 8\"×16\" CMU block perimeter (zero moisture intrusion) · 2×10 joists @ 16\" O.C. · NW Well Vault: flat 8\" CMU walls straight to sand floor + 31\"×52\" SW louvered bifold doorway over +7.0\" concrete step-up curb",
-    mep: "PNL-STR01-MAIN: Vintage FPE Stab-Lok 24-space main panel · Storage 1: 1960 Core 90%+ LP Upflow Furnace #1 (FPE Ckt 5) + Retired brown Wood Furnace (uncoupled 6\" flue) · Storage 2: Electric WH #1 + Chest Freezer + 1960 galv/PVC bath stack · 2 PSI interior LP piping stepping down to 11\" W.C. at local regulators · NW Well Vault: NE 4\" steel well (140'), Amtrol Well-X-Trol, upper E-wall Franklin 240V box, retired 1960 piston pump & Bronze DCVA w/ 40–50 PSI blowout port feeding TWO valved Course-3 West exits (BLD-06 North & BLD-02 West trunks)",
-    gapIds: ["GAP-038"],
-    gapsSummary: "NW Well Vault true CMU-block dimensions (4'-8\"×5'-4\"×5'-5\" H), +7\" curb, pipe penetrations, 88.0\" joist clearance, 2 PSI interior LP gas & Amana Crawlspace Furnace #2 verified (2026-12-13/14)!",
-    sources: "Owner Measurement (2026-12-14) · PXL_20261205_002940..003242.jpg · Top Notch Inv #11776 & #12598",
-    notes: "House operates two active condensing LP furnaces: 1960 Core upflow LP Furnace #1 in Basement Storage 1 (FPE Ckt 5) and 1990 West-Addition horizontal Amana LP Furnace #2 suspended in the Kitchen crawlspace (QO Ckt 7)."
-  },
-  "STR-03": {
-    id: "STR-03", group: "Outbuildings (1–7)", name: "Building 1 (SW 52' × 192' Pole Barn · Barn #1)",
-    status: "partial", confidence: "PHOTO + GEODETIC ORTHO",
-    focus: { w: 525, n: 392, z: 9, dist: 220 },
-    elevations: "B.O.F. -4'-0\" · FIN.GR. 0'-0\" (1,124.5' LiDAR) · T.O.W. +2'-0\" CMU · B.O.T. +12'-0\" · T.O.R. +20'-6\"",
-    dims: "52' × 192' Exact NFBA (24 × 8' Bays · 9,984 sq ft) · Center (W=536.0', N=392.0') · -6.2° WNW",
-    materials: "3-course CMU stem + whitewashed/OSB lower liner · Continuous ~4.5' daylight curtain band · Dark-red steel · Unpaved dirt/soil interior floor ([OWNER-VERIFIED 2026-12-14]) · Clear-span wood Fink trusses @ 4'-0\" O.C. w/ 2×4 purlins @ 24\" O.C.",
-    mep: "Shared GLE MTR-01 pole transformer feeder (Buildings #1–#5 · [OWNER-VERIFIED 2026-12-13]) · BLD-05 Center-Post Frost-Free Hydrant (Winterized 2026-11-29) · Isolated East galvanized manifold · Former NE feed silo removed",
-    gapIds: ["GAP-024", "GAP-040", "GAP-041"],
-    gapsSummary: "4' O.C. Fink truss & purlin framing verified via archive interior photo! Photograph electrical sub-panel & measure exact eave.",
-    sources: "STR-03_Building1_EastGable_01.jpg · Archive Interior Barn Photo · ESRI 1ft/px Ortho",
-    notes: "Select 'ATTIC' on the Storey Pole to inspect the full 52'-span wood Fink roof trusses above EL. +12'-0\"."
-  },
-  "STR-04": {
-    id: "STR-04", group: "Outbuildings (1–7)", name: "Building 2 (MW 52' × 192' Pole Barn · Barn #2)",
-    status: "partial", confidence: "PHOTO + VIDEO + GEODETIC ORTHO",
-    focus: { w: 502, n: 564.5, z: 9, dist: 220 },
-    elevations: "B.O.F. -4'-0\" · FIN.GR. 0'-0\" (1,129.8' LiDAR) · T.O.W. +2'-0\" CMU · B.O.T. +12'-0\" · T.O.R. +20'-6\"",
-    dims: "52' × 192' Exact NFBA (24 × 8' Bays · 9,984 sq ft) · Center (W=512.0', N=564.5') · -5.7° WNW",
-    materials: "CMU stem + lower OSB liner · Unpaved dirt/soil interior floor ([OWNER-VERIFIED 2026-12-14]) · Continuous ~4.5' daylight curtain band · Symmetrical 3-bay East gable · 52' wood Fink trusses @ 4'-0\" O.C.",
-    mep: "Shared GLE MTR-01 pole transformer feeder (Buildings #1–#5 · [OWNER-VERIFIED 2026-12-13]) · BLD-04 Blue Water Line (pending blowout verification) · Former SE bulk feed silo removed",
-    gapIds: ["GAP-023", "GAP-042", "GAP-043"],
-    gapsSummary: "Locate BLD-04 interior hydrant for blowout, tape-verify bays, and check electrical sub-panel.",
-    sources: "Archive Interior Barn Photo · Videos PXL_20260528_011040951.mp4 & 011245369.mp4 · ESRI 1ft/px Ortho",
-    notes: "Symmetrical East gable has center walk door flanked by two ~10'×10' bays + peak attic louver vent."
-  },
-  "STR-05": {
-    id: "STR-05", group: "Outbuildings (1–7)", name: "Building 3 (NW 36' × 51' Enclosed Barn · Barn #3)",
-    status: "partial", confidence: "VIDEO + GEODETIC ORTHO",
-    focus: { w: 440.5, n: 656.5, z: 7, dist: 125 },
-    elevations: "B.O.F. -4'-0\" · T.O.W. +2'-0\" CMU · B.O.T./Attic +10'-0\" · T.O.R. +15'-6\"",
-    dims: "36' × 51' Ortho (1,836 sq ft) · Center (W=440.5', N=656.5') · -3.3° WNW",
-    materials: "CMU block stem wall · Unpaved dirt/soil interior floor ([OWNER-VERIFIED 2026-12-14]) · Full-height enclosed dark-red vertical steel · 36' clear-span wood trusses & insulated attic",
-    mep: "Shared GLE MTR-01 pole transformer feeder (Buildings #1–#5 · [OWNER-VERIFIED 2026-12-13]) · BLD-03 West Blue Branch from Building 4 · Check brooder LP gas & sub-panel",
-    gapIds: ["GAP-023", "GAP-044", "GAP-045"],
-    gapsSummary: "Inspect interior ceiling/attic insulation, locate BLD-03 hydrant, and check gas/electric.",
-    sources: "Videos PXL_20260528_011040951.mp4 & 011245369.mp4 · ESRI 1ft/px Ortho",
-    notes: "Enclosed heated brooder shell; check attic hatch for blown insulation above EL. +10'-0\"."
-  },
-  "STR-02": {
-    id: "STR-02", group: "Outbuildings (1–7)", name: "Building 4 (40' × 50' Front Building · Pilot #1)",
-    status: "partial", confidence: "PHOTO + HVAC + GEODETIC ORTHO",
-    focus: { w: 304.5, n: 678.5, z: 7, dist: 98 },
-    elevations: "B.O.F. -4'-0\" · T.O.S. +0'-4\" (1,135.5' LiDAR) · Ceiling Liner +11'-8\" · Attic +12'-0\"..+18'-6\" T.O.R.",
-    dims: "40'-0\" N–S × 50'-0\" E–W (2,000 sq ft) · Center (W=304.5', N=678.5') · -3.4° WNW",
-    materials: "Horizontal red wood lap siding · Poured concrete interior slab ([PHOTO + OWNER-VERIFIED 2026-12-14]) · Flat white ceiling liner @ +11'-8\" · 40' Fink attic trusses @ 4' O.C.",
-    mep: "Shared GLE MTR-01 pole transformer feeder (Buildings #1–#5 · [OWNER-VERIFIED 2026-12-13]) · Amana LP Forced-Air Furnace (Top Notch Inv #11776: good condition, rusted heat shield; fed by LP-02/LP-03) · NE Through-Wall AC · East attic louver + twin floodlights · BLD-02 Hub · PNL-STR02",
-    gapIds: ["GAP-003", "GAP-004", "GAP-005", "GAP-006", "GAP-007", "GAP-008", "GAP-010", "GAP-011"],
-    gapsSummary: "Exterior & Amana LP furnace verified! Next inside walk: verify ceiling liner height, PNL-STR02 & floor drains.",
-    sources: "Top Notch Inv #11776 (2026-09-30) · PXL_20260526_001342191.jpg · ESRI 1ft/px Ortho",
-    notes: "Equipped with an Amana LP furnace in the conditioned zone + full enclosed attic above +11'-8\" ceiling liner."
-  },
-  "STR-06": {
-    id: "STR-06", group: "Outbuildings (1–7)", name: "Building 5 (Central 36' × 62' Barn & RV Pad · Barn #4)",
-    status: "partial", confidence: "PHOTO + GEODETIC ORTHO",
-    focus: { w: 238.0, n: 808.5, z: 7, dist: 145 },
-    elevations: "B.O.F. -4'-0\" · Interior Slab +0'-4\" · RV Pad T.O.S. +0'-3\" · B.O.T./Attic +12'-0\" · T.O.R. +18'-0\"",
-    dims: "36' × 62' Barn (2,232 sq ft · Center W=254.0', N=808.5' · E–W Drive-Through Lane) + 43' × 38' East Concrete RV Pad",
-    materials: "Treated skirt board · Poured concrete interior floor slab & existing center East–West drive-through lane/doors ([OWNER-VERIFIED 2026-12-14]) · Horizontal red wood lap walls · 3 red wooden box exhaust-fan hoods on eave wall · Galvanized corrugated upper gable & sliding doors",
-    mep: "Shared GLE MTR-01 pole transformer feeder (Buildings #1–#5 · [OWNER-VERIFIED 2026-12-13]) · LP-02/LP-03 Propane Tanks Serve Bldg #5 / #6 Zone · BLD-06 North Blue Trunk · 3 agricultural wall exhaust fans · Check 30A/50A RV shore power on East pad",
-    gapIds: ["GAP-023", "GAP-046", "GAP-047"],
-    gapsSummary: "Sidewall exhaust-fan hoods verified via winter archive photo! Check interior framing, BLD-06 hydrant & RV power.",
-    sources: "STR-06_Building5_SlidingDoor_01..04.jpg · Archive Winter Barn Photo · ESRI 1ft/px Ortho",
-    notes: "Upper gable corrugated steel encloses the +12'-0\" to +18'-0\" truss zone; 3 red box exhaust-fan hoods project along the South eave."
-  },
-  "STR-07": {
-    id: "STR-07", group: "Outbuildings (1–7)", name: "Building 6 (48' × 153' Concrete Shop · Barn #5)",
-    status: "partial", confidence: "PHOTO + GEODETIC ORTHO",
-    focus: { w: 247.2, n: 870.0, z: 9, dist: 190 },
-    elevations: "B.O.F. -4'-0\" · T.O.S. +0'-4\" (1,137.5' LiDAR) · Stem Curb +1'-2\" · B.O.T. +13'-0\" · T.O.R. +21'-0\"",
-    dims: "48' × 153' Ortho (7,344 sq ft) · Center (W=247.2', N=870.0') · -4.5° WNW",
-    materials: "Poured concrete interior floor slab ([PHOTO + OWNER-VERIFIED 2026-12-14]) & stem curb · White vertical ribbed steel walls & gable roof · 48' clear-span shop trusses",
-    mep: "Served by Dedicated Ag Meter MTR-02 ([OWNER-VERIFIED 2026-12-13], GLE Acct #609501003 w/ Bldg #7) · LP-02/LP-03 zone · BLD-07 Blue Water Line · Shop Sub-Panel PNL-STR07-SHOP",
-    gapIds: ["GAP-023", "GAP-031", "GAP-032", "GAP-033", "GAP-034", "GAP-035"],
-    gapsSummary: "Verify 13'-0\" clear B.O.T. headroom for vehicle lift & measure truss O.C. spacing.",
-    sources: "Listing-Barn4-RV-Pad-and-Propane-Tanks.png · PXL_20260523_203250506.jpg · ESRI 1ft/px Ortho",
-    notes: "Highest clear-span eave (+13'-0\" B.O.T.) and ridge (+21'-0\" T.O.R.) among the workshop buildings."
-  },
-  "STR-08": {
-    id: "STR-08", group: "Outbuildings (1–7)", name: "Building 7 (NE 40' × 144' M-66 Barn · Barn #6)",
-    status: "partial", confidence: "GEODETIC ORTHO + UTILITY VERIFIED",
-    focus: { w: 97.8, n: 1113.5, z: 9, dist: 205 },
-    elevations: "B.O.F. -4'-0\" · FIN.GR. 0'-0\" (1,139.5' LiDAR) · T.O.W. +2'-0\" CMU · B.O.T. +13'-0\" · T.O.R. +20'-0\"",
-    dims: "40'-0\" × 144'-0\" NFBA (18 × 8' Bays · 5,760 sq ft) · Center (W=97.8', N=1113.5') · -0.4° N–S",
-    materials: "CMU block stem wall · Unpaved dirt/soil interior floor ([OWNER-VERIFIED 2026-12-14]) · White vertical ribbed steel siding & roof · 40' E–W clear-span trusses (former West feed silo removed)",
-    mep: "MTR-02 Dedicated Great Lakes Energy Service (Acct #609501003 · Serves Bldgs #6 & #7 [OWNER-VERIFIED 2026-12-13] · weatherhead EL. +15'-2\") · BLD-08 Frost-Free Y-Hydrant",
-    gapIds: ["GAP-048", "GAP-049"],
-    gapsSummary: "Great Lakes Energy Acct #609501003 confirmed! Photograph MTR-02 disconnect amperage & interior breaker panel.",
-    sources: "Great Lakes Energy Billing · ESRI 1ft/px Ortho · Seasonal Water Tracker",
-    notes: "Highest natural grade among buildings (1,139.5' NAVD88); oriented N–S with 40'-span E–W roof trusses."
-  },
-  "STR-09": {
-    id: "STR-09", group: "Outbuildings (1–7)", name: "Pasture Shelter (12' × 16')",
-    status: "partial", confidence: "VIDEO + PHOTO + GEODETIC ORTHO",
-    focus: { w: 651.0, n: 746.0, z: 4, dist: 72 },
-    elevations: "Skid Base 0'-0\" · Eave +8'-0\" · T.O.R. +11'-0\"",
-    dims: "12'-0\" × 16'-0\" (192 sq ft) · Center (W=651.0', N=746.0', -5.0°) in Paddock NP-4",
-    materials: "Dark maroon/brown siding · White corner & bay trim · White metal gable/saltbox roof · Open East bay",
-    mep: "Unpowered · Inside South end of Paddock NP-4 near South pasture gate",
-    gapIds: ["GAP-050"],
-    gapsSummary: "Quick tape check of 12'×16' footprint and skid/sill condition.",
-    sources: "Video PXL_20260528_011245369.mp4 · Pasture_Shelter_Overview_01.jpg · ESRI 1ft/px Ortho",
-    notes: "Features a wide open East-facing livestock shelter opening behind a wooden pasture gate."
-  },
-  "UTIL-SEPTIC": {
-    id: "UTIL-SEPTIC", group: "Utilities & Infrastructure", name: "Septic Tank (Pumped 2026) & NW Drain Field",
-    status: "verified", confidence: "VERIFIED (PUMPED 2026)",
-    focus: HFocus(222, 578, 0, 85),
-    elevations: "Cleanout Risers +0'-2\" · Tank Invert -5'-2\" · Leach Laterals -2'-8\"..-3'-6\"",
-    dims: "Tank: W=183.5'–195.5', N=622.5'–628.5' (North edge of Back Deck) · Leach Field: W=198'–236', N=641'–681'",
-    materials: "2-compartment concrete septic tank w/ 2 green cleanout lids · 4 perforated PVC leach trenches in Springlake-Kalkaska sand",
-    mep: "Gravity sanitary sewer from House (-2'-6\" invert) · >30' East/NW horizontal separation from 140' deep well",
-    gapIds: ["GAP-028"],
-    gapsSummary: "Location verified! Record septic tank gallon capacity from pumper receipt when convenient.",
-    sources: "Owner Field Verification (2026-12-03) · HDNW File #70787",
-    notes: "Select 'B1 / Subgrade' or toggle 'Underground X-Ray' to inspect subsurface tank invert & leach trenches."
-  },
-  "UTIL-WELL": {
-    id: "UTIL-WELL", group: "Utilities & Infrastructure", name: "4\"×140' Drilled Water Well, Clay Cap & Aquifer",
-    status: "verified", confidence: "HDNW LAB + WELLOGIC VERIFIED",
-    focus: HFocus(214.6, 565.4, -55, 175),
-    elevations: "Well Cap +1'-10\" · Pitless -4'-6\" · Clay Cap -90'..-133' · Static Water -104' · Screen -136'..-140'",
-    dims: "Wellhead: (W=181.1', N=614.4') NW Courtyard · 4\" Steel Casing × 140'-0\" Total Depth",
-    materials: "0–28' Brown Outwash Sand · 28–90' Sand & Gravel Drift · 90–133' Confining Glacial Clay Till · 133–142' Water-Bearing Sand Aquifer",
-    mep: "HDNW Lab EN26-002141 (2026-04-24): Coliform & E. coli ABSENT (PASS) · Hardness 195 mg/L (11.4 gpg) · Nitrate 0.58 mg/L · Iron <0.1 mg/L · Sodium <5.0 mg/L · ~12 GPM",
-    gapIds: [],
-    gapsSummary: "Official HDNW water chemistry & EGLE Wellogic aquifer stratigraphy verified — GAP-021 closed!",
-    sources: "HDNW Official Lab Report EN26-002141 · MI EGLE Wellogic Logs #05000008491, #05000008029 & #05000006097",
-    notes: "A 43-ft confining glacial clay till layer (-90' to -133') seals the deep drinking-water aquifer from rapid surface sand percolation, explaining the ultra-clean 0.58 mg/L nitrate result."
-  },
-  "UTIL-LP": {
-    id: "UTIL-LP", group: "Utilities & Infrastructure", name: "Propane Tanks (LP-01, LP-02, LP-03) — Blarney Castle",
-    status: "partial", confidence: "VENDOR + PHOTO VERIFIED",
-    focus: { w: 282, n: 672, z: 2, dist: 140 },
-    elevations: "Buried Gas Line -1'-10\" · Tank Saddles +0'-6\" · Dome Top +4'-2\"",
-    dims: "LP-01: (W=255.5', N=633') NW of Garage · LP-02 & LP-03: (W=296.5'–307.5', N=707') North of Building 4",
-    materials: "3 horizontal white steel 500-gal-class LP tanks on concrete blocks w/ regulator domes + buried gas lines",
-    mep: "Supplier: Blarney Castle Oil Co. (Mancelona, 231-331-6588, prior Acct #639299) · Feeds House 2 LP furnaces + Building 4 Amana LP furnace",
-    gapIds: ["GAP-029"],
-    gapsSummary: "Blarney Castle supplier & Building 4 Amana furnace feed confirmed! Confirm tank ownership vs lease on next fill.",
-    sources: "Seller Utility Handoff · Top Notch Inv #11776 · Video 225e53b3*.mp4",
-    notes: "LP-01 serves STR-01 House; twin tanks LP-02 & LP-03 sit under the shade trees immediately North of Building 4."
-  },
-  "UTIL-POWER": {
-    id: "UTIL-POWER", group: "Utilities & Infrastructure", name: "Great Lakes Energy Primary + MTR-01 & MTR-02",
-    status: "verified", confidence: "UTILITY ACCOUNTS + GIS VERIFIED",
-    focus: { w: 110, n: 620, z: 12, dist: 280 },
-    elevations: "Meters +4'-9\" · Weatherheads +11'-6\"..+15'-2\" · Transformers +21'-0\" · Primary Crossarms +27'-6\"",
-    dims: "Primary N–S Overhead Line along East S M-66 ROW · Dual Metered Services",
-    materials: "Treated wood poles w/ crossarms, pole-mounted transformers & triplex catenary drops + Truestream Fiber corridor",
-    mep: "Great Lakes Energy (888-485-2537): Acct #609501002 (MTR-01 House/Compound, ~$343/mo) & Acct #609501003 (MTR-02 Building 7, ~$102/mo)",
-    gapIds: ["GAP-017", "GAP-019", "GAP-020"],
-    gapsSummary: "Dual GLE accounts verified (GAP-016 closed)! Still trace which middle barns feed off MTR-01 vs MTR-02.",
-    sources: "Great Lakes Energy Billing · Truestream Fiber App · GIS Ortho",
-    notes: "Overhead wire sag clearance modeled for heavy truck/RV driveway clearance verification (GAP-056)."
-  },
-  "WATER-BLUE": {
-    id: "WATER-BLUE", group: "Utilities & Infrastructure", name: "Blue Water Network — Year-Round Building Runs (BLD-01..08)",
-    status: "partial", confidence: "MAP + PARTIAL BLOWOUT",
-    focus: { w: 340, n: 720, z: 0, dist: 480 },
-    elevations: "Buried Poly Trunk EL. -4'-6\" (Below 42\" Frost Line) · Hydrant Heads +3'-4\" A.F.G.",
-    dims: "8 Deep-Buried Branches (~4.5' frost depth · 40–50 PSI max blowout air)",
-    materials: "3/4\"–1\" black poly underground + brass/galvanized manifolds + frost-free yard hydrants",
-    mep: "Hubs: House Basement -> Building 4 (branches to Bldgs 3, 2, 1) & North Trunk (Bldgs 5, 6, 7)",
-    gapIds: ["GAP-022", "GAP-023", "GAP-027"],
-    gapsSummary: "BLD-05 (Bldg 1) & BLD-08 (Bldg 7) winterized Nov 29; locate & blow out hydrants in Bldgs 2, 3, 4, 5, 6.",
-    sources: "Underground Water Lines.pdf · Seasonal Water Tracker",
-    notes: "Green standpipes indicate verified/winterized hydrants; cyan standpipes indicate pending hydrants."
-  },
-  "WATER-RED": {
-    id: "WATER-RED", group: "Utilities & Infrastructure", name: "Red Water Network — Rotational Pasture Runs (SP & NP)",
-    status: "partial", confidence: "MAP + FIELD WALK",
-    focus: { w: 540, n: 680, z: 0, dist: 850 },
-    elevations: "Seasonal Poly Runs EL. -2'-0\" to -2'-6\" · PVC Risers +2'-6\" A.F.G.",
-    dims: "2 E/W Header Trunks + 9 N/S Paddock Fence Laterals (~16 Acres)",
-    materials: "Black poly lines + Sch 40 PVC risers along N/S woven-wire paddock divider fences",
-    mep: "South Pasture (SP-01..05) fed from Building 1 · North Pasture (NP-01..04) CONFIRMED ISOLATED",
-    gapIds: ["GAP-025", "GAP-026"],
-    gapsSummary: "Cap open 1\" poly riser at NP-04 before ever reconnecting NP-01; count South Pasture risers.",
-    sources: "Underground Water Lines.pdf · 2026-11-29 Field Walk",
-    notes: "Shallow seasonal depth (-2.0' to -2.5') requires compressed-air blowout before freeze."
-  },
-  "LAND-PINES": {
-    id: "LAND-PINES", group: "Grounds & Land", name: "Mature Red Pine Plantation (~6.5 Ac) & 12 Rotational Paddocks",
-    status: "partial", confidence: "ORTHO + PHOTO + VIDEO VERIFIED",
-    focus: { w: 1095, n: 355, z: 24, dist: 540 },
-    elevations: "Ground EL. -7'-10\" (1,126.6' LiDAR) · Fence +4'-2\" · Closed Canopy +56'..+68'",
-    dims: "~6.5-Ac Red Pine Stand (W=902'–1,365', N=0'–704') + ~16 Ac in 12 Ortho-Calibrated Paddocks (SP-1..5 & NP-1..7) + 2 Transfer Alleys",
-    materials: "Dense mature Pinus resinosa (~13'×13.6' rows) · 4' woven-wire sheep mesh + hot wire + wood H-braces + 12' galvanized tubular farm gates",
-    mep: "Fence energizer location & joule rating pending (GAP-054)",
-    gapIds: ["GAP-053", "GAP-054", "GAP-055", "GAP-057"],
-    gapsSummary: "Locate electric fence charger, map P1–P15 gate widths, and tag orchard fruit/nut trees.",
-    sources: "PXL_20260525_190002566.jpg · Video PXL_20260527_223152348.mp4 · GIS Map",
-    notes: "Use the 'Trees & Forestry' Ghost/Hide mode in Layers anytime you want unobstructed bare-earth paddock views."
-  },
-  "GIS-SOIL-B": {
-    id: "GIS-SOIL-B", group: "GIS & Subsurface Overlays", name: "USDA Soil [SrlkaB]: Springlake-Kalkaska Sands (0–6% Slopes)",
-    status: "verified", confidence: "USDA NRCS SSURGO",
-    focus: { w: 460, n: 680, z: 0, dist: 920 },
-    elevations: "LiDAR Terrace 1,124'–1,140' NAVD88 · Water Table > 6.5' (>200 cm)",
-    dims: "~31.4 Acres (~71% of Parcel) · Covers Compound, Outbuildings 1–7, East & Central Pastures",
-    materials: "Pleistocene glacial outwash sand · Hydrologic Group A (high infiltration, minimal surface runoff) · AWS 13.3 cm (5.2 in)",
-    mep: "Basements: NOT LIMITED (dry frost-free bearing) · Septic Absorption: VERY LIMITED (rapid sand percolation — mitigated by 90'–133' clay cap)",
-    gapIds: [],
-    gapsSummary: "Mapped from live USDA NRCS Soil Data Access (SSURGO); collect topsoil pH/NPK test only if seeding legumes (GAP-058).",
-    sources: "USDA NRCS Soil Data Access (Mapunit SrlkaB)",
-    notes: "Ideal well-drained bearing soil for concrete shop slabs, livestock paddocks, and full basements; requires organic matter/clover management for summer drought resilience."
-  },
-  "GIS-SOIL-D": {
-    id: "GIS-SOIL-D", group: "GIS & Subsurface Overlays", name: "USDA Soil [SrlkaD]: Springlake-Kalkaska Sands (6–18% Slopes)",
-    status: "verified", confidence: "USDA NRCS SSURGO",
-    focus: { w: 1120, n: 850, z: 0, dist: 920 },
-    elevations: "LiDAR Rolling Outwash 1,112'–1,145' NAVD88 · Water Table > 6.5'",
-    dims: "~12.8 Acres (~29% of Parcel) · West Red Pine Plantation & NW Wooded Moraine Edge",
-    materials: "Sloping sandy glacial outwash · Hydrologic Group A · Available Water Storage 14.4 cm (5.7 in)",
-    mep: "Basements: SOMEWHAT LIMITED (slope) · Timber Suitability: High for Red Pine / Northern Hardwoods",
-    gapIds: [],
-    gapsSummary: "Mapped from live USDA NRCS Soil Data Access (SSURGO).",
-    sources: "USDA NRCS Soil Data Access (Mapunit SrlkaD)",
-    notes: "Steeper 6–18% sandy slopes in the western third are well stabilized by the mature ~7.2-acre Red Pine plantation."
-  },
-  "GIS-MINERAL": {
-    id: "GIS-MINERAL", group: "GIS & Subsurface Overlays", name: "Antrim Shale Gas Lease, 200' Setback Rings & Well #47073",
-    status: "verified", confidence: "MI EGLE + RIVERSIDE + DEED",
-    focus: { w: 359, n: 40, z: 0, dist: 520 },
-    elevations: "Pad Grade 1,126' NAVD88 · Antrim Shale Target -1,688' DTD",
-    dims: "200'-0\" No-Drill Exclusion Rings around House & Bldgs 1–7 · Producing Pad at (W=359', N=-20.4')",
-    materials: "Recorded Lease Liber 380 P.0945 & Liber 389 P.0968 · Designated West->1/4-Line->Wetzel Rd Flowline Corridor",
-    mep: "Operator: Riverside Energy Michigan, LLC (Owner #35771) · Unit: GRS Saturday Night Live Unit (Well 5600 / Green River B4-8 Permit #47073 & SNL A3-8 #60351) · Burgess RI = 0.0003776000 (~$43/mo)",
-    gapIds: [],
-    gapsSummary: "Operator, decimal royalty interest, and producing boundary wellhead verified — GAP-059 closed!",
-    sources: "MI EGLE Oil & Gas GIS (Permit #47073 & #60351) · Riverside Energy Revenue Summary (2026-11-27) · Title Commitment",
-    notes: "Explains the exact 120'×55' fence notch along the South Paddock boundary: Permit #47073 (Green River B4-8) sits immediately South of N=0' at W=359'!"
-  }
-};
-
 // ============================================================================
-// Mancelona, MI (44.90° N) Solar Position & Atmospheric Lighting Calculator
+// Dynamic Solar Position & Atmospheric Lighting Calculator (uses Property Latitude)
 // ============================================================================
-function computeSunAtmosphere(hour) {
-  const lat = 44.90 * Math.PI / 180, dec = 21.5 * Math.PI / 180;
-  const H = (hour - 13.65) * 15.0 * Math.PI / 180;
+function computeSunAtmosphere(hour, latDegOverride) {
+  const profLat = (typeof window !== "undefined" && window.__activePropertyProfile && Number(window.__activePropertyProfile.latitudeDeg)) || 40.0;
+  const latDeg = Number(latDegOverride) || profLat || 40.0;
+  const lat = latDeg * Math.PI / 180, dec = 21.5 * Math.PI / 180;
+  const H = (hour - 13.0) * 15.0 * Math.PI / 180;
   const sinAlt = Math.sin(lat)*Math.sin(dec) + Math.cos(lat)*Math.cos(dec)*Math.cos(H);
   const alt = Math.asin(Math.max(-0.25, Math.min(1.0, sinAlt)));
   const sx = -Math.cos(dec) * Math.sin(H);
@@ -926,8 +196,7 @@ function computeSunAtmosphere(hour) {
   return { dir, alt, elevDeg, sunCol, skyZenith, skyHorizon, interiorGlow, shadowStrength: 1.0 - nightT * 0.8 };
 }
 
-// ============================================================================
-// 2048x2048 16-Material Procedural Surface Atlas Generator
+// // 2048x2048 16-Material Procedural Surface Atlas Generator
 // ============================================================================
 function buildProceduralAtlas() {
   const c = document.createElement("canvas");

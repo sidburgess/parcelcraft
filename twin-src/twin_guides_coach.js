@@ -4,30 +4,38 @@
 //   - Adaptive viewport Context Coach bar showing current tool steps & hotkeys
 // ============================================================================
 
-const GUIDE_PROGRESS_STORAGE_KEY = "prp0011_guide_progress_v1";
-const COACH_COLLAPSED_STORAGE_KEY = "prp0011_coach_collapsed_v1";
+const GUIDE_PROGRESS_STORAGE_KEY = "parcelcraft_guide_progress_v1";
+const COACH_COLLAPSED_STORAGE_KEY = "parcelcraft_coach_collapsed_v1";
+
+function _firstUnlockedScenarioId() {
+  if (typeof SCEN_STATE !== "undefined" && Array.isArray(SCEN_STATE.scenarios)) {
+    const unlocked = SCEN_STATE.scenarios.find((s) => s && !s.locked);
+    if (unlocked) return unlocked.id;
+  }
+  return "SCN-GARAGE";
+}
 
 const STUDIO_GUIDES = [
   {
     id: "tour",
     icon: "🧭",
     short: "Start Here: Tour",
-    title: "Start Here: 5-Step Property Twin Tour",
-    subtitle: "Learn how to inspect existing conditions, look inside walls, isolate renovations in scenarios, and export contractor deliverables.",
+    title: "Start Here: 5-Step ParcelCraft Tour",
+    subtitle: "Learn how to set up your property, inspect existing conditions, look inside walls, plan projects safely, and export contractor deliverables.",
     steps: [
       {
         id: "tour_1",
         title: "Navigate Structures & Saved Views",
-        detail: "Drag in the 3D viewport to orbit around 7214 S M-66 Hwy. Hold Shift+Drag to pan, scroll to zoom, and use the top Jump dropdown (or Views ★ on the left rail) to fly smoothly to the House, Barns 1–7, Well Vault, or Pastures.",
-        tip: "Click any wall, switch, pipe, or beam directly in 3D to open its specs and provenance in the right Info drawer.",
+        detail: "Drag in the 3D viewport to orbit around your parcel. Hold Shift+Drag to pan, scroll to zoom, and use the top Jump dropdown (or Views ★ on the left rail) to fly smoothly between buildings and saved camera views.",
+        tip: "Click any wall, switch, pipe, or roof directly in 3D to inspect specs in the right Info drawer.",
         actionLabel: "Open Saved Views ★",
         actionKey: "open_bookmarks"
       },
       {
         id: "tour_2",
         title: "See Inside Walls, Attic & Basement",
-        detail: "Click ⚡ MEP in the top bar (or press U) to make finished drywall translucent and reveal every mapped wire, outlet, plumbing run, and duct. Use the right-edge Datum Pole to slice down to L1 4' Floor Plan, B1 Basement (-8'), or scrub Explode (X).",
-        tip: "Double-click any internal wire, switch, or valve while inspecting to fly smoothly right up to it.",
+        detail: "Click ⚡ MEP in the top bar (or press U) to make finished walls translucent and reveal wires, outlets, plumbing runs, and ducts. Use the right-edge Datum Pole to slice down to L1 4' Floor Plan, B1 Basement, or scrub Explode (X).",
+        tip: "Double-click any internal wire, switch, or pipe while inspecting to fly right up to it.",
         actionLabel: "Cut L1 4' Plan + MEP X-Ray",
         actionKey: "cut_l1"
       },
@@ -35,23 +43,23 @@ const STUDIO_GUIDES = [
         id: "tour_3",
         title: "Keep As-Built Locked — Plan Safely in Scenarios",
         detail: "As-Built Baseline is strictly read-only so verified existing conditions never get corrupted. Switch to any project in the top scenario menu (or Clone one in Projects) to model walls, panels, fixtures, and demolition markers freely.",
-        tip: "Switch View Mode from Proposed to Diff anytime inside Projects to highlight new additions and red demolished baseline parts.",
+        tip: "Switch View Mode from Proposed to Diff anytime inside Projects to highlight additions and demolished parts.",
         actionLabel: "Open Projects Studio",
         actionKey: "open_planner"
       },
       {
         id: "tour_4",
-        title: "Connect Real Drive Photos, Manuals & Data Gaps",
-        detail: "Open Photos (H) to browse all 340+ field photos in your PRP-0011 Drive folder, pin any photo directly to a 3D camera viewpoint, or check Gaps to see remaining field measurements needed across every room.",
-        tip: "In Photo Preview, click 'Overlay on 3D' to superimpose a field photo semi-transparently over the live 3D view for visual alignment.",
-        actionLabel: "Open Drive Photo Vault",
+        title: "Connect Workspace Photos, Manuals & Data Gaps",
+        detail: "Open Photos (H) to browse photos in your active property workspace folder, pin any photo to a 3D camera viewpoint, or open Gaps to track remaining field measurements across buildings.",
+        tip: "In Photo Preview, click 'Overlay on 3D' to superimpose a field photo semi-transparently over the live 3D view.",
+        actionLabel: "Open Workspace Photo Vault",
         actionKey: "open_photos"
       },
       {
         id: "tour_5",
         title: "Export Order Lists, Checklists & 3-Sheet Plans",
-        detail: "Every planned scenario automatically aggregates materials with waste factors into a Store Order List, generates Antrim County inspection steps, and exports a printable 3-Sheet AIA Drawing Package directly to Google Drive.",
-        tip: "Need offline backups? Open Settings on the bottom-left rail and click 'Backup Drive Data Now'.",
+        detail: "Every planned scenario aggregates materials with waste factors into a Store Order List, generates code inspection steps, and exports a printable 3-Sheet Architectural Drawing Package to your workspace Exports folder.",
+        tip: "Need an instant backup? Open Settings on the bottom-left rail and click 'Backup Property DB Snapshot'.",
         actionLabel: "Open Hardware Order List",
         actionKey: "open_shop"
       }
@@ -125,9 +133,9 @@ const STUDIO_GUIDES = [
       {
         id: "plan_1",
         title: "Pick or Clone an Unlocked Scenario",
-        detail: "Open Projects (B), choose a project like 'PRJ-2026-06: Garage Finish & Safety' (or click Clone / + New Scenario) so As-Built remains untouched. Use Undo (Ctrl+Z) / Redo (Ctrl+Y) freely.",
+        detail: "Open Projects (B), choose a starter scenario like 'Garage Finish & EV Drop' (or click Clone / + New Scenario) so As-Built remains untouched. Use Undo (Ctrl+Z) / Redo (Ctrl+Y) freely.",
         tip: "Use Phase tags (P1 / P2 / P3) to sequence demolition, rough-in, and finish trim within one scenario.",
-        actionLabel: "Clone Garage Scenario",
+        actionLabel: "Open Starter Scenario",
         actionKey: "clone_garage"
       },
       {
@@ -149,8 +157,8 @@ const STUDIO_GUIDES = [
       {
         id: "plan_4",
         title: "Generate Permit Checklists & Hardware Orders",
-        detail: "Run 'Code QA' to catch opening clashes, NEC panel heights, and 42\" frost depth issues; open 'Permit Checklist' for Antrim County sign-offs; and open 'Order List' to group SKUs by hardware store aisle with waste allowance.",
-        tip: "Use '3-Sheet Plans' in Projects to generate a printable contractor drawing package with 3D view, Ortho Plan, Elevation & BOM.",
+        detail: "Run 'Code QA' to catch opening clashes, NEC panel heights, and frost depth issues; open 'Permit Checklist' for local inspector sign-offs; and open 'Order List' to group SKUs by hardware store aisle with waste allowance.",
+        tip: "Use 'Plans' in Projects to generate a printable contractor drawing package with 3D view, Ortho Plan, Elevation & BOM.",
         actionLabel: "Open Permit Checklist",
         actionKey: "open_checklist"
       }
@@ -185,14 +193,14 @@ const STUDIO_GUIDES = [
     id: "budget_backup",
     icon: "💲",
     short: "Prices & Backups",
-    title: "Local Price Book, Roadmap & Drive Backups",
-    subtitle: "Calibrate pricing to local Antrim County quotes, track multi-project budgets with contingency, and snapshot Drive data.",
+    title: "Local Price Book, Roadmap & SQLite Snapshots",
+    subtitle: "Calibrate pricing to local supplier quotes, track multi-project budgets with contingency, and snapshot your property database.",
     steps: [
       {
         id: "bgt_1",
         title: "Customize Material Rates & Labor Rate",
         detail: "Open Projects -> Price Book to override default unit costs ($/LF, $/SF, $/ea) for any stud, wire spool, PEX coil, concrete mix, or fixture, and optionally enter your $/hr DIY or contractor labor valuation.",
-        tip: "Saving Price Book recalculates every Scenario card, Compare table, Order List, and Roadmap immediately and saves to CostBook.json.",
+        tip: "Saving Price Book recalculates every Scenario card, Compare table, Order List, and Roadmap immediately inside SQLite.",
         actionLabel: "Open Local Price Book",
         actionKey: "open_costbook"
       },
@@ -206,8 +214,8 @@ const STUDIO_GUIDES = [
       },
       {
         id: "bgt_3",
-        title: "Create Instant Drive Metadata Backups",
-        detail: "Open Settings on the bottom-left rail and click 'Backup Drive Data Now' to snapshot every Scenario JSON, Photo Pin, Bookmark, Service Log, Order List, Checklist, and Price Book into 07 - 3D Model & Plans/Backups/.",
+        title: "Create Instant Property DB Backups",
+        detail: "Open Settings on the bottom-left rail and click 'Backup Property DB Snapshot' to write an atomic SQLite snapshot into your workspace Backups/ folder.",
         tip: "Backups folders are automatically excluded from Photo Vault and Docs Vault indexes so your libraries stay clutter-free.",
         actionLabel: "Open Desktop Settings",
         actionKey: "open_settings"
@@ -217,14 +225,14 @@ const STUDIO_GUIDES = [
   {
     id: "portfolio",
     icon: "📊",
-    short: "61-WP Portfolio",
-    title: "Manage the 61-Project Master Property Portfolio",
+    short: "Work Portfolio",
+    title: "Manage Your Master Property Work-Package Portfolio",
     subtitle: "Track dependency readiness gates, switch Option A/B/C quotes, simulate monthly self-funding cash flow, and open any work package in 3D.",
     steps: [
       {
         id: "port_1",
         title: "Check Upstream Readiness & Unlock Sequences",
-        detail: "Open Portfolio from the left rail to load your live Drive Master Work-Package Plan. Each WP calculates READY vs BLOCKED automatically from upstream prerequisites — marking a prerequisite 'Done' unlocks all downstream projects.",
+        detail: "Open Portfolio from the left rail to view your Work-Package Plan. Each WP calculates READY vs BLOCKED automatically from upstream prerequisites — marking a prerequisite 'Done' unlocks downstream projects.",
         tip: "Click any 'Blocked By' or 'Unlocks' WP badge chip to jump straight to that dependency package.",
         actionLabel: "Open Master Portfolio",
         actionKey: "open_portfolio"
@@ -233,7 +241,7 @@ const STUDIO_GUIDES = [
         id: "port_2",
         title: "Compare Multi-Option Scopes & Monthly Runway",
         detail: "Switch Option A/B/C dropdowns on multi-option packages, log actual paid spend, and drag the Monthly Budget slider in Cash Flow & Tiers to recalculate funding runway and Capital Basis vs Operating Repair totals.",
-        tip: "All Option choices, statuses, actuals, and monthly budget persist in Drive WbsPortfolioState.json.",
+        tip: "All Option choices, statuses, actuals, and monthly budget persist in SQLite parcelcraft.db.",
         actionLabel: "Open Master Portfolio",
         actionKey: "open_portfolio"
       },
@@ -241,7 +249,7 @@ const STUDIO_GUIDES = [
         id: "port_3",
         title: "Launch Any Work Package Directly in 3D Studio",
         detail: "Click '+ Open in 3D Studio' on any Work Package card to fly the 3D camera directly to its target building or room and launch a linked renovation scenario.",
-        tip: "Export the full portfolio table to CSV or Cash-Flow brief to Markdown directly to Google Drive.",
+        tip: "Export the full portfolio table to CSV or Cash-Flow brief to Markdown into your workspace Exports folder.",
         actionLabel: "Open Master Portfolio",
         actionKey: "open_portfolio"
       }
@@ -252,13 +260,13 @@ const STUDIO_GUIDES = [
     icon: "⚡",
     short: "Panels & Water",
     title: "Audit Electrical Panels, NEC Load & Winterize Water",
-    subtitle: "Inspect live 2-column breaker boards, simulate NEC Article 220.82 service capacity for EV/shop loads, and track hydrant blowouts.",
+    subtitle: "Inspect live 2-column breaker boards, simulate NEC Article 220.82 service capacity for EV/shop loads, and track line blowouts.",
     steps: [
       {
         id: "util_1",
-        title: "Inspect Breaker Directories & FPE Hazards",
-        detail: "Open Utilities on the left rail to switch across PNL-STR01-MAIN (FPE Stab-Lok), PNL-STR01-GAR (Square D QO), PNL-STR01-PRI, and PNL-STR08-MAIN. Log newly traced breakers or print a formatted panel door card.",
-        tip: "Saving any traced breaker circuit writes directly to PanelCircuitEdits.json without modifying read-only source CSVs.",
+        title: "Inspect Breaker Directories & Panel Hazards",
+        detail: "Open Utilities on the left rail to switch across your property's main and sub-panels. Log newly traced breakers or print a formatted panel door card.",
+        tip: "Saving any traced breaker circuit writes directly to SQLite without modifying source CSV files.",
         actionLabel: "Open Electrical Panels",
         actionKey: "open_util_panels"
       },
@@ -266,15 +274,15 @@ const STUDIO_GUIDES = [
         id: "util_2",
         title: "Simulate NEC 220.82 Service Utilization",
         detail: "Switch to NEC 220 Load Calc to compare 100A legacy vs 200A upgraded service capacity with optional 50A EV/welder chargers and your active 3D scenario's electrical additions automatically included.",
-        tip: "Keep demand utilization below 85% before adding high-draw Building 6 shop loads.",
+        tip: "Keep demand utilization below 85% before adding high-draw detached shop loads.",
         actionLabel: "Open NEC 220 Calculator",
         actionKey: "open_util_nec"
       },
       {
         id: "util_3",
         title: "Track Fall Blowout & Shallow Freeze Risk",
-        detail: "Open Water & Winterization to filter shallow pasture lines (<=3.0' depth), check off air blowouts with date stamp, and jump directly into 3D Underground Water X-Ray.",
-        tip: "Shallow pasture trunks (SP-TRUNK, NP-04) require air blowout prior to hard Michigan freezes.",
+        detail: "Open Water & Winterization to filter shallow seasonal lines (<=3.0' depth), check off air blowouts with date stamp, and jump directly into 3D Underground Water X-Ray.",
+        tip: "Shallow seasonal yard lines require air blowout prior to hard winter freezes.",
         actionLabel: "Open Water Winterization",
         actionKey: "open_util_water"
       }
@@ -285,20 +293,20 @@ const STUDIO_GUIDES = [
     icon: "📋",
     short: "Field Capture",
     title: "Track Data Gaps, Log Field Notes & Export Property Dossier",
-    subtitle: "Burn down unverified property specs, generate tailored Gemini phone prompts while walking the barns, and print a contractor-ready Master Binder.",
+    subtitle: "Burn down unverified property specs, generate tailored AI phone prompts while walking the property, and print a contractor-ready Master Binder.",
     steps: [
       {
         id: "fdoc_1",
         title: "Verify Room & Building Data Gaps",
         detail: "Open Field Gaps on the left rail to see your live Documentation Scorecard, then open the Field Docs Workbench to mark GAP-IDs Verified and record exact measured values or breaker readings.",
-        tip: "All gap verifications isolate cleanly into DataGapsState.json and never overwrite your read-only baseline.",
+        tip: "All gap verifications isolate cleanly inside SQLite and never overwrite your read-only baseline.",
         actionLabel: "Open Data Gaps Workbench",
         actionKey: "open_field_docs"
       },
       {
         id: "fdoc_2",
-        title: "Log Measurements & Copy Gemini Phone Prompts",
-        detail: "Use Field Notes & Prompts to pin timestamped measurements and current 3D camera viewpoints directly into FieldCaptureNotes.json and append-only Field_Capture_Log.md, or copy a building-specific prompt for Gemini mobile.",
+        title: "Log Measurements & Copy AI Phone Prompts",
+        detail: "Use Field Notes & Prompts to pin timestamped measurements and current 3D camera viewpoints into SQLite and append-only Field_Capture_Log.md, or copy a building-specific prompt for mobile capture.",
         tip: "When clicking a logged note later, 'Fly Camera' returns straight to the exact angle where you recorded it.",
         actionLabel: "Open Field Notes & Prompts",
         actionKey: "open_field_notes"
@@ -306,7 +314,7 @@ const STUDIO_GUIDES = [
       {
         id: "fdoc_3",
         title: "Export Printable Master Property Dossier",
-        detail: "Switch to Master Property Binder to export a formatted HTML report compiling Tax Parcel info, Datum schedule, Safety advisories (FPE Stab-Lok), Gap status, and logged field observations.",
+        detail: "Switch to Master Property Binder to export a formatted HTML report compiling Parcel info, Datum schedule, Safety advisories, Gap status, and logged field observations.",
         tip: "Opens directly in any browser for clean Print-to-PDF handoffs with contractors, inspectors, or insurers.",
         actionLabel: "Open Master Property Binder",
         actionKey: "open_field_binder"
@@ -317,30 +325,30 @@ const STUDIO_GUIDES = [
     id: "eng_cad",
     icon: "📐",
     short: "CAD, Calc & Bids",
-    title: "2D CAD DXF/SVG, Antrim Calculators, Gantt & Contractor Quotes",
-    subtitle: "Export true-scale AutoCAD R12 DXF/SVG plans, size rafters for 70 psf Michigan snow & 42-inch frost piers, view topological Gantt schedules, and compare vendor quotes.",
+    title: "2D CAD DXF/SVG, Engineering Calculators, Gantt & Quotes",
+    subtitle: "Export true-scale AutoCAD R12 DXF/SVG plans, size rafters for local snow loads & frost footings, view topological Gantt schedules, and compare vendor quotes.",
     steps: [
       {
         id: "eng_1",
         title: "Export 2D DXF & Vector SVG Architectural Plans",
-        detail: "Open CAD/Eng on the left rail to preview your active scenario as a scaled 2D plan with dimension callouts and North arrow, then download .DXF (layered by A-FRAM, E-ELEC, P-PLUM, M-HVAC) or .SVG to Drive.",
-        tip: "Load any starter scenario like Garage Upgrade or Bldg 6 Heated Shop before opening CAD/Eng to generate trade-layered plans immediately.",
+        detail: "Open CAD/Eng on the left rail to preview your active scenario as a scaled 2D plan with dimension callouts and North arrow, then download .DXF (layered by A-FRAM, E-ELEC, P-PLUM, M-HVAC) or .SVG to your workspace.",
+        tip: "Load any starter scenario before opening CAD/Eng to generate trade-layered plans immediately.",
         actionLabel: "Open 2D CAD Exporter",
         actionKey: "open_eng_cad"
       },
       {
         id: "eng_2",
-        title: "Check 70 psf Snow Load, Frost Concrete & Well/LP Sizing",
-        detail: "Switch to Antrim Calculators to validate #2 SPF rafter clear spans under 70 psf ground snow, estimate concrete yards & 80-lb bags with 42-in frost compliance, and calculate propane refill intervals & well pump TDH.",
-        tip: "Adjusting any input recalculates PASS/TIGHT/UNDERSIZED badges live.",
-        actionLabel: "Open Antrim Calculators",
+        title: "Check Local Snow Load, Frost Concrete & Well/LP Sizing",
+        detail: "Switch to Calculators to validate #2 SPF rafter clear spans using your property's configured snow load, estimate concrete yards & 80-lb bags with frost compliance, and calculate LP tank days & well pump TDH.",
+        tip: "Configure your property's local snow load & frost depth inside Site/Prop -> Property Profile.",
+        actionLabel: "Open Engineering Calculators",
         actionKey: "open_eng_calc"
       },
       {
         id: "eng_3",
         title: "Review Topological Gantt & Compare Contractor Quotes",
-        detail: "Use Gantt Schedule to sequence your 61 work packages respecting upstream dependencies and Michigan April-Oct frost-free windows, then log contractor bids in Contractor Bids against WBS midpoint estimates.",
-        tip: "All quotes save cleanly into Drive ContractorQuotes.json.",
+        detail: "Use Gantt Schedule to sequence work packages respecting upstream dependencies and your configured frost-free window, then log contractor bids in Contractor Bids against WBS midpoint estimates.",
+        tip: "All quotes save cleanly into SQLite parcelcraft.db.",
         actionLabel: "Open Gantt Scheduler",
         actionKey: "open_eng_gantt"
       },
@@ -558,12 +566,12 @@ function runGuideAction(actionKey) {
       break;
     case "clone_garage":
       if (typeof setLeftTab === "function" && state.leftTab !== "planner") setLeftTab("planner");
-      if (typeof selectScenarioById === "function") selectScenarioById("PRJ-2026-06", true);
+      if (typeof selectScenarioById === "function") selectScenarioById(_firstUnlockedScenarioId(), true);
       if (typeof setPlannerSubTab === "function") setPlannerSubTab("scenarios");
       break;
     case "open_build_kits":
       if (typeof isBaselineScenarioActive === "function" && isBaselineScenarioActive() && typeof selectScenarioById === "function") {
-        selectScenarioById("PRJ-2026-06", true);
+        selectScenarioById(_firstUnlockedScenarioId(), true);
       }
       if (typeof openBuildStudio === "function") openBuildStudio();
       break;
@@ -583,19 +591,19 @@ function runGuideAction(actionKey) {
       break;
     case "open_qa":
       if (typeof isBaselineScenarioActive === "function" && isBaselineScenarioActive() && typeof selectScenarioById === "function") {
-        selectScenarioById("PRJ-2026-06", false);
+        selectScenarioById(_firstUnlockedScenarioId(), false);
       }
       if (typeof openPreflightQaModal === "function") openPreflightQaModal();
       break;
     case "open_shop":
       if (typeof isBaselineScenarioActive === "function" && isBaselineScenarioActive() && typeof selectScenarioById === "function") {
-        selectScenarioById("PRJ-2026-06", false);
+        selectScenarioById(_firstUnlockedScenarioId(), false);
       }
       if (typeof openShoppingListModal === "function") openShoppingListModal("active");
       break;
     case "open_checklist":
       if (typeof isBaselineScenarioActive === "function" && isBaselineScenarioActive() && typeof selectScenarioById === "function") {
-        selectScenarioById("PRJ-2026-06", false);
+        selectScenarioById(_firstUnlockedScenarioId(), false);
       }
       if (typeof openInspectionChecklistModal === "function") openInspectionChecklistModal();
       break;

@@ -4,140 +4,115 @@
 //   Includes browser-preview fallback dataset with full schema parity
 // ============================================================================
 
-const WBS_STATE_STORAGE_KEY = "prp0011_wbs_state_v1";
+const WBS_STATE_STORAGE_KEY = "parcelcraft_wbs_state_v1";
+
+function _wbsPropSlug() {
+  return (typeof getActivePropertySlug === "function") ? getActivePropertySlug() : "Parcel";
+}
+
+function _wbsPropTitle() {
+  return (typeof getActivePropertyDisplayTitle === "function") ? getActivePropertyDisplayTitle() : "Active Property";
+}
 
 const FALLBACK_WBS_PLAN = {
-  schema_version: "2026-12-15-v1",
-  property_id: "PRP-0011",
-  property_address: "7214 S M-66 Hwy, Mancelona, MI 49659",
+  schema_version: "2026-12-16-v1",
+  property_id: "PROP-01",
+  property_address: "Sample Property Portfolio",
   portfolio_reference_totals: {
-    wbs_zone_workbooks_count: 6,
-    atomic_work_packages_count: 6,
-    named_options_count: 8,
-    total_diy_hours_est: 112,
-    reference_baseline_midpoint_usd: 15845,
-    actual_net_spend_to_date: 67.3
+    wbs_zone_workbooks_count: 3,
+    atomic_work_packages_count: 4,
+    named_options_count: 5,
+    total_diy_hours_est: 88,
+    reference_baseline_midpoint_usd: 11285,
+    actual_net_spend_to_date: 0
   },
   wbs_zone_workbooks: [
-    { wbs_id: "WBS-01", structure_id: "STR-01", building_name: "House (STR-01)", zone_or_room: "Core Basement", spreadsheet_url: "", folder_url: "" },
-    { wbs_id: "WBS-04", structure_id: "STR-01", building_name: "House (STR-01)", zone_or_room: "1990 West Crawlspace", spreadsheet_url: "", folder_url: "" },
-    { wbs_id: "WBS-05", structure_id: "STR-01", building_name: "House (STR-01)", zone_or_room: "Attached Garage", spreadsheet_url: "", folder_url: "" },
-    { wbs_id: "WBS-10", structure_id: "STR-01", building_name: "House (STR-01)", zone_or_room: "Whole-House Electrical", spreadsheet_url: "", folder_url: "" },
-    { wbs_id: "WBS-15", structure_id: "STR-07", building_name: "Building 6 (STR-07)", zone_or_room: "Heated Shop Bay", spreadsheet_url: "", folder_url: "" },
-    { wbs_id: "WBS-16", structure_id: "STR-06", building_name: "Building 5 (STR-06)", zone_or_room: "Commercial Storage Portfolio", spreadsheet_url: "", folder_url: "" }
+    { wbs_id: "WBS-01", structure_id: "STR-RES-1", building_name: "Main Residence", zone_or_room: "Basement / Core", spreadsheet_url: "", folder_url: "" },
+    { wbs_id: "WBS-02", structure_id: "STR-RES-1", building_name: "Main Residence", zone_or_room: "Electrical Service", spreadsheet_url: "", folder_url: "" },
+    { wbs_id: "WBS-03", structure_id: "STR-GAR-1", building_name: "Detached Garage", zone_or_room: "Workshop Bay", spreadsheet_url: "", folder_url: "" }
   ],
   work_packages: [
     {
-      project_code: "WP-01-01", wbs_zone: "WBS-01", legacy_parent_prj: "PRJ-2026-08",
-      project_title: "House Core Basement Full Partition Gut & Legacy Furnace/Debris Strip",
-      trade_discipline: "Selective Demolition", structure_id: "STR-01", building_name: "House (STR-01)",
-      zone_or_room: "Core Basement", phase_tier: "Tier 1 - Demolition & Substructure Prep",
+      project_code: "WP-01-01", wbs_zone: "WBS-01", legacy_parent_prj: "SCN-CORE",
+      project_title: "Basement Partition Strip & Utility Access Clearout",
+      trade_discipline: "Selective Demolition", structure_id: "STR-RES-1", building_name: "Main Residence",
+      zone_or_room: "Basement / Core", phase_tier: "Tier 1 - Demolition & Substructure Prep",
       commitment_status: "Active Gut / Concept", upstream_prerequisites: "NONE",
-      unlocks_downstream: "WP-01-02, WP-10-01",
-      critical_hold_point: "Remove non-structural partitions & strip retired wood furnace; measure raw W8x18 beam clear height (GAP-036).",
+      unlocks_downstream: "WP-01-02, WP-02-01",
+      critical_hold_point: "Clear non-structural partitions and verify main girder clear height (GAP-003).",
       season_window: "Any Season (Interior)", reference_option_id: "OPT-0101-A",
-      diy_hours_est: 28, contractor_days_est: 0, execution_order_rank: 1,
-      open_data_gaps: "GAP-036", actual_net_spend_to_date: 67.3,
+      diy_hours_est: 24, contractor_days_est: 0, execution_order_rank: 1,
+      open_data_gaps: "GAP-003", actual_net_spend_to_date: 0,
       options: [
-        { opt_id: "OPT-0101-A", name: "DIY Partition Strip + Dumpster Haul", scope_type: "Capital Improvement", tax_treat: "Capital Basis Eligible", hrs: 28, days: 0, total_low: 710, total_high: 1260, total_mid: 985, notes: "Leaves bare CMU shell and open 2x10 joists." }
+        { opt_id: "OPT-0101-A", name: "DIY Partition Strip + Debris Haul", scope_type: "Capital Improvement", tax_treat: "Capital Basis Eligible", hrs: 24, days: 0, total_low: 650, total_high: 1150, total_mid: 900, notes: "Opens basement core for rough-in inspection." }
       ]
     },
     {
-      project_code: "WP-01-02", wbs_zone: "WBS-01", legacy_parent_prj: "PRJ-2026-08",
-      project_title: "Core Basement Mudsill Borate Preservation & Rim-Joist Air-Sealing",
-      trade_discipline: "Structural Preservation & Air-Sealing", structure_id: "STR-01", building_name: "House (STR-01)",
-      zone_or_room: "Core Basement", phase_tier: "Tier 1 - Demolition & Substructure Prep",
+      project_code: "WP-01-02", wbs_zone: "WBS-01", legacy_parent_prj: "SCN-CORE",
+      project_title: "Mudsill Treatment & Rim-Joist Rigid Foam Air-Sealing",
+      trade_discipline: "Thermal & Moisture Envelope", structure_id: "STR-RES-1", building_name: "Main Residence",
+      zone_or_room: "Basement / Core", phase_tier: "Tier 2 - Envelope Framing & MEP Rough-In",
       commitment_status: "Uncommitted Concept", upstream_prerequisites: "WP-01-01",
-      unlocks_downstream: "WP-04-02",
-      critical_hold_point: "Vacuum sill plates, apply Bora-Care, install 2-in rigid XPS rim blocks & air-seal.",
+      unlocks_downstream: "NONE",
+      critical_hold_point: "Verify dry sill readings and install 2-in rigid XPS rim blocks.",
       season_window: "Any Season (Interior)", reference_option_id: "OPT-0102-A",
       diy_hours_est: 16, contractor_days_est: 0, execution_order_rank: 2,
-      open_data_gaps: "Inspect SE sill moisture reading", actual_net_spend_to_date: 0,
+      open_data_gaps: "GAP-004", actual_net_spend_to_date: 0,
       options: [
-        { opt_id: "OPT-0102-A", name: "DIY Borate Treatment + XPS/Foam Rim Seal", scope_type: "Repair & Preservation", tax_treat: "Operating Repair", hrs: 16, days: 0, total_low: 420, total_high: 680, total_mid: 550, notes: "Requires WP-01-01 partition strip first." }
+        { opt_id: "OPT-0102-A", name: "DIY Borate + XPS / Spray-Foam Rim Seal", scope_type: "Repair & Preservation", tax_treat: "Operating Repair", hrs: 16, days: 0, total_low: 420, total_high: 680, total_mid: 550, notes: "Follows WP-01-01 interior strip." },
+        { opt_id: "OPT-0102-B", name: "Turnkey Closed-Cell Spray Foam Rim + Walls", scope_type: "Capital Improvement", tax_treat: "Capital Basis Eligible", hrs: 2, days: 1, total_low: 2400, total_high: 3600, total_mid: 3000, notes: "Contractor closed-cell application." }
       ]
     },
     {
-      project_code: "WP-10-01", wbs_zone: "WBS-10", legacy_parent_prj: "PRJ-2026-19",
-      project_title: "FPE Stab-Lok Main Panel Replacement -> 200A Square D QO Copper-Bus",
-      trade_discipline: "Electrical Distribution", structure_id: "STR-01", building_name: "House (STR-01)",
-      zone_or_room: "Core Basement", phase_tier: "Tier 3 - Primary MEP & Shutoff Hubs",
+      project_code: "WP-02-01", wbs_zone: "WBS-02", legacy_parent_prj: "SCN-GARAGE",
+      project_title: "Main Service Upgrade -> 200A Copper-Bus Load Center & Surge",
+      trade_discipline: "Electrical Distribution", structure_id: "STR-RES-1", building_name: "Main Residence",
+      zone_or_room: "Electrical Service", phase_tier: "Tier 3 - Primary MEP & Shutoff Hubs",
       commitment_status: "Safety Priority", upstream_prerequisites: "WP-01-01",
-      unlocks_downstream: "WP-05-01, WP-15-01",
-      critical_hold_point: "Coordinate GLE meter pull & Antrim County electrical rough-in before energizing new 200A main.",
-      season_window: "Any Season (Winter Priority)", reference_option_id: "OPT-1001-A",
-      diy_hours_est: 14, contractor_days_est: 1, execution_order_rank: 3,
-      open_data_gaps: "Verify MTR-01 meter base rating", actual_net_spend_to_date: 0,
+      unlocks_downstream: "WP-03-01",
+      critical_hold_point: "Coordinate utility meter disconnect & local electrical rough-in before re-energizing.",
+      season_window: "Any Season (Priority)", reference_option_id: "OPT-0201-A",
+      diy_hours_est: 8, contractor_days_est: 1, execution_order_rank: 3,
+      open_data_gaps: "GAP-001", actual_net_spend_to_date: 0,
       options: [
-        { opt_id: "OPT-1001-A", name: "Licensed Electrician 200A Swap w/ Surge + AFCI/GFCI", scope_type: "Safety / Capital", tax_treat: "Capital Basis Eligible", hrs: 8, days: 1, total_low: 2400, total_high: 3800, total_mid: 3100, notes: "Replaces hazardous Federal Pacific Stab-Lok panel." },
-        { opt_id: "OPT-1001-B", name: "400A Class-320 Service Upgrade w/ Transfer Switch", scope_type: "Capital Improvement", tax_treat: "Capital Basis Eligible", hrs: 12, days: 2, total_low: 4800, total_high: 6900, total_mid: 5850, notes: "Future-proofs shop feeder + standby generator." }
+        { opt_id: "OPT-0201-A", name: "Licensed Electrician 200A Main Swap w/ Whole-Home Surge", scope_type: "Safety / Capital", tax_treat: "Capital Basis Eligible", hrs: 8, days: 1, total_low: 2400, total_high: 3800, total_mid: 3100, notes: "Upgrades legacy main panel to modern 200A copper bus." },
+        { opt_id: "OPT-0201-B", name: "400A Class-320 Service + Generator Transfer Switch", scope_type: "Capital Improvement", tax_treat: "Capital Basis Eligible", hrs: 12, days: 2, total_low: 4800, total_high: 6900, total_mid: 5850, notes: "Supports detached shop feeder + standby generator." }
       ]
     },
     {
-      project_code: "WP-04-02", wbs_zone: "WBS-04", legacy_parent_prj: "PRJ-2026-18",
-      project_title: "House 1990 Crawlspace 20-Mil Ground Vapor Liner & R-15 CMU / R-19 Rim Encapsulation",
-      trade_discipline: "Thermal & Moisture Envelope", structure_id: "STR-01", building_name: "House (STR-01)",
-      zone_or_room: "1990 West Crawlspace", phase_tier: "Tier 2 - Envelope Framing & MEP Rough-In",
-      commitment_status: "Uncommitted Concept", upstream_prerequisites: "WP-01-02",
+      project_code: "WP-03-01", wbs_zone: "WBS-03", legacy_parent_prj: "SCN-SHOP",
+      project_title: "Detached Garage Workshop Finish, Sub-Panel Feeder & Unit Heater",
+      trade_discipline: "Structural Framing & Shop MEP", structure_id: "STR-GAR-1", building_name: "Detached Garage",
+      zone_or_room: "Workshop Bay", phase_tier: "Tier 4 - Shop & Exterior Outbuildings",
+      commitment_status: "Uncommitted Concept", upstream_prerequisites: "WP-02-01",
       unlocks_downstream: "NONE",
-      critical_hold_point: "Lay 20-mil reinforced poly (12-in taped laps, sealed 6-in up CMU) + R-15 continuous CMU wall insulation.",
-      season_window: "Any Season (Interior)", reference_option_id: "OPT-0402-A",
-      diy_hours_est: 18, contractor_days_est: 0, execution_order_rank: 4,
-      open_data_gaps: "Verify crawlspace sq ft", actual_net_spend_to_date: 0,
+      critical_hold_point: "Verify frost-free trench depth for underground feeder & gas supply before backfill.",
+      season_window: "Frost-Free Trenching Window (Apr-Oct)", reference_option_id: "OPT-0301-A",
+      diy_hours_est: 40, contractor_days_est: 1, execution_order_rank: 4,
+      open_data_gaps: "GAP-005", actual_net_spend_to_date: 0,
       options: [
-        { opt_id: "OPT-0402-A", name: "DIY 20-Mil Liner + Polyiso + 70-Pt Dehumidifier", scope_type: "Capital Improvement", tax_treat: "Capital Basis Eligible", hrs: 18, days: 0, total_low: 1950, total_high: 2750, total_mid: 2350, notes: "Code-compliant conditioned crawlspace." },
-        { opt_id: "OPT-0402-B", name: "Pro Closed-Cell Spray Foam + Heavy Liner Turnkey", scope_type: "Capital Improvement", tax_treat: "Capital Basis Eligible", hrs: 4, days: 2, total_low: 4600, total_high: 6200, total_mid: 5400, notes: "Turnkey contractor spray application." }
-      ]
-    },
-    {
-      project_code: "WP-05-01", wbs_zone: "WBS-05", legacy_parent_prj: "PRJ-2026-06",
-      project_title: "Attached Garage UL-325 Opener Replacement, 5/8\" Type-X Firewall & 50A EV Drop",
-      trade_discipline: "Lighting, Millwork & Garage Equipment", structure_id: "STR-01", building_name: "House (STR-01)",
-      zone_or_room: "Attached Garage", phase_tier: "Tier 4 - House Interior Trade Packages",
-      commitment_status: "Planned Phase 1", upstream_prerequisites: "NONE",
-      unlocks_downstream: "NONE",
-      critical_hold_point: "Verify pre-1993 Genie opener replaced + IRC R302.6 Type-X fire separation over exposed Rockwool.",
-      season_window: "Spring-Fall Preferred", reference_option_id: "OPT-0501-A",
-      diy_hours_est: 26, contractor_days_est: 0, execution_order_rank: 5,
-      open_data_gaps: "None", actual_net_spend_to_date: 0,
-      options: [
-        { opt_id: "OPT-0501-A", name: "DIY Type-X Drywall + Belt GDO + 240V 50A EV Drop", scope_type: "Capital Improvement", tax_treat: "Capital Basis Eligible", hrs: 26, days: 0, total_low: 1350, total_high: 1950, total_mid: 1650, notes: "Maps directly to PRJ-2026-06 scenario." }
-      ]
-    },
-    {
-      project_code: "WP-15-01", wbs_zone: "WBS-15", legacy_parent_prj: "PRJ-2026-15",
-      project_title: "Building 6 West Bay Heated Shop Partition, 200A Sub-Panel & 80k BTU LP Heater",
-      trade_discipline: "Structural Framing & Shop MEP", structure_id: "STR-07", building_name: "Building 6 (STR-07)",
-      zone_or_room: "Heated Shop Bay", phase_tier: "Tier 5 - Owner Shop & STR Utility Outbuildings",
-      commitment_status: "Uncommitted Concept", upstream_prerequisites: "WP-10-01",
-      unlocks_downstream: "WP-16-01",
-      critical_hold_point: "Confirm 10x10 roll-up door framing clear + LP manifold line pressure test before commissioning heater.",
-      season_window: "Frost-Free Trenching Window (May-Oct)", reference_option_id: "OPT-1501-A",
-      diy_hours_est: 44, contractor_days_est: 1, execution_order_rank: 6,
-      open_data_gaps: "Verify Building 6 concrete slab thickness", actual_net_spend_to_date: 0,
-      options: [
-        { opt_id: "OPT-1501-A", name: "2x6 Insulated Partition + Modine LP Heater + 8' High-Bays", scope_type: "Capital Improvement", tax_treat: "Capital Basis Eligible", hrs: 44, days: 1, total_low: 5800, total_high: 8600, total_mid: 7200, notes: "Converts 52x48 West bay into year-round shop." }
+        { opt_id: "OPT-0301-A", name: "Type-X Wall Liner + 100A Sub-Panel + Unit Heater", scope_type: "Capital Improvement", tax_treat: "Capital Basis Eligible", hrs: 40, days: 1, total_low: 5400, total_high: 8070, total_mid: 6735, notes: "Converts garage bay into four-season shop." }
       ]
     }
   ],
   adversarial_gc_audit_log: [
     {
-      audit_id: "AUD-2026-12-15-01",
+      audit_id: "AUD-SAMPLE-01",
       date: "2026-12-15",
-      defect_class: "Multi-Trade Mega-Project Bundling",
+      defect_class: "Multi-Trade Scope Sequencing",
       severity: "HIGH",
-      target_scope: "PRJ-2026-08 (Core Basement)",
-      finding: "Bundled demolition, mudsill borate preservation, slab epoxy, framing, flooring, and ceiling into 1 mega project.",
-      resolution_or_gate: "RESOLVED — Split into atomic single-trade WPs (WP-01-01 through WP-01-06) with hard prerequisite sequencing."
+      target_scope: "Basement Core (WP-01-01 -> WP-01-02)",
+      finding: "Combined demolition, sill treatment, and closed-cell spray foam into one unsequenced line item.",
+      resolution_or_gate: "RESOLVED — Split into sequential trade work packages with hard prerequisite gates."
     },
     {
-      audit_id: "AUD-2026-12-15-02",
+      audit_id: "AUD-SAMPLE-02",
       date: "2026-12-15",
-      defect_class: "Panel Hazard Sequencing Gate",
+      defect_class: "Service Capacity Gate",
       severity: "CRITICAL",
-      target_scope: "PNL-STR01-MAIN (FPE Stab-Lok)",
-      finding: "New shop & garage circuits must not depend indefinitely on legacy 1960 Federal Pacific Stab-Lok main bus.",
-      resolution_or_gate: "ACTIVE GATE — WP-10-01 FPE swap placed in Tier 3 as upstream prerequisite for Bldg 6 Shop (WP-15-01)."
+      target_scope: "Main Electrical Panel (WP-02-01)",
+      finding: "High-draw workshop and 240V EV loads require main service headroom verification prior to feeder trenching.",
+      resolution_or_gate: "ACTIVE GATE — WP-02-01 set as upstream prerequisite for Detached Shop WP-03-01."
     }
   ]
 };
@@ -757,7 +732,7 @@ function exportWbsPortfolioCsv() {
   });
   const today = new Date().toISOString().slice(0, 10);
   if (typeof triggerCsvDownload === "function") {
-    triggerCsvDownload(`7214_M66_Master_WBS_Portfolio_${today}.csv`, lines.join("\r\n"), "Portfolio");
+    triggerCsvDownload(`${_wbsPropSlug()}_Master_WBS_Portfolio_${today}.csv`, lines.join("\r\n"), "Portfolio");
   }
   const btn = document.getElementById("btn-wbs-csv");
   if (btn) { btn.textContent = "Exported ✓"; setTimeout(() => { btn.textContent = "Export CSV"; }, 1600); }
@@ -769,7 +744,7 @@ function exportWbsCashflowMd() {
   const metrics = computeWbsPortfolioMetrics(plan, st);
   const today = new Date().toISOString().slice(0, 10);
   const lines = [
-    `# 7214 S M-66 Hwy — Master Portfolio Cash-Flow & Tier Roll-Up`,
+    `# ${_wbsPropTitle()} — Master Portfolio Cash-Flow & Tier Roll-Up`,
     ``,
     `- **Generated:** ${today}`,
     `- **Work Packages:** ${metrics.totalCount} (${metrics.doneCount} Done · ${metrics.readyCount} Ready · ${metrics.blockedCount} Blocked · ${metrics.inProgressCount} Active)`,
@@ -787,7 +762,7 @@ function exportWbsCashflowMd() {
     lines.push(`| ${t.tier} | ${t.count} | ${t.doneCount} | ${t.readyCount} | \$${Math.round(t.midTotal).toLocaleString()} | \$${Math.round(t.remainingMid).toLocaleString()} | ${t.diyHrs}h |`);
   });
   if (typeof triggerTextDownload === "function") {
-    triggerTextDownload(`7214_M66_WBS_Cashflow_${today}.md`, lines.join("\r\n") + "\r\n", "text/markdown", "Portfolio");
+    triggerTextDownload(`${_wbsPropSlug()}_WBS_Cashflow_${today}.md`, lines.join("\r\n") + "\r\n", "text/markdown", "Portfolio");
   }
   const btn = document.getElementById("btn-wbs-md");
   if (btn) { btn.textContent = "Exported ✓"; setTimeout(() => { btn.textContent = "Cash-Flow MD"; }, 1600); }

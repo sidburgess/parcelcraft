@@ -4,45 +4,43 @@
 //   Persists traced circuit edits (`PanelCircuitEdits.json`) & blowout log (`WaterWinterization.json`)
 // ============================================================================
 
-const PANEL_EDITS_STORAGE_KEY = "prp0011_panel_edits_v1";
-const WATER_STATE_STORAGE_KEY = "prp0011_water_state_v1";
+const PANEL_EDITS_STORAGE_KEY = "parcelcraft_panel_edits_v1";
+const WATER_STATE_STORAGE_KEY = "parcelcraft_water_state_v1";
+
+function _utilPropSlug() {
+  return (typeof getActivePropertySlug === "function") ? getActivePropertySlug() : "Parcel";
+}
+
+function _utilPropTitle() {
+  return (typeof getActivePropertyDisplayTitle === "function") ? getActivePropertyDisplayTitle() : "Active Property";
+}
 
 const FALLBACK_PANELS_ROWS = [
-  { meter_id: "MTR-01", panel_id: "PNL-STR01-MAIN", building_id: "STR-01", panel_location: "Basement Storage 1 West CMU Wall", main_amps: "100-125A Est", breaker_slot: "MAIN-LUGS", circuit_amps: "100", poles: "2", wire_gauge_type: "SER/Conduit", routing_method: "Crawlspace", load_description: "Federal Pacific Electric (FPE) STAB-LOK 24-Space Main Panel (SAFETY PRIORITY)", gfci_afci: "None", confidence: "PHOTO-VERIFIED", notes: "Non-trip hazard + open left bus slots" },
-  { meter_id: "MTR-01", panel_id: "PNL-STR01-MAIN", building_id: "STR-01", panel_location: "Basement Storage 1", main_amps: "100-125A Est", breaker_slot: "1", circuit_amps: "15", poles: "1", wire_gauge_type: "14/2 Cu (1960)", routing_method: "Basement joists", load_description: "1960 Core Branch Circuit (unlabeled on FPE card)", gfci_afci: "None", confidence: "PHOTO-VERIFIED", notes: "Red-tip Stab-Lok" },
-  { meter_id: "MTR-01", panel_id: "PNL-STR01-MAIN", building_id: "STR-01", panel_location: "Basement Storage 1", main_amps: "100-125A Est", breaker_slot: "4", circuit_amps: "15", poles: "1", wire_gauge_type: "14/2 Cu", routing_method: "Basement joists", load_description: "Lights basement (Hall globe + keyless pull-chain)", gfci_afci: "None", confidence: "PHOTO-VERIFIED", notes: "Directory line 4" },
-  { meter_id: "MTR-01", panel_id: "PNL-STR01-MAIN", building_id: "STR-01", panel_location: "Basement Storage 1", main_amps: "100-125A Est", breaker_slot: "5", circuit_amps: "15", poles: "1", wire_gauge_type: "14/2 Cu", routing_method: "Basement joists", load_description: "Legacy 1960 Gas Furnace Circuit", gfci_afci: "None", confidence: "PHOTO-VERIFIED", notes: "Directory line 5" },
-  { meter_id: "MTR-01", panel_id: "PNL-STR01-MAIN", building_id: "STR-01", panel_location: "Basement Storage 1", main_amps: "100-125A Est", breaker_slot: "7-9", circuit_amps: "40", poles: "2", wire_gauge_type: "8/3 Cu Feeder", routing_method: "Basement joists", load_description: "Sub-Panel Feeder -> PNL-STR01-PRI Primary Closet", gfci_afci: "None", confidence: "PHOTO-VERIFIED", notes: "2-pole 40A Stab-Lok" },
-  { meter_id: "MTR-01", panel_id: "PNL-STR01-MAIN", building_id: "STR-01", panel_location: "Basement Storage 1", main_amps: "100-125A Est", breaker_slot: "11-13", circuit_amps: "30", poles: "2", wire_gauge_type: "10/2 Cu", routing_method: "Basement joists", load_description: "Submersible 240V Well Pump / Electric WH #1", gfci_afci: "None", confidence: "PHOTO-VERIFIED", notes: "Franklin 240V control box" },
-  { meter_id: "MTR-01", panel_id: "PNL-STR01-MAIN", building_id: "STR-01", panel_location: "Basement Storage 1", main_amps: "100-125A Est", breaker_slot: "20-24", circuit_amps: "50", poles: "2", wire_gauge_type: "6/3 Cu/AL", routing_method: "Crawlspace", load_description: "240V Range / Sub-Feeder", gfci_afci: "None", confidence: "PHOTO-VERIFIED", notes: "Wide 2-pole Stab-Lok" },
-  { meter_id: "MTR-01", panel_id: "PNL-STR01-GAR", building_id: "STR-01", panel_location: "Attached Garage East/South Wall", main_amps: "100A Est", breaker_slot: "MAIN-LUGS", circuit_amps: "100", poles: "2", wire_gauge_type: "SER Feeder", routing_method: "Crawlspace", load_description: "Square D QO QOC24U 24-Space Panel (1990 West Addition)", gfci_afci: "Visi-Trip", confidence: "PHOTO-VERIFIED", notes: "Modern QO breakers" },
-  { meter_id: "MTR-01", panel_id: "PNL-STR01-GAR", building_id: "STR-01", panel_location: "Attached Garage", main_amps: "100A Est", breaker_slot: "1", circuit_amps: "15", poles: "1", wire_gauge_type: "14/2 NM-B", routing_method: "Attic", load_description: "Lights Kitchen (1-10)", gfci_afci: "None", confidence: "PHOTO-VERIFIED", notes: "QO 10kA" },
-  { meter_id: "MTR-01", panel_id: "PNL-STR01-GAR", building_id: "STR-01", panel_location: "Attached Garage", main_amps: "100A Est", breaker_slot: "4", circuit_amps: "20", poles: "1", wire_gauge_type: "12/2 NM-B", routing_method: "Garage Attic", load_description: "Garage Fire-Wall & Workbench Receptacles", gfci_afci: "None", confidence: "PHOTO-VERIFIED", notes: "Add GFCI upgrade" },
-  { meter_id: "MTR-01", panel_id: "PNL-STR01-GAR", building_id: "STR-01", panel_location: "Attached Garage", main_amps: "100A Est", breaker_slot: "6", circuit_amps: "20", poles: "1", wire_gauge_type: "12/2 NM-B", routing_method: "Crawlspace", load_description: "Kitchen Small-Appliance Countertop GFCI #1", gfci_afci: "Device GFCI", confidence: "PHOTO-VERIFIED", notes: "QO 10kA" },
-  { meter_id: "MTR-01", panel_id: "PNL-STR01-GAR", building_id: "STR-01", panel_location: "Attached Garage", main_amps: "100A Est", breaker_slot: "17-19", circuit_amps: "30", poles: "2", wire_gauge_type: "10/3 NM-B", routing_method: "Crawlspace", load_description: "Laundry 240V 30A Electric Clothes Dryer", gfci_afci: "None", confidence: "PHOTO-VERIFIED", notes: "2-pole 30A QO" },
-  { meter_id: "MTR-01", panel_id: "PNL-STR01-GAR", building_id: "STR-01", panel_location: "Attached Garage", main_amps: "100A Est", breaker_slot: "20", circuit_amps: "20", poles: "1", wire_gauge_type: "12/2 NM-B", routing_method: "Crawlspace", load_description: "Dedicated Laundry Washing Machine Outlet", gfci_afci: "None", confidence: "PHOTO-VERIFIED", notes: "Slots 21-24 spare" },
-  { meter_id: "MTR-02", panel_id: "PNL-STR08-MAIN", building_id: "STR-08", panel_location: "Building 7 (40x144) SE Gable", main_amps: "100A Est", breaker_slot: "MAIN", circuit_amps: "100", poles: "2", wire_gauge_type: "Overhead Triplex", routing_method: "M-66 Drop", load_description: "Dedicated 2nd GLE Meter (#609501003) & Bldg 7 Service", gfci_afci: "None", confidence: "VERIFIED-PHOTO", notes: "SE gable weatherhead" }
+  { meter_id: "MTR-01", panel_id: "PNL-MAIN-100", building_id: "STR-RES-1", panel_location: "Basement / Utility Wall", main_amps: "100A Legacy", breaker_slot: "MAIN-LUGS", circuit_amps: "100", poles: "2", wire_gauge_type: "SER Feeder", routing_method: "Conduit", load_description: "Legacy Federal Pacific (FPE) 100A Main Panel (Upgrade Priority)", gfci_afci: "None", confidence: "SAMPLE", notes: "Inspect main bus and replace older breaker panels as needed" },
+  { meter_id: "MTR-01", panel_id: "PNL-MAIN-100", building_id: "STR-RES-1", panel_location: "Basement / Utility Wall", main_amps: "100A Legacy", breaker_slot: "1", circuit_amps: "15", poles: "1", wire_gauge_type: "14/2 Cu", routing_method: "Floor joists", load_description: "Lighting Branch Circuit", gfci_afci: "None", confidence: "SAMPLE", notes: "Sample circuit" },
+  { meter_id: "MTR-01", panel_id: "PNL-MAIN-100", building_id: "STR-RES-1", panel_location: "Basement / Utility Wall", main_amps: "100A Legacy", breaker_slot: "4", circuit_amps: "20", poles: "1", wire_gauge_type: "12/2 NM-B", routing_method: "Floor joists", load_description: "Well Pump / Sump Receptacles", gfci_afci: "GFCI", confidence: "SAMPLE", notes: "" },
+  { meter_id: "MTR-01", panel_id: "PNL-MAIN-100", building_id: "STR-RES-1", panel_location: "Basement / Utility Wall", main_amps: "100A Legacy", breaker_slot: "7-9", circuit_amps: "40", poles: "2", wire_gauge_type: "8/3 Cu", routing_method: "Conduit", load_description: "Electric Range / Sub-Feeder", gfci_afci: "None", confidence: "SAMPLE", notes: "" },
+  { meter_id: "MTR-01", panel_id: "PNL-GAR-SUB", building_id: "STR-GAR-1", panel_location: "Detached Garage East Wall", main_amps: "100A Sub", breaker_slot: "MAIN-LUGS", circuit_amps: "100", poles: "2", wire_gauge_type: "SER Feeder", routing_method: "Trench Conduit", load_description: "Square D QO 100A Shop Sub-Panel", gfci_afci: "Visi-Trip", confidence: "SAMPLE", notes: "Modern copper bus" },
+  { meter_id: "MTR-01", panel_id: "PNL-GAR-SUB", building_id: "STR-GAR-1", panel_location: "Detached Garage East Wall", main_amps: "100A Sub", breaker_slot: "1", circuit_amps: "20", poles: "1", wire_gauge_type: "12/2 NM-B", routing_method: "EMT Conduit", load_description: "Garage Workbench GFCI Receptacles", gfci_afci: "Device GFCI", confidence: "SAMPLE", notes: "" },
+  { meter_id: "MTR-01", panel_id: "PNL-GAR-SUB", building_id: "STR-GAR-1", panel_location: "Detached Garage East Wall", main_amps: "100A Sub", breaker_slot: "17-19", circuit_amps: "30", poles: "2", wire_gauge_type: "10/3 NM-B", routing_method: "EMT Conduit", load_description: "240V Compressor / Dryer Circuit", gfci_afci: "None", confidence: "SAMPLE", notes: "" }
 ];
 
 const FALLBACK_WATER_ROWS = [
-  { run_id: "BLD-01", network_color: "Blue", zone: "Buildings", from_node: "Wellhead (140ft)", to_node: "STR-01 House Well Alcove", pipe_material_est: "Poly / Copper", diameter_est: "1 in", depth_ft_est: "5.0", outlet_type: "Main Manifold + Blowout Port", fall_2026_winterized: "No", winterized_date: "", confidence: "VERIFIED", notes: "40-50 PSI air blowout port in NW basement alcove" },
-  { run_id: "BLD-02", network_color: "Blue", zone: "Buildings", from_node: "STR-01 House", to_node: "STR-02 Building 4", pipe_material_est: "Black Poly", diameter_est: "1 in", depth_ft_est: "4.5", outlet_type: "Interior Manifold", fall_2026_winterized: "No", winterized_date: "", confidence: "REPORTED", notes: "West trunk hub feeding Bldg 4 & branching SW" },
-  { run_id: "BLD-05", network_color: "Blue", zone: "Buildings", from_node: "STR-04 Bldg 2", to_node: "STR-03 Building 1", pipe_material_est: "Black Poly", diameter_est: "1 in", depth_ft_est: "4.5", outlet_type: "Center-Post Frost-Free Hydrant", fall_2026_winterized: "Yes", winterized_date: "2026-11-29", confidence: "VERIFIED", notes: "Feeds overhead PVC rafter line" },
-  { run_id: "BLD-08", network_color: "Blue", zone: "Buildings", from_node: "STR-07 Bldg 6", to_node: "STR-08 Building 7", pipe_material_est: "Black Poly", diameter_est: "1 in", depth_ft_est: "4.5", outlet_type: "Frost-Free Hydrant w/ Y-Splitter", fall_2026_winterized: "Yes", winterized_date: "2026-11-29", confidence: "VERIFIED", notes: "Only hydrant w/ Y-splitter" },
-  { run_id: "SP-TRUNK", network_color: "Red", zone: "South Pasture", from_node: "STR-03 Bldg 1", to_node: "South Pasture E-W Alley", pipe_material_est: "Black Poly", diameter_est: "1 in", depth_ft_est: "2.5", outlet_type: "Main Pasture Header", fall_2026_winterized: "No", winterized_date: "", confidence: "ORTHO + MAP", notes: "Shallow 2.5' pasture trunk — blowout required before hard freeze" },
-  { run_id: "SP-01", network_color: "Red", zone: "South Pasture", from_node: "SP-TRUNK (W=60)", to_node: "East M-66 Fence Lateral", pipe_material_est: "Black Poly", diameter_est: "3/4-1 in", depth_ft_est: "2.5", outlet_type: "Pasture Riser(s)", fall_2026_winterized: "No", winterized_date: "", confidence: "ORTHO + MAP", notes: "Verify riser valve shutoff" },
-  { run_id: "NP-04", network_color: "Red", zone: "North Pasture", from_node: "NP-TRUNK (W=886)", to_node: "Far-West North Lateral", pipe_material_est: "Black Poly", diameter_est: "1 in", depth_ft_est: "2.0", outlet_type: "Open 1in Black Poly Riser", fall_2026_winterized: "N/A (Isolated)", winterized_date: "", confidence: "FIELD VERIFIED", notes: "Open line @ N~1150; cap/valve before reconnecting" }
+  { run_id: "W-MAIN", network_color: "Blue", zone: "Main Line", from_node: "Well / Curb Stop", to_node: "Main Residence Utility", pipe_material_est: "Poly / PEX", diameter_est: "1 in", depth_ft_est: "5.0", outlet_type: "Main Shutoff + Blowout Port", fall_2026_winterized: "No", winterized_date: "", confidence: "SAMPLE", notes: "Year-round frost-protected supply trunk" },
+  { run_id: "W-GAR", network_color: "Blue", zone: "Outbuildings", from_node: "Main Residence", to_node: "Detached Garage", pipe_material_est: "Poly", diameter_est: "1 in", depth_ft_est: "4.5", outlet_type: "Frost-Free Hydrant", fall_2026_winterized: "Yes", winterized_date: "2026-11-20", confidence: "SAMPLE", notes: "Deep frost-buried branch" },
+  { run_id: "W-YD-1", network_color: "Red", zone: "Seasonal Yard", from_node: "Yard Manifold", to_node: "South Garden Hydrant", pipe_material_est: "Black Poly", diameter_est: "1 in", depth_ft_est: "2.5", outlet_type: "Seasonal Riser", fall_2026_winterized: "No", winterized_date: "", confidence: "SAMPLE", notes: "Shallow seasonal line — blowout required before hard freeze" },
+  { run_id: "W-YD-2", network_color: "Red", zone: "Seasonal Yard", from_node: "South Garden", to_node: "West Paddock Trough", pipe_material_est: "Black Poly", diameter_est: "3/4 in", depth_ft_est: "2.5", outlet_type: "Trough Float Valve", fall_2026_winterized: "No", winterized_date: "", confidence: "SAMPLE", notes: "Drain & air blowout prior to frost" }
 ];
 
 let _utilActiveTab = "panels"; // "panels" | "nec" | "water"
-let _utilSelectedPanel = "PNL-STR01-MAIN";
+let _utilSelectedPanel = "PNL-MAIN-100";
 let _utilWaterFilter = "ALL";
 let _utilNecOpts = {
   serviceAmps: 200,
-  sqft: 4076,
+  sqft: 2400,
   smallApplianceCkts: 3,
   laundryCkts: 1,
-  appliancesVa: 22100,
+  appliancesVa: 18500,
   hvacVa: 3600,
   extraEvVa: 0,
   includeScenarioLoads: true
@@ -165,7 +163,7 @@ function getMergedPanelCircuits(rawRows, editsInput) {
     const slot = String(r.breaker_slot || "");
     if (/MAIN/i.test(slot)) {
       grp.headerRow = r;
-      if (/FPE|Federal Pacific|Stab-Lok/i.test(`${r.load_description || ""} ${r.notes || ""}`)) {
+      if (/FPE|Federal Pacific|Zinsco|Challenger|Non-Trip Hazard/i.test(`${r.load_description || ""} ${r.notes || ""}`)) {
         grp.isFpeHazard = true;
       }
       return;
@@ -342,7 +340,7 @@ function buildPrintablePanelDirectoryHtml(panelInfo) {
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(p.panelId)} Directory</title>
 <style>body{font-family:Segoe UI,sans-serif;padding:24px;color:#0f172a;}table{width:100%;border-collapse:collapse;margin-top:12px;}th,td{border:1px solid #334155;padding:6px 8px;font-size:12px;}th{background:#e2e8f0;}</style>
 </head><body>
-<h2>${esc(p.panelId)} — Electrical Panel Door Directory (7214 S M-66 Hwy)</h2>
+<h2>${esc(p.panelId)} — Electrical Panel Door Directory (${esc(_utilPropTitle())})</h2>
 <div>Meter: <strong>${esc(p.meterId)}</strong> · Main: <strong>${esc(p.mainAmps)}</strong> · Location: ${esc(p.location)}</div>
 <table><thead><tr><th>Left Ckt</th><th>Load Description</th><th>Load Description</th><th>Right Ckt</th></tr></thead><tbody>${rowsHtml}</tbody></table>
 </body></html>`;
@@ -461,7 +459,7 @@ function exportWaterWinterCsvUI() {
   });
   const today = new Date().toISOString().slice(0, 10);
   if (typeof triggerCsvDownload === "function") {
-    triggerCsvDownload(`7214_M66_Water_Winterization_${today}.csv`, lines.join("\r\n"), "Utilities");
+    triggerCsvDownload(`${_utilPropSlug()}_Water_Winterization_${today}.csv`, lines.join("\r\n"), "Utilities");
   }
 }
 
@@ -495,8 +493,8 @@ function renderUtilitiesModal() {
 
     const hazardHtml = p && p.isFpeHazard
       ? `<div class="equip-row" style="border-color:#ef4444;">
-          <div style="font-weight:700; color:#f87171;">SAFETY PRIORITY: Vintage Federal Pacific Electric (FPE Stab-Lok) Panel</div>
-          <div class="equip-meta">Slated for replacement in WP-10-01 / PRJ-2026-19 -> 200A Square D QO Copper-Bus Main Panel.</div>
+          <div style="font-weight:700; color:#f87171;">SAFETY PRIORITY: Legacy Non-Trip Hazard Electrical Panel Flagged</div>
+          <div class="equip-meta">Plan a main load-center upgrade in Portfolio &amp; Scenarios before adding heavy 240V shop/EV loads.</div>
         </div>`
       : "";
 

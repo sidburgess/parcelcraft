@@ -9,12 +9,12 @@ let state = {
   lensGhostAlpha: 0,
   navMode: "orbit",      // "orbit" | "walk" | "plan"
   elevView: "3d",        // "3d" | "plan" | "east" | "south" | "west" | "north" | "secEW" | "secNS"
-  az: 0.22, el: 0.68, dist: 430,
-  target: { x: -225, y: 695, z: 4 },
-  eye: { x: -173.5, y: 570, z: 6.0, yaw: -0.35, pitch: -0.04 },
+  az: 0.22, el: 0.68, dist: 175,
+  target: { x: -55, y: 65, z: 4 },
+  eye: { x: -55, y: 12, z: 6.0, yaw: 0.0, pitch: -0.04 },
   ortho: false,
 
-  // Unified Multi-Building Architectural Elevation & Section State (BM 0'-0" = S M-66 Reference Grade)
+  // Unified Multi-Building Architectural Elevation & Section State (BM 0'-0" = Datum Grade)
   archLevel: "FULL",     // "FULL" | "ATTIC" | "TOP" | "L1" | "GRADE" | "B1" | "CUSTOM"
   cutZ: 32.0,            // Continuous GPU horizontal section plane in feet (-9.0 .. +32.0)
   stripSheathing: false, // Strips sloped roof shingles/metal to expose House & Barn 3D Attic Trusses!
@@ -56,7 +56,7 @@ let state = {
   labelMode: "smart",    // "smart" | "sel" | "all" | "off"
   gisLens: "off",        // "off" | "topo" | "soil" | "legal" | "climate"
   terrain3D: false,      // True 3D USGS 3DEP 1m LiDAR DEM ground mesh
-  aerialBase: "clean",   // "clean" (Crisp EPSG:3857 Satellite) | "gis" (Antrim County GIS Parcel Ortho)
+  aerialBase: "clean",   // "clean" (Crisp EPSG:3857 Satellite) | "gis" (County GIS Parcel Ortho)
   satOpacity: 0.92,
   layers: {
     satGround: true, xrayGround: false, fences: true, furniture: true,
@@ -2242,11 +2242,13 @@ function saveCurrentCameraBookmarkUI() {
     if (typeof window.__persistCustomBookmarks === "function") {
       window.__persistCustomBookmarks();
     } else {
-      try { localStorage.setItem("prp0011_bookmarks_v1", JSON.stringify(window.__customBookmarks)); } catch (e) {}
+      try { localStorage.setItem("parcelcraft_bookmarks_v1", JSON.stringify(window.__customBookmarks)); } catch (e) {}
     }
   }
   if (inp) inp.value = "";
-  populatePresetSelect();
+  if (typeof syncParametricPropertyRegistries === "function") syncParametricPropertyRegistries();
+if (typeof syncPropertyHeaderBranding === "function") syncPropertyHeaderBranding();
+populatePresetSelect();
   renderBookmarkList();
 }
 
@@ -2261,9 +2263,11 @@ function deleteCustomBookmarkUI(bmId) {
   if (typeof window.__persistCustomBookmarks === "function") {
     window.__persistCustomBookmarks();
   } else {
-    try { localStorage.setItem("prp0011_bookmarks_v1", JSON.stringify(window.__customBookmarks)); } catch (e) {}
+    try { localStorage.setItem("parcelcraft_bookmarks_v1", JSON.stringify(window.__customBookmarks)); } catch (e) {}
   }
-  populatePresetSelect();
+  if (typeof syncParametricPropertyRegistries === "function") syncParametricPropertyRegistries();
+if (typeof syncPropertyHeaderBranding === "function") syncPropertyHeaderBranding();
+populatePresetSelect();
   renderBookmarkList();
 }
 
@@ -2478,26 +2482,31 @@ function syncGisLegendUI() {
         </label>
       </div>`;
   } else if (state.gisLens === "soil") {
+    const p = (typeof getActivePropertyProfile === "function") ? getActivePropertyProfile() : {};
     title.textContent = "USDA NRCS SSURGO Soil Survey";
     body.innerHTML =
-      sw("#f59e0b", "SrlkaB (0–6% Sands · ~31.4 ac · Bsmt: Not Limited)") +
-      sw("#ea580c", "SrlkaD (6–18% Sands · ~12.8 ac · West Red Pines)") +
-      `<div style="margin-top:5px; color:var(--muted-foreground);">Hydrologic Group <strong>A</strong> (high infiltration). Septic rated Very Limited in surface sand, but <strong>43' clay till (-90' to -133')</strong> seals drinking aquifer (NO3 = 0.58 mg/L).</div>`;
+      sw("#f59e0b", escHtml(p.soilPrimary || "Primary Parcel Soil Series & Bearing Zone")) +
+      sw("#ea580c", escHtml(p.soilSecondary || "Secondary Slope / Timber Soil Strata")) +
+      `<div style="margin-top:5px; color:var(--muted-foreground);">${escHtml(p.soilNotes || "Configure NRCS SSURGO soil drainage, bearing, and well-seal notes in Property Hub -> Profile & Climate.")}</div>`;
   } else if (state.gisLens === "legal") {
-    title.textContent = "Mineral Lease, 200' Setbacks & ROW";
+    const p = (typeof getActivePropertyProfile === "function") ? getActivePropertyProfile() : {};
+    title.textContent = "Setbacks, Easements, Leases & ROW";
     body.innerHTML =
-      sw("#f59e0b", "200-ft No-Drill Exclusion Rings (Liber 380 P.0945)") +
-      sw("#a855f7", "Designated West -> 1/4-Line Flowline Corridor") +
-      sw("#16a34a", "Producing Gas Well #47073 (Green River B4-8)") +
-      sw("#38bdf8", "MDOT M-66 ROW & Twp 50'/25' Setback") +
-      `<div style="margin-top:5px; color:var(--muted-foreground);">Riverside Energy · <strong>GRS Saturday Night Live Unit</strong> (RI 0.0003776).</div>`;
+      sw("#f59e0b", "Exclusion / Hazard Buffer Zones") +
+      sw("#a855f7", "Recorded Utility & Flowline Easements") +
+      sw("#38bdf8", escHtml(p.legalSetbacks || "Roadway ROW & Municipal Building Setbacks")) +
+      `<div style="margin-top:5px; color:var(--muted-foreground);">${escHtml(p.legalDescription || "Configure parcel PIN, deed liber/page, and setback notes in Property Hub.")}</div>`;
   } else if (state.gisLens === "climate") {
-    title.textContent = "Wind, 70 psf Snow-Drift & Solar PV";
+    const p = (typeof getActivePropertyProfile === "function") ? getActivePropertyProfile() : {};
+    const snow = Number(p.climateSnowPsf || 35);
+    const frost = Number(p.climateFrostIn || 36);
+    const lat = Number(p.latitudeDeg || 42.0);
+    title.textContent = `Wind, ${snow} psf Snow & Solar Profile`;
     body.innerHTML =
-      sw("#38bdf8", "Prevailing WNW (290°) Lake-Effect Winter Wind") +
-      sw("#bae6fd", "Leeward 70 psf Snow-Drift Accumulation Zones") +
-      sw("#f59e0b", "44.93°N Summer (68.5°) & Winter (21.6°) Sun Arcs") +
-      sw("#1d4ed8", "Unshaded South Roofs: ~187 kW DC (~229 MWh/yr)");
+      sw("#38bdf8", "Prevailing Winter Storm Wind Vector") +
+      sw("#bae6fd", `Design Ground Snow Load: ${snow} psf · Frost Depth: ${frost}"`) +
+      sw("#f59e0b", `${lat.toFixed(2)}°N Solstice & Equinox Solar Path Arcs`) +
+      sw("#1d4ed8", "South-Facing Roof Azimuth Solar PV Candidate Planes");
   }
 }
 function setSatOpacity(val) {
@@ -2586,18 +2595,18 @@ if (typeof ITEMS !== "undefined" && !ITEMS["SITE-CIVIL"]) {
   ITEMS["SITE-CIVIL"] = {
     id: "SITE-CIVIL",
     group: "Grounds & Land",
-    name: "S M-66 Highway, Gravel Driveways, Culverts & Entry",
+    name: "Roadway Frontage, Driveways, Culverts & Entry",
     status: "verified",
-    confidence: "MDOT + ORTHO VERIFIED",
-    focus: { w: 120, n: 650, z: 0, dist: 520 },
-    elevations: "M-66 Benchmark EL. 0'-0\" (1,134.5' NAVD88) · Ditch Culvert Invert EL. -1'-2\"",
-    dims: "1,350' S M-66 Frontage · 3 Culvert Approaches · 5 Gravel Driveway Segments",
-    materials: "MDOT hot-mix asphalt highway, 3 × 18\"×26' corrugated galvanized steel culverts, MDOT 22A/23A compacted crushed limestone gravel drives",
-    mep: "MDOT East ROW open drainage swale + 3 corrugated driveway culverts; GLE 7.2 kV primary overhead line & Truestream fiber along East ROW",
+    confidence: "SURVEY + ORTHO",
+    focus: { w: 40, n: 60, z: 0, dist: 220 },
+    elevations: "Datum Benchmark EL. 0'-0\"",
+    dims: "Configured in Active Property DB Profile",
+    materials: "Asphalt roadway frontage, galvanized drainage culverts, compacted gravel drives",
+    mep: "Primary overhead/URD electric & telecom corridor along frontage ROW",
     gapIds: [],
-    gapsSummary: "Ortho-calibrated driveway alignments, 3 highway approach aprons/culverts, rural mailbox, and 7214 E-911 reflective address marker verified.",
-    sources: "USGS/ESRI 1ft/px Ortho · Antrim County GIS · 2026-12 Field Photos",
-    notes: "Includes S M-66 highway pavement & gravel shoulders, Main House circular/courtyard approach, Barn Yard trunk drive, North Shop/Barn-7 freight loop, rural mailbox assembly, and 7214 reflective 911 sign."
+    gapsSummary: "Verify driveway approaches, drainage culverts, and address marker in Field Docs.",
+    sources: "ParcelCraft Property DB",
+    notes: "Site civil infrastructure including driveways, aprons, culverts, and property entry signage."
   };
 }
 
@@ -3837,12 +3846,12 @@ function buildAssemblyLensRoots() {
 
   // 6. Site Utilities (Well, Water Mains, Septic, LP & Power Grid)
   const utilSpecs = [
-    ["UTIL-POWER",  "GLE 7.2 kV Overhead Grid, Transformers & URD Feeders", "#facc15"],
-    ["UTIL-WELL",   "4\"×140' Deep Drilled Well, Screen & Wellogic Strata", "#38bdf8"],
-    ["WATER-BLUE",  "Year-Round Buried HDPE Water Mains & 7 Frost-Free Hydrants", "#0284c7"],
+    ["UTIL-POWER",  "Primary Overhead Grid, Transformers & URD Feeders", "#facc15"],
+    ["UTIL-WELL",   "Drilled Well, Casing, Screen & Aquifer Strata", "#38bdf8"],
+    ["WATER-BLUE",  "Year-Round Buried HDPE Water Mains & Yard Hydrants", "#0284c7"],
     ["WATER-RED",   "Seasonal Pasture Water Mains, Laterals & Risers", "#ef4444"],
-    ["UTIL-SEPTIC", "NW 2-Chamber Septic Tank, D-Box & 4 Leach Laterals", "#10b981"],
-    ["UTIL-LP",     "Propane Bulk Tanks (LP-01..03) & Buried Gas Lines", "#f97316"]
+    ["UTIL-SEPTIC", "Septic Tank, Distribution Box & Leach Laterals", "#10b981"],
+    ["UTIL-LP",     "Fuel Storage Tanks & Buried Supply Lines", "#f97316"]
   ];
   const utilFolders = [];
   utilSpecs.forEach(([uId, uLbl, uHex]) => {
@@ -3903,7 +3912,7 @@ function buildAssemblyLensRoots() {
     });
   }
 
-  // 8. S M-66 Highway, Gravel Driveways, Aprons & Culverts + any remaining root items
+  // 8. Driveways, Aprons & Drainage Culverts + any remaining root items
   const civilParts = rootsByParent.get("SITE-CIVIL") || [];
   rootsByParent.delete("SITE-CIVIL");
   rootsByParent.forEach(remList => { remList.forEach(p => civilParts.push(p)); });
@@ -3913,7 +3922,7 @@ function buildAssemblyLensRoots() {
       id: "asm:top:SITE-CIVIL",
       kind: "root",
       itemId: "SITE-CIVIL",
-      label: "S M-66 Highway, Gravel Driveways, Aprons & Ditch Culverts",
+      label: "Roadway Frontage, Gravel Driveways, Aprons & Culverts",
       pipHex: "#94a3b8",
       children: maybeClusterSiblingNodes(civNodes, "asm:SITE-CIVIL")
     });
@@ -3977,9 +3986,9 @@ function buildSystemsLensRoots() {
   const elecBarns = sysParts.ELEC.filter(p => /^STR-0[234569]$|^STR-11$/.test(p.parentId || ""));
 
   const houseBySub = [
-    ["GAR", "Main Service Entrance & 200A Square D QO Panel Zone (Garage)", elecHouse.filter(p => p.parentId === "RM-GARAGE")],
-    ["B1",  "B1 Lower Level & Legacy FPE Sub-Panel Circuits", elecHouse.filter(p => (p.parentId || "").startsWith("RM-LL"))],
-    ["L1",  "L1 Living, Kitchen, Baths & Bedroom Branch Circuits", elecHouse.filter(p => p.parentId !== "RM-GARAGE" && !(p.parentId || "").startsWith("RM-LL"))]
+    ["GAR", "Main Service Entrance & Primary Distribution Panel Zone", elecHouse.filter(p => p.parentId === "RM-GARAGE")],
+    ["B1",  "Lower Level & Sub-Panel Circuits", elecHouse.filter(p => (p.parentId || "").startsWith("RM-LL"))],
+    ["L1",  "Main Level Living, Kitchen, Baths & Bedroom Branch Circuits", elecHouse.filter(p => p.parentId !== "RM-GARAGE" && !(p.parentId || "").startsWith("RM-LL"))]
   ].filter(x => x[2].length > 0).map(([k, lbl, arr]) => ({
     id: `sys:ELEC:HOUSE:${k}`, kind: "group", structKey: "HOUSE", label: lbl, pipHex: "#fde047",
     children: buildSysSubtreeList(arr, `sys:ELEC:H:${k}`, vElec)
@@ -4000,13 +4009,13 @@ function buildSystemsLensRoots() {
   const sysElecRoot = {
     id: "sys:ELEC",
     kind: "root",
-    label: "⚡ Electrical Power Distribution (7.2 kV Grid -> MTR-01 & MTR-02 -> Circuits)",
+    label: "⚡ Electrical Power Distribution (Utility Grid -> Meters -> Circuits)",
     pipHex: "#facc15",
     children: [
-      { id: "sys:ELEC:GRID", kind: "group", itemId: "UTIL-POWER", label: "GLE M-66 7.2 kV Primary Overhead Grid, 25 kVA Xfmr & URD Feeders", pipHex: "#facc15", children: buildSysSubtreeList(elecGrid, "sys:ELEC:GRID", vElec) },
-      { id: "sys:ELEC:MTR01-HOUSE", kind: "group", structKey: "HOUSE", label: "Service 1 (MTR-01 200A): STR-01 Main House & Attached Garage", pipHex: "#fde047", children: houseBySub },
-      { id: "sys:ELEC:MTR01-BARNS", kind: "group", label: "Service 1 Sub-Feeders (Shared MTR-01 Xfmr): Outbuildings 1–5 & Playhouse", pipHex: "#fbbf24", children: barnElecNodes },
-      { id: "sys:ELEC:MTR02-STR08", kind: "group", itemId: "STR-08", structKey: "STR-08", label: "Service 2 (MTR-02 Dedicated Ag): Buildings #6 (Shop) & #7 North Barn", pipHex: "#f59e0b", children: buildSysSubtreeList(elecMtr02, "sys:ELEC:MTR02", vElec) }
+      { id: "sys:ELEC:GRID", kind: "group", itemId: "UTIL-POWER", label: "Primary Overhead Utility Grid, Transformers & URD Feeders", pipHex: "#facc15", children: buildSysSubtreeList(elecGrid, "sys:ELEC:GRID", vElec) },
+      { id: "sys:ELEC:MTR01-HOUSE", kind: "group", structKey: "HOUSE", label: "Service 1 (MTR-01): Primary Residence & Attached Garage", pipHex: "#fde047", children: houseBySub },
+      { id: "sys:ELEC:MTR01-BARNS", kind: "group", label: "Service 1 Sub-Feeders: Outbuildings & Accessory Structures", pipHex: "#fbbf24", children: barnElecNodes },
+      { id: "sys:ELEC:MTR02-STR08", kind: "group", itemId: "STR-08", structKey: "STR-08", label: "Service 2 (MTR-02 Dedicated Ag/Shop): Secondary Buildings", pipHex: "#f59e0b", children: buildSysSubtreeList(elecMtr02, "sys:ELEC:MTR02", vElec) }
     ].filter(g => g.children && g.children.length > 0)
   };
 
@@ -4021,18 +4030,18 @@ function buildSystemsLensRoots() {
   const sysWaterRoot = {
     id: "sys:WATER",
     kind: "root",
-    label: "💧 Potable Well, Hot/Cold Water & Pasture Hydraulics",
+    label: "💧 Potable Well, Hot/Cold Water & Site Hydraulics",
     pipHex: "#38bdf8",
     children: [
-      { id: "sys:WAT:WELL", kind: "group", itemId: "UTIL-WELL", label: "Source: 4\"×140' Deep Drilled Well, Screen & Aquifer Strata", pipHex: "#38bdf8", children: buildSysSubtreeList(watWell, "sys:WAT:WELL", vWat) },
-      { id: "sys:WAT:B1",   kind: "group", itemId: "RM-LL-MECH", structKey: "HOUSE", label: "B1 Well Entry, Pressure Tank, Backflow, Manifold & Electric WH #1", pipHex: "#06b6d4", children: buildSysSubtreeList(watB1, "sys:WAT:B1", vWat) },
-      { id: "sys:WAT:L1",   kind: "group", structKey: "HOUSE", label: "L1 Cold Supply, LP WH #2 Hot Zone, Fixtures & Hose Bibbs", pipHex: "#0ea5e9", children: buildSysSubtreeList(watL1, "sys:WAT:L1", vWat) },
-      { id: "sys:WAT:BLUE", kind: "group", itemId: "WATER-BLUE", label: "Year-Round Frost-Free HDPE Yard Mains & 7 Hydrants (Blue)", pipHex: "#0284c7", children: buildSysSubtreeList(watBlue, "sys:WAT:BLUE", vWat) },
-      { id: "sys:WAT:RED",  kind: "group", itemId: "WATER-RED", label: "Seasonal Pasture Water Mains, Laterals & Risers (Red)", pipHex: "#ef4444", children: buildSysSubtreeList(watRed, "sys:WAT:RED", vWat) }
+      { id: "sys:WAT:WELL", kind: "group", itemId: "UTIL-WELL", label: "Source: Deep Drilled Well, Casing, Screen & Aquifer Strata", pipHex: "#38bdf8", children: buildSysSubtreeList(watWell, "sys:WAT:WELL", vWat) },
+      { id: "sys:WAT:B1",   kind: "group", itemId: "RM-LL-MECH", structKey: "HOUSE", label: "Lower Level Well Entry, Pressure Tank, Backflow & Water Heater", pipHex: "#06b6d4", children: buildSysSubtreeList(watB1, "sys:WAT:B1", vWat) },
+      { id: "sys:WAT:L1",   kind: "group", structKey: "HOUSE", label: "Main Level Cold/Hot Supply Zones, Fixtures & Hose Bibbs", pipHex: "#0ea5e9", children: buildSysSubtreeList(watL1, "sys:WAT:L1", vWat) },
+      { id: "sys:WAT:BLUE", kind: "group", itemId: "WATER-BLUE", label: "Year-Round Frost-Free Yard Mains & Yard Hydrants (Blue)", pipHex: "#0284c7", children: buildSysSubtreeList(watBlue, "sys:WAT:BLUE", vWat) },
+      { id: "sys:WAT:RED",  kind: "group", itemId: "WATER-RED", label: "Seasonal Site Water Mains, Laterals & Risers (Red)", pipHex: "#ef4444", children: buildSysSubtreeList(watRed, "sys:WAT:RED", vWat) }
     ].filter(g => g.children && g.children.length > 0)
   };
 
-  // System 3: LP Gas, Forced-Air HVAC & Exhaust Ventilation
+  // System 3: Fuel Gas, Forced-Air HVAC & Exhaust Ventilation
   const vHvac = new Set();
   const hvLpSite = sysParts.HVAC.filter(p => p.parentId === "UTIL-LP");
   const hvGasPip = sysParts.HVAC.filter(p => p.cat === "MEP_PLUMB");
@@ -4042,13 +4051,13 @@ function buildSystemsLensRoots() {
   const sysHvacRoot = {
     id: "sys:HVAC",
     kind: "root",
-    label: "🔥 LP Gas Storage, Forced-Air HVAC & Exhaust Ventilation",
+    label: "🔥 Fuel Gas Storage, Forced-Air HVAC & Exhaust Ventilation",
     pipHex: "#f97316",
     children: [
-      { id: "sys:HV:LP",    kind: "group", itemId: "UTIL-LP", label: "Propane Bulk Storage Tanks (LP-01..03) & Buried Yard Lines", pipHex: "#f97316", children: buildSysSubtreeList(hvLpSite, "sys:HV:LP", vHvac) },
-      { id: "sys:HV:GAS",   kind: "group", structKey: "HOUSE", label: "Interior Black-Iron / CSST LP Gas Manifold, Branches & Valves", pipHex: "#fb923c", children: buildSysSubtreeList(hvGasPip, "sys:HV:GAS", vHvac) },
-      { id: "sys:HV:HOUSE", kind: "group", structKey: "HOUSE", label: "STR-01 House Furnaces, Supply/Return Trunks, Registers & Exhaust Fans", pipHex: "#fdba74", children: buildSysSubtreeList(hvHouse, "sys:HV:HOUSE", vHvac) },
-      { id: "sys:HV:BARNS", kind: "group", itemId: "STR-02", label: "Building 4 Amana LP Furnace & Outbuilding Ridge/Gable Ventilation", pipHex: "#ea580c", children: buildSysSubtreeList(hvBarns, "sys:HV:BARNS", vHvac) }
+      { id: "sys:HV:LP",    kind: "group", itemId: "UTIL-LP", label: "Fuel Storage Tanks & Buried Yard Supply Lines", pipHex: "#f97316", children: buildSysSubtreeList(hvLpSite, "sys:HV:LP", vHvac) },
+      { id: "sys:HV:GAS",   kind: "group", structKey: "HOUSE", label: "Interior Black-Iron / CSST Fuel Manifold, Branches & Valves", pipHex: "#fb923c", children: buildSysSubtreeList(hvGasPip, "sys:HV:GAS", vHvac) },
+      { id: "sys:HV:HOUSE", kind: "group", structKey: "HOUSE", label: "Residence Furnaces, Supply/Return Trunks, Registers & Exhaust", pipHex: "#fdba74", children: buildSysSubtreeList(hvHouse, "sys:HV:HOUSE", vHvac) },
+      { id: "sys:HV:BARNS", kind: "group", itemId: "STR-02", label: "Outbuilding Heating & Ridge/Gable Ventilation", pipHex: "#ea580c", children: buildSysSubtreeList(hvBarns, "sys:HV:BARNS", vHvac) }
     ].filter(g => g.children && g.children.length > 0)
   };
 
@@ -4064,9 +4073,9 @@ function buildSystemsLensRoots() {
     label: "♻️ Sanitary DWV Stacks, Septic Drainfield & Storm Drainage",
     pipHex: "#10b981",
     children: [
-      { id: "sys:SAN:SEPTIC", kind: "group", itemId: "UTIL-SEPTIC", label: "NW Two-Chamber Concrete Septic Tank, D-Box & 4 Leach Laterals", pipHex: "#10b981", children: buildSysSubtreeList(sanSeptic, "sys:SAN:SEPTIC", vSan) },
-      { id: "sys:SAN:DWV",    kind: "group", structKey: "HOUSE", label: "STR-01 House Sanitary DWV Soil/Vent Stacks, Traps & Sump Discharge", pipHex: "#34d399", children: buildSysSubtreeList(sanHouse, "sys:SAN:DWV", vSan) },
-      { id: "sys:SAN:STORM",  kind: "group", label: "Roof Gutters, Downspouts, Garage Trench Drain & S M-66 Ditch Culverts", pipHex: "#6ee7b7", children: buildSysSubtreeList(sanStorm, "sys:SAN:STORM", vSan) }
+      { id: "sys:SAN:SEPTIC", kind: "group", itemId: "UTIL-SEPTIC", label: "Two-Chamber Septic Tank, D-Box & Leach Laterals", pipHex: "#10b981", children: buildSysSubtreeList(sanSeptic, "sys:SAN:SEPTIC", vSan) },
+      { id: "sys:SAN:DWV",    kind: "group", structKey: "HOUSE", label: "Residence Sanitary DWV Soil/Vent Stacks, Traps & Sump", pipHex: "#34d399", children: buildSysSubtreeList(sanHouse, "sys:SAN:DWV", vSan) },
+      { id: "sys:SAN:STORM",  kind: "group", label: "Roof Gutters, Downspouts, Floor Drains & Ditch Culverts", pipHex: "#6ee7b7", children: buildSysSubtreeList(sanStorm, "sys:SAN:STORM", vSan) }
     ].filter(g => g.children && g.children.length > 0)
   };
 
@@ -5409,7 +5418,7 @@ const PROV_CLASSES = {
   predicted: { order: 0, label: "Code-Predicted / Era-Deduced",    short: "Predicted", hex: "#f59e0b", rgb: [245, 158, 11] },
   standard:  { order: 2, label: "Standard Construction Assumed",   short: "Assumed",   hex: "#64748b", rgb: [100, 116, 139] }
 };
-const PROV_HARD_RX = /PHOTO|FIELD[- ]VERIFIED|INVOICE|OWNER[- ]VERIFIED|BILLING|VENDOR|MLS|LISTING|ORTHO[- ](VERIFIED|CALIBRATED)|MAP[- ]VERIFIED|VIDEO|DIRECTORY|WELLOGIC|EGLE|HDNW|ACCT #|REPORTED|VERIFIED/i;
+const PROV_HARD_RX = /PHOTO|FIELD[- ]VERIFIED|INVOICE|OWNER[- ]VERIFIED|BILLING|VENDOR|MLS|LISTING|ORTHO[- ](VERIFIED|CALIBRATED)|MAP[- ]VERIFIED|VIDEO|DIRECTORY|WELLOGIC|EGLE|HEALTH[- ]DEPT|PERMIT|ACCT #|REPORTED|VERIFIED/i;
 const PROV_SOFT_RX = /PREDICTED|DEDUCED|ASSUMED|ESTIMATED/i;
 const _provCache = new Map();
 
@@ -5494,7 +5503,8 @@ function buildFullShotListText() {
     .filter(e => e.need > 0)
     .sort((a, b) => b.need - a.need);
   const lines = [];
-  lines.push(`7214 S M-66 Hwy \u2014 Photo Shot List (${new Date().toLocaleDateString()})`);
+  const propTitle = (typeof getActivePropertyDisplayTitle === "function") ? getActivePropertyDisplayTitle() : "ParcelCraft Property";
+  lines.push(`${propTitle} \u2014 Photo Shot List (${new Date().toLocaleDateString()})`);
   lines.push(`Evidence score: ${sum.pctVerified}% \u00b7 ${sum.counts.verified} verified \u00b7 ${sum.counts.partial} partly verified \u00b7 ${sum.counts.predicted} predicted \u00b7 ${sum.counts.standard} standard-assumed`);
   lines.push("");
   zones.forEach(({ z, need }) => {
@@ -5876,7 +5886,9 @@ function exportBomCsv() {
   const csvText = buildBomCsvString();
   const activeSk = state.treeSimilarScope === "bldg" ? (getSelectedStructKey() || "HOUSE") : "ALL";
   const scopeSlug = activeSk.replace(/[^A-Za-z0-9_-]/g, "_");
-  triggerCsvDownload(`7214_M66_BOM_${scopeSlug}_2026-12-14.csv`, csvText, "BOM");
+  const slug = typeof getActivePropertySlug === "function" ? getActivePropertySlug() : "parcel";
+  const today = new Date().toISOString().slice(0, 10);
+  triggerCsvDownload(`${slug}_BOM_${scopeSlug}_${today}.csv`, csvText, "BOM");
   const btn = document.getElementById("btn-tree-export-bom");
   if (btn) {
     btn.textContent = "Exported ✓";
@@ -5884,188 +5896,62 @@ function exportBomCsv() {
   }
 }
 
-const PROPERTY_EQUIPMENT_REGISTER = [
-  {
-    priority: "SAFETY", code: "PNL-STR01-MAIN",
-    name: "Federal Pacific Electric (FPE) STAB-LOK 24-Space Main Panel",
-    location: "STR-01 House — B1 Storage 1 West CMU Wall",
-    makeModel: "FPE Stab-Lok NC24 · Red/Orange-Tip Breakers + Open Bus Slots 17-23",
-    feed: "Great Lakes Energy MTR-01 URD 4/0 SER",
-    notes: "TOP SAFETY UPGRADE PRIORITY: Known FPE Stab-Lok non-trip fire hazard + open unshielded bus slots. Budget replacement to modern 200A Square D QO/Eaton panel.",
-    partId: "RM-LL-MECH::PNL-MAIN", itemId: "RM-LL-MECH"
-  },
-  {
-    priority: "SAFETY", code: "GDO-WEST",
-    name: "West Garage Bay Opener (Genie ~1990 Pre-UL 325)",
-    location: "STR-01 House — Attached Garage West Bay",
-    makeModel: "Genie ~1990 1/2 HP Operator on X-Braced 2x4 Wood Hanger",
-    feed: "1990 Ceiling Outlet (14/2 NM-B from PNL-STR01-GAR Ckt 2)",
-    notes: "SAFETY DEFICIENCY: Pre-1993 manufacture lacks mandatory UL 325 IR safety reversing photo-eyes. Replace opener or install monitored safety sensors.",
-    partId: "RM-GARAGE::GDO-WEST", itemId: "RM-GARAGE"
-  },
-  {
-    priority: "MAINTENANCE", code: "FURN-WOOD-RET",
-    name: "Decommissioned Add-On Wood-Burning Forced-Air Furnace",
-    location: "STR-01 House — B1 Storage 1 (Beside Chimney)",
-    makeModel: "Tan/Brown Plate-Steel Lowboy + Honeywell Limit Controls (FPE Ckt 10)",
-    feed: "6\" Flue Uncoupled from Chimney · Breaker Ckt 10 OFF/Confirm",
-    notes: "6\" flue physically disconnected for insurance compliance. Verify FPE Ckt 10 locked off or remove unit to reclaim Storage 1 floor space.",
-    partId: "RM-LL-MECH::FURN-1", itemId: "RM-LL-MECH"
-  },
-  {
-    priority: "MAINTENANCE", code: "SUMP-B1",
-    name: "Basement Sump Basin & 1/3 HP Submersible Cast-Iron Pump",
-    location: "STR-01 House — B1 Mech Room",
-    makeModel: "18\" Perforated Basin + 1/3 HP Cast-Iron Pump + Check Valve",
-    feed: "1-1/2\" Sch 40 PVC Discharge -> Rim-Joist Storm Exit",
-    notes: "Inspect float switch operation, check-valve seating, and pump model plate during basement walk; confirm dry baseline (88.0\" clearance, 0 moisture seen 12/13).",
-    partId: "RM-LL-MECH::SUMP-PIT-PUMP", itemId: "RM-LL-MECH"
-  },
-  {
-    priority: "ACTIVE", code: "FURN-1-B1",
-    name: "Furnace #1 — Basement 90%+ Condensing LP Gas Upflow Furnace",
-    location: "STR-01 House — B1 Storage 1 (1960 Core Wing)",
-    makeModel: "90%+ AFUE Condensing LP Upflow + Left Galv Return Drop",
-    feed: "2 PSI LP -> 11\" W.C. Regulator · FPE Panel Ckt 5 ('Gas furnace')",
-    notes: "Serves 1960 Core + Primary Suite. Capture serial/BTU data plate sticker & filter size (GAP-037).",
-    partId: "RM-LL-MECH::FURN-2", itemId: "RM-LL-MECH"
-  },
-  {
-    priority: "ACTIVE", code: "FURN-2-CRAWL",
-    name: "Furnace #2 — Horizontal Amana 90%+ Condensing LP Furnace",
-    location: "STR-01 House — 1990 West-Addition Crawlspace (Kitchen)",
-    makeModel: "Amana Horizontal 90%+ Condensing LP on Unistrut Trapeze + CMU",
-    feed: "2 PSI LP -> 11\" W.C. · Garage Square D QO Panel Ckt 7",
-    notes: "Verified 2026-12-13 via crawlspace photos. Feeds UL 181 insulated flex ducts; 2\" PVC flue exits via Garage north gable.",
-    partId: "RM-KITCHEN::FURN-CRAWL-AMANA", itemId: "RM-KITCHEN"
-  },
-  {
-    priority: "ACTIVE", code: "FURN-STR02",
-    name: "Building 4 Amana LP Gas Forced-Air Furnace & Type-B Flue",
-    location: "STR-02 Building 4 (40' x 50' Front Building)",
-    makeModel: "Amana LP Forced-Air Furnace (Top Notch Inv #11776)",
-    feed: "Twin 500-gal LP-02/LP-03 -> Exterior 2nd-Stage Regulator + 120V Sub-Panel",
-    notes: "6\" double-wall B-vent through roof ridge/slope; overhead 26-ga sheet-metal supply plenum serves conditioned bay.",
-    partId: "STR-02::HVAC-AMANA", itemId: "STR-02"
-  },
-  {
-    priority: "ACTIVE", code: "PNL-STR01-GAR",
-    name: "Square D QO 24-Space West-Addition Load Center (Cat. QOC24U)",
-    location: "STR-01 House — Attached Garage East Fire-Wall",
-    makeModel: "Square D QO24U (19 Populated QO Visi-Trip Breakers)",
-    feed: "4/0 SER Underground/Crawlspace Feeder from MTR-01",
-    notes: "Serves Kitchen, Laundry, Half Bath, Garage, and Crawlspace Amana Furnace #2 (Ckt 7). Modern Copper-Bus panel — candidate target to anchor House panel upgrade.",
-    partId: "RM-GARAGE::PNL-GAR", itemId: "RM-GARAGE"
-  },
-  {
-    priority: "ACTIVE", code: "PNL-STR01-PRI",
-    name: "Westinghouse Flush 5-Circuit NE Addition Sub-Panel",
-    location: "STR-01 House — Primary Suite Hall Linen Closet",
-    makeModel: "Westinghouse Flush 5-Circuit Sub-Panel",
-    feed: "8/3 Copper 40A Feeder from FPE Main Panel Slots 7-9",
-    notes: "Feeds Primary Bedroom Suite, En-Suite Bath, and WH #2 closet circuits.",
-    partId: "RM-PRIMARY::PNL-PRI-SUB", itemId: "RM-PRIMARY"
-  },
-  {
-    priority: "ACTIVE", code: "WH-1-ELEC",
-    name: "Water Heater #1 — 240V Dual-Element Electric (50-Gal)",
-    location: "STR-01 House — B1 Storage 2 SW Corner",
-    makeModel: "White Steel Glass-Lined 240V Tank + Copper/PEX Risers",
-    feed: "10/2 WG from FPE Panel · 1960/1990 Core Water Loop",
-    notes: "Located immediately south of Storage 2 / NW Well Vault divider partition. Capture model/year sticker for anode/replacement planning.",
-    partId: "RM-LL-MECH::WH-50GAL", itemId: "RM-LL-MECH"
-  },
-  {
-    priority: "ACTIVE", code: "WH-2-LP",
-    name: "Water Heater #2 — Bradford White Defender LP Gas (Primary Closet)",
-    location: "STR-01 House — Primary Suite North Mechanical Closet",
-    makeModel: "Bradford White Defender Safety System LP Tank + B-Vent",
-    feed: "1/2\" Black-Iron/CSST LP Gas Branch + 3\"/4\" B-Vent Roof Flue",
-    notes: "Serves Primary Suite bath & fixtures independently from Storage 2 electric unit.",
-    partId: "RM-PRIMARY::WH-2-LP-BRADFORD", itemId: "RM-PRIMARY"
-  },
-  {
-    priority: "ACTIVE", code: "WELL-DEEP-140",
-    name: "4\"x140' Submersible Well, Amtrol Well-X-Trol, Franklin Box & Bronze DCVA",
-    location: "STR-01 House — NW Underground Well Vault (4'-8\" x 5'-4\" x 5'-5\" CMU)",
-    makeModel: "140' Steel Casing + Amtrol Well-X-Trol (22\"x47\") + Franklin 240V + Bronze DCVA",
-    feed: "FPE Ckts 11/13 ('Water Well') · Exits West CMU Course 3 -> BLD-06 & BLD-02 Trunks",
-    notes: "Exact block-counted vault + Course-3 twin valved barn branches & 1/2\" 40-50 PSI air blowout port verified 2026-12-14. Nitrate HDNW PASS (0.58 mg/L).",
-    partId: "RM-LL-MECH::WELL-TANK-MANIFOLD", itemId: "RM-LL-MECH"
-  },
-  {
-    priority: "RETIRED", code: "WELL-PISTON-1960",
-    name: "Retired 1960 Belt-Driven Cast-Iron Shallow-Well Piston Pump",
-    location: "STR-01 House — NW Underground Well Vault NW Corner",
-    makeModel: "Teal Painted Cast-Iron Reciprocating Piston Pump w/ Flywheel",
-    feed: "Disconnected Legacy Hardware",
-    notes: "Verified inactive artifact remaining in NW corner of vault after transition to 140' submersible pump.",
-    partId: "RM-LL-MECH::RETIRED-JET-PUMP", itemId: "RM-LL-MECH"
-  },
-  {
-    priority: "ACTIVE", code: "SEPTIC-NW",
-    name: "NW Two-Chamber Concrete Septic Tank, D-Box & 4 Leach Laterals",
-    location: "Site NW Yard (North of House Core, EL. -3'-6\")",
-    makeModel: "Two-Chamber Precast Concrete Tank + Concrete D-Box + 4 Laterals",
-    feed: "House Sanitary DWV Sewer Inlet Main",
-    notes: "Pumped 2026; verify exact lateral lengths & riser depth during any NW yard trenching (GAP-030).",
-    partId: "UTIL-SEPTIC::TANK-CONCRETE", itemId: "UTIL-SEPTIC"
-  },
-  {
-    priority: "ACTIVE", code: "MTR-01",
-    name: "Great Lakes Energy MTR-01 Service & Shared Transformer",
-    location: "STR-01 Attached Garage SW Exterior + Compound Yard Pole",
-    makeModel: "MTR-01 Acct #609501002 + Shared House/Barn Pole Transformer",
-    feed: "Great Lakes Energy Overhead Primary -> 2.0\" Sch 80 URD Lateral",
-    notes: "Verified 2026-12-13: Shares transformer across House STR-01 + Buildings #1-#5 (GAP-017 Verified & Synced).",
-    partId: "RM-GARAGE::MTR-01", itemId: "RM-GARAGE"
-  },
-  {
-    priority: "ACTIVE", code: "MTR-02",
-    name: "Great Lakes Energy MTR-02 Outbuilding Service Meter",
-    location: "STR-08 Building 7 SW Pole + Sub-Feeder to STR-07 Building 6",
-    makeModel: "MTR-02 Dedicated Utility Meter & 15 kVA Pole Transformer",
-    feed: "Great Lakes Energy Overhead Primary along S M-66 Hwy",
-    notes: "Verified 2026-12-13: Feeds Buildings #6 (48x153 Concrete Shop) and #7 (NE M-66 Barn) independently of MTR-01.",
-    partId: "STR-08::MTR-02", itemId: "STR-08"
-  },
-  {
-    priority: "ACTIVE", code: "LP-01",
-    name: "Blarney Castle Horizontal Propane Tank LP-01 (House)",
-    location: "House South-West Yard Pad",
-    makeModel: "Blarney Castle Co. Aboveground Horizontal ASME LP Tank",
-    feed: "First-Stage 10 PSI -> Exterior/2 PSI Interior House Regulator",
-    notes: "Supplies Basement Furnace #1, Crawlspace Amana Furnace #2, and Primary WH #2. Confirm Owned vs Leased status & gallon size (GAP-029).",
-    partId: "UTIL-LP::TANK-LP01-HOUSE", itemId: "UTIL-LP"
-  },
-  {
-    priority: "ACTIVE", code: "LP-02 / LP-03",
-    name: "Blarney Castle Twin 500-Gal Propane Tanks (Barns / Bldg 4-6)",
-    location: "North of STR-02 Building 4 Yard",
-    makeModel: "Twin Blarney Castle 500-Gal ASME Horizontal LP Tanks",
-    feed: "Buried NFPA 58 Yard Line -> Building 4 Amana Furnace & Bldg 5/6",
-    notes: "Verified 2026-12-14 serving Building 4 / 5 / 6 compound zone.",
-    partId: "UTIL-LP::TANK-LP02-BARN4-E", itemId: "UTIL-LP"
-  },
-  {
-    priority: "ACTIVE", code: "GDO-EAST",
-    name: "East Garage Bay Opener (Post-1993 Chamberlain w/ UL 325 Eyes)",
-    location: "STR-01 House — Attached Garage East Bay",
-    makeModel: "Chamberlain 1/2 HP Chain-Drive + Slotted Angle Hanger + IR Sensors",
-    feed: "Garage QO Ckt 2 (Dedicated Ceiling Receptacle)",
-    notes: "Code-compliant UL 325 IR reversing photo-eyes present on East 9'x7' sectional door.",
-    partId: "RM-GARAGE::GDO-EAST", itemId: "RM-GARAGE"
-  },
-  {
-    priority: "ACTIVE", code: "APP-01..07",
-    name: "Conveyed House Appliances (7 Units: Kitchen, Laundry & Storage 2)",
-    location: "Kitchen, Laundry Mudroom & B1 Storage 2",
-    makeModel: "French-Door Fridge, Electric Range, OTR Hood, Dishwasher, Washer, Dryer, Chest Freezer",
-    feed: "QO Kitchen/Laundry Ckts + FPE Storage 2 Freezer GFCI",
-    notes: "Verified conveyed residential appliance inventory across APP-01..APP-07 (Fly To focuses Refrigerator APP-01).",
-    partId: "RM-KITCHEN::APP-01-FRIDGE", itemId: "RM-KITCHEN"
+let _showAddEquipForm = false;
+
+function getEquipmentRegisterList() {
+  const root = typeof window !== "undefined" ? window : globalThis;
+  if (Array.isArray(root.__activePropertyEquipment) && root.__activePropertyEquipment.length > 0) {
+    return root.__activePropertyEquipment;
   }
-];
+  if (root.__parcelCraftActiveRichPack && Array.isArray(root.__parcelCraftActiveRichPack.EQUIPMENT_REGISTER)) {
+    return root.__parcelCraftActiveRichPack.EQUIPMENT_REGISTER;
+  }
+  return Array.isArray(root.__activePropertyEquipment) ? root.__activePropertyEquipment : [];
+}
+if (typeof window !== "undefined") window.getEquipmentRegisterList = getEquipmentRegisterList;
+
+function persistEquipmentRegisterList(nextList) {
+  const arr = Array.isArray(nextList) ? nextList : [];
+  if (typeof window !== "undefined") {
+    window.__activePropertyEquipment = arr;
+    if (typeof window.__persistPropertyEquipment === "function") {
+      window.__persistPropertyEquipment(arr);
+    } else {
+      try { localStorage.setItem("parcelcraft_equipment_v1", JSON.stringify(arr)); } catch (e) {}
+    }
+  }
+}
+
+function toggleAddEquipmentForm(forceVal) {
+  _showAddEquipForm = forceVal !== undefined ? !!forceVal : !_showAddEquipForm;
+  renderEquipmentRegister();
+}
+
+function saveNewEquipmentEntryUI(btnEl) {
+  const box = document.getElementById("equip-list");
+  const form = btnEl ? btnEl.closest(".equip-add-form") : (box ? box.querySelector(".equip-add-form") : null);
+  if (!form) return;
+  const priority = (form.querySelector(".eq-add-priority")?.value || "ACTIVE").trim();
+  const code = (form.querySelector(".eq-add-code")?.value || "").trim() || ("EQ-" + Date.now().toString(36).slice(-4).toUpperCase());
+  const name = (form.querySelector(".eq-add-name")?.value || "").trim();
+  if (!name) return;
+  const location = (form.querySelector(".eq-add-loc")?.value || "").trim() || "General / Utility";
+  const makeModel = (form.querySelector(".eq-add-spec")?.value || "").trim() || "Standard Specification";
+  const feed = (form.querySelector(".eq-add-feed")?.value || "").trim() || "Unassigned utility feed";
+  const notes = (form.querySelector(".eq-add-notes")?.value || "").trim() || "";
+  const itemId = (form.querySelector(".eq-add-struct")?.value || "").trim() || "STR-01";
+  const cur = getEquipmentRegisterList().slice();
+  cur.unshift({ priority, code, name, location, makeModel, feed, notes, itemId, partId: "" });
+  persistEquipmentRegisterList(cur);
+  _showAddEquipForm = false;
+  renderEquipmentRegister();
+}
+
+function deleteEquipmentEntryUI(code) {
+  const next = getEquipmentRegisterList().filter(r => r && r.code !== code);
+  persistEquipmentRegisterList(next);
+  renderEquipmentRegister();
+}
 
 function setEquipFilter(f) {
   state.equipFilter = f || "ALL";
@@ -6094,7 +5980,7 @@ function getFilteredEquipmentRows() {
   const f = state.equipFilter || "ALL";
   const q = String(document.getElementById("equip-search")?.value || "").trim().toLowerCase();
   const toks = q.split(/\s+/).filter(Boolean);
-  return PROPERTY_EQUIPMENT_REGISTER
+  return getEquipmentRegisterList()
     .map((r, origIdx) => ({ r, origIdx }))
     .filter(({ r }) => {
       if (f !== "ALL" && r.priority !== f) return false;
@@ -6102,7 +5988,7 @@ function getFilteredEquipmentRows() {
       const hay = `${r.priority} ${r.code} ${r.name} ${r.location} ${r.makeModel} ${r.feed} ${r.notes}`.toLowerCase();
       return toks.every(tk => hay.indexOf(tk) !== -1);
     })
-    .sort((a, b) => (rank[a.r.priority] - rank[b.r.priority]) || (a.origIdx - b.origIdx));
+    .sort((a, b) => ((rank[a.r.priority] ?? 9) - (rank[b.r.priority] ?? 9)) || (a.origIdx - b.origIdx));
 }
 
 let _openServiceFormCode = null;
@@ -6124,7 +6010,7 @@ function persistMaintEntries(nextList) {
     if (typeof window.__persistMaintenanceLog === "function") {
       window.__persistMaintenanceLog();
     } else {
-      try { localStorage.setItem("prp0011_maint_log_v1", JSON.stringify(nextList)); } catch (e) {}
+      try { localStorage.setItem("parcelcraft_maint_log_v1", JSON.stringify(nextList)); } catch (e) {}
     }
   }
 }
@@ -6161,16 +6047,47 @@ function deleteEquipServiceEntry(entryId) {
 function renderEquipmentRegister() {
   const box = document.getElementById("equip-list");
   if (!box) return;
+  const allEquip = getEquipmentRegisterList();
   const rows = getFilteredEquipmentRows();
   const cntEl = document.getElementById("equip-count");
-  if (cntEl) cntEl.textContent = `${rows.length} of ${PROPERTY_EQUIPMENT_REGISTER.length} items`;
-  if (!rows.length) {
-    box.innerHTML = `<div style="padding:20px; text-align:center; color:var(--muted-foreground, #94a3b8); font-size:12px;">No equipment or hazard entries match the current filter.</div>`;
-    return;
-  }
+  if (cntEl) cntEl.textContent = `${rows.length} of ${allEquip.length} items`;
   const today = new Date().toISOString().slice(0, 10);
   const canOpenManuals = typeof window.openDocVaultSearch === "function" && window.__desktopWorkspaceStatus && window.__desktopWorkspaceStatus.exists;
-  box.innerHTML = rows.map(({ r, origIdx }) => {
+  const structs = typeof getPropertyStructuresList === "function" ? getPropertyStructuresList() : [];
+  const structOpts = (structs.length ? structs : [{ id: "STR-01", name: "Main Residence" }]).map(s => `<option value="${escHtml(s.id)}">${escHtml(s.id + " — " + s.name)}</option>`).join("");
+  const addBarHtml = `
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
+      <span class="equip-meta">Log HVAC, electrical panels, wells, septic, pumps &amp; safety hazards for this property DB.</span>
+      <button onclick="toggleAddEquipmentForm()" class="ot-chip" data-active="${_showAddEquipForm}">${_showAddEquipForm ? "Cancel" : "+ Add Equipment / Hazard"}</button>
+    </div>
+    ${_showAddEquipForm ? `
+      <div class="equip-row equip-add-form" style="border-color:var(--primary); gap:6px;">
+        <div style="display:grid; grid-template-columns:130px 120px 1fr 160px; gap:6px;">
+          <select class="build-select eq-add-priority">
+            <option value="ACTIVE">ACTIVE</option>
+            <option value="MAINTENANCE">MAINTENANCE</option>
+            <option value="SAFETY">SAFETY</option>
+            <option value="RETIRED">RETIRED</option>
+          </select>
+          <input type="text" class="build-input eq-add-code" placeholder="Code (EQ-01)" />
+          <input type="text" class="build-input eq-add-name" placeholder="Equipment / Hazard Name *" />
+          <select class="build-select eq-add-struct">${structOpts}</select>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px;">
+          <input type="text" class="build-input eq-add-loc" placeholder="Location (e.g. Utility Room)" />
+          <input type="text" class="build-input eq-add-spec" placeholder="Make / Model / Capacity" />
+          <input type="text" class="build-input eq-add-feed" placeholder="Utility Feed / Breaker / Valve" />
+        </div>
+        <div style="display:flex; gap:6px;">
+          <input type="text" class="build-input eq-add-notes" style="flex:1;" placeholder="Action notes, filter size, inspection date…" />
+          <button onclick="saveNewEquipmentEntryUI(this)" class="hdr-btn" data-active="true" style="height:26px;">Save Equipment</button>
+        </div>
+      </div>` : ""}`;
+  if (!rows.length) {
+    box.innerHTML = addBarHtml + `<div style="padding:20px; text-align:center; color:var(--muted-foreground, #94a3b8); font-size:12px;">No equipment or hazard entries recorded for this property yet. Click <strong>+ Add Equipment / Hazard</strong> above.</div>`;
+    return;
+  }
+  box.innerHTML = addBarHtml + rows.map(({ r, origIdx }) => {
     const logs = getMaintEntriesForCode(r.code);
     const logsHtml = logs.length > 0
       ? `<div style="margin-top:4px; padding-top:4px; border-top:1px dashed var(--border); display:flex; flex-direction:column; gap:3px;">
@@ -6190,7 +6107,10 @@ function renderEquipmentRegister() {
         </div>`
       : "";
     const manualsBtn = canOpenManuals
-      ? `<button onclick="closeEquipmentRegister(); openDocVaultSearch('${escHtml(r.code)}', '${escHtml(r.name).replace(/'/g, "&#39;")}')" class="ot-chip" style="flex-shrink:0;" title="Find matching PDF manuals &amp; warranties in Drive Docs Vault">Manuals</button>`
+      ? `<button onclick="closeEquipmentRegister(); openDocVaultSearch('${escHtml(r.code)}', '${escHtml(r.name).replace(/'/g, "&#39;")}')" class="ot-chip" style="flex-shrink:0;" title="Find matching PDF manuals &amp; warranties in Docs Vault">Manuals</button>`
+      : "";
+    const delBtn = (!window.__parcelCraftActiveRichPack && r.code)
+      ? `<button onclick="deleteEquipmentEntryUI('${escHtml(r.code)}')" class="ot-chip" title="Remove equipment record">&times;</button>`
       : "";
     return `
     <div class="equip-row">
@@ -6204,6 +6124,7 @@ function renderEquipmentRegister() {
           <button onclick="toggleEquipServiceForm('${escHtml(r.code)}')" class="ot-chip" title="Log maintenance, filter change, or repair">+ Service${logs.length ? " (" + logs.length + ")" : ""}</button>
           ${manualsBtn}
           <button onclick="flyToEquipmentRow(${origIdx})" class="ot-chip" style="font-weight:600;" title="Close register and fly 3D camera directly to this equipment">Fly To &rarr;</button>
+          ${delBtn}
         </div>
       </div>
       <div class="equip-meta"><strong>Location:</strong> ${escHtml(r.location)} &middot; <strong>Spec:</strong> ${escHtml(r.makeModel)}</div>
@@ -6216,7 +6137,7 @@ function renderEquipmentRegister() {
 }
 
 function flyToEquipmentRow(idx) {
-  const row = PROPERTY_EQUIPMENT_REGISTER[idx];
+  const row = getEquipmentRegisterList()[idx];
   closeEquipmentRegister();
   if (!row) return;
   const cat = ensurePropertyCatalog();
@@ -6247,7 +6168,9 @@ if (typeof window !== "undefined") window.__twinEquipCsvPreview = buildEquipment
 
 function exportEquipmentRegisterCsv() {
   const csvText = buildEquipmentRegisterCsvString();
-  triggerCsvDownload("7214_M66_Equipment_Register_2026-12-14.csv", csvText, "Register");
+  const slug = typeof getActivePropertySlug === "function" ? getActivePropertySlug() : "parcel";
+  const today = new Date().toISOString().slice(0, 10);
+  triggerCsvDownload(`${slug}_Equipment_Register_${today}.csv`, csvText, "Register");
   const btn = document.getElementById("btn-equip-export");
   if (btn) {
     btn.textContent = "Exported ✓";
@@ -6432,7 +6355,9 @@ function exportActiveScenarioBomCsv() {
   if (!sc) return;
   const csvText = buildScenarioBomCsvString(sc);
   const slug = sc.id.replace(/[^A-Za-z0-9_-]/g, "_");
-  triggerCsvDownload(`7214_M66_${slug}_Takeoff_2026-12-14.csv`, csvText, "Scenarios");
+  const pSlug = typeof getActivePropertySlug === "function" ? getActivePropertySlug() : "parcel";
+  const today = new Date().toISOString().slice(0, 10);
+  triggerCsvDownload(`${pSlug}_${slug}_Takeoff_${today}.csv`, csvText, "Scenarios");
   const btn = document.getElementById("btn-scen-bom");
   if (btn) {
     btn.textContent = "BOM CSV ✓";
@@ -6500,7 +6425,8 @@ function exportActiveScenarioReportMd() {
   }
   const mdText = lines.join("\r\n") + "\r\n";
   const slug = sc.id.replace(/[^A-Za-z0-9_-]/g, "_");
-  triggerTextDownload(`7214_M66_${slug}_Project_Brief.md`, mdText, "text/markdown", "Scenarios");
+  const pSlug = typeof getActivePropertySlug === "function" ? getActivePropertySlug() : "parcel";
+  triggerTextDownload(`${pSlug}_${slug}_Project_Brief.md`, mdText, "text/markdown", "Scenarios");
   const btn = document.getElementById("btn-scen-report");
   if (btn) {
     btn.textContent = "Scope MD ✓";
@@ -6533,11 +6459,14 @@ function renderCompositeSnapshotDataUrl(titleOverride) {
   const today = new Date().toISOString().slice(0, 10);
   const scaleMeta = `${state.photoreal ? "Photoreal" : "BIM"} · ${state.archLevel || "FULL"} · Zoom ${Math.round(state.dist || 0)}'`;
 
+  const propHdr = ((typeof getActivePropertyDisplayTitle === "function" ? getActivePropertyDisplayTitle() : "ParcelCraft Property") + " · PARCELCRAFT").toUpperCase();
+  const datumLbl = (typeof getActivePropertyProfile === "function" && getActivePropertyProfile().datumLabel) ? getActivePropertyProfile().datumLabel : "BM 0'-0\" = SITE GRADE";
+
   octx.textBaseline = "middle";
   octx.fillStyle = "#f8fafc";
   octx.font = "700 15px system-ui, -apple-system, Segoe UI, sans-serif";
   octx.textAlign = "left";
-  octx.fillText("7214 S M-66 HWY (PRP-0011) · PROPERTY TWIN STUDIO", 16, h + 18);
+  octx.fillText(propHdr, 16, h + 18);
 
   octx.fillStyle = "#94a3b8";
   octx.font = "500 12px ui-monospace, SFMono-Regular, Consolas, monospace";
@@ -6551,7 +6480,7 @@ function renderCompositeSnapshotDataUrl(titleOverride) {
   octx.textAlign = "right";
   octx.fillStyle = "#e2e8f0";
   octx.font = "600 12px ui-monospace, SFMono-Regular, Consolas, monospace";
-  octx.fillText(`${today} · BM 0'-0" = S M-66 GRADE`, w - 16, h + 28);
+  octx.fillText(`${today} · ${datumLbl}`, w - 16, h + 28);
 
   return out.toDataURL("image/png");
 }
@@ -6562,7 +6491,8 @@ function captureViewportSnapshotPng() {
   const slug = (sc ? sc.id : "as_built").replace(/[^A-Za-z0-9_-]/g, "_");
   const d = new Date();
   const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}_${String(d.getHours()).padStart(2, "0")}${String(d.getMinutes()).padStart(2, "0")}${String(d.getSeconds()).padStart(2, "0")}`;
-  const fname = `7214_M66_${slug}_${stamp}.png`;
+  const pSlug = typeof getActivePropertySlug === "function" ? getActivePropertySlug() : "parcel";
+  const fname = `${pSlug}_${slug}_${stamp}.png`;
   if (typeof window.__desktopExportPng === "function") {
     window.__desktopExportPng(fname, dataUrl, "Snapshots");
   } else {
@@ -6682,6 +6612,8 @@ function exportActiveScenarioPlanSheetHtml() {
     ? `<h2>Demolished Baseline Items (${sc.demolishedIds.length})</h2><ul>${sc.demolishedIds.map(pid => `<li><code>${escHtml(pid)}</code></li>`).join("")}</ul>`
     : "";
 
+  const propTitleHtml = escHtml(typeof getActivePropertyDisplayTitle === "function" ? getActivePropertyDisplayTitle() : "ParcelCraft Property");
+  const datumHtml = escHtml((typeof getActivePropertyProfile === "function" && getActivePropertyProfile().datumLabel) ? getActivePropertyProfile().datumLabel : "BM 0'-0\" = Site Grade");
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -6712,14 +6644,14 @@ function exportActiveScenarioPlanSheetHtml() {
 </head>
 <body>
   <div class="toolbar no-print">
-    <div><strong>7214 S M-66 Hwy · 3-Sheet Architectural Contractor Drawing Package</strong> — Use Print / Save as PDF in Windows</div>
+    <div><strong>${propTitleHtml} &middot; 3-Sheet Architectural Contractor Drawing Package</strong> &mdash; Print / Save as PDF</div>
     <button class="print-btn" onclick="window.print()">Print / Save as PDF (3 Sheets)</button>
   </div>
 
   <section class="sheet">
     <div class="sheet-hdr">
       <div><h1>${escHtml(sc.name)}</h1><div style="color:#475569; margin-top:2px;">${escHtml(sc.desc || "Proposed Scope Plan Sheet")}</div></div>
-      <div class="sheet-meta"><div><strong>SHEET A-101 · 3D OVERVIEW · ${escHtml(sc.id)}</strong></div><div>Target: ${escHtml(sc.targetId || "STR-01")} · Issued: ${today}</div><div>7214 S M-66 Hwy (PRP-0011) · BM 0'-0" = M-66 Grade</div></div>
+      <div class="sheet-meta"><div><strong>SHEET A-101 &middot; 3D OVERVIEW &middot; ${escHtml(sc.id)}</strong></div><div>Target: ${escHtml(sc.targetId || "STR-01")} &middot; Issued: ${today}</div><div>${propTitleHtml} &middot; ${datumHtml}</div></div>
     </div>
     <img class="snap-img" src="${snaps.view3d}" alt="3D Plan View Snapshot" />
     <div class="kpi-grid">
@@ -6734,7 +6666,7 @@ function exportActiveScenarioPlanSheetHtml() {
   <section class="sheet">
     <div class="sheet-hdr">
       <div><h1>Orthographic Plan &amp; Elevation Views</h1></div>
-      <div class="sheet-meta"><div><strong>SHEET A-102 · ORTHO PLAN &amp; ELEVATION · ${escHtml(sc.id)}</strong></div><div>7214 S M-66 Hwy (PRP-0011) · ${today}</div></div>
+      <div class="sheet-meta"><div><strong>SHEET A-102 &middot; ORTHO PLAN &amp; ELEVATION &middot; ${escHtml(sc.id)}</strong></div><div>${propTitleHtml} &middot; ${today}</div></div>
     </div>
     <div class="two-up">
       <div><img class="snap-img" src="${snaps.viewPlan}" alt="Orthographic Plan" /></div>
@@ -6746,7 +6678,7 @@ function exportActiveScenarioPlanSheetHtml() {
   <section class="sheet">
     <div class="sheet-hdr">
       <div><h1>Material Order, Code QA &amp; Scope Schedule</h1></div>
-      <div class="sheet-meta"><div><strong>SHEET A-103 · SCHEDULE &amp; ORDER · ${escHtml(sc.id)}</strong></div><div>7214 S M-66 Hwy (PRP-0011) · ${today}</div></div>
+      <div class="sheet-meta"><div><strong>SHEET A-103 &middot; SCHEDULE &amp; ORDER &middot; ${escHtml(sc.id)}</strong></div><div>${propTitleHtml} &middot; ${today}</div></div>
     </div>
     <h2>Aggregated Store Order List (+10% Waste Factor · Est. \$${shop.grandEstCost.toLocaleString()})</h2>
     <table><thead><tr><th>Aisle</th><th>Material / SKU</th><th>Order Qty</th><th>Pack Note</th><th>Est. Cost</th></tr></thead><tbody>${orderRowsHtml || `<tr><td colspan="5" style="text-align:center;color:#64748b;">No order items.</td></tr>`}</tbody></table>
@@ -6759,7 +6691,8 @@ function exportActiveScenarioPlanSheetHtml() {
 </html>`;
 
   const slug = sc.id.replace(/[^A-Za-z0-9_-]/g, "_");
-  triggerTextDownload(`7214_M66_${slug}_Plan_Sheet.html`, html, "text/html", "Sheets");
+  const pSlug = typeof getActivePropertySlug === "function" ? getActivePropertySlug() : "parcel";
+  triggerTextDownload(`${pSlug}_${slug}_Plan_Sheet.html`, html, "text/html", "Sheets");
   const btn = document.getElementById("btn-scen-sheet");
   if (btn) {
     btn.textContent = "3-Sheet ✓";
@@ -7363,7 +7296,9 @@ function exportScenarioComparisonCsv() {
   cmp.discRows.forEach(r => {
     lines.push([`${r.label} Cost ($)`, r.costA, r.costB, r.deltaCost].map(csvEsc).join(","));
   });
-  triggerCsvDownload("7214_M66_Scenario_Compare_2026-12-14.csv", lines.join("\r\n"), "Scenarios");
+  const pSlug = typeof getActivePropertySlug === "function" ? getActivePropertySlug() : "parcel";
+  const today = new Date().toISOString().slice(0, 10);
+  triggerCsvDownload(`${pSlug}_Scenario_Compare_${today}.csv`, lines.join("\r\n"), "Scenarios");
   const btn = document.getElementById("btn-cmp-export");
   if (btn) {
     btn.textContent = "Exported ✓";
@@ -7578,7 +7513,8 @@ function exportRoadmapCsv() {
   lines.push(["GRAND TOTAL", `${r.scenarios.length} scenarios`, r.totalElements, Math.round(r.grandMatCost), r.grandLaborHrs, `${r.studs} studs; ${r.pipeWireLf} LF runs; ${r.concreteCy} CY`].map(csvEsc).join(","));
   lines.push([`WITH ${r.contingencyPct}% CONTINGENCY`, `+ \$${r.contingencyAmt.toLocaleString()} contingency`, r.totalElements, r.grandTotalWithContingency, r.grandLaborHrs, "Configured in Desktop Settings"].map(csvEsc).join(","));
 
-  triggerCsvDownload(`7214_M66_Master_Roadmap_${today}.csv`, lines.join("\r\n"), "Roadmap");
+  const pSlug = typeof getActivePropertySlug === "function" ? getActivePropertySlug() : "parcel";
+  triggerCsvDownload(`${pSlug}_Master_Roadmap_${today}.csv`, lines.join("\r\n"), "Roadmap");
   const btn = document.getElementById("btn-roadmap-csv");
   if (btn) {
     btn.textContent = "Exported ✓";
@@ -7589,8 +7525,9 @@ function exportRoadmapCsv() {
 function exportRoadmapBriefMd() {
   const r = computeRoadmapRollup();
   const today = new Date().toISOString().slice(0, 10);
+  const propTitle = typeof getActivePropertyDisplayTitle === "function" ? getActivePropertyDisplayTitle() : "ParcelCraft Property";
   const lines = [
-    `# 7214 S M-66 Hwy — Master Property Project Roadmap`,
+    `# ${propTitle} — Master Property Project Roadmap`,
     ``,
     `- **Generated:** ${today}`,
     `- **Included Scenarios:** ${r.scenarios.length}`,
@@ -7612,7 +7549,8 @@ function exportRoadmapBriefMd() {
   Object.entries(r.phases).forEach(([ph, info]) => {
     lines.push(`| ${ph} | ${info.count} | \$${Math.round(info.matCost)} | ${info.laborHrs.toFixed(1)}h |`);
   });
-  triggerTextDownload(`7214_M66_Master_Roadmap_${today}.md`, lines.join("\r\n") + "\r\n", "text/markdown", "Roadmap");
+  const pSlug = typeof getActivePropertySlug === "function" ? getActivePropertySlug() : "parcel";
+  triggerTextDownload(`${pSlug}_Master_Roadmap_${today}.md`, lines.join("\r\n") + "\r\n", "text/markdown", "Roadmap");
   const btn = document.getElementById("btn-roadmap-md");
   if (btn) {
     btn.textContent = "Exported ✓";
@@ -7756,7 +7694,8 @@ function exportPreflightQaCsv() {
     lines.push([f.severity, f.code, f.elName, f.disc, f.elId, f.detail].map(csvEsc).join(","));
   });
   const slug = sc.id.replace(/[^A-Za-z0-9_-]/g, "_");
-  triggerCsvDownload(`7214_M66_${slug}_Preflight_QA.csv`, lines.join("\r\n"), "Scenarios");
+  const pSlug = typeof getActivePropertySlug === "function" ? getActivePropertySlug() : "parcel";
+  triggerCsvDownload(`${pSlug}_${slug}_Preflight_QA.csv`, lines.join("\r\n"), "Scenarios");
   const btn = document.getElementById("btn-qa-export");
   if (btn) {
     btn.textContent = "Exported ✓";
@@ -7781,7 +7720,7 @@ function persistShoppingListChecks(checkedSet) {
     if (typeof window.__persistShoppingChecklist === "function") {
       window.__persistShoppingChecklist();
     } else {
-      try { localStorage.setItem("prp0011_shopping_v1", JSON.stringify(arr)); } catch (e) {}
+      try { localStorage.setItem("parcelcraft_shopping_v1", JSON.stringify(arr)); } catch (e) {}
     }
   }
 }
@@ -7887,7 +7826,8 @@ function exportShoppingListCsv() {
   shop.items.forEach(it => {
     lines.push([checked.has(it.skuKey) ? "YES" : "NO", it.aisle, it.item, it.orderQty, it.unit, it.packNote, it.unitPrice, it.estCost, it.sources.join(" | ")].map(csvEsc).join(","));
   });
-  triggerCsvDownload(`7214_M66_Order_List_${_shopScopeMode}_${today}.csv`, lines.join("\r\n"), "Orders");
+  const pSlug = typeof getActivePropertySlug === "function" ? getActivePropertySlug() : "parcel";
+  triggerCsvDownload(`${pSlug}_Order_List_${_shopScopeMode}_${today}.csv`, lines.join("\r\n"), "Orders");
   const btn = document.getElementById("btn-shop-export");
   if (btn) {
     btn.textContent = "Exported ✓";
@@ -7930,7 +7870,7 @@ function persistInspectionChecklistMap(map) {
     if (typeof window.__persistInspectionChecklists === "function") {
       window.__persistInspectionChecklists();
     } else {
-      try { localStorage.setItem("prp0011_inspections_v1", JSON.stringify(arr)); } catch (e) {}
+      try { localStorage.setItem("parcelcraft_inspections_v1", JSON.stringify(arr)); } catch (e) {}
     }
   }
 }
@@ -7970,7 +7910,7 @@ function renderInspectionChecklistModal() {
   const sc = getActiveScenario();
   if (!sc || sc.locked) {
     bar.innerHTML = `<span class="gap-chip">Select a Proposed Scenario first</span>`;
-    body.innerHTML = `<div class="equip-row"><div class="equip-prose">As-Built Baseline is locked. Select any proposed project scenario to generate its sequenced Antrim County / IRC / NEC rough-in and final inspection checklist.</div></div>`;
+    body.innerHTML = `<div class="equip-row"><div class="equip-prose">As-Built Baseline is locked. Select any proposed project scenario to generate its sequenced local building dept / IRC / NEC rough-in and final inspection checklist.</div></div>`;
     return;
   }
   const steps = buildScenarioInspectionChecklist(sc);
@@ -8021,7 +7961,8 @@ function exportInspectionChecklistCsv() {
     lines.push([sc.name, st.stage, st.codeRef, st.title, (rec && rec.done) ? "YES" : "NO", (rec && rec.checkedAt) || "", st.detail].map(csvEsc).join(","));
   });
   const slug = sc.id.replace(/[^A-Za-z0-9_-]/g, "_");
-  triggerCsvDownload(`7214_M66_${slug}_Inspections.csv`, lines.join("\r\n"), "Checklists");
+  const pSlug = typeof getActivePropertySlug === "function" ? getActivePropertySlug() : "parcel";
+  triggerCsvDownload(`${pSlug}_${slug}_Inspections.csv`, lines.join("\r\n"), "Checklists");
   const btn = document.getElementById("btn-chk-export");
   if (btn) {
     btn.textContent = "Exported ✓";
@@ -8483,9 +8424,9 @@ function updateSearchResults(qRaw) {
   }
   [
     { id: "topo", title: "GIS Overlay: USGS 3DEP 1m LiDAR Contours & Runoff", sub: "2-ft / 5-ft NAVD88 contours + stormwater gradient + 3D DEM" },
-    { id: "soil", title: "GIS Overlay: USDA NRCS SSURGO Soil Survey", sub: "Springlake-Kalkaska sands (SrlkaB 0–6% & SrlkaD 6–18%)" },
-    { id: "legal", title: "GIS Overlay: 200' Mineral Setbacks, Gas Well #47073 & ROW", sub: "Riverside Energy GRS Saturday Night Live Unit + Liber 380 P.0945" },
-    { id: "climate", title: "GIS Overlay: Lake-Effect Wind, 70 psf Snow-Drift & Solar PV", sub: "WNW wind rose, solstice sun arcs & 187 kW rooftop PV" }
+    { id: "soil", title: "GIS Overlay: USDA NRCS SSURGO Soil Survey", sub: "Soil classifications, drainage groups & bearing capacity" },
+    { id: "legal", title: "GIS Overlay: Parcel Setbacks, Easements & ROW", sub: "Recorded setbacks, easements & exclusion buffers" },
+    { id: "climate", title: "GIS Overlay: Wind, Design Snow Load & Solar PV", sub: "Prevailing wind vector, solstice sun arcs & roof PV potential" }
   ].forEach(ov => {
     if (q && (`${ov.id} ${ov.title} ${ov.sub} gis overlay lidar soil gas solar wind snow`.toLowerCase().includes(q))) {
       list.push({ kind: "gis", id: ov.id, title: ov.title, sub: ov.sub });
@@ -9036,6 +8977,11 @@ window.addEventListener("keydown", e => {
     if (e.key === "Escape" && typeof closeDesktopSettingsModal === "function") closeDesktopSettingsModal();
     return;
   }
+  const propModal = document.getElementById("property-modal");
+  if (propModal && propModal.style.display === "flex") {
+    if (e.key === "Escape" && typeof closePropertyHubModal === "function") closePropertyHubModal();
+    return;
+  }
   const bmModal = document.getElementById("bookmark-modal");
   if (bmModal && bmModal.style.display === "flex") {
     if (e.key === "Escape") closeBookmarkModal();
@@ -9171,6 +9117,8 @@ window.addEventListener("blur", () => keysHeld.clear());
 window.addEventListener("resize", () => { syncStoreyPoleUI(); requestRender(); });
 window.addEventListener("themechange", () => { sceneDirty = true; requestRender(); });
 
+if (typeof syncParametricPropertyRegistries === "function") syncParametricPropertyRegistries();
+if (typeof syncPropertyHeaderBranding === "function") syncPropertyHeaderBranding();
 populatePresetSelect();
 if (typeof populateScenarioSelect === "function") populateScenarioSelect();
 populatePhotoLensSelect();
@@ -9350,8 +9298,8 @@ if (typeof window !== "undefined" && window.location && window.location.search.i
 } else if (typeof location !== "undefined" && /[?&]walktest=/.test(location.search)) {
   setTimeout(() => {
     const isXray = /[?&]walktest=xray\b/.test(location.search);
-    const ePt = houseXY(-HW(206.4), HN(558.8));
-    const lPt = houseXY(-HW(230.0), HN(559.8));
+    const ePt = (typeof houseXY === "function" && typeof HW === "function" && typeof HN === "function") ? houseXY(-HW(206.4), HN(558.8)) : [-30, 45];
+    const lPt = (typeof houseXY === "function" && typeof HW === "function" && typeof HN === "function") ? houseXY(-HW(230.0), HN(559.8)) : [-50, 45];
     const dx = lPt[0] - ePt[0], dy = lPt[1] - ePt[1];
     flight = null;
     state.navMode = "walk";

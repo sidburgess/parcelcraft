@@ -6,57 +6,57 @@
 //   - Tailored Gemini Phone Capture Prompt Builder & Printable Property Dossier HTML
 // ============================================================================
 
-const GAP_STATE_STORAGE_KEY = "prp0011_gap_state_v1";
-const FIELD_NOTES_STORAGE_KEY = "prp0011_field_notes_v1";
+const GAP_STATE_STORAGE_KEY = "parcelcraft_gap_state_v1";
+const FIELD_NOTES_STORAGE_KEY = "parcelcraft_field_notes_v1";
+
+function _fdProfile() {
+  return (typeof getActivePropertyProfile === "function")
+    ? getActivePropertyProfile()
+    : {
+        code: "PROP-01",
+        name: "Active Property",
+        address: "",
+        municipality: "",
+        parcelId: "",
+        acreage: 1.0,
+        datumLabel: "FIN. GR. EL. 0'-0\" = Local Site Benchmark",
+        climateSnowPsf: 35,
+        climateFrostIn: 36,
+        utilityElectric: "",
+        utilityFuel: "",
+        utilityWater: "",
+        safetyNotes: ""
+      };
+}
+
+function _fdPropSlug() {
+  return (typeof getActivePropertySlug === "function") ? getActivePropertySlug() : "Parcel";
+}
 
 const FALLBACK_GAP_ITEMS = {
-  site_elec: {
-    id: "site_elec",
-    name: "GLE Overhead Primary & Meters",
+  main_panel: {
+    id: "main_panel",
+    name: "Main Electrical Panel & Service",
     group: "Utilities & MEP",
-    gapIds: ["GAP-017", "GAP-019", "GAP-020"],
-    gapsSummary: "Dual GLE accounts verified (GAP-016 closed). Trace which middle barns feed off MTR-01 vs MTR-02.",
-    sources: "GLE Meter #609501002 & #609501003 · 2026-12 Photos"
+    gapIds: ["GAP-001", "GAP-002"],
+    gapsSummary: "Verify main breaker amperage, grounding electrode conductor size, and open breaker slots.",
+    sources: "Property Utility Audit"
   },
-  str_02: {
-    id: "str_02",
-    name: "STR-02 Building 4 (40x50)",
-    group: "Outbuildings",
-    gapIds: ["GAP-003", "GAP-004", "GAP-005", "GAP-006", "GAP-007"],
-    gapsSummary: "Verify sub-panel amperage, slab drain outfall routing, Amana LP BTU rating & attic truss spacing.",
-    sources: "VERIFIED 40x50 Footprint · Amana LP Furnace"
+  main_struct: {
+    id: "main_struct",
+    name: "Primary Residence Structure",
+    group: "Buildings",
+    gapIds: ["GAP-003", "GAP-004", "GAP-005"],
+    gapsSummary: "Confirm exterior footing depth, attic insulation R-value, and joist clear spans.",
+    sources: "Site Inspection"
   },
-  str_03: {
-    id: "str_03",
-    name: "STR-03 Building 1 (52x192)",
-    group: "Outbuildings",
-    gapIds: ["GAP-023", "GAP-046", "GAP-047"],
-    gapsSummary: "Verify interior concrete slab/dirt zones, center-post BLD-05 hydrant flow & door framing heights.",
-    sources: "GIS-ORTHO 52x192 · BLD-05 Water Map"
-  },
-  str_07: {
-    id: "str_07",
-    name: "STR-07 Building 6 Shop (48x153)",
-    group: "Outbuildings",
-    gapIds: ["GAP-023", "GAP-031", "GAP-032", "GAP-033"],
-    gapsSummary: "Document shop electrical sub-panel amperage, concrete slab control joints & BLD-07 shutoff valve.",
-    sources: "GIS-ORTHO 48x153 · Slab Verified"
-  },
-  house_basement: {
-    id: "house_basement",
-    name: "STR-01 Basement Storage 1 & MEP Core",
-    group: "STR-01 House",
-    gapIds: ["GAP-064", "GAP-060", "GAP-036", "GAP-037"],
-    gapsSummary: "Verify Federal Pacific Stab-Lok main feeder gauge, furnace plenum static pressure & joist clear span.",
-    sources: "2026-12-05 Photos · Condensing Furnace #2"
-  },
-  paddocks: {
-    id: "paddocks",
-    name: "Rotational Paddocks & Fencing",
-    group: "Site & Pastures",
-    gapIds: ["GAP-053", "GAP-054", "GAP-055", "GAP-057"],
-    gapsSummary: "Record fence energizer location & joule rating, gate widths & seasonal water riser winterization caps.",
-    sources: "Antrim GIS Ortho · Pasture Water Runs"
+  site_water: {
+    id: "site_water",
+    name: "Water Supply & Yard Lines",
+    group: "Site & Utilities",
+    gapIds: ["GAP-006", "GAP-007"],
+    gapsSummary: "Locate main shutoff valve, blowout ports, and shallow yard branch depths.",
+    sources: "Winterization Checklist"
   }
 };
 
@@ -280,8 +280,10 @@ function updateGapRecordState(key, patch) {
   return nextList;
 }
 
-function buildGeminiPhoneCapturePrompt(targetKey, catalog) {
+function buildGeminiPhoneCapturePrompt(targetKey, catalog, profileOverride) {
   const rows = Array.isArray(catalog) ? catalog : collectPropertyGapCatalog();
+  const prof = profileOverride || _fdProfile();
+  const propLabel = prof.address ? `${prof.name} (${prof.address})` : (prof.name || "Active Property");
   const key = String(targetKey || "ALL_OPEN");
   const filtered = rows.filter((r) => {
     if (r.status === "verified" || r.status === "na") return false;
@@ -289,7 +291,7 @@ function buildGeminiPhoneCapturePrompt(targetKey, catalog) {
     return r.itemId === key || r.group === key;
   });
   const targetLabel = key === "ALL_OPEN"
-    ? "All Remaining Open Gaps (7214 S M-66 Hwy)"
+    ? `All Remaining Open Gaps (${propLabel})`
     : (filtered[0]?.itemName || filtered[0]?.group || key);
 
   const uniqueGaps = [];
@@ -306,9 +308,8 @@ function buildGeminiPhoneCapturePrompt(targetKey, catalog) {
     : "- All cataloged gaps for this scope are already marked Verified! Record any new measurements, serial plates, or framing notes observed on-site.";
 
   return [
-    `Focus Scope: ${targetLabel} — 7214 S M-66 Hwy (Mancelona, MI 49659)`,
-    `Read my Google Sheet "Property Data Gaps Tracker — 7214 S M-66 Hwy" in Google Drive along with these field photos / voice notes.`,
-    `Please extract exact measurements, panel/equipment model numbers, wire gauges, pipe materials, and clearances for these Open GAP-IDs:`,
+    `Focus Scope: ${targetLabel}`,
+    `Review the attached field photos / voice notes for "${propLabel}" and extract exact measurements, panel/equipment model numbers, wire gauges, pipe materials, and clearances for these Open GAP-IDs:`,
     checklistLines,
     ``,
     `Return your answer as a concise bulleted list formatted as:`,
@@ -318,6 +319,7 @@ function buildGeminiPhoneCapturePrompt(targetKey, catalog) {
 
 function buildPropertyMasterDossierHtml(opts) {
   const o = opts && typeof opts === "object" ? opts : {};
+  const prof = o.profile || _fdProfile();
   const catalog = Array.isArray(o.catalog) ? o.catalog : collectPropertyGapCatalog();
   const score = o.score || computeDocumentationScorecard(catalog, o.notes);
   const notes = Array.isArray(o.notes) ? o.notes : getFieldNotesList();
@@ -328,7 +330,7 @@ function buildPropertyMasterDossierHtml(opts) {
 
   const itemsDict = _getSourceItemsDict(o.itemsDict);
   const structureRows = Object.values(itemsDict)
-    .filter((it) => it && (it.group === "Outbuildings" || String(it.id || "").startsWith("str_") || String(it.id || "").startsWith("house_")))
+    .filter((it) => it && it.id !== "site_ground")
     .slice(0, 24)
     .map((it) => `<tr>
       <td><code>${_fdEsc(it.id)}</code></td>
@@ -355,11 +357,15 @@ function buildPropertyMasterDossierHtml(opts) {
       </tr>`).join("")
     : `<tr><td colspan="5">No field capture notes logged yet.</td></tr>`;
 
+  const alertText = prof.safetyNotes
+    ? _fdEsc(prof.safetyNotes)
+    : `Design baseline: ${Number(prof.climateSnowPsf || 35)} psf ground snow / ${Number(prof.climateFrostIn || 36)}" frost depth. Review electrical panels and winterize shallow seasonal lines before freezing weather.`;
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>PRP-0011 Master Property Dossier — 7214 S M-66 Hwy</title>
+<title>${_fdEsc(prof.code || "PROP")} Master Property Dossier — ${_fdEsc(prof.name || "ParcelCraft")}</title>
 <style>
   body { font-family: "Segoe UI", Arial, sans-serif; color: #0f172a; margin: 28px 36px; line-height: 1.45; }
   h1, h2 { color: #0f172a; border-bottom: 2px solid #cbd5e1; padding-bottom: 4px; margin-top: 22px; }
@@ -376,22 +382,23 @@ function buildPropertyMasterDossierHtml(opts) {
 </head>
 <body>
   <div class="no-print" style="float:right;"><button onclick="window.print()">Print / Save PDF</button></div>
-  <h1>PRP-0011 Master Property Dossier &mdash; 7214 S M-66 Hwy</h1>
-  <p><strong>Location:</strong> Mancelona, MI 49659 (Antrim County Tax ID <code>05-11-108-001-10</code>, Sec 8 T29N R6W, 44.18 Acres)<br />
-  <strong>Owners:</strong> Mark Sidney Burgess, II &amp; Melinda D. Burgess &middot; <strong>Datum:</strong> <code>FIN. GR. EL. 0'-0" = 1,134.43' NAVD88</code> &middot; <strong>Generated:</strong> ${_fdEsc(generatedAt)}</p>
+  <h1>${_fdEsc(prof.code || "PROP")} Master Property Dossier &mdash; ${_fdEsc(prof.name || "Property")}</h1>
+  <p><strong>Location:</strong> ${_fdEsc(prof.address || prof.municipality || "Unassigned")} ${prof.parcelId ? `(Parcel ID <code>${_fdEsc(prof.parcelId)}</code>, ` : "("}${Number(prof.acreage || 0).toFixed(2)} Acres)<br />
+  <strong>Datum:</strong> <code>${_fdEsc(prof.datumLabel || "FIN. GR. EL. 0'-0\"")}</code> &middot; <strong>Climate:</strong> ${Number(prof.climateSnowPsf || 35)} psf snow / ${Number(prof.climateFrostIn || 36)}" frost &middot; <strong>Generated:</strong> ${_fdEsc(generatedAt)}</p>
 
   <div class="kpi-row">
     <div class="kpi"><div class="kpi-lbl">Documentation Verified</div><div class="kpi-val">${score.pct}%</div></div>
     <div class="kpi"><div class="kpi-lbl">Closed / Total Gaps</div><div class="kpi-val">${score.closedCount} / ${score.totalGaps}</div></div>
     <div class="kpi"><div class="kpi-lbl">Field Notes Logged</div><div class="kpi-val">${score.noteCount}</div></div>
-    <div class="kpi"><div class="kpi-lbl">Portfolio Work Packages</div><div class="kpi-val">${wbsCount || 61} WPs</div></div>
+    <div class="kpi"><div class="kpi-lbl">Portfolio Work Packages</div><div class="kpi-val">${wbsCount} WPs</div></div>
   </div>
 
   <div class="warn">
-    <strong>Priority Safety &amp; Winterization Alerts:</strong>
-    (1) <code>PNL-STR01-MAIN</code> in House Basement Storage 1 is a vintage <strong>Federal Pacific Stab-Lok 24-space panel</strong> (priority replacement under NEC upgrade).
-    (2) Two active Great Lakes Energy accounts: <code>MTR-01 #609501002</code> (House/Compound) &amp; <code>MTR-02 #609501003</code> (Building 7 SE gable).
-    (3) 42&ndash;48" frost depth &amp; 70 psf snow load design baseline; pasture Red water lines sit at ~2.5' and require air blowout before hard freeze.
+    <strong>Priority Safety, Utilities &amp; Climate Advisories:</strong>
+    ${alertText}
+    ${prof.utilityElectric ? `<br /><strong>Electric:</strong> ${_fdEsc(prof.utilityElectric)}` : ""}
+    ${prof.utilityFuel ? ` &middot; <strong>Fuel:</strong> ${_fdEsc(prof.utilityFuel)}` : ""}
+    ${prof.utilityWater ? ` &middot; <strong>Water:</strong> ${_fdEsc(prof.utilityWater)}` : ""}
   </div>
 
   <h2>1. Buildings &amp; Property Assemblies Registry</h2>
@@ -740,6 +747,7 @@ function _renderFdocNotesTab(body, catalog, notes) {
 }
 
 function _renderFdocBinderTab(body, catalog, notes, score) {
+  const prof = _fdProfile();
   body.innerHTML = `
     <div class="equip-row" style="margin-bottom:10px;">
       <div><strong>Master Property Documentation Binder &amp; Exports</strong> &mdash; Package verified specs, data-gap burndown (${score.pct}% closed), safety advisories, and field notes for contractors, lenders, appraisers, or offline inspection binders.</div>
@@ -747,7 +755,7 @@ function _renderFdocBinderTab(body, catalog, notes, score) {
         <button class="ot-chip" data-active="true" onclick="exportPropertyDossierHtml()">Export Printable Master Dossier (.html)</button>
         <button class="ot-chip" onclick="exportFieldGapsCsv()">Export Data Gaps CSV</button>
         <button class="ot-chip" onclick="exportFieldNotesCsv()">Export Field Notes CSV</button>
-        <button class="ot-chip" onclick="if(typeof window.backupWorkspaceNow==='function'){window.backupWorkspaceNow();}">Backup Workspace JSONs to Drive</button>
+        <button class="ot-chip" onclick="if(typeof window.backupWorkspaceNow==='function'){window.backupWorkspaceNow();}">Backup Property DB Snapshot</button>
       </div>
     </div>
 
@@ -760,21 +768,21 @@ function _renderFdocBinderTab(body, catalog, notes, score) {
       <div class="insp-card" style="margin:0;">
         <div class="insp-label">Logged Field Observations</div>
         <div style="font-size:20px; font-weight:800; color:#10b981;">${notes.length}</div>
-        <div class="insp-prose">Appends cleanly to <code>00 - Overview &amp; Master Index/Field_Capture_Log.md</code></div>
+        <div class="insp-prose">Persists in SQLite <code>parcelcraft.db</code> &amp; appends to <code>Field_Capture_Log.md</code></div>
       </div>
       <div class="insp-card" style="margin:0;">
         <div class="insp-label">Baseline Protection</div>
         <div style="font-size:15px; font-weight:800; color:#f59e0b;">Read-Only Master</div>
-        <div class="insp-prose">Edits isolate into <code>DataGapsState.json</code> &amp; <code>FieldCaptureNotes.json</code></div>
+        <div class="insp-prose">All verification edits isolate cleanly in SQLite without altering existing sources</div>
       </div>
     </div>
 
     <div class="insp-card" style="margin:0;">
       <div class="insp-label">What Goes Into Your Printable Master Property Dossier</div>
       <div class="insp-prose">
-        &bull; <strong>Property Legal &amp; Datum Block:</strong> Tax ID <code>05-11-108-001-10</code>, 44.18 acres, Benchmark <code>1,134.43' NAVD88</code>.<br />
-        &bull; <strong>Safety &amp; Utility Priorities:</strong> Federal Pacific Stab-Lok panel replacement note, dual GLE accounts (<code>#609501002</code> &amp; <code>#609501003</code>), and Pasture Red winterization alert.<br />
-        &bull; <strong>Structures Registry + Data Gaps Schedule:</strong> All ${Object.keys(_getSourceItemsDict()).length} digital twin assemblies and ${catalog.length} tracked GAP items with captured values.<br />
+        &bull; <strong>Property Legal &amp; Datum Block:</strong> ${_fdEsc(prof.name)} (${_fdEsc(prof.parcelId || "Local Parcel")}, ${Number(prof.acreage || 0).toFixed(2)} acres, ${_fdEsc(prof.datumLabel || "EL. 0'-0\"")}).<br />
+        &bull; <strong>Safety &amp; Climate Advisories:</strong> ${Number(prof.climateSnowPsf || 35)} psf snow load / ${Number(prof.climateFrostIn || 36)}" frost baseline and logged safety warnings.<br />
+        &bull; <strong>Structures Registry + Data Gaps Schedule:</strong> All ${Object.keys(_getSourceItemsDict()).length} property zones and ${catalog.length} tracked GAP items with captured values.<br />
         &bull; <strong>Chronological Field Notes Log:</strong> All ${notes.length} field measurements and observations recorded in this workbench.
       </div>
     </div>
@@ -928,7 +936,7 @@ function exportFieldGapsCsv() {
     ].join(","));
   });
   if (typeof triggerCsvDownload === "function") {
-    triggerCsvDownload("7214_S_M66_Data_Gaps_Status.csv", lines.join("\n"), "BOM");
+    triggerCsvDownload(`${_fdPropSlug()}_Data_Gaps_Status.csv`, lines.join("\n"), "BOM");
   }
 }
 
@@ -947,14 +955,14 @@ function exportFieldNotesCsv() {
     ].join(","));
   });
   if (typeof triggerCsvDownload === "function") {
-    triggerCsvDownload("7214_S_M66_Field_Notes.csv", lines.join("\n"), "BOM");
+    triggerCsvDownload(`${_fdPropSlug()}_Field_Notes.csv`, lines.join("\n"), "BOM");
   }
 }
 
 function exportPropertyDossierHtml() {
   const html = buildPropertyMasterDossierHtml();
   if (typeof triggerTextDownload === "function") {
-    triggerTextDownload("7214_S_M66_Property_Dossier.html", html, "text/html", "Sheets");
+    triggerTextDownload(`${_fdPropSlug()}_Property_Dossier.html`, html, "text/html", "Sheets");
   }
 }
 

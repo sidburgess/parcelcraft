@@ -1,6 +1,6 @@
 {
-  "name": "property-twin-studio",
-  "version": "2.0.0",
+  "name": "parcelcraft",
+  "version": "3.0.0",
   "private": true,
   "scripts": {
     "build:web": "node scripts/build-web.mjs",

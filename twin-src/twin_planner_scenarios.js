@@ -5,7 +5,7 @@
 // ============================================================================
 
 const AS_BUILT_SCENARIO_ID = "as-built";
-const SCENARIO_STORAGE_KEY = "prp0011_scenarios_v1";
+const SCENARIO_STORAGE_KEY = "parcelcraft_scenarios_v1";
 
 const BUILD_DISCIPLINES = [
   { id: "framing",    label: "Framing",    short: "Frame", hex: "#f59e0b", icon: "🪵", desc: "2×4 / 2×6 stud walls, openings, LVL beams, posts & joist decks" },
@@ -188,7 +188,7 @@ const SCEN_STATE = {
   version: 0
 };
 
-const COSTBOOK_STORAGE_KEY = "prp0011_costbook_v1";
+const COSTBOOK_STORAGE_KEY = "parcelcraft_costbook_v1";
 
 function getCostBookRoot() {
   if (typeof window !== "undefined") return window;
@@ -283,128 +283,66 @@ function getBuildToolInfo(toolId) {
   return BUILD_TOOLS.find(t => t.id === toolId) || BUILD_TOOLS[0];
 }
 
-function b6WorldPt(lu, lv) {
-  const rad = -4.5 * Math.PI / 180.0;
-  const co = Math.cos(rad), si = Math.sin(rad);
-  return [247.2 - lu * co + lv * si, 870.0 + lu * si + lv * co];
-}
-
 function makeStarterElement(id, disc, tool, name, spec, phase, pts, opts = {}) {
   return Object.assign({
     id, disc, tool, name, spec, phase,
     pts,
-    z0: opts.z0 !== undefined ? opts.z0 : 0.67,
-    z1: opts.z1 !== undefined ? opts.z1 : 8.67,
-    rotDeg: opts.rotDeg !== undefined ? opts.rotDeg : -3.8,
+    z0: opts.z0 !== undefined ? opts.z0 : 0.5,
+    z1: opts.z1 !== undefined ? opts.z1 : 8.5,
+    rotDeg: opts.rotDeg !== undefined ? opts.rotDeg : 0,
     notes: opts.notes || ""
   }, opts);
 }
 
 function createDefaultScenarios() {
-  const pH = (w, n) => houseWN(w, n);
-  const hDeg = -3.8;
-  const b6Deg = -4.5;
-
   const sAsBuilt = {
     id: AS_BUILT_SCENARIO_ID,
     name: "As-Built Baseline (Locked)",
     locked: true,
-    targetId: "STR-01",
-    desc: "Verified 2026-12-14 physical condition of 7214 S M-66 Hwy. Read-only ground truth.",
-    focus: { w: 225, n: 695, z: 4, dist: 430 },
+    targetId: "site_ground",
+    desc: "Read-only physical baseline for your active property. Clone or create a new scenario to model changes.",
+    focus: { w: -120, n: 120, z: 4, dist: 220 },
     demolishedIds: [],
     elements: []
   };
 
   const sGar = {
-    id: "PRJ-2026-06",
-    name: "PRJ-2026-06: Garage Finish & Safety",
+    id: "SCN-GARAGE",
+    name: "Sample: Detached Garage Finish & EV Drop",
     locked: false,
-    targetId: "RM-GARAGE",
-    desc: "Replace pre-1993 West Genie opener w/ UL-325 operator, line exposed garage stud walls w/ 5/8\" Type-X drywall, add 240V 50A shop/EV outlet + LED strips.",
-    focus: { w: 224, n: 608, z: 4.5, dist: 52 },
-    demolishedIds: ["RM-GARAGE::GDO-WEST"],
+    targetId: "STR-GAR-1",
+    desc: "Line detached garage bays with 5/8\" Type-X drywall, install UL-325 belt opener, 240V 50A EV charger circuit & overhead LED strip lights.",
+    focus: { w: -165, n: 135, z: 4.5, dist: 56 },
+    demolishedIds: ["STR-GAR-1::OLD-OPENER"],
     elements: [
-      makeStarterElement("EL-GAR-1", "hvac", "hvac_unit", "West Bay UL-325 Replacement Belt-Drive Opener", "Garage Door UL-325 Belt Opener", "Phase 1", [pH(259.1, 553.9)], { z0: 7.7, z1: 8.4, rotDeg: hDeg, notes: "Replaces pre-1993 Genie opener + adds IR photo-eyes." }),
-      makeStarterElement("EL-GAR-2", "envelope", "liner_wall", "West Garage Wall 5/8\" Type-X Drywall Liner", "5/8\" Type-X Fire Drywall", "Phase 1", [pH(263.8, 545.2), pH(263.8, 566.6)], { z0: 1.35, z1: 9.0, rotDeg: hDeg, notes: "Covers exposed R-15 Rockwool batts over perlite-filled 2-course CMU curb." }),
-      makeStarterElement("EL-GAR-3", "envelope", "liner_wall", "North Garage Wall 5/8\" Type-X Drywall Liner", "5/8\" Type-X Fire Drywall", "Phase 1", [pH(263.8, 566.6), pH(243.5, 566.6)], { z0: 1.35, z1: 9.0, rotDeg: hDeg, notes: "Continuous fire-rated finish across North garage wall." }),
-      makeStarterElement("EL-GAR-4", "electrical", "device", "Garage East Wall 240V 50A NEMA 14-50 Shop / EV Drop", "240V 50A NEMA 14-50 (EV/Welder)", "Phase 2", [pH(243.4, 552.0)], { z0: 4.0, z1: 4.5, rotDeg: hDeg + 90, notes: "Flush heavy-duty 50A receptacle on Square D QO Ckts 22/24." }),
-      makeStarterElement("EL-GAR-5", "electrical", "wire_run", "6/3 SER 50A Feeder (PNL-STR01-GAR -> Shop EV Outlet)", "6/3 SER 50A Feeder", "Phase 2", [[...pH(243.6, 560.5), 4.8], [...pH(243.6, 560.5), 8.8], [...pH(243.4, 552.0), 8.8], [...pH(243.4, 552.0), 4.2]], { z0: 4.2, z1: 8.8, rotDeg: hDeg }),
-      makeStarterElement("EL-GAR-6", "electrical", "light", "Garage Dual 4'-0\" High-Output LED Shop Fixtures", "4'-0\" High-Output LED Strip", "Phase 2", [pH(258.5, 559.0)], { z0: 8.9, z1: 9.15, rotDeg: hDeg + 90 }),
-      makeStarterElement("EL-GAR-7", "electrical", "light", "Garage East Bay 4'-0\" High-Output LED Shop Fixture", "4'-0\" High-Output LED Strip", "Phase 2", [pH(248.5, 559.0)], { z0: 8.9, z1: 9.15, rotDeg: hDeg + 90 })
-    ]
-  };
-
-  const sMech = {
-    id: "PRJ-2026-19",
-    name: "PRJ-2026-19: FPE Main Panel & B1 Reorg",
-    locked: false,
-    targetId: "RM-LL-MECH",
-    desc: "Decommission & remove 1960 FPE Stab-Lok panel and retired wood furnace; install 200A Square D QO Copper-Bus Main Panel, PEX-B copper transition manifold & framed utility alcove.",
-    focus: { w: 175, n: 612, z: -2.0, dist: 50 },
-    demolishedIds: ["RM-LL-MECH::PNL-MAIN", "RM-LL-MECH::FURN-1"],
-    elements: [
-      makeStarterElement("EL-B1-1", "electrical", "panel", "New 200A Square D QO Copper-Bus Main Panel", "200A Main Load Center", "Phase 1", [pH(212.2, 556.0)], { z0: -4.4, z1: -1.9, rotDeg: hDeg + 90, notes: "Directly replaces hazardous FPE Stab-Lok NC24 main panel." }),
-      makeStarterElement("EL-B1-2", "plumbing", "plumb_fix", "B1 Storage 1/2 PEX-B Copper Distribution Manifold", "PEX-B Multi-Port Copper Manifold", "Phase 1", [pH(205.5, 565.5)], { z0: -4.2, z1: -2.7, rotDeg: hDeg + 90 }),
-      makeStarterElement("EL-B1-3", "plumbing", "water_pipe", "3/4\" Blue PEX-B Trunk Upgrade (Storage 2 -> B1 Manifold)", "3/4\" Blue PEX-B Cold Main", "Phase 1", [[...pH(211.0, 574.0), -1.6], [...pH(205.5, 574.0), -1.6], [...pH(205.5, 565.5), -2.8]], { z0: -2.8, z1: -1.6 }),
-      makeStarterElement("EL-B1-4", "framing", "stud_wall", "Storage 1 Mechanical Corridor 2×4 Divider Wall", "2x4 @ 16\" O.C.", "Phase 2", [pH(204.2, 550.2), pH(212.0, 550.2)], { z0: -8.0, z1: -0.9, rotDeg: hDeg }),
-      makeStarterElement("EL-B1-5", "electrical", "light", "Storage 1 & Mech Corridor 4'-0\" LED Service Strip", "4'-0\" High-Output LED Strip", "Phase 1", [pH(208.0, 556.5)], { z0: -1.15, z1: -0.95, rotDeg: hDeg + 90 })
-    ]
-  };
-
-  const sCrawl = {
-    id: "PRJ-2026-18",
-    name: "PRJ-2026-18: Crawlspace Encapsulation",
-    locked: false,
-    targetId: "RM-KITCHEN",
-    desc: "Line bare dry sand floor in 1990 West-Addition crawlspace w/ 20-mil reinforced vapor barrier, closed-cell spray-foam rim joists & 70-pt dehumidifier.",
-    focus: { w: 196, n: 612, z: -1.8, dist: 48 },
-    demolishedIds: [],
-    elements: [
-      makeStarterElement("EL-CRW-1", "envelope", "insulation", "20-mil Reinforced Sand-Floor Encapsulation Liner", "20-mil Encapsulation Liner", "Phase 1", [pH(240.0, 545.2), pH(221.5, 565.0)], { z0: -3.52, z1: -3.44, rotDeg: hDeg, notes: "Taped seams over dry sand floor, wrapped 6\" up 1\" pink XPS perimeter." }),
-      makeStarterElement("EL-CRW-2", "envelope", "insulation", "North Crawlspace Rim-Joist 2\" Closed-Cell Spray Foam", "2\" Closed-Cell Spray Foam", "Phase 1", [pH(240.2, 565.1), pH(221.3, 565.1)], { z0: -1.8, z1: -0.7, rotDeg: hDeg }),
-      makeStarterElement("EL-CRW-3", "hvac", "hvac_unit", "Crawlspace Commercial 70-Pint Dehumidifier (Next to Amana #2)", "Crawlspace Dehumidifier (70-Pt)", "Phase 1", [pH(225.2, 554.0)], { z0: -3.45, z1: -2.0, rotDeg: hDeg }),
-      makeStarterElement("EL-CRW-4", "plumbing", "dwv_pipe", "Dehumidifier 3/4\" PVC Condensate Line to Basement Sump", "3/4\" PVC Condensate Drain", "Phase 1", [[...pH(225.2, 554.0), -3.2], [...pH(214.0, 554.0), -3.4], [...pH(210.8, 564.8), -6.5]], { z0: -6.5, z1: -3.2 })
-    ]
-  };
-
-  const sWell = {
-    id: "PRJ-2026-09",
-    name: "PRJ-2026-09: NW Well Vault Filter Hub",
-    locked: false,
-    targetId: "RM-LL-MECH",
-    desc: "Remove disconnected 1960 shallow piston pump from Vault NW corner; install twin 20\" sediment/carbon filter rack, PEX-B bypass & 2\" XPS vault hatch liner.",
-    focus: { w: 180, n: 645, z: -2.0, dist: 34 },
-    demolishedIds: ["RM-LL-MECH::RETIRED-JET-PUMP"],
-    elements: [
-      makeStarterElement("EL-WL-1", "plumbing", "plumb_fix", "Twin 20\" Big-Blue Sediment + Carbon Filter Rack (Vault NW)", "Dual Whole-House Filter Rack", "Phase 1", [pH(211.6, 594.5)], { z0: -6.2, z1: -3.8, rotDeg: hDeg }),
-      makeStarterElement("EL-WL-2", "plumbing", "water_pipe", "1\" Blue PEX-B Filter Bypass & Pressure Gauge Loop", "3/4\" Blue PEX-B Cold Main", "Phase 1", [[...pH(209.6, 592.6), -4.6], [...pH(211.6, 594.5), -4.6], [...pH(212.2, 592.3), -5.0]], { z0: -5.0, z1: -4.6 }),
-      makeStarterElement("EL-WL-3", "envelope", "insulation", "SW Crouch-Door 2\" Pink XPS Removable Insul Panel", "2\" Pink XPS Rigid Foam", "Phase 1", [pH(212.4, 591.0), pH(212.4, 593.4)], { z0: -6.8, z1: -2.2, rotDeg: hDeg }),
-      makeStarterElement("EL-WL-4", "electrical", "light", "Vault Ceiling Vapor-Tight 4' LED Task Light", "4'-0\" High-Output LED Strip", "Phase 1", [pH(210.5, 593.2)], { z0: -2.25, z1: -2.05, rotDeg: hDeg })
+      makeStarterElement("EL-GAR-1", "hvac", "hvac_unit", "Belt-Drive UL-325 Garage Door Opener", "Garage Door UL-325 Belt Opener", "Phase 1", [[165, 125]], { z0: 7.7, z1: 8.4, notes: "Includes IR safety reversing photo-eyes." }),
+      makeStarterElement("EL-GAR-2", "envelope", "liner_wall", "West Garage Wall 5/8\" Type-X Drywall Liner", "5/8\" Type-X Fire Drywall", "Phase 1", [[153, 121], [153, 149]], { z0: 0.5, z1: 9.5 }),
+      makeStarterElement("EL-GAR-3", "envelope", "liner_wall", "North Garage Wall 5/8\" Type-X Drywall Liner", "5/8\" Type-X Fire Drywall", "Phase 1", [[153, 149], [177, 149]], { z0: 0.5, z1: 9.5 }),
+      makeStarterElement("EL-GAR-4", "electrical", "device", "Garage East Wall 240V 50A NEMA 14-50 Shop / EV Drop", "240V 50A NEMA 14-50 (EV/Welder)", "Phase 2", [[176.5, 132]], { z0: 4.0, z1: 4.5, notes: "Heavy-duty 50A receptacle on dedicated 2-pole breaker." }),
+      makeStarterElement("EL-GAR-5", "electrical", "wire_run", "6/3 SER 50A EV Feeder Run", "6/3 SER 50A Feeder", "Phase 2", [[176.5, 145, 4.8], [176.5, 145, 9.0], [176.5, 132, 9.0], [176.5, 132, 4.2]], { z0: 4.2, z1: 9.0 }),
+      makeStarterElement("EL-GAR-6", "electrical", "light", "Garage 4'-0\" High-Output LED Fixture #1", "4'-0\" High-Output LED Strip", "Phase 2", [[160, 135]], { z0: 9.2, z1: 9.4 }),
+      makeStarterElement("EL-GAR-7", "electrical", "light", "Garage 4'-0\" High-Output LED Fixture #2", "4'-0\" High-Output LED Strip", "Phase 2", [[170, 135]], { z0: 9.2, z1: 9.4 })
     ]
   };
 
   const sShop = {
-    id: "PRJ-2026-15",
-    name: "PRJ-2026-15: Bldg 6 Heated Shop Bay",
+    id: "SCN-SHOP",
+    name: "Sample: Heated Workshop Partition & Sub-Panel",
     locked: false,
-    targetId: "STR-07",
-    desc: "Upgrade Building 6 West bay with 200A sub-panel, 2×6 insulated partition wall + 10'×10' drive-through door opening, 80k BTU LP unit heater, 240V 50A drop & 8' high-bay LEDs.",
-    focus: { w: 272, n: 870, z: 8.0, dist: 118 },
+    targetId: "STR-GAR-1",
+    desc: "Frame 2x6 insulated partition wall with 10x10 roll-up door, 200A sub-panel, 80k BTU LP unit heater & 8' high-bay LEDs.",
+    focus: { w: -165, n: 135, z: 6.0, dist: 64 },
     demolishedIds: [],
     elements: [
-      makeStarterElement("EL-SHP-1", "electrical", "panel", "Building 6 West Wall 200A Shop Sub-Panel", "200A Main Load Center", "Phase 1", [b6WorldPt(-71.0, 12.0)], { z0: 4.5, z1: 7.0, rotDeg: b6Deg + 90 }),
-      makeStarterElement("EL-SHP-2", "framing", "stud_wall", "West Heated Shop Bay 2×6 Insulated Partition Wall", "2x6 @ 16\" O.C. + R-19/Drywall", "Phase 1", [b6WorldPt(-24.0, -22.5), b6WorldPt(-24.0, 22.5)], { z0: 0.35, z1: 13.0, rotDeg: b6Deg, notes: "Divides 52'x48' West Heated Shop from 101'x48' Cold RV Storage Bay." }),
-      makeStarterElement("EL-SHP-3", "framing", "opening", "Partition 10'×10' Drive-Through Overhead Door Opening", "10'×10' Shop Roll-Up Opening", "Phase 1", [b6WorldPt(-24.0, 0.0)], { z0: 0.35, z1: 10.35, rotDeg: b6Deg + 90 }),
-      makeStarterElement("EL-SHP-4", "electrical", "device", "South Shop Bench 240V 50A Welder Outlet", "240V 50A NEMA 14-50 (EV/Welder)", "Phase 2", [b6WorldPt(-48.0, -22.8)], { z0: 4.2, z1: 4.7, rotDeg: b6Deg }),
-      makeStarterElement("EL-SHP-5", "electrical", "wire_run", "3/4\" EMT Conduit Welder & Bench Feed", "3/4\" EMT Galvanized Conduit", "Phase 2", [[...b6WorldPt(-71.0, 12.0), 7.0], [...b6WorldPt(-71.0, -22.8), 11.5], [...b6WorldPt(-48.0, -22.8), 11.5], [...b6WorldPt(-48.0, -22.8), 4.4]], { z0: 4.4, z1: 11.5 }),
-      makeStarterElement("EL-SHP-6", "hvac", "hvac_unit", "West Shop 80,000 BTU Ceiling-Hung LP Unit Heater", "80k BTU Ceiling LP Shop Heater", "Phase 2", [b6WorldPt(-62.0, -14.0)], { z0: 10.5, z1: 12.1, rotDeg: b6Deg }),
-      makeStarterElement("EL-SHP-7", "electrical", "light", "Heated Bay 8'-0\" High-Bay LED Strip #1 (West)", "8'-0\" Shop High-Bay LED", "Phase 1", [b6WorldPt(-56.0, 0.0)], { z0: 12.7, z1: 12.95, rotDeg: b6Deg }),
-      makeStarterElement("EL-SHP-8", "electrical", "light", "Heated Bay 8'-0\" High-Bay LED Strip #2 (East)", "8'-0\" Shop High-Bay LED", "Phase 1", [b6WorldPt(-38.0, 0.0)], { z0: 12.7, z1: 12.95, rotDeg: b6Deg })
+      makeStarterElement("EL-SHP-1", "electrical", "panel", "Workshop 200A Main / Sub-Panel", "200A Main Load Center", "Phase 1", [[154, 140]], { z0: 4.5, z1: 7.0 }),
+      makeStarterElement("EL-SHP-2", "framing", "stud_wall", "Heated Bay 2x6 Insulated Partition Wall", "2x6 @ 16\" O.C. + R-19/Drywall", "Phase 1", [[165, 121], [165, 149]], { z0: 0.4, z1: 10.0 }),
+      makeStarterElement("EL-SHP-3", "framing", "opening", "Partition 10'x10' Roll-Up Door Opening", "10'×10' Shop Roll-Up Opening", "Phase 1", [[165, 135]], { z0: 0.4, z1: 10.0 }),
+      makeStarterElement("EL-SHP-4", "hvac", "hvac_unit", "80,000 BTU Ceiling-Hung LP Unit Heater", "80k BTU Ceiling LP Shop Heater", "Phase 2", [[158, 128]], { z0: 8.2, z1: 9.8 }),
+      makeStarterElement("EL-SHP-5", "electrical", "light", "Heated Bay 8'-0\" High-Bay LED Strip", "8'-0\" Shop High-Bay LED", "Phase 1", [[160, 135]], { z0: 9.6, z1: 9.85 })
     ]
   };
 
-  return [sAsBuilt, sGar, sMech, sCrawl, sWell, sShop];
+  return [sAsBuilt, sGar, sShop];
 }
 
 function getActiveScenario() {
@@ -527,8 +465,8 @@ function createScenario(name, opts = {}) {
     name: nName,
     locked: false,
     targetId: opts.targetId || (typeof state !== "undefined" && state.selectedId) || "STR-01",
-    desc: opts.desc || "Custom homeowner planning scenario created on 7214 S M-66 Hwy twin.",
-    focus: opts.focus || (typeof state !== "undefined" ? { w: -state.target.x, n: state.target.y, z: state.target.z, dist: Math.min(180, Math.max(36, state.dist)) } : { w: 225, n: 695, z: 4, dist: 140 }),
+    desc: opts.desc || "Custom planning scenario in ParcelCraft.",
+    focus: opts.focus || (typeof state !== "undefined" ? { w: -state.target.x, n: state.target.y, z: state.target.z, dist: Math.min(180, Math.max(36, state.dist)) } : { w: -120, n: 120, z: 4, dist: 140 }),
     demolishedIds: Array.isArray(opts.demolishedIds) ? [...opts.demolishedIds] : [],
     elements: Array.isArray(opts.elements) ? JSON.parse(JSON.stringify(opts.elements)) : []
   };
@@ -1242,7 +1180,7 @@ function placeTemplateKitInActiveScenario(kitId, centerW, centerN, baseZ) {
 }
 
 // ============================================================================
-// Auto-Generated Trade Rough-In & Antrim County Permit Inspection Checklist
+// Auto-Generated Trade Rough-In & Local Building Dept Permit Checklist
 // ============================================================================
 function buildScenarioInspectionChecklist(scen) {
   const sc = scen || getActiveScenario();
@@ -1275,7 +1213,7 @@ function buildScenarioInspectionChecklist(scen) {
   }
   if (discs.has("electrical")) {
     steps.push(
-      { stepKey: "elec_permit_rough", stage: "4. Electrical Rough-In", codeRef: "NEC 110.26 / 300.4", title: "Antrim County Electrical Rough-In & Nail Plates", detail: "Verify 36\"×30\" working clearance at panels, 1/16\" steel stud nail plates, and box fill." },
+      { stepKey: "elec_permit_rough", stage: "4. Electrical Rough-In", codeRef: "NEC 110.26 / 300.4", title: "Electrical Rough-In & Stud Nail Plates", detail: "Verify 36\"×30\" working clearance at panels, 1/16\" steel stud nail plates, and box fill." },
       { stepKey: "elec_gfci_afci", stage: "4. Electrical Rough-In", codeRef: "NEC 210.8 / 210.12", title: "GFCI/AFCI Protection & Grounding Electrode Continuity", detail: "Verify WR-GFCI in wet/garage bays, dedicated 240V 50A breaker sizing & panel grounding." }
     );
   }
@@ -1295,7 +1233,7 @@ function buildScenarioInspectionChecklist(scen) {
     );
   }
   steps.push(
-    { stepKey: "final_commission", stage: "8. Final Trim & Sign-Off", codeRef: "Antrim Final / Drive", title: "Functional Load Test & Drive Photo Archive", detail: "Test GFCIs, fixtures, heaters/units under load, photograph closed work into Drive Vault & file permit sign-off." }
+    { stepKey: "final_commission", stage: "8. Final Trim & Sign-Off", codeRef: "Local Final / Archive", title: "Functional Load Test & Workspace Photo Archive", detail: "Test GFCIs, fixtures, and equipment under load; archive closed-wall photos and file permit sign-off." }
   );
   return steps;
 }

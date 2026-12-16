@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Property Twin Studio",
-  "version": "2.0.0",
-  "identifier": "com.sidburgess.property-twin-studio",
+  "productName": "ParcelCraft",
+  "version": "3.0.0",
+  "identifier": "com.parcelcraft.studio",
   "build": {
     "beforeBuildCommand": "node scripts/build-web.mjs",
     "frontendDist": "../dist"
@@ -11,7 +11,7 @@
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "Property Twin Studio — 7214 S M-66 Hwy",
+        "title": "ParcelCraft — 3D Property & Project Studio",
         "width": 1440,
         "height": 900,
         "minWidth": 1024,

@@ -1,0 +1,976 @@
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RegisteredProperty {
+    pub id: String,
+    pub code: String,
+    pub name: String,
+    pub address: String,
+    pub workspace_path: String,
+    pub db_path: String,
+    pub last_opened_at: u64,
+    pub created_at: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PropertyProfile {
+    #[serde(default = "default_profile_code")]
+    pub code: String,
+    #[serde(default = "default_profile_name")]
+    pub name: String,
+    #[serde(default)]
+    pub address: String,
+    #[serde(default)]
+    pub municipality: String,
+    #[serde(default)]
+    pub parcel_id: String,
+    #[serde(default = "default_acreage")]
+    pub acreage: f64,
+    #[serde(default = "default_datum_label")]
+    pub datum_label: String,
+    #[serde(default)]
+    pub datum_elev_ft: f64,
+    #[serde(default = "default_latitude")]
+    pub latitude_deg: f64,
+    #[serde(default = "default_lot_dim")]
+    pub lot_width_ft: f64,
+    #[serde(default = "default_lot_dim")]
+    pub lot_depth_ft: f64,
+    #[serde(default = "default_snow")]
+    pub climate_snow_psf: f64,
+    #[serde(default = "default_frost")]
+    pub climate_frost_in: f64,
+    #[serde(default = "default_ff_start")]
+    pub frost_free_start_month: i64,
+    #[serde(default = "default_ff_end")]
+    pub frost_free_end_month: i64,
+    #[serde(default)]
+    pub utility_electric: String,
+    #[serde(default)]
+    pub utility_fuel: String,
+    #[serde(default)]
+    pub utility_water: String,
+    #[serde(default)]
+    pub safety_notes: String,
+    #[serde(default = "default_scene_mode")]
+    pub scene_mode: String,
+    #[serde(default)]
+    pub aerial_b64: String,
+    #[serde(default)]
+    pub updated_at: u64,
+}
+
+fn default_profile_code() -> String { "PROP-01".to_string() }
+fn default_profile_name() -> String { "New Property".to_string() }
+fn default_acreage() -> f64 { 0.92 }
+fn default_datum_label() -> String { "FIN. GR. EL. 0'-0\" = Local Site Benchmark".to_string() }
+fn default_latitude() -> f64 { 40.0 }
+fn default_lot_dim() -> f64 { 200.0 }
+fn default_snow() -> f64 { 35.0 }
+fn default_frost() -> f64 { 36.0 }
+fn default_ff_start() -> i64 { 4 }
+fn default_ff_end() -> i64 { 10 }
+fn default_scene_mode() -> String { "parametric".to_string() }
+
+impl Default for PropertyProfile {
+    fn default() -> Self {
+        Self {
+            code: default_profile_code(),
+            name: default_profile_name(),
+            address: String::new(),
+            municipality: String::new(),
+            parcel_id: String::new(),
+            acreage: default_acreage(),
+            datum_label: default_datum_label(),
+            datum_elev_ft: 0.0,
+            latitude_deg: default_latitude(),
+            lot_width_ft: default_lot_dim(),
+            lot_depth_ft: default_lot_dim(),
+            climate_snow_psf: default_snow(),
+            climate_frost_in: default_frost(),
+            frost_free_start_month: default_ff_start(),
+            frost_free_end_month: default_ff_end(),
+            utility_electric: String::new(),
+            utility_fuel: String::new(),
+            utility_water: String::new(),
+            safety_notes: String::new(),
+            scene_mode: default_scene_mode(),
+            aerial_b64: String::new(),
+            updated_at: 0,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PropertyStructure {
+    pub id: String,
+    #[serde(default)]
+    pub code: String,
+    pub name: String,
+    #[serde(default = "default_struct_cat")]
+    pub category: String,
+    #[serde(default)]
+    pub x_ft: f64,
+    #[serde(default)]
+    pub y_ft: f64,
+    #[serde(default)]
+    pub z_ft: f64,
+    #[serde(default = "default_struct_w")]
+    pub width_ft: f64,
+    #[serde(default = "default_struct_l")]
+    pub length_ft: f64,
+    #[serde(default = "default_struct_eave")]
+    pub eave_ft: f64,
+    #[serde(default = "default_struct_ridge")]
+    pub ridge_ft: f64,
+    #[serde(default)]
+    pub rot_deg: f64,
+    #[serde(default = "default_roof_type")]
+    pub roof_type: String,
+    #[serde(default = "default_wall_color")]
+    pub wall_color: String,
+    #[serde(default = "default_roof_color")]
+    pub roof_color: String,
+    #[serde(default = "default_floor_type")]
+    pub floor_type: String,
+    #[serde(default)]
+    pub has_basement: bool,
+    #[serde(default = "default_bsmt_depth")]
+    pub basement_depth_ft: f64,
+    #[serde(default)]
+    pub notes: String,
+    #[serde(default)]
+    pub meta_json: String,
+}
+
+fn default_struct_cat() -> String { "Residence".to_string() }
+fn default_struct_w() -> f64 { 28.0 }
+fn default_struct_l() -> f64 { 40.0 }
+fn default_struct_eave() -> f64 { 9.0 }
+fn default_struct_ridge() -> f64 { 15.0 }
+fn default_roof_type() -> String { "gable".to_string() }
+fn default_wall_color() -> String { "#e2e8f0".to_string() }
+fn default_roof_color() -> String { "#334155".to_string() }
+fn default_floor_type() -> String { "slab".to_string() }
+fn default_bsmt_depth() -> f64 { 8.0 }
+
+pub fn now_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+pub fn registry_db_path_default() -> PathBuf {
+    let base = std::env::var("APPDATA")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir);
+    base.join("ParcelCraft").join("registry.db")
+}
+
+pub fn resolve_property_db_path(workspace: &Path) -> PathBuf {
+    let model_dir = workspace.join("07 - 3D Model & Plans");
+    if model_dir.is_dir() {
+        model_dir.join("parcelcraft.db")
+    } else {
+        workspace.join("parcelcraft.db")
+    }
+}
+
+pub fn open_registry_db(path: &Path) -> Result<Connection, String> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("Failed creating registry dir {}: {e}", parent.display()))?;
+    }
+    let conn = Connection::open(path)
+        .map_err(|e| format!("Failed opening registry db {}: {e}", path.display()))?;
+    conn.execute_batch(
+        "PRAGMA journal_mode=WAL;
+         PRAGMA foreign_keys=ON;
+         CREATE TABLE IF NOT EXISTS app_preferences (
+           key TEXT PRIMARY KEY,
+           value TEXT NOT NULL
+         );
+         CREATE TABLE IF NOT EXISTS properties (
+           id TEXT PRIMARY KEY,
+           code TEXT NOT NULL,
+           name TEXT NOT NULL,
+           address TEXT NOT NULL DEFAULT '',
+           workspace_path TEXT NOT NULL UNIQUE,
+           db_path TEXT NOT NULL,
+           last_opened_at INTEGER NOT NULL,
+           created_at INTEGER NOT NULL
+         );",
+    )
+    .map_err(|e| format!("Failed initializing registry schema: {e}"))?;
+    Ok(conn)
+}
+
+pub fn open_property_db(db_path: &Path) -> Result<Connection, String> {
+    if let Some(parent) = db_path.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("Failed creating property db dir {}: {e}", parent.display()))?;
+    }
+    let conn = Connection::open(db_path)
+        .map_err(|e| format!("Failed opening property db {}: {e}", db_path.display()))?;
+    conn.execute_batch(
+        "PRAGMA journal_mode=WAL;
+         PRAGMA foreign_keys=ON;
+         CREATE TABLE IF NOT EXISTS property_profile (
+           id INTEGER PRIMARY KEY CHECK (id = 1),
+           code TEXT NOT NULL,
+           name TEXT NOT NULL,
+           address TEXT NOT NULL DEFAULT '',
+           municipality TEXT NOT NULL DEFAULT '',
+           parcel_id TEXT NOT NULL DEFAULT '',
+           acreage REAL NOT NULL DEFAULT 0.92,
+           datum_label TEXT NOT NULL DEFAULT '',
+           datum_elev_ft REAL NOT NULL DEFAULT 0.0,
+           latitude_deg REAL NOT NULL DEFAULT 40.0,
+           lot_width_ft REAL NOT NULL DEFAULT 200.0,
+           lot_depth_ft REAL NOT NULL DEFAULT 200.0,
+           climate_snow_psf REAL NOT NULL DEFAULT 35.0,
+           climate_frost_in REAL NOT NULL DEFAULT 36.0,
+           frost_free_start_month INTEGER NOT NULL DEFAULT 4,
+           frost_free_end_month INTEGER NOT NULL DEFAULT 10,
+           utility_electric TEXT NOT NULL DEFAULT '',
+           utility_fuel TEXT NOT NULL DEFAULT '',
+           utility_water TEXT NOT NULL DEFAULT '',
+           safety_notes TEXT NOT NULL DEFAULT '',
+           scene_mode TEXT NOT NULL DEFAULT 'parametric',
+           aerial_b64 TEXT NOT NULL DEFAULT '',
+           updated_at INTEGER NOT NULL DEFAULT 0
+         );
+         CREATE TABLE IF NOT EXISTS structures (
+           id TEXT PRIMARY KEY,
+           code TEXT NOT NULL DEFAULT '',
+           name TEXT NOT NULL,
+           category TEXT NOT NULL DEFAULT 'Residence',
+           x_ft REAL NOT NULL DEFAULT 0.0,
+           y_ft REAL NOT NULL DEFAULT 0.0,
+           z_ft REAL NOT NULL DEFAULT 0.0,
+           width_ft REAL NOT NULL DEFAULT 28.0,
+           length_ft REAL NOT NULL DEFAULT 40.0,
+           eave_ft REAL NOT NULL DEFAULT 9.0,
+           ridge_ft REAL NOT NULL DEFAULT 15.0,
+           rot_deg REAL NOT NULL DEFAULT 0.0,
+           roof_type TEXT NOT NULL DEFAULT 'gable',
+           wall_color TEXT NOT NULL DEFAULT '#e2e8f0',
+           roof_color TEXT NOT NULL DEFAULT '#334155',
+           floor_type TEXT NOT NULL DEFAULT 'slab',
+           has_basement INTEGER NOT NULL DEFAULT 0,
+           basement_depth_ft REAL NOT NULL DEFAULT 8.0,
+           notes TEXT NOT NULL DEFAULT '',
+           meta_json TEXT NOT NULL DEFAULT '{}'
+         );
+         CREATE TABLE IF NOT EXISTS scenarios (
+           id TEXT PRIMARY KEY,
+           name TEXT NOT NULL,
+           locked INTEGER NOT NULL DEFAULT 0,
+           target_id TEXT NOT NULL DEFAULT '',
+           desc TEXT NOT NULL DEFAULT '',
+           focus_json TEXT NOT NULL DEFAULT '{}',
+           demolished_ids_json TEXT NOT NULL DEFAULT '[]',
+           elements_json TEXT NOT NULL DEFAULT '[]',
+           updated_at INTEGER NOT NULL DEFAULT 0
+         );
+         CREATE TABLE IF NOT EXISTS kv_collections (
+           ns TEXT NOT NULL,
+           record_id TEXT NOT NULL,
+           payload_json TEXT NOT NULL,
+           updated_at INTEGER NOT NULL DEFAULT 0,
+           PRIMARY KEY (ns, record_id)
+         );",
+    )
+    .map_err(|e| format!("Failed initializing property schema: {e}"))?;
+    Ok(conn)
+}
+
+pub fn get_pref_db(conn: &Connection, key: &str) -> Result<Option<String>, String> {
+    conn.query_row(
+        "SELECT value FROM app_preferences WHERE key = ?1",
+        params![key],
+        |row| row.get::<_, String>(0),
+    )
+    .optional()
+    .map_err(|e| format!("Read pref {key} failed: {e}"))
+}
+
+pub fn set_pref_db(conn: &Connection, key: &str, value: &str) -> Result<(), String> {
+    conn.execute(
+        "INSERT INTO app_preferences (key, value) VALUES (?1, ?2)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        params![key, value],
+    )
+    .map_err(|e| format!("Write pref {key} failed: {e}"))?;
+    Ok(())
+}
+
+pub fn list_properties_db(reg_path: &Path) -> Result<Vec<RegisteredProperty>, String> {
+    let conn = open_registry_db(reg_path)?;
+    let mut stmt = conn
+        .prepare(
+            "SELECT id, code, name, address, workspace_path, db_path, last_opened_at, created_at
+             FROM properties ORDER BY last_opened_at DESC, created_at DESC",
+        )
+        .map_err(|e| format!("Prepare properties query failed: {e}"))?;
+    let rows = stmt
+        .query_map([], |row| {
+            Ok(RegisteredProperty {
+                id: row.get(0)?,
+                code: row.get(1)?,
+                name: row.get(2)?,
+                address: row.get(3)?,
+                workspace_path: row.get(4)?,
+                db_path: row.get(5)?,
+                last_opened_at: row.get::<_, i64>(6)? as u64,
+                created_at: row.get::<_, i64>(7)? as u64,
+            })
+        })
+        .map_err(|e| format!("Query properties failed: {e}"))?;
+    let mut out = Vec::new();
+    for item in rows {
+        if let Ok(r) = item {
+            out.push(r);
+        }
+    }
+    Ok(out)
+}
+
+fn norm_ws_string(p: &Path) -> String {
+    p.to_string_lossy().replace('/', "\\")
+}
+
+pub fn register_property_db(
+    reg_path: &Path,
+    workspace_path: &Path,
+    code: &str,
+    name: &str,
+    address: &str,
+    set_active: bool,
+) -> Result<RegisteredProperty, String> {
+    fs::create_dir_all(workspace_path)
+        .map_err(|e| format!("Failed creating workspace dir {}: {e}", workspace_path.display()))?;
+    let db_path = resolve_property_db_path(workspace_path);
+    let _ = open_property_db(&db_path)?;
+    let ws_str = norm_ws_string(workspace_path);
+    let db_str = norm_ws_string(&db_path);
+    let conn = open_registry_db(reg_path)?;
+    let ts = now_secs();
+
+    let existing_id: Option<String> = conn
+        .query_row(
+            "SELECT id FROM properties WHERE lower(workspace_path) = lower(?1)",
+            params![ws_str],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|e| format!("Lookup existing property failed: {e}"))?;
+
+    let id = existing_id.unwrap_or_else(|| {
+        let nano = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        format!("PROP-{:X}", nano & 0xFFFFFFFFFFFF)
+    });
+
+    let clean_code = if code.trim().is_empty() { "PROP-01" } else { code.trim() };
+    let clean_name = if name.trim().is_empty() {
+        workspace_path
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or("Untitled Property")
+    } else {
+        name.trim()
+    };
+
+    conn.execute(
+        "INSERT INTO properties (id, code, name, address, workspace_path, db_path, last_opened_at, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)
+         ON CONFLICT(id) DO UPDATE SET
+           code = excluded.code,
+           name = excluded.name,
+           address = excluded.address,
+           db_path = excluded.db_path,
+           last_opened_at = excluded.last_opened_at",
+        params![id, clean_code, clean_name, address.trim(), ws_str, db_str, ts as i64],
+    )
+    .map_err(|e| format!("Upsert property registration failed: {e}"))?;
+
+    if set_active {
+        set_pref_db(&conn, "active_property_id", &id)?;
+    }
+
+    Ok(RegisteredProperty {
+        id,
+        code: clean_code.to_string(),
+        name: clean_name.to_string(),
+        address: address.trim().to_string(),
+        workspace_path: ws_str,
+        db_path: db_str,
+        last_opened_at: ts,
+        created_at: ts,
+    })
+}
+
+pub fn set_active_property_db(reg_path: &Path, id: &str) -> Result<Option<RegisteredProperty>, String> {
+    let conn = open_registry_db(reg_path)?;
+    let ts = now_secs() as i64;
+    let found: Option<RegisteredProperty> = conn
+        .query_row(
+            "SELECT id, code, name, address, workspace_path, db_path, last_opened_at, created_at
+             FROM properties WHERE id = ?1",
+            params![id],
+            |row| {
+                Ok(RegisteredProperty {
+                    id: row.get(0)?,
+                    code: row.get(1)?,
+                    name: row.get(2)?,
+                    address: row.get(3)?,
+                    workspace_path: row.get(4)?,
+                    db_path: row.get(5)?,
+                    last_opened_at: row.get::<_, i64>(6)? as u64,
+                    created_at: row.get::<_, i64>(7)? as u64,
+                })
+            },
+        )
+        .optional()
+        .map_err(|e| format!("Fetch property {id} failed: {e}"))?;
+
+    if let Some(mut prop) = found {
+        conn.execute(
+            "UPDATE properties SET last_opened_at = ?1 WHERE id = ?2",
+            params![ts, id],
+        )
+        .map_err(|e| format!("Update last_opened_at failed: {e}"))?;
+        set_pref_db(&conn, "active_property_id", &prop.id)?;
+        prop.last_opened_at = ts as u64;
+        Ok(Some(prop))
+    } else {
+        Ok(None)
+    }
+}
+
+pub fn get_active_property_db(reg_path: &Path) -> Result<Option<RegisteredProperty>, String> {
+    let conn = open_registry_db(reg_path)?;
+    let active_id = get_pref_db(&conn, "active_property_id")?.unwrap_or_default();
+    if !active_id.trim().is_empty() {
+        let hit: Option<RegisteredProperty> = conn
+            .query_row(
+                "SELECT id, code, name, address, workspace_path, db_path, last_opened_at, created_at
+                 FROM properties WHERE id = ?1",
+                params![active_id],
+                |row| {
+                    Ok(RegisteredProperty {
+                        id: row.get(0)?,
+                        code: row.get(1)?,
+                        name: row.get(2)?,
+                        address: row.get(3)?,
+                        workspace_path: row.get(4)?,
+                        db_path: row.get(5)?,
+                        last_opened_at: row.get::<_, i64>(6)? as u64,
+                        created_at: row.get::<_, i64>(7)? as u64,
+                    })
+                },
+            )
+            .optional()
+            .map_err(|e| format!("Load active property failed: {e}"))?;
+        if hit.is_some() {
+            return Ok(hit);
+        }
+    }
+    let all = list_properties_db(reg_path)?;
+    Ok(all.into_iter().next())
+}
+
+pub fn remove_property_db(reg_path: &Path, id: &str) -> Result<(), String> {
+    let conn = open_registry_db(reg_path)?;
+    conn.execute("DELETE FROM properties WHERE id = ?1", params![id])
+        .map_err(|e| format!("Delete property registration failed: {e}"))?;
+    if get_pref_db(&conn, "active_property_id")?.as_deref() == Some(id) {
+        set_pref_db(&conn, "active_property_id", "")?;
+    }
+    Ok(())
+}
+
+pub fn get_profile_db(db_path: &Path) -> Result<PropertyProfile, String> {
+    let conn = open_property_db(db_path)?;
+    let row = conn
+        .query_row(
+            "SELECT code, name, address, municipality, parcel_id, acreage, datum_label, datum_elev_ft,
+                    latitude_deg, lot_width_ft, lot_depth_ft, climate_snow_psf, climate_frost_in,
+                    frost_free_start_month, frost_free_end_month, utility_electric, utility_fuel,
+                    utility_water, safety_notes, scene_mode, aerial_b64, updated_at
+             FROM property_profile WHERE id = 1",
+            [],
+            |r| {
+                Ok(PropertyProfile {
+                    code: r.get(0)?,
+                    name: r.get(1)?,
+                    address: r.get(2)?,
+                    municipality: r.get(3)?,
+                    parcel_id: r.get(4)?,
+                    acreage: r.get(5)?,
+                    datum_label: r.get(6)?,
+                    datum_elev_ft: r.get(7)?,
+                    latitude_deg: r.get(8)?,
+                    lot_width_ft: r.get(9)?,
+                    lot_depth_ft: r.get(10)?,
+                    climate_snow_psf: r.get(11)?,
+                    climate_frost_in: r.get(12)?,
+                    frost_free_start_month: r.get(13)?,
+                    frost_free_end_month: r.get(14)?,
+                    utility_electric: r.get(15)?,
+                    utility_fuel: r.get(16)?,
+                    utility_water: r.get(17)?,
+                    safety_notes: r.get(18)?,
+                    scene_mode: r.get(19)?,
+                    aerial_b64: r.get(20)?,
+                    updated_at: r.get::<_, i64>(21)? as u64,
+                })
+            },
+        )
+        .optional()
+        .map_err(|e| format!("Read property_profile failed: {e}"))?;
+    Ok(row.unwrap_or_default())
+}
+
+pub fn save_profile_db(db_path: &Path, profile: &PropertyProfile) -> Result<PropertyProfile, String> {
+    let conn = open_property_db(db_path)?;
+    let mut clean = profile.clone();
+    if clean.code.trim().is_empty() { clean.code = default_profile_code(); }
+    if clean.name.trim().is_empty() { clean.name = default_profile_name(); }
+    clean.acreage = clean.acreage.clamp(0.01, 100000.0);
+    clean.lot_width_ft = clean.lot_width_ft.clamp(20.0, 20000.0);
+    clean.lot_depth_ft = clean.lot_depth_ft.clamp(20.0, 20000.0);
+    clean.latitude_deg = clean.latitude_deg.clamp(-75.0, 75.0);
+    clean.climate_snow_psf = clean.climate_snow_psf.clamp(0.0, 250.0);
+    clean.climate_frost_in = clean.climate_frost_in.clamp(0.0, 120.0);
+    clean.frost_free_start_month = clean.frost_free_start_month.clamp(1, 12);
+    clean.frost_free_end_month = clean.frost_free_end_month.clamp(1, 12);
+    clean.updated_at = now_secs();
+
+    conn.execute(
+        "INSERT INTO property_profile (
+           id, code, name, address, municipality, parcel_id, acreage, datum_label, datum_elev_ft,
+           latitude_deg, lot_width_ft, lot_depth_ft, climate_snow_psf, climate_frost_in,
+           frost_free_start_month, frost_free_end_month, utility_electric, utility_fuel,
+           utility_water, safety_notes, scene_mode, aerial_b64, updated_at
+         ) VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22)
+         ON CONFLICT(id) DO UPDATE SET
+           code=excluded.code, name=excluded.name, address=excluded.address, municipality=excluded.municipality,
+           parcel_id=excluded.parcel_id, acreage=excluded.acreage, datum_label=excluded.datum_label,
+           datum_elev_ft=excluded.datum_elev_ft, latitude_deg=excluded.latitude_deg,
+           lot_width_ft=excluded.lot_width_ft, lot_depth_ft=excluded.lot_depth_ft,
+           climate_snow_psf=excluded.climate_snow_psf, climate_frost_in=excluded.climate_frost_in,
+           frost_free_start_month=excluded.frost_free_start_month, frost_free_end_month=excluded.frost_free_end_month,
+           utility_electric=excluded.utility_electric, utility_fuel=excluded.utility_fuel,
+           utility_water=excluded.utility_water, safety_notes=excluded.safety_notes,
+           scene_mode=excluded.scene_mode, aerial_b64=excluded.aerial_b64, updated_at=excluded.updated_at",
+        params![
+            clean.code, clean.name, clean.address, clean.municipality, clean.parcel_id,
+            clean.acreage, clean.datum_label, clean.datum_elev_ft, clean.latitude_deg,
+            clean.lot_width_ft, clean.lot_depth_ft, clean.climate_snow_psf, clean.climate_frost_in,
+            clean.frost_free_start_month, clean.frost_free_end_month, clean.utility_electric,
+            clean.utility_fuel, clean.utility_water, clean.safety_notes, clean.scene_mode,
+            clean.aerial_b64, clean.updated_at as i64
+        ],
+    )
+    .map_err(|e| format!("Save property_profile failed: {e}"))?;
+    Ok(clean)
+}
+
+pub fn list_structures_db(db_path: &Path) -> Result<Vec<PropertyStructure>, String> {
+    let conn = open_property_db(db_path)?;
+    let mut stmt = conn
+        .prepare(
+            "SELECT id, code, name, category, x_ft, y_ft, z_ft, width_ft, length_ft,
+                    eave_ft, ridge_ft, rot_deg, roof_type, wall_color, roof_color, floor_type,
+                    has_basement, basement_depth_ft, notes, meta_json
+             FROM structures ORDER BY code, name",
+        )
+        .map_err(|e| format!("Prepare structures query failed: {e}"))?;
+    let rows = stmt
+        .query_map([], |r| {
+            Ok(PropertyStructure {
+                id: r.get(0)?,
+                code: r.get(1)?,
+                name: r.get(2)?,
+                category: r.get(3)?,
+                x_ft: r.get(4)?,
+                y_ft: r.get(5)?,
+                z_ft: r.get(6)?,
+                width_ft: r.get(7)?,
+                length_ft: r.get(8)?,
+                eave_ft: r.get(9)?,
+                ridge_ft: r.get(10)?,
+                rot_deg: r.get(11)?,
+                roof_type: r.get(12)?,
+                wall_color: r.get(13)?,
+                roof_color: r.get(14)?,
+                floor_type: r.get(15)?,
+                has_basement: r.get::<_, i64>(16)? != 0,
+                basement_depth_ft: r.get(17)?,
+                notes: r.get(18)?,
+                meta_json: r.get(19)?,
+            })
+        })
+        .map_err(|e| format!("Query structures failed: {e}"))?;
+    let mut out = Vec::new();
+    for item in rows {
+        if let Ok(s) = item {
+            out.push(s);
+        }
+    }
+    Ok(out)
+}
+
+pub fn save_structure_db(db_path: &Path, s: &PropertyStructure) -> Result<PropertyStructure, String> {
+    if s.id.trim().is_empty() || s.name.trim().is_empty() {
+        return Err("Structure id and name are required".to_string());
+    }
+    let conn = open_property_db(db_path)?;
+    let mut clean = s.clone();
+    clean.width_ft = clean.width_ft.clamp(4.0, 600.0);
+    clean.length_ft = clean.length_ft.clamp(4.0, 600.0);
+    clean.eave_ft = clean.eave_ft.clamp(4.0, 60.0);
+    clean.ridge_ft = clean.ridge_ft.max(clean.eave_ft).clamp(4.0, 80.0);
+    conn.execute(
+        "INSERT INTO structures (
+           id, code, name, category, x_ft, y_ft, z_ft, width_ft, length_ft,
+           eave_ft, ridge_ft, rot_deg, roof_type, wall_color, roof_color, floor_type,
+           has_basement, basement_depth_ft, notes, meta_json
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)
+         ON CONFLICT(id) DO UPDATE SET
+           code=excluded.code, name=excluded.name, category=excluded.category,
+           x_ft=excluded.x_ft, y_ft=excluded.y_ft, z_ft=excluded.z_ft,
+           width_ft=excluded.width_ft, length_ft=excluded.length_ft,
+           eave_ft=excluded.eave_ft, ridge_ft=excluded.ridge_ft, rot_deg=excluded.rot_deg,
+           roof_type=excluded.roof_type, wall_color=excluded.wall_color, roof_color=excluded.roof_color,
+           floor_type=excluded.floor_type, has_basement=excluded.has_basement,
+           basement_depth_ft=excluded.basement_depth_ft, notes=excluded.notes, meta_json=excluded.meta_json",
+        params![
+            clean.id.trim(), clean.code.trim(), clean.name.trim(), clean.category.trim(),
+            clean.x_ft, clean.y_ft, clean.z_ft, clean.width_ft, clean.length_ft,
+            clean.eave_ft, clean.ridge_ft, clean.rot_deg, clean.roof_type, clean.wall_color,
+            clean.roof_color, clean.floor_type, if clean.has_basement { 1 } else { 0 },
+            clean.basement_depth_ft, clean.notes,
+            if clean.meta_json.trim().is_empty() { "{}" } else { clean.meta_json.as_str() }
+        ],
+    )
+    .map_err(|e| format!("Save structure failed: {e}"))?;
+    Ok(clean)
+}
+
+pub fn delete_structure_db(db_path: &Path, id: &str) -> Result<(), String> {
+    let conn = open_property_db(db_path)?;
+    conn.execute("DELETE FROM structures WHERE id = ?1", params![id])
+        .map_err(|e| format!("Delete structure failed: {e}"))?;
+    Ok(())
+}
+
+pub fn load_scenarios_db(db_path: &Path) -> Result<Vec<Value>, String> {
+    let conn = open_property_db(db_path)?;
+    let mut stmt = conn
+        .prepare("SELECT id, name, locked, target_id, desc, focus_json, demolished_ids_json, elements_json FROM scenarios ORDER BY updated_at ASC, id ASC")
+        .map_err(|e| format!("Prepare scenarios query failed: {e}"))?;
+    let rows = stmt
+        .query_map([], |r| {
+            let id: String = r.get(0)?;
+            let name: String = r.get(1)?;
+            let locked: bool = r.get::<_, i64>(2)? != 0;
+            let target_id: String = r.get(3)?;
+            let desc: String = r.get(4)?;
+            let focus: Value = serde_json::from_str(&r.get::<_, String>(5)?).unwrap_or(Value::Null);
+            let demo: Value = serde_json::from_str(&r.get::<_, String>(6)?).unwrap_or_else(|_| Value::Array(Vec::new()));
+            let elems: Value = serde_json::from_str(&r.get::<_, String>(7)?).unwrap_or_else(|_| Value::Array(Vec::new()));
+            Ok(serde_json::json!({
+                "id": id,
+                "name": name,
+                "locked": locked,
+                "targetId": target_id,
+                "desc": desc,
+                "focus": focus,
+                "demolishedIds": demo,
+                "elements": elems
+            }))
+        })
+        .map_err(|e| format!("Query scenarios failed: {e}"))?;
+    let mut out = Vec::new();
+    for item in rows {
+        if let Ok(v) = item {
+            out.push(v);
+        }
+    }
+    Ok(out)
+}
+
+pub fn sync_scenarios_db(db_path: &Path, scenarios: &[Value]) -> Result<usize, String> {
+    let mut conn = open_property_db(db_path)?;
+    let tx = conn.transaction().map_err(|e| format!("Begin scenarios tx failed: {e}"))?;
+    tx.execute("DELETE FROM scenarios", [])
+        .map_err(|e| format!("Clear scenarios failed: {e}"))?;
+    let ts = now_secs() as i64;
+    let mut count = 0usize;
+    for sc in scenarios {
+        let Some(id) = sc.get("id").and_then(|v| v.as_str()).map(|s| s.trim()).filter(|s| !s.is_empty() && *s != "as-built") else {
+            continue;
+        };
+        let name = sc.get("name").and_then(|v| v.as_str()).unwrap_or(id);
+        let locked = sc.get("locked").and_then(|v| v.as_bool()).unwrap_or(false);
+        let target_id = sc.get("targetId").and_then(|v| v.as_str()).unwrap_or("");
+        let desc = sc.get("desc").and_then(|v| v.as_str()).unwrap_or("");
+        let focus_json = sc.get("focus").map(|v| v.to_string()).unwrap_or_else(|| "{}".to_string());
+        let demo_json = sc.get("demolishedIds").map(|v| v.to_string()).unwrap_or_else(|| "[]".to_string());
+        let elems_json = sc.get("elements").map(|v| v.to_string()).unwrap_or_else(|| "[]".to_string());
+        tx.execute(
+            "INSERT INTO scenarios (id, name, locked, target_id, desc, focus_json, demolished_ids_json, elements_json, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            params![id, name, if locked { 1 } else { 0 }, target_id, desc, focus_json, demo_json, elems_json, ts],
+        )
+        .map_err(|e| format!("Insert scenario {id} failed: {e}"))?;
+        count += 1;
+    }
+    tx.commit().map_err(|e| format!("Commit scenarios tx failed: {e}"))?;
+    Ok(count)
+}
+
+pub fn load_collection_records_db(db_path: &Path, ns: &str) -> Result<Vec<Value>, String> {
+    let conn = open_property_db(db_path)?;
+    let mut stmt = conn
+        .prepare("SELECT payload_json FROM kv_collections WHERE ns = ?1 ORDER BY rowid ASC")
+        .map_err(|e| format!("Prepare collection query {ns} failed: {e}"))?;
+    let rows = stmt
+        .query_map(params![ns], |r| r.get::<_, String>(0))
+        .map_err(|e| format!("Query collection {ns} failed: {e}"))?;
+    let mut out = Vec::new();
+    for raw in rows {
+        if let Ok(txt) = raw {
+            if let Ok(v) = serde_json::from_str::<Value>(&txt) {
+                out.push(v);
+            }
+        }
+    }
+    Ok(out)
+}
+
+fn has_req_strs(v: &Value, keys: &[&str]) -> bool {
+    keys.iter().all(|k| {
+        v.get(*k)
+            .and_then(|x| x.as_str())
+            .map(|s| !s.trim().is_empty())
+            .unwrap_or(false)
+    })
+}
+
+pub fn save_collection_records_db(
+    db_path: &Path,
+    ns: &str,
+    items: &[Value],
+    required_keys: &[&str],
+) -> Result<usize, String> {
+    let mut conn = open_property_db(db_path)?;
+    let tx = conn.transaction().map_err(|e| format!("Begin collection tx {ns} failed: {e}"))?;
+    tx.execute("DELETE FROM kv_collections WHERE ns = ?1", params![ns])
+        .map_err(|e| format!("Clear collection {ns} failed: {e}"))?;
+    let ts = now_secs() as i64;
+    let mut count = 0usize;
+    for (idx, item) in items.iter().enumerate() {
+        if !has_req_strs(item, required_keys) {
+            continue;
+        }
+        let rec_id = item
+            .get("id")
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| format!("{ns}_{idx}"));
+        let json_str = serde_json::to_string(item)
+            .map_err(|e| format!("Serialize record in {ns} failed: {e}"))?;
+        tx.execute(
+            "INSERT INTO kv_collections (ns, record_id, payload_json, updated_at)
+             VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(ns, record_id) DO UPDATE SET payload_json = excluded.payload_json, updated_at = excluded.updated_at",
+            params![ns, rec_id, json_str, ts],
+        )
+        .map_err(|e| format!("Insert collection {ns}/{rec_id} failed: {e}"))?;
+        count += 1;
+    }
+    tx.commit().map_err(|e| format!("Commit collection tx {ns} failed: {e}"))?;
+    Ok(count)
+}
+
+pub fn get_kv_blob_db(db_path: &Path, ns: &str, record_id: &str) -> Result<Option<Value>, String> {
+    let conn = open_property_db(db_path)?;
+    let raw: Option<String> = conn
+        .query_row(
+            "SELECT payload_json FROM kv_collections WHERE ns = ?1 AND record_id = ?2",
+            params![ns, record_id],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|e| format!("Read kv blob {ns}/{record_id} failed: {e}"))?;
+    match raw {
+        Some(txt) => serde_json::from_str(&txt)
+            .map(Some)
+            .map_err(|e| format!("Parse kv blob {ns}/{record_id} failed: {e}")),
+        None => Ok(None),
+    }
+}
+
+pub fn put_kv_blob_db(db_path: &Path, ns: &str, record_id: &str, val: &Value) -> Result<(), String> {
+    let conn = open_property_db(db_path)?;
+    let txt = serde_json::to_string(val)
+        .map_err(|e| format!("Serialize kv blob {ns}/{record_id} failed: {e}"))?;
+    let ts = now_secs() as i64;
+    conn.execute(
+        "INSERT INTO kv_collections (ns, record_id, payload_json, updated_at)
+         VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT(ns, record_id) DO UPDATE SET payload_json = excluded.payload_json, updated_at = excluded.updated_at",
+        params![ns, record_id, txt, ts],
+    )
+    .map_err(|e| format!("Write kv blob {ns}/{record_id} failed: {e}"))?;
+    Ok(())
+}
+
+pub fn backup_property_db_snapshot(db_path: &Path, backup_dir: &Path) -> Result<(PathBuf, u64), String> {
+    fs::create_dir_all(backup_dir)
+        .map_err(|e| format!("Failed creating backup dir {}: {e}", backup_dir.display()))?;
+    let dst = backup_dir.join(format!("parcelcraft_backup_{}.db", now_secs()));
+    if dst.exists() {
+        let _ = fs::remove_file(&dst);
+    }
+    let conn = open_property_db(db_path)?;
+    conn.execute("VACUUM INTO ?1", params![dst.to_string_lossy().as_ref()])
+        .map_err(|e| format!("SQLite VACUUM INTO backup failed: {e}"))?;
+    let bytes = fs::metadata(&dst).map(|m| m.len()).unwrap_or(0);
+    Ok((dst, bytes))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn registry_and_property_db_lifecycle_round_trip() {
+        let tmp = std::env::temp_dir().join(format!("parcelcraft_db_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let reg = tmp.join("registry.db");
+        let ws1 = tmp.join("OakRanch");
+        let ws2 = tmp.join("PineCreek");
+
+        let p1 = register_property_db(&reg, &ws1, "PROP-01", "Oak Ranch", "100 Oak Rd", true).unwrap();
+        let p2 = register_property_db(&reg, &ws2, "PROP-02", "Pine Creek", "200 Pine Ave", true).unwrap();
+        assert_eq!(list_properties_db(&reg).unwrap().len(), 2);
+        assert_eq!(get_active_property_db(&reg).unwrap().unwrap().id, p2.id);
+
+        set_active_property_db(&reg, &p1.id).unwrap();
+        assert_eq!(get_active_property_db(&reg).unwrap().unwrap().name, "Oak Ranch");
+
+        remove_property_db(&reg, &p1.id).unwrap();
+        assert_eq!(list_properties_db(&reg).unwrap().len(), 1);
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn profile_and_structures_crud_in_property_db() {
+        let tmp = std::env::temp_dir().join(format!("parcelcraft_struct_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let db = tmp.join("parcelcraft.db");
+
+        let mut prof = PropertyProfile::default();
+        prof.name = "Maple Ridge".to_string();
+        prof.climate_snow_psf = 55.0;
+        prof.climate_frost_in = 42.0;
+        save_profile_db(&db, &prof).unwrap();
+        let loaded = get_profile_db(&db).unwrap();
+        assert_eq!(loaded.name, "Maple Ridge");
+        assert_eq!(loaded.climate_snow_psf, 55.0);
+
+        let st = PropertyStructure {
+            id: "STR-MAIN".to_string(),
+            code: "B1".to_string(),
+            name: "Main Timber Barn".to_string(),
+            category: "Barn / Shop".to_string(),
+            x_ft: 25.0,
+            y_ft: 40.0,
+            z_ft: 0.0,
+            width_ft: 36.0,
+            length_ft: 60.0,
+            eave_ft: 12.0,
+            ridge_ft: 19.0,
+            rot_deg: 0.0,
+            roof_type: "gable".to_string(),
+            wall_color: "#991b1b".to_string(),
+            roof_color: "#f1f5f9".to_string(),
+            floor_type: "slab".to_string(),
+            has_basement: false,
+            basement_depth_ft: 0.0,
+            notes: "Clear-span shop".to_string(),
+            meta_json: "{}".to_string(),
+        };
+        save_structure_db(&db, &st).unwrap();
+        let all = list_structures_db(&db).unwrap();
+        assert_eq!(all.len(), 1);
+        assert_eq!(all[0].name, "Main Timber Barn");
+
+        delete_structure_db(&db, "STR-MAIN").unwrap();
+        assert!(list_structures_db(&db).unwrap().is_empty());
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn scenarios_collections_and_snapshot_backup_work() {
+        let tmp = std::env::temp_dir().join(format!("parcelcraft_col_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let db = tmp.join("parcelcraft.db");
+
+        sync_scenarios_db(
+            &db,
+            &[
+                json!({ "id": "SCEN-1", "name": "Solar Barn Roof", "elements": [{"id":"E1"}] }),
+                json!({ "id": "as-built", "name": "Locked" }),
+            ],
+        )
+        .unwrap();
+        let scens = load_scenarios_db(&db).unwrap();
+        assert_eq!(scens.len(), 1);
+        assert_eq!(scens[0]["name"], "Solar Barn Roof");
+
+        save_collection_records_db(
+            &db,
+            "contractor_quotes",
+            &[
+                json!({ "id": "QT-1", "wpCode": "WP-01", "vendor": "North Build Co", "amountUsd": 3200 }),
+                json!({ "id": "BAD", "wpCode": "WP-01", "vendor": "" }),
+            ],
+            &["id", "wpCode", "vendor"],
+        )
+        .unwrap();
+        let quotes = load_collection_records_db(&db, "contractor_quotes").unwrap();
+        assert_eq!(quotes.len(), 1);
+        assert_eq!(quotes[0]["vendor"], "North Build Co");
+
+        let (snap_path, bytes) = backup_property_db_snapshot(&db, &tmp.join("Backups")).unwrap();
+        assert!(snap_path.is_file());
+        assert!(bytes > 0);
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+}

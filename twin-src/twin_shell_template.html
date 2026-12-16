@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>7214 S M-66 Hwy — Survey-Calibrated 3D Architectural BIM &amp; Digital Twin</title>
+<title>ParcelCraft &mdash; 3D Property &amp; Project Studio</title>
 __HEAD_EXTRA__
 <style>
   * { box-sizing: border-box; }
@@ -520,7 +520,7 @@ __HEAD_EXTRA__
   <!-- Slim Single-Row Architectural Command Bar -->
   <header class="top-bar">
     <div class="top-left">
-      <span class="brand-pill">PRP-0011</span>
+      <button id="brand-property-btn" onclick="openPropertyHubModal('switch')" class="brand-pill" style="cursor:pointer; border:none;" title="Switch, Create, or Configure Active Property">PROP-01</button>
       <button id="btn-tree-top" onclick="setLeftTab(state.leftTab==='explorer'?null:'explorer')" class="hdr-btn hide-xl" title="Toggle Nested BIM Object Tree Outliner (Shortcut: [)">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 5h6v4H4zM14 10h6v4h-6zM14 17h6v4h-6zM7 9v10h7M7 12h7"/></svg>
         <span>Objects</span>
@@ -553,7 +553,7 @@ __HEAD_EXTRA__
       <select id="elev-select" class="elev-select" onchange="setElevationView(this.value)" title="Orthographic Architectural Elevations &amp; Vertical Cross-Sections (with AIA ⊕ Datum Leaders)">
         <option value="3d">3D Persp</option>
         <option value="plan">Site Plan (Top)</option>
-        <option value="east">East Elev (M-66)</option>
+        <option value="east">East Elev</option>
         <option value="south">South Elev</option>
         <option value="west">West Elev (Rear)</option>
         <option value="north">North Elev</option>
@@ -597,6 +597,10 @@ __HEAD_EXTRA__
   <div class="main-area">
     <!-- Labeled Left Navigation Rail -->
     <nav class="icon-rail">
+      <button id="tab-btn-property" onclick="openPropertyHubModal('switch')" class="rail-btn" title="Multi-Property Switcher, New Property Wizard &amp; 3D Site/Building Editor">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+        <span class="rail-lbl">Property</span>
+      </button>
       <button id="tab-btn-explorer" onclick="setLeftTab('explorer')" class="rail-btn" title="Nested BIM Object Tree Outliner ([)">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h6v4H4zM14 10h6v4h-6zM14 17h6v4h-6zM7 9v10h7M7 12h7"/></svg>
         <span class="rail-lbl">Objects</span>
@@ -605,7 +609,7 @@ __HEAD_EXTRA__
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
         <span class="rail-lbl">Projects</span>
       </button>
-      <button id="tab-btn-portfolio" onclick="openWbsPortfolioModal()" class="rail-btn" title="Master Property Portfolio: 61 Work Packages, Dependencies &amp; Cash Flow">
+      <button id="tab-btn-portfolio" onclick="openWbsPortfolioModal()" class="rail-btn" title="Master Property Portfolio: Work Packages, Dependencies &amp; Cash Flow">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="20"/></svg>
         <span class="rail-lbl">Portfolio</span>
       </button>
@@ -613,7 +617,7 @@ __HEAD_EXTRA__
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
         <span class="rail-lbl">Utilities</span>
       </button>
-      <button id="tab-btn-engcad" onclick="openEngCadModal('cad')" class="rail-btn" title="2D CAD DXF/SVG Plan Export, Antrim Engineering Calculators, Gantt &amp; Quotes">
+      <button id="tab-btn-engcad" onclick="openEngCadModal('cad')" class="rail-btn" title="2D CAD DXF/SVG Plan Export, Engineering Calculators, Gantt &amp; Quotes">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
         <span class="rail-lbl">CAD/Eng</span>
       </button>
@@ -713,7 +717,7 @@ __HEAD_EXTRA__
             <span id="photo-vault-count" class="ot-stat">Loading…</span>
             <div class="ot-chips">
               <button id="btn-pv-context" class="ot-chip" onclick="togglePhotoVaultContextFilter()" title="Filter photos matching currently selected building or room">Match Active</button>
-              <button class="ot-chip" onclick="refreshPhotoVault(true)" title="Rescan PRP-0011 Google Drive folders for newly added photos">Refresh</button>
+              <button class="ot-chip" onclick="refreshPhotoVault(true)" title="Rescan active property workspace folders for newly added photos">Refresh</button>
             </div>
           </div>
         </div>
@@ -742,7 +746,7 @@ __HEAD_EXTRA__
           <div class="ot-subbar">
             <span id="doc-vault-count" class="ot-stat">Loading…</span>
             <div class="ot-chips">
-              <button class="ot-chip" onclick="refreshDocVault(true)" title="Rescan PRP-0011 Google Drive folders for documents &amp; manuals">Refresh</button>
+              <button class="ot-chip" onclick="refreshDocVault(true)" title="Rescan active property workspace folders for documents &amp; manuals">Refresh</button>
             </div>
           </div>
         </div>
@@ -818,16 +822,16 @@ __HEAD_EXTRA__
               <button id="gis-btn-legal" onclick="setGisLens('legal')">Mineral/ROW</button>
             </div>
             <div class="seg-grid c2" style="margin-bottom:6px;">
-              <button id="gis-btn-climate" onclick="setGisLens('climate')" style="grid-column: span 2;">Wind, 70 psf Snow &amp; Solar PV</button>
+              <button id="gis-btn-climate" onclick="setGisLens('climate')" style="grid-column: span 2;">Wind, Snow &amp; Solar PV</button>
             </div>
-            <label class="chk-line"><span>3D USGS LiDAR Terrain Relief</span><input id="chk-terrain-3d" type="checkbox" onchange="toggleTerrain3D(this.checked)" /></label>
+            <label class="chk-line"><span>3D LiDAR Terrain Relief</span><input id="chk-terrain-3d" type="checkbox" onchange="toggleTerrain3D(this.checked)" /></label>
           </div>
 
           <div class="ctrl-sec">
             <div class="ctrl-title"><span>Ortho Aerial Base</span><span id="sat-opacity-val">92%</span></div>
             <div class="seg-grid c2" style="margin-bottom:6px;">
-              <button id="ab-clean" onclick="setAerialBase('clean')" data-active="true" title="Crisp unmarked EPSG:3857 satellite ortho">Clean Ortho</button>
-              <button id="ab-gis" onclick="setAerialBase('gis')" title="Antrim County GIS parcel map w/ boundary lines">County GIS</button>
+              <button id="ab-clean" onclick="setAerialBase('clean')" data-active="true" title="Crisp unmarked satellite ortho">Clean Ortho</button>
+              <button id="ab-gis" onclick="setAerialBase('gis')" title="County GIS parcel map w/ boundary lines">County GIS</button>
             </div>
             <input id="sat-opacity" type="range" min="15" max="100" value="92" oninput="setSatOpacity(this.value)" style="width:100%; accent-color:var(--primary); margin-bottom:6px;" />
             <label class="chk-line"><span>Show Ortho Aerial Photo</span><input id="chk-sat" type="checkbox" checked onchange="toggleLayer('satGround', this.checked)" /></label>
@@ -896,10 +900,10 @@ __HEAD_EXTRA__
               <button id="btn-scen-roadmap" onclick="openRoadmapModal()" class="studio-card-btn" title="Multi-Scenario Master Project Roadmap &amp; Budget Roll-Up"><span>🗺️</span><span>Roadmap</span></button>
               <button id="btn-scen-qa" onclick="openPreflightQaModal()" class="studio-card-btn" title="Run Proposed Scenario Clash &amp; IRC/NEC Code Pre-Flight QA"><span>🛡️</span><span>Code &amp; Clash QA</span></button>
               <button id="btn-scen-shop" onclick="openShoppingListModal('active')" class="studio-card-btn" title="Aggregated Hardware Store Order List &amp; Purchase Checklist"><span>🛒</span><span>Order List</span></button>
-              <button id="btn-scen-checklist" onclick="openInspectionChecklistModal()" class="studio-card-btn" title="Trade Rough-In &amp; Antrim County Permit Inspection Checklist"><span>📋</span><span>Permit Checklist</span></button>
+              <button id="btn-scen-checklist" onclick="openInspectionChecklistModal()" class="studio-card-btn" title="Trade Rough-In &amp; Municipal Permit Inspection Checklist"><span>📋</span><span>Permit Checklist</span></button>
               <button id="btn-scen-costbook" onclick="openCostBookModal()" class="studio-card-btn" title="Customize Local Material Unit Prices &amp; DIY Labor Rate (CostBook.json)"><span>💲</span><span>Price Book</span></button>
-              <button id="btn-scen-portfolio" onclick="openWbsPortfolioModal()" class="studio-card-btn" style="grid-column:span 2; justify-content:center; border-color:#38bdf8;" title="Open 61-Work-Package Master Property Portfolio &amp; Cash-Flow Simulator"><span>📊</span><span>61-WP Master Portfolio &amp; Cash Flow</span></button>
-              <button id="btn-scen-engcad" onclick="openEngCadModal('cad')" class="studio-card-btn" style="grid-column:span 2; justify-content:center; border-color:#10b981;" title="Export 2D DXF/SVG Floor Plans, Run 70-psf Snow/Frost Calculators, Gantt &amp; Bids"><span>📐</span><span>2D CAD Export, Calculators, Gantt &amp; Bids</span></button>
+              <button id="btn-scen-portfolio" onclick="openWbsPortfolioModal()" class="studio-card-btn" style="grid-column:span 2; justify-content:center; border-color:#38bdf8;" title="Open Master Property Work-Package Portfolio &amp; Cash-Flow Simulator"><span>📊</span><span>Master Portfolio &amp; Cash Flow</span></button>
+              <button id="btn-scen-engcad" onclick="openEngCadModal('cad')" class="studio-card-btn" style="grid-column:span 2; justify-content:center; border-color:#10b981;" title="Export 2D DXF/SVG Floor Plans, Run Snow/Frost Calculators, Gantt &amp; Bids"><span>📐</span><span>2D CAD Export, Calculators, Gantt &amp; Bids</span></button>
             </div>
 
             <div class="panel-sec-hdr">Contractor Exports (to Drive)</div>
@@ -1033,7 +1037,7 @@ __HEAD_EXTRA__
           <div class="insp-card">
             <div class="insp-label">Architectural Elevations &amp; Cuts</div>
             <div class="insp-prose">
-              • <strong>BM EL. 0'-0":</strong> S M-66 Finished Site Grade<br/>
+              • <strong>BM EL. 0'-0":</strong> Finished Site Reference Grade<br/>
               • <strong>⊕ Datum Pole (L):</strong> Click any AIA level (<strong>FULL, ATTIC, T.O.P., L1 4' AFF, B1</strong>) or scrub <strong>✂ Z-Cut</strong><br/>
               • <strong>Scope (All / Bldg):</strong> Slice every structure at once or isolate the selected building!<br/>
               • <strong>Elev Dropdown:</strong> True Ortho <strong>East / South / West / North Elevations</strong> &amp; <strong>Cross-Sections</strong>
@@ -1078,7 +1082,7 @@ __HEAD_EXTRA__
       <!-- Interactive Right-Edge AIA Architectural Storey Pole & Live Section Controller -->
       <aside id="storey-pole" class="storey-pole">
         <div class="storey-hdr">
-          <span id="storey-profile-name" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Estate Benchmark</span>
+          <span id="storey-profile-name" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Site Benchmark</span>
           <button class="close-btn" style="width:20px; height:20px;" onclick="toggleStoreyPole(false)" title="Hide Storey Pole (L)">&times;</button>
         </div>
         <div class="storey-body">
@@ -1091,7 +1095,7 @@ __HEAD_EXTRA__
             <button data-lvl-btn="B1" onclick="setArchLevel('B1')" title="Basement (-8'-0&quot;) &amp; Subgrade Footings">B1</button>
           </div>
 
-          <div id="datum-tick-list" class="datum-list" title="Active Building AIA Elevation Schedule (BM 0'-0&quot; = S M-66 Grade)"></div>
+          <div id="datum-tick-list" class="datum-list" title="Active Building AIA Elevation Schedule (BM 0'-0&quot; = Site Grade)"></div>
 
           <div>
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2px;">
@@ -1238,7 +1242,7 @@ __HEAD_EXTRA__
 <div id="equip-modal" class="cmd-backdrop" onclick="if(event.target===this)closeEquipmentRegister()">
   <div class="equip-box">
     <div class="equip-hdr">
-      <div style="font-size:14px; font-weight:700;">Equipment &amp; Hazard Register &mdash; 7214 S M-66 Hwy</div>
+      <div style="font-size:14px; font-weight:700;">Equipment &amp; Hazard Register</div>
       <div style="display:flex; align-items:center; gap:6px;">
         <button id="btn-equip-export" onclick="exportEquipmentRegisterCsv()" class="ot-chip" style="height:26px;" title="Download full Equipment &amp; Hazard Register as CSV">Export CSV</button>
         <button class="close-btn" onclick="closeEquipmentRegister()" title="Close Equipment Register">&times;</button>
@@ -1313,7 +1317,7 @@ __HEAD_EXTRA__
 <div id="roadmap-modal" class="cmd-backdrop" onclick="if(event.target===this)closeRoadmapModal()">
   <div class="equip-box" style="width:880px;">
     <div class="equip-hdr">
-      <div style="font-size:14px; font-weight:700;">Master Property Project Roadmap &mdash; 7214 S M-66 Hwy</div>
+      <div style="font-size:14px; font-weight:700;">Master Property Project Roadmap</div>
       <div style="display:flex; align-items:center; gap:6px;">
         <button id="btn-roadmap-shop" onclick="openShoppingListModal('roadmap')" class="ot-chip" style="height:26px;" title="Generate combined hardware store shopping list for all checked Roadmap scenarios">Order List</button>
         <button id="btn-roadmap-csv" onclick="exportRoadmapCsv()" class="ot-chip" style="height:26px;">Export Roadmap CSV</button>
@@ -1336,12 +1340,12 @@ __HEAD_EXTRA__
     <div class="equip-list" style="gap:12px;">
       <div class="equip-row">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-          <label style="font-weight:700;">PRP-0011 Google Drive Workspace Folder</label>
+          <label style="font-weight:700;">Active Property Workspace Folder</label>
           <span id="set-workspace-status" class="gap-chip">Checking…</span>
         </div>
         <div style="display:flex; gap:6px;">
-          <input id="set-workspace-path" type="text" class="build-input" style="flex:1;" placeholder="c:\Users\sidbu\My Drive\03 - Property\PRP-0011 - 7214 S M-66 Hwy" />
-          <button onclick="resetWorkspacePathDefault()" class="ot-chip" title="Restore default PRP-0011 Drive folder path">Reset Default</button>
+          <input id="set-workspace-path" type="text" class="build-input" style="flex:1;" placeholder="C:\Properties\MyProperty" />
+          <button onclick="openPropertyHubModal('switch')" class="ot-chip" title="Switch or create a property folder in Property Hub">Property Hub</button>
         </div>
       </div>
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
@@ -1440,7 +1444,7 @@ __HEAD_EXTRA__
   </div>
 </div>
 
-<!-- Trade Rough-In & Antrim County Permit Inspection Checklist Modal -->
+<!-- Trade Rough-In & Municipal Permit Inspection Checklist Modal -->
 <div id="checklist-modal" class="cmd-backdrop" onclick="if(event.target===this)closeInspectionChecklistModal()">
   <div class="equip-box" style="width:820px;">
     <div class="equip-hdr">
@@ -1480,8 +1484,8 @@ __HEAD_EXTRA__
   <div class="equip-box" style="width:1060px; height:84vh;">
     <div class="equip-hdr">
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-        <span style="font-size:14px; font-weight:700;">Master Property Portfolio &mdash; 7214 S M-66 Hwy</span>
-        <span id="wbs-source-badge" class="equip-badge ACTIVE">61 WPs</span>
+        <span style="font-size:14px; font-weight:700;">Master Property Portfolio</span>
+        <span id="wbs-source-badge" class="equip-badge ACTIVE">Portfolio</span>
       </div>
       <div style="display:flex; align-items:center; gap:6px;">
         <button id="btn-wbs-csv" onclick="exportWbsPortfolioCsv()" class="ot-chip" style="height:26px;">Export CSV</button>
@@ -1526,7 +1530,7 @@ __HEAD_EXTRA__
   <div class="equip-box" style="width:980px; height:82vh;">
     <div class="equip-hdr">
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-        <span style="font-size:14px; font-weight:700;">Utilities Command Center &mdash; 7214 S M-66 Hwy</span>
+        <span style="font-size:14px; font-weight:700;">Utilities Command Center</span>
         <span id="util-source-badge" class="equip-badge ACTIVE">CSV Live</span>
       </div>
       <button class="close-btn" onclick="closeUtilitiesModal()" title="Close Utilities (Esc)">&times;</button>
@@ -1548,7 +1552,7 @@ __HEAD_EXTRA__
   <div class="equip-box" style="width:980px; height:82vh;">
     <div class="equip-hdr">
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-        <span style="font-size:14px; font-weight:700;">Field Capture &amp; Property Documentation Workbench &mdash; 7214 S M-66 Hwy</span>
+        <span style="font-size:14px; font-weight:700;">Field Capture &amp; Property Documentation Workbench</span>
         <span id="fdoc-progress-badge" class="equip-badge MAINTENANCE">0% Verified</span>
       </div>
       <button class="close-btn" onclick="closeFieldDocsModal()" title="Close Field Docs (Esc)">&times;</button>
@@ -1570,7 +1574,7 @@ __HEAD_EXTRA__
   <div class="equip-box" style="width:1020px; height:84vh;">
     <div class="equip-hdr">
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-        <span style="font-size:14px; font-weight:700;">Engineering, 2D CAD Export, Gantt &amp; Bid Comparator &mdash; 7214 S M-66 Hwy</span>
+        <span style="font-size:14px; font-weight:700;">Engineering, 2D CAD Export, Gantt &amp; Bid Comparator</span>
         <span id="engcad-badge" class="equip-badge ACTIVE">DXF / SVG Ready</span>
       </div>
       <button class="close-btn" onclick="closeEngCadModal()" title="Close Engineering &amp; CAD (Esc)">&times;</button>
@@ -1578,21 +1582,43 @@ __HEAD_EXTRA__
     <div class="equip-tools" style="justify-content:space-between;">
       <div class="seg-bar">
         <button id="engcad-tab-cad" onclick="setEngCadTab('cad')" class="seg-btn" data-active="true">📐 2D CAD DXF/SVG</button>
-        <button id="engcad-tab-calc" onclick="setEngCadTab('calc')" class="seg-btn">🧮 Antrim Calculators</button>
+        <button id="engcad-tab-calc" onclick="setEngCadTab('calc')" class="seg-btn">🧮 Site Calculators</button>
         <button id="engcad-tab-gantt" onclick="setEngCadTab('gantt')" class="seg-btn">📅 Gantt Schedule</button>
         <button id="engcad-tab-bids" onclick="setEngCadTab('bids')" class="seg-btn">💼 Contractor Bids</button>
       </div>
-      <span class="equip-meta">Antrim MI Baseline (70 psf snow / 42&ndash;48&quot; frost) + <code>ContractorQuotes.json</code></span>
+      <span class="equip-meta">Parametric DB Climate (Snow/Frost) + <code>ContractorQuotes.json</code></span>
     </div>
     <div id="engcad-body" class="equip-list"></div>
   </div>
 </div>
 
-<!-- Interactive Studio Guides & Workflow Hub Modal -->
+<!-- ParcelCraft Multi-Property Hub, New Property Wizard & 3D Site/Building Editor Modal -->
+<div id="property-modal" class="cmd-backdrop" onclick="if(event.target===this)closePropertyHubModal()">
+  <div class="equip-box" style="width:940px; height:82vh;">
+    <div class="equip-hdr">
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <span style="font-size:14px; font-weight:700;">ParcelCraft &mdash; Property Hub &amp; 3D Site Configurator</span>
+        <span id="prop-active-badge" class="equip-badge ACTIVE">PROP-01</span>
+      </div>
+      <button class="close-btn" onclick="closePropertyHubModal()" title="Close Property Hub (Esc)">&times;</button>
+    </div>
+    <div class="equip-tools" style="justify-content:space-between;">
+      <div class="seg-bar">
+        <button id="prop-tab-switch" onclick="setPropertyHubTab('switch')" class="seg-btn" data-active="true">🏘️ Properties &amp; Wizard</button>
+        <button id="prop-tab-site" onclick="setPropertyHubTab('site')" class="seg-btn">🏗️ Site &amp; 3D Buildings</button>
+        <button id="prop-tab-profile" onclick="setPropertyHubTab('profile')" class="seg-btn">🌡️ Profile &amp; Climate</button>
+      </div>
+      <span class="equip-meta">SQLite Registry + Portable <code>parcelcraft.db</code></span>
+    </div>
+    <div id="prop-body" class="equip-list"></div>
+  </div>
+</div>
+
+<!-- Interactive Guides & Workflow Hub Modal -->
 <div id="guide-modal" class="cmd-backdrop" onclick="if(event.target===this)closeGuidesModal()">
   <div class="equip-box" style="width:920px; height:640px;">
     <div class="equip-hdr">
-      <div style="font-size:14px; font-weight:700;">Property Twin Studio &mdash; Interactive Guides &amp; Workflows</div>
+      <div style="font-size:14px; font-weight:700;">ParcelCraft &mdash; Interactive Guides &amp; Workflows</div>
       <div style="display:flex; align-items:center; gap:8px;">
         <span id="guide-tour-progress" class="equip-badge MAINTENANCE">Quick Tour: 0 / 5 Complete</span>
         <button class="close-btn" onclick="closeGuidesModal()" title="Close Guides (Esc)">&times;</button>

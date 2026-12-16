@@ -278,13 +278,13 @@
 
     if (!hasTauri) {
       stat.textContent = "Desktop App Required";
-      grid.innerHTML = `<div class="insp-card" style="grid-column:span 2;"><div class="insp-label">Desktop Photo Vault</div><div class="insp-prose">Open <strong>Property Twin Studio</strong> to browse, preview, and overlay all photos stored in your PRP-0011 Google Drive folders.</div></div>`;
+      grid.innerHTML = `<div class="insp-card" style="grid-column:span 2;"><div class="insp-label">Desktop Photo Vault</div><div class="insp-prose">Open <strong>ParcelCraft</strong> Desktop to browse, preview, and overlay all photos stored in your active property workspace folders.</div></div>`;
       return;
     }
 
     if (PV_STATE.loading) {
-      stat.textContent = "Scanning Drive…";
-      grid.innerHTML = `<div style="grid-column:span 2; padding:18px; text-align:center; color:var(--muted-foreground);">Indexing photos in PRP-0011 Google Drive…</div>`;
+      stat.textContent = "Scanning Workspace…";
+      grid.innerHTML = `<div style="grid-column:span 2; padding:18px; text-align:center; color:var(--muted-foreground);">Indexing photos in active property workspace…</div>`;
       return;
     }
 
@@ -628,7 +628,7 @@
   // --------------------------------------------------------------------------
   // 2B. Persistent Desktop Settings & Theme Controller
   // --------------------------------------------------------------------------
-  const DEFAULT_WORKSPACE_PATH = "c:\\Users\\sidbu\\My Drive\\03 - Property\\PRP-0011 - 7214 S M-66 Hwy";
+  const DEFAULT_WORKSPACE_PATH = "";
   window.__desktopAppSettings = Object.assign(
     {
       workspacePath: DEFAULT_WORKSPACE_PATH,
@@ -664,7 +664,7 @@
     const themeEl = document.getElementById("set-theme");
     const contEl = document.getElementById("set-contingency");
     const watchEl = document.getElementById("set-auto-watch");
-    if (pathEl) pathEl.value = cfg.workspacePath || (st && st.workspacePath) || DEFAULT_WORKSPACE_PATH;
+    if (pathEl) pathEl.value = cfg.workspacePath || (st && st.workspacePath) || "";
     if (statEl) {
       if (!hasTauri) statEl.textContent = "Browser Mode";
       else statEl.textContent = st && st.exists ? "Connected ✓" : "Path Missing";
@@ -696,7 +696,7 @@
 
   window.resetWorkspacePathDefault = function () {
     const pathEl = document.getElementById("set-workspace-path");
-    if (pathEl) pathEl.value = DEFAULT_WORKSPACE_PATH;
+    if (pathEl) pathEl.value = (window.__desktopWorkspaceStatus && window.__desktopWorkspaceStatus.workspacePath) || "";
   };
 
   let _hydrateWorkspaceFn = null;
@@ -709,7 +709,7 @@
 
     const contNum = parseFloat(contEl ? contEl.value : "15");
     const nextCfg = {
-      workspacePath: (pathEl && pathEl.value.trim()) || DEFAULT_WORKSPACE_PATH,
+      workspacePath: (pathEl && pathEl.value.trim()) || "",
       theme: themeEl && themeEl.value === "light" ? "light" : "dark",
       contingencyPct: Number.isFinite(contNum) ? Math.max(0, Math.min(100, contNum)) : 15,
       autoWatchDrive: watchEl ? Boolean(watchEl.checked) : true
@@ -748,7 +748,7 @@
     const btnEl = document.getElementById("btn-backup-now");
     if (!hasTauri) {
       if (statEl) statEl.textContent = "Desktop App Only";
-      showDesktopToast("Backup Available in Desktop App", "Launch Property Twin Studio.exe to snapshot JSON files into Google Drive Backups/.", { hideFileActions: true });
+      showDesktopToast("Backup Available in Desktop App", "Launch ParcelCraft.exe to snapshot SQLite parcelcraft.db into workspace Backups/.", { hideFileActions: true });
       return;
     }
     if (btnEl) btnEl.disabled = true;
@@ -826,12 +826,12 @@
     listEl.innerHTML = "";
     if (!hasTauri) {
       stat.textContent = "Desktop App Required";
-      listEl.innerHTML = `<div class="insp-card" style="margin:8px;"><div class="insp-label">Drive Docs &amp; Manuals Vault</div><div class="insp-prose">Open <strong>Property Twin Studio</strong> to browse PDFs, manuals, warranties, receipts, and exported sheets from Google Drive.</div></div>`;
+      listEl.innerHTML = `<div class="insp-card" style="margin:8px;"><div class="insp-label">Workspace Docs &amp; Manuals Vault</div><div class="insp-prose">Open <strong>ParcelCraft</strong> Desktop to browse PDFs, manuals, warranties, receipts, and exported sheets from your property workspace.</div></div>`;
       return;
     }
     if (DV_STATE.loading) {
-      stat.textContent = "Scanning Drive…";
-      listEl.innerHTML = `<div style="padding:18px; text-align:center; color:var(--muted-foreground);">Indexing documents in PRP-0011 Google Drive…</div>`;
+      stat.textContent = "Scanning Workspace…";
+      listEl.innerHTML = `<div style="padding:18px; text-align:center; color:var(--muted-foreground);">Indexing documents in active property workspace…</div>`;
       return;
     }
 
@@ -957,7 +957,7 @@
 
   if (!Array.isArray(window.__customBookmarks)) {
     try {
-      const saved = JSON.parse(localStorage.getItem("prp0011_bookmarks_v1") || "[]");
+      const saved = JSON.parse(localStorage.getItem("parcelcraft_bookmarks_v1") || "[]");
       window.__customBookmarks = Array.isArray(saved) ? saved : [];
     } catch (e) {
       window.__customBookmarks = [];
@@ -965,7 +965,7 @@
   }
   if (!Array.isArray(window.__maintenanceLog)) {
     try {
-      const saved = JSON.parse(localStorage.getItem("prp0011_maint_log_v1") || "[]");
+      const saved = JSON.parse(localStorage.getItem("parcelcraft_maint_log_v1") || "[]");
       window.__maintenanceLog = Array.isArray(saved) ? saved : [];
     } catch (e) {
       window.__maintenanceLog = [];
@@ -973,7 +973,7 @@
   }
   if (!Array.isArray(window.__shoppingChecklist)) {
     try {
-      const saved = JSON.parse(localStorage.getItem("prp0011_shopping_v1") || "[]");
+      const saved = JSON.parse(localStorage.getItem("parcelcraft_shopping_v1") || "[]");
       window.__shoppingChecklist = Array.isArray(saved) ? saved : [];
     } catch (e) {
       window.__shoppingChecklist = [];
@@ -981,10 +981,18 @@
   }
   if (!Array.isArray(window.__inspectionChecklists)) {
     try {
-      const saved = JSON.parse(localStorage.getItem("prp0011_inspections_v1") || "[]");
+      const saved = JSON.parse(localStorage.getItem("parcelcraft_inspections_v1") || "[]");
       window.__inspectionChecklists = Array.isArray(saved) ? saved : [];
     } catch (e) {
       window.__inspectionChecklists = [];
+    }
+  }
+  if (!Array.isArray(window.__activePropertyEquipment) && !hasTauri) {
+    try {
+      const saved = JSON.parse(localStorage.getItem("parcelcraft_equipment_v1") || "[]");
+      window.__activePropertyEquipment = Array.isArray(saved) ? saved : [];
+    } catch (e) {
+      window.__activePropertyEquipment = [];
     }
   }
 
@@ -992,7 +1000,7 @@
     window.__persistCustomBookmarks = () =>
       invoke("save_workspace_bookmarks", { bookmarks: window.__customBookmarks || [] })
         .then((cnt) => {
-          showDesktopToast("Camera View Saved", `${cnt} bookmark(s) synced to Drive Bookmarks.json`, { hideFileActions: true });
+          showDesktopToast("Camera View Saved", `${cnt} bookmark(s) synced to SQLite DB`, { hideFileActions: true });
           return cnt;
         })
         .catch(() => 0);
@@ -1018,6 +1026,86 @@
       invoke("append_field_capture_note_md", { noteMd: String(noteMd || "") }).catch(() => null);
     window.__persistContractorQuotes = (items) =>
       invoke("save_workspace_contractor_quotes", { items: items || [] }).catch(() => 0);
+    window.__persistPropertyEquipment = (items) =>
+      invoke("save_property_equipment", { items: items || [] }).catch(() => 0);
+
+    window.__persistPropertyProfile = async (profile) => {
+      try {
+        const saved = await invoke("save_property_profile", { profile });
+        window.__registeredProperties = await invoke("list_registered_properties").catch(() => window.__registeredProperties || []);
+        if (typeof renderPropertyHubModal === "function" && document.getElementById("property-modal")?.style.display === "flex") {
+          renderPropertyHubModal();
+        }
+        return saved;
+      } catch (e) {
+        return null;
+      }
+    };
+    window.__createPropertyWorkspace = async (workspacePath, profile, starterStructures) => {
+      try {
+        const prop = await invoke("create_new_property", {
+          workspacePath,
+          profile,
+          starterStructures: starterStructures || []
+        });
+        PV_STATE.loaded = false;
+        DV_STATE.loaded = false;
+        if (_hydrateWorkspaceFn) await _hydrateWorkspaceFn(true);
+        showDesktopToast("Property Created", `${prop.name || profile.name} (${prop.code || profile.code})`, { hideFileActions: true });
+        return prop;
+      } catch (err) {
+        showDesktopToast("Property Error", String(err || "Unable to create property"), { hideFileActions: true });
+        return null;
+      }
+    };
+    window.__openExistingPropertyFolder = async (workspacePath, name) => {
+      try {
+        const prop = await invoke("open_existing_property_folder", { workspacePath, name: name || null });
+        PV_STATE.loaded = false;
+        DV_STATE.loaded = false;
+        if (_hydrateWorkspaceFn) await _hydrateWorkspaceFn(true);
+        showDesktopToast("Property Folder Opened", `${prop.name} -> ${prop.workspacePath}`, { hideFileActions: true });
+        return prop;
+      } catch (err) {
+        showDesktopToast("Open Folder Error", String(err || "Folder could not be opened"), { hideFileActions: true });
+        return null;
+      }
+    };
+    window.__switchActiveProperty = async (propertyId) => {
+      try {
+        const prop = await invoke("switch_active_property", { propertyId });
+        PV_STATE.loaded = false;
+        DV_STATE.loaded = false;
+        if (_hydrateWorkspaceFn) await _hydrateWorkspaceFn(true);
+        if (prop) showDesktopToast("Switched Active Property", `${prop.name} (${prop.code})`, { hideFileActions: true });
+        return prop;
+      } catch (err) {
+        showDesktopToast("Switch Error", String(err || "Unable to switch property"), { hideFileActions: true });
+        return null;
+      }
+    };
+    window.__removePropertyRegistration = async (propertyId) => {
+      try {
+        await invoke("remove_property_registration", { propertyId });
+        window.__registeredProperties = await invoke("list_registered_properties").catch(() => []);
+        if (typeof renderPropertyHubModal === "function") renderPropertyHubModal();
+      } catch (e) {}
+    };
+    window.__savePropertyStructureRemote = (structure) =>
+      invoke("save_property_structure", { structure }).catch(() => null);
+    window.__deletePropertyStructureRemote = (structureId) =>
+      invoke("delete_property_structure", { structureId }).catch(() => null);
+    window.importLegacyWorkspaceNow = async () => {
+      try {
+        const res = await invoke("import_legacy_workspace_data");
+        if (_hydrateWorkspaceFn) await _hydrateWorkspaceFn(true);
+        showDesktopToast("Workspace Rescanned", `Imported ${res.scenariosImported || 0} scenarios, ${res.structuresImported || 0} structures into SQLite`, { hideFileActions: true });
+        return res;
+      } catch (err) {
+        showDesktopToast("Import Error", String(err || "Unable to rescan folder"), { hideFileActions: true });
+        return null;
+      }
+    };
   }
 
   if (!hasTauri) return;
@@ -1056,10 +1144,17 @@
   };
 
   function updateBrandPillTooltip(status) {
-    const brand = document.querySelector(".brand-pill");
-    if (brand && status && status.exists) {
-      const photoCnt = status.totalPhotoCount || status.photoCount || 0;
-      brand.title = `Desktop Mode · Connected to ${status.workspacePath} (${photoCnt} Drive photos)`;
+    const brand = document.getElementById("brand-property-btn") || document.querySelector(".brand-pill");
+    const prof = (typeof getActivePropertyProfile === "function") ? getActivePropertyProfile() : (window.__activePropertyProfile || {});
+    if (brand) {
+      const codeTxt = (prof && prof.code) || (status && status.propertyCode) || "PROP-01";
+      brand.textContent = codeTxt;
+      if (status && status.exists) {
+        const photoCnt = status.totalPhotoCount || status.photoCount || 0;
+        brand.title = `ParcelCraft Desktop · ${prof.name || status.propertyName || codeTxt} · ${status.workspacePath} (${photoCnt} photos)`;
+      } else {
+        brand.title = "Switch, Create, or Configure Active Property";
+      }
     }
   }
 
@@ -1098,13 +1193,73 @@
     try {
       if (!fromSettingsChange) {
         const cfg = await invoke("get_app_settings").catch(() => null);
-        if (cfg && cfg.workspacePath) {
+        if (cfg) {
           window.__desktopAppSettings = cfg;
           applyThemeFromSettings(cfg.theme);
         }
       }
+      if (fromSettingsChange) {
+        // Clear stale in-memory property datasets when switching properties
+        window.__wbsPlanData = null;
+        window.__drivePanelsRows = [];
+        window.__driveWaterRows = [];
+        window.__parcelCraftActiveRichPack = null;
+        if (typeof SCEN_STATE !== "undefined") {
+          SCEN_STATE.scenarios = createDefaultScenarios();
+          SCEN_STATE.activeId = AS_BUILT_SCENARIO_ID;
+        }
+      }
+
+      const regList = await invoke("list_registered_properties").catch(() => []);
+      if (Array.isArray(regList)) {
+        window.__registeredProperties = regList;
+      }
+
       const status = await invoke("get_workspace_status");
       window.__desktopWorkspaceStatus = status;
+
+      const prof = await invoke("get_property_profile").catch(() => null);
+      const structs = await invoke("list_property_structures").catch(() => []);
+      const equip = await invoke("load_property_equipment").catch(() => []);
+      if (Array.isArray(structs)) {
+        window.__activePropertyStructures = structs;
+      }
+      if (Array.isArray(equip)) {
+        window.__activePropertyEquipment = equip;
+      }
+
+      // Check optional external Property Rich Pack (geometry + photo lenses + equipment)
+      const richPackJs = await invoke("load_property_rich_pack").catch(() => null);
+      if (richPackJs && typeof richPackJs === "string" && richPackJs.trim().length > 0) {
+        try {
+          window.__parcelCraftActiveRichPack = null;
+          new Function(richPackJs)();
+          if (typeof window.__syncRichPackTextures === "function") window.__syncRichPackTextures();
+        } catch (err) {
+          console.error("Failed to evaluate parcelcraft-rich-pack.js:", err);
+          window.__parcelCraftActiveRichPack = null;
+        }
+      } else {
+        window.__parcelCraftActiveRichPack = null;
+      }
+
+      if (prof && typeof prof === "object") {
+        if (typeof setActivePropertyProfile === "function") {
+          setActivePropertyProfile(prof, false);
+        } else {
+          window.__activePropertyProfile = prof;
+        }
+      }
+      if (!window.__parcelCraftActiveRichPack && typeof syncParametricPropertyRegistries === "function") {
+        syncParametricPropertyRegistries(prof, structs);
+      }
+      if (typeof applyPropertyClimateToCalculators === "function" && prof) {
+        applyPropertyClimateToCalculators(prof);
+      }
+      if (typeof syncPropertyHeaderBranding === "function") {
+        syncPropertyHeaderBranding();
+      }
+
       const driveScenarios = await invoke("load_workspace_scenarios");
       const drivePins = await invoke("load_workspace_photo_pins").catch(() => []);
       if (Array.isArray(drivePins)) {
@@ -1200,12 +1355,18 @@
       }
       mergeDriveScenariosIntoState(driveScenarios, status, !fromSettingsChange);
       updateBrandPillTooltip(status);
+      const propModal = document.getElementById("property-modal");
+      if (propModal && propModal.style.display === "flex" && typeof renderPropertyHubModal === "function") {
+        renderPropertyHubModal();
+      }
       if (typeof state !== "undefined" && state.inspectorOpen && typeof syncInspector === "function") {
         syncInspector();
       }
       if (typeof state !== "undefined" && state.leftTab === "photos") {
         refreshPhotoVault(true);
       }
+      if (typeof sceneDirty !== "undefined") { sceneDirty = true; shadowDirty = true; }
+      if (typeof requestRender === "function") requestRender();
       _lastDigest = await invoke("get_workspace_digest").catch(() => null);
     } catch (e) {}
   }

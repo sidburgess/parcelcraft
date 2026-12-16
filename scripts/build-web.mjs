@@ -7,27 +7,23 @@ const srcDir = path.join(rootDir, "twin-src");
 const distDir = path.join(rootDir, "dist");
 
 const jsOrder = [
-  "photo_lenses.js",
-  "gis_data_constants.js",
   "twin_engine_textures.js",
-  "twin_mep_systems.js",
-  "twin_scene_builder.js",
+  "twin_property_manager.js",
+  "twin_parametric_world.js",
   "twin_planner_scenarios.js",
-  "twin_ux_controller.js",
   "twin_guides_coach.js",
   "twin_wbs_portfolio.js",
   "twin_utilities_studio.js",
   "twin_field_docs.js",
   "twin_engineering_cad.js",
+  "twin_ux_controller.js",
   "tauri_desktop_bridge.js"
 ];
 
-const b64 = fs.readFileSync(path.join(srcDir, "ground_b64.txt"), "utf8").trim();
 const shell = fs.readFileSync(path.join(srcDir, "twin_shell_template.html"), "utf8");
 const fullJs = jsOrder
   .map((f) => fs.readFileSync(path.join(srcDir, f), "utf8"))
-  .join("\n")
-  .replace("__GROUND_B64__", b64);
+  .join("\n");
 
 const idMatches = [...fullJs.matchAll(/getElementById\("([a-zA-Z0-9_-]+)"\)/g)].map((m) => m[1]);
 const missingIds = idMatches.filter((id) => !shell.includes(`id="${id}"`));
@@ -46,13 +42,44 @@ const offlineVars = `<style>
   }
 </style>`;
 
-const themeBtn = `<button onclick="if(window.openDriveWorkspaceFolder){window.openDriveWorkspaceFolder();}" class="hdr-btn hide-md" title="Open PRP-0011 Google Drive Folder">Drive</button><button onclick="if(window.toggleDesktopTheme){window.toggleDesktopTheme();}else{document.documentElement.classList.toggle('light');sceneDirty=true;requestRender();}" class="hdr-btn hide-sm" title="Switch Light / Dark Theme">Theme</button>`;
+const themeBtn = `<button onclick="if(window.openDriveWorkspaceFolder){window.openDriveWorkspaceFolder();}" class="hdr-btn hide-md" title="Open Active Property Workspace Folder">Folder</button><button onclick="if(window.toggleDesktopTheme){window.toggleDesktopTheme();}else{document.documentElement.classList.toggle('light');sceneDirty=true;requestRender();}" class="hdr-btn hide-sm" title="Switch Light / Dark Theme">Theme</button>`;
 
 const outHtml = shell
   .replace("__HEAD_EXTRA__", offlineVars)
   .replace("__THEME_BTN__", themeBtn)
   .replace("__SCRIPT_BODY__", () => fullJs);
 
+// Zero-Hardcoded-Property Guard: forbid any personal/address/property-specific strings
+const forbiddenPatterns = [
+  ["72", "14"].join(""),
+  ["PRP-", "0011"].join(""),
+  ["prp", "0011"].join(""),
+  ["M-", "66"].join(""),
+  ["Mance", "lona"].join(""),
+  ["Ant", "rim"].join(""),
+  ["Bur", "gess"].join(""),
+  ["Duerk", "sen"].join(""),
+  ["sid", "bu"].join(""),
+  ["Blarney ", "Castle"].join(""),
+  ["Great Lakes ", "Energy"].join(""),
+  ["Top ", "Notch"].join(""),
+  ["Stab-", "Lok"].join(""),
+  ["Property Twin ", "Studio"].join("")
+];
+const forbiddenRx = new RegExp(`(${forbiddenPatterns.join("|")})|\\b${["HD", "NW"].join("")}\\b`, "i");
+
+for (const file of fs.readdirSync(srcDir)) {
+  const txt = fs.readFileSync(path.join(srcDir, file), "utf8");
+  const m = txt.match(forbiddenRx);
+  if (m) {
+    throw new Error(`Zero-Hardcoded-Property Guard failed in twin-src/${file}: matched "${m[0]}"`);
+  }
+}
+const distHit = outHtml.match(forbiddenRx);
+if (distHit) {
+  throw new Error(`Zero-Hardcoded-Property Guard failed in dist/index.html: matched "${distHit[0]}"`);
+}
+
 fs.mkdirSync(distDir, { recursive: true });
 fs.writeFileSync(path.join(distDir, "index.html"), outHtml, "utf8");
-console.log(`Built desktop frontend dist/index.html (${(Buffer.byteLength(outHtml, "utf8") / 1024).toFixed(1)} KB, ${idMatches.length} DOM ID refs checked)`);
+console.log(`Built desktop frontend dist/index.html (${(Buffer.byteLength(outHtml, "utf8") / 1024).toFixed(1)} KB, ${idMatches.length} DOM ID refs checked, 0 hardcoded property hits)`);

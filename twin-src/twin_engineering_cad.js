@@ -1,9 +1,39 @@
 // ============================================================================
-// PART 8: 2D CAD DXF/SVG EXPORTER, ANTRIM ENGINEERING CALCULATORS,
+// PART 8: 2D CAD DXF/SVG EXPORTER, LOCAL ENGINEERING CALCULATORS,
 //   TOPOLOGICAL WBS GANTT SCHEDULER & CONTRACTOR QUOTE COMPARATOR
 // ============================================================================
 
-const CONTRACTOR_QUOTES_STORAGE_KEY = "prp0011_contractor_quotes_v1";
+const CONTRACTOR_QUOTES_STORAGE_KEY = "parcelcraft_contractor_quotes_v1";
+
+function _ecPropProfile() {
+  return (typeof getActivePropertyProfile === "function")
+    ? getActivePropertyProfile()
+    : {
+        code: "PROP-01",
+        name: "Active Property",
+        datumLabel: "FIN. GR. EL. 0'-0\" = Local Site Benchmark",
+        climateSnowPsf: 35,
+        climateFrostIn: 36,
+        frostFreeStartMonth: 4
+      };
+}
+
+function _ecPropSlug() {
+  return (typeof getActivePropertySlug === "function") ? getActivePropertySlug() : "Parcel";
+}
+
+function applyPropertyClimateToCalculators(prof) {
+  const p = prof || _ecPropProfile();
+  if (Number.isFinite(Number(p.climateSnowPsf)) && Number(p.climateSnowPsf) > 0) {
+    _engCalcInputs.groundSnowPsf = Number(p.climateSnowPsf);
+  }
+  if (Number.isFinite(Number(p.climateFrostIn)) && Number(p.climateFrostIn) >= 0) {
+    _engCalcInputs.depthIn = Number(p.climateFrostIn);
+  }
+  if (Number.isFinite(Number(p.frostFreeStartMonth)) && Number(p.frostFreeStartMonth) >= 1) {
+    _engGanttOpts.startCalendarMonth = Math.min(12, Math.max(1, Number(p.frostFreeStartMonth)));
+  }
+}
 
 let _engActiveTab = "cad"; // "cad" | "calc" | "gantt" | "bids"
 let _engCadState = { includeRefBuildings: true };
@@ -235,7 +265,8 @@ function buildScenarioDxf(scenarioInput, opts) {
   });
 
   if (!Number.isFinite(minX)) { minX = 0; maxX = 50; minY = 0; maxY = 50; }
-  emitText("G-ANNO", minX, minY - 4.0, 1.4, `PRP-0011 7214 S M-66 Hwy | Scenario: ${sc.name || sc.id} | Units: Decimal Feet | Datum 1134.43 NAVD88`);
+  const prof = _ecPropProfile();
+  emitText("G-ANNO", minX, minY - 4.0, 1.4, `${prof.code || "PARCEL"} ${prof.name || ""} | Scenario: ${sc.name || sc.id} | Units: Decimal Feet | ${prof.datumLabel || "Datum 0'-0\""}`);
 
   push(0, "ENDSEC");
   push(0, "EOF");
@@ -325,6 +356,7 @@ function buildScenarioSvgPlan(scenarioInput, opts) {
   const barFt = spanX > 120 ? 50 : spanX > 40 ? 20 : 10;
   const barPx = (barFt * scale).toFixed(1);
 
+  const prof = _ecPropProfile();
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" height="100%" style="background:#0b1220; border-radius:8px; display:block;">
   <rect x="8" y="8" width="${W - 16}" height="${H - 16}" fill="none" stroke="#334155" stroke-width="1.2" />
   ${svgItems.join("\n  ")}
@@ -334,9 +366,9 @@ function buildScenarioSvgPlan(scenarioInput, opts) {
     <text x="0" y="13" fill="#e2e8f0" font-size="9" font-weight="700" text-anchor="middle" font-family="Segoe UI, Arial">N</text>
   </g>
   <rect x="8" y="${H - 40}" width="${W - 16}" height="32" fill="#0f172a" stroke="#334155" stroke-width="1" />
-  <text x="18" y="${H - 20}" fill="#f8fafc" font-size="11.5" font-weight="700" font-family="Segoe UI, Arial">PRP-0011 2D True-Scale Plan &mdash; ${_ecEsc(sc.name || sc.id)} (${els.length} elements)</text>
+  <text x="18" y="${H - 20}" fill="#f8fafc" font-size="11.5" font-weight="700" font-family="Segoe UI, Arial">${_ecEsc(prof.code || "PARCEL")} 2D True-Scale Plan &mdash; ${_ecEsc(sc.name || sc.id)} (${els.length} elements)</text>
   <line x1="${W - 190}" y1="${H - 22}" x2="${W - 190 + Number(barPx)}" y2="${H - 22}" stroke="#38bdf8" stroke-width="3" />
-  <text x="${W - 190}" y="${H - 27}" fill="#94a3b8" font-size="10" font-family="Consolas, monospace">Scale Bar: ${barFt}'-0" (Datum 1,134.43' NAVD88)</text>
+  <text x="${W - 190}" y="${H - 27}" fill="#94a3b8" font-size="10" font-family="Consolas, monospace">Scale Bar: ${barFt}'-0" (${_ecEsc(prof.datumLabel || "EL. 0'-0\"")})</text>
 </svg>`;
 }
 
@@ -497,10 +529,13 @@ function computeWbsGanttSchedule(planData, wbsStateInput, opts) {
     const isFrostFree = /frost/i.test(String(wp.season_window || ""));
 
     if (isFrostFree && status !== "Done" && status !== "Deferred") {
-      // Calendar months 4 (Apr) .. 10 (Oct) are frost-free in Antrim County MI
+      // Respect local frost-free construction window (default Apr..Oct)
+      const prof = _ecPropProfile();
+      const ffStart = Math.max(1, Math.min(12, Number(prof.frostFreeStartMonth || 4) || 4));
+      const ffEnd = Math.max(ffStart, Math.min(12, Number(prof.frostFreeEndMonth || 10) || 10));
       for (let guard = 0; guard < 12; guard++) {
         const calM = ((startCalMonth - 1 + earliestStart) % 12) + 1;
-        if (calM >= 4 && calM <= 10) break;
+        if (calM >= ffStart && calM <= ffEnd) break;
         earliestStart += 1;
       }
     }
@@ -606,6 +641,7 @@ function compareQuotesForTarget(quotesList, planData) {
 
 function openEngCadModal(tab) {
   if (tab) _engActiveTab = tab;
+  applyPropertyClimateToCalculators(_ecPropProfile());
   const m = document.getElementById("engcad-modal");
   if (!m) return;
   m.style.display = "flex";
@@ -659,7 +695,7 @@ function _renderEngCadTab(body, sc) {
   const svg = buildScenarioSvgPlan(sc, _engCadState);
   body.innerHTML = `
     <div class="equip-row" style="margin-bottom:10px;">
-      <div><strong>True-Scale 2D Architectural Plan Exporter (DXF R12 + SVG)</strong> &mdash; Exports exact Decimal-Feet CAD linework per discipline layer (<code>A-FRAM</code>, <code>E-ELEC</code>, <code>P-PLUM</code>, <code>M-HVAC</code>, <code>A-ENVL</code>, <code>C-SITE</code>) directly to <code>07 - 3D Model &amp; Plans/Exports/CAD/</code>.</div>
+      <div><strong>True-Scale 2D Architectural Plan Exporter (DXF R12 + SVG)</strong> &mdash; Exports exact Decimal-Feet CAD linework per discipline layer (<code>A-FRAM</code>, <code>E-ELEC</code>, <code>P-PLUM</code>, <code>M-HVAC</code>, <code>A-ENVL</code>, <code>C-SITE</code>) directly to your workspace <code>Exports/CAD/</code> folder.</div>
       <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:6px;">
         <label style="display:inline-flex; align-items:center; gap:5px; font-size:12px;">
           <input type="checkbox" ${_engCadState.includeRefBuildings ? "checked" : ""} onchange="onEngCadRefToggle(this.checked)" />
@@ -690,11 +726,13 @@ function _renderEngCalcTab(body) {
   const util = computePropaneAndWellCalc(_engCalcInputs);
 
   const snowBadge = snow.status === "PASS" ? "ACTIVE" : snow.status === "TIGHT" ? "MAINTENANCE" : "ALERT";
+  const reqFrostIn = Number(_ecPropProfile().climateFrostIn || 36);
+  const frostLabel = conc.depthIn >= reqFrostIn ? `${reqFrostIn}"+ FROST OK` : `< ${reqFrostIn}" SHALLOW`;
   body.innerHTML = `
     <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:10px;">
       <div class="insp-card" style="margin:0; padding:10px;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-          <strong style="font-size:12px;">❄️ 70 psf Antrim Snow &amp; Span</strong>
+          <strong style="font-size:12px;">❄️ Snow Load &amp; Span</strong>
           <span class="equip-badge ${snowBadge}">${snow.status} (${snow.utilizationPct}%)</span>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:11px; margin-bottom:8px;">
@@ -716,8 +754,8 @@ function _renderEngCalcTab(body) {
 
       <div class="insp-card" style="margin:0; padding:10px;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-          <strong style="font-size:12px;">🧱 42" Frost &amp; Concrete Estimator</strong>
-          <span class="equip-badge ${conc.frostCompliant ? "ACTIVE" : "ALERT"}">${conc.frostCompliant ? "42\"+ FROST OK" : "SHALLOW RISK"}</span>
+          <strong style="font-size:12px;">🧱 Frost &amp; Concrete Estimator</strong>
+          <span class="equip-badge ${conc.depthIn >= reqFrostIn || conc.mode === "slab" ? "ACTIVE" : "ALERT"}">${conc.mode === "slab" ? "SLAB ESTIMATE" : frostLabel}</span>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:11px; margin-bottom:8px;">
           <label style="grid-column:span 2;">Pour Type<select class="build-select" onchange="onEngCalcField('concreteMode', this.value, true)">
@@ -851,7 +889,7 @@ function _renderEngBidsTab(body) {
         <div style="font-weight:700; font-size:12px; margin-bottom:6px;">Log Contractor Bid / Quote</div>
         <div style="display:flex; flex-direction:column; gap:6px;">
           <select data-eng-role="qt-wp" class="build-select">${wpOpts}</select>
-          <input data-eng-role="qt-vendor" type="text" class="build-input" placeholder="Contractor / Vendor Name (e.g., Top Notch Heating)" />
+          <input data-eng-role="qt-vendor" type="text" class="build-input" placeholder="Contractor / Vendor Name (e.g., Summit Electric LLC)" />
           <div style="display:flex; gap:6px;">
             <input data-eng-role="qt-amount" type="number" class="build-input" placeholder="Amount ($)" style="flex:1;" />
             <select data-eng-role="qt-status" class="build-select" style="width:120px;">
@@ -895,7 +933,7 @@ function exportActiveScenarioDxf() {
   const dxf = buildScenarioDxf(sc, _engCadState);
   const slug = String(sc.id || "plan").replace(/[^a-zA-Z0-9_-]/g, "_");
   if (typeof triggerTextDownload === "function") {
-    triggerTextDownload(`7214_S_M66_${slug}_Plan.dxf`, dxf, "application/dxf", "CAD");
+    triggerTextDownload(`${_ecPropSlug()}_${slug}_Plan.dxf`, dxf, "application/dxf", "CAD");
   }
 }
 
@@ -904,7 +942,7 @@ function exportActiveScenarioSvg() {
   const svg = buildScenarioSvgPlan(sc, _engCadState);
   const slug = String(sc.id || "plan").replace(/[^a-zA-Z0-9_-]/g, "_");
   if (typeof triggerTextDownload === "function") {
-    triggerTextDownload(`7214_S_M66_${slug}_Plan.svg`, svg, "image/svg+xml", "CAD");
+    triggerTextDownload(`${_ecPropSlug()}_${slug}_Plan.svg`, svg, "image/svg+xml", "CAD");
   }
 }
 
@@ -935,14 +973,15 @@ function exportWbsGanttCsv() {
     ].join(","));
   });
   if (typeof triggerCsvDownload === "function") {
-    triggerCsvDownload("7214_S_M66_Gantt_Schedule.csv", lines.join("\n"), "BOM");
+    triggerCsvDownload(`${_ecPropSlug()}_Gantt_Schedule.csv`, lines.join("\n"), "BOM");
   }
 }
 
 function exportWbsGanttMd() {
   const sched = computeWbsGanttSchedule(null, null, _engGanttOpts);
+  const prof = _ecPropProfile();
   const lines = [
-    `# PRP-0011 WBS Topological Gantt Schedule (${sched.totalMonths} Months)`,
+    `# ${prof.code || "PARCEL"} WBS Topological Gantt Schedule (${sched.totalMonths} Months)`,
     ``,
     `| WP | Title | Window | Months | Mid Est | Dependencies |`,
     `| :--- | :--- | :--- | :--- | ---: | :--- |`
@@ -951,7 +990,7 @@ function exportWbsGanttMd() {
     lines.push(`| ${it.code} | ${it.title} | ${it.season} | M${it.startMonth + 1}..M${Math.max(it.startMonth + 1, it.endMonth)} | $${Math.round(it.estMid).toLocaleString()} | ${it.prereqs.join(", ") || "NONE"} |`);
   });
   if (typeof triggerTextDownload === "function") {
-    triggerTextDownload("7214_S_M66_Gantt_Schedule.md", lines.join("\n"), "text/markdown", "Sheets");
+    triggerTextDownload(`${_ecPropSlug()}_Gantt_Schedule.md`, lines.join("\n"), "text/markdown", "Sheets");
   }
 }
 
@@ -1012,12 +1051,13 @@ function exportContractorQuotesCsv() {
     ].join(","));
   });
   if (typeof triggerCsvDownload === "function") {
-    triggerCsvDownload("7214_S_M66_Contractor_Quotes.csv", lines.join("\n"), "BOM");
+    triggerCsvDownload(`${_ecPropSlug()}_Contractor_Quotes.csv`, lines.join("\n"), "BOM");
   }
 }
 
 if (typeof window !== "undefined") {
   window.__twinEngCadApi = {
+    applyPropertyClimateToCalculators,
     buildScenarioDxf,
     buildScenarioSvgPlan,
     computeSnowLoadAndSpan,

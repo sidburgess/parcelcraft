@@ -5,12 +5,19 @@ import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const enginePath = path.join(rootDir, "twin-src", "twin_engine_textures.js");
+const propMgrPath = path.join(rootDir, "twin-src", "twin_property_manager.js");
+const paramWorldPath = path.join(rootDir, "twin-src", "twin_parametric_world.js");
 const srcPath = path.join(rootDir, "twin-src", "twin_planner_scenarios.js");
 const guidesPath = path.join(rootDir, "twin-src", "twin_guides_coach.js");
 const wbsPath = path.join(rootDir, "twin-src", "twin_wbs_portfolio.js");
 const utilPath = path.join(rootDir, "twin-src", "twin_utilities_studio.js");
 const fieldDocsPath = path.join(rootDir, "twin-src", "twin_field_docs.js");
 const engCadPath = path.join(rootDir, "twin-src", "twin_engineering_cad.js");
+
+const engineCode = fs.readFileSync(enginePath, "utf8");
+const propMgrCode = fs.readFileSync(propMgrPath, "utf8");
+const paramWorldCode = fs.readFileSync(paramWorldPath, "utf8");
 const srcCode = fs.readFileSync(srcPath, "utf8");
 const guidesCode = fs.readFileSync(guidesPath, "utf8");
 const wbsCode = fs.readFileSync(wbsPath, "utf8");
@@ -27,14 +34,41 @@ function makeSandbox() {
       removeItem: (k) => memStore.delete(String(k))
     }
   };
+  const docStub = {
+    getElementById: () => null,
+    documentElement: { classList: { contains: () => false, toggle: () => {} } }
+  };
   const sandbox = {
     window: winObj,
+    document: docStub,
     globalThis: null,
     localStorage: winObj.localStorage,
     houseWN: (w, n) => [w, n],
     ensurePropertyCatalog: () => ({ partsMap: new Map() }),
-    MAT: { LUMBER_SPF: 1, FLAT: 2, OSB_FLAKE: 3, ASPHALT_GRAV: 4, CONCRETE: 5, WOOD_RED: 6, BRUSHED_STEEL: 7 },
-    state: { selectedId: "STR-01", target: { x: -225, y: 608, z: 4 }, dist: 60 },
+    populatePresetSelect: () => {},
+    populatePhotoLensSelect: () => {},
+    requestRender: () => {},
+    sceneDirty: false,
+    shadowDirty: false,
+    state: {
+      selectedId: "STR-01",
+      target: { x: -42, y: 45, z: 4 },
+      dist: 120,
+      explodeAmt: 0,
+      hiddenVersion: 0,
+      barnMode: "solid",
+      treeMode: "solid",
+      gridMode: "50",
+      gisLens: "off",
+      terrain3D: false,
+      roofXray: false,
+      stripSheathing: false,
+      cutScope: "all",
+      cutZ: 32,
+      secMode: 0,
+      navMode: "orbit",
+      layers: {}
+    },
     Math,
     Date,
     Set,
@@ -49,6 +83,9 @@ function makeSandbox() {
   };
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
+  vm.runInContext(engineCode, sandbox, { filename: "twin_engine_textures.js" });
+  vm.runInContext(propMgrCode, sandbox, { filename: "twin_property_manager.js" });
+  vm.runInContext(paramWorldCode, sandbox, { filename: "twin_parametric_world.js" });
   vm.runInContext(srcCode, sandbox, { filename: "twin_planner_scenarios.js" });
   vm.runInContext(guidesCode, sandbox, { filename: "twin_guides_coach.js" });
   vm.runInContext(wbsCode, sandbox, { filename: "twin_wbs_portfolio.js" });
@@ -57,6 +94,8 @@ function makeSandbox() {
   vm.runInContext(engCadCode, sandbox, { filename: "twin_engineering_cad.js" });
   return {
     sandbox,
+    winObj,
+    propApi: winObj.__parcelCraftPropertyApi,
     api: winObj.__twinScenarioApi,
     guidesApi: winObj.__twinGuidesApi,
     wbsApi: winObj.__twinWbsApi,
@@ -74,11 +113,11 @@ function check(name, fn) {
   console.log(`  PASS: ${name}`);
 }
 
-const { api, guidesApi, wbsApi, utilApi, fieldDocsApi, engCadApi } = makeSandbox();
+const { sandbox, propApi, api, guidesApi, wbsApi, utilApi, fieldDocsApi, engCadApi } = makeSandbox();
 
-check("1. Default scenarios load with locked As-Built first + 5 unlocked projects", () => {
+check("1. Default scenarios load with locked As-Built first + 2 unlocked starter projects", () => {
   const st = api.getState();
-  assert.equal(st.scenarios.length, 6);
+  assert.equal(st.scenarios.length, 3);
   assert.equal(st.scenarios[0].id, "as-built");
   assert.equal(st.scenarios[0].locked, true);
   assert.equal(st.activeId, "as-built");
@@ -88,8 +127,8 @@ check("1. Default scenarios load with locked As-Built first + 5 unlocked project
 check("2. Locked As-Built baseline rejects delete, rename, merge, and kit placement", () => {
   assert.equal(api.deleteScenario("as-built"), false);
   assert.equal(api.renameScenario("as-built", "Hacked"), false);
-  assert.equal(api.mergeScenarios("as-built", "PRJ-2026-06"), false);
-  assert.equal(api.placeTemplateKitInActiveScenario("kit_room_12x12", 220, 600, 0.67).length, 0);
+  assert.equal(api.mergeScenarios("as-built", "SCN-GARAGE"), false);
+  assert.equal(api.placeTemplateKitInActiveScenario("kit_room_12x12", 160, 120, 0.67).length, 0);
   assert.equal(api.getState().scenarios[0].elements.length, 0);
 });
 
@@ -103,7 +142,7 @@ check("3. Scenario create, duplicate, rename, merge, and delete round-trip", () 
   assert.ok(scB && scB.id !== scA.id);
   assert.match(scB.name, /\(Copy\)$/);
 
-  api.placeTemplateKitInActiveScenario("kit_utility_sink", 210, 560, 0.67);
+  api.placeTemplateKitInActiveScenario("kit_utility_sink", 140, 110, 0.67);
   assert.equal(scB.elements.length, 3);
 
   assert.equal(api.mergeScenarios(scA.id, scB.id), true);
@@ -115,7 +154,7 @@ check("3. Scenario create, duplicate, rename, merge, and delete round-trip", () 
 
 check("4. Undo and redo restore element count after mutations", () => {
   const sc = api.createScenario("Undo Redo Test");
-  const added = api.placeTemplateKitInActiveScenario("kit_room_12x12", 225, 608, 0.67);
+  const added = api.placeTemplateKitInActiveScenario("kit_room_12x12", 150, 120, 0.67);
   assert.equal(added.length, 5);
   assert.equal(sc.elements.length, 5);
 
@@ -134,7 +173,7 @@ check("5. All 9 Quick Assembly Kits span all 6 disciplines with positive takeoff
   }
   for (const kit of api.BUILD_TEMPLATE_KITS) {
     const sc = api.createScenario(`Kit ${kit.id}`);
-    const added = api.placeTemplateKitInActiveScenario(kit.id, 220, 610, 0.67);
+    const added = api.placeTemplateKitInActiveScenario(kit.id, 150, 125, 0.67);
     assert.ok(added.length >= 3, `Kit ${kit.id} should place >=3 elements`);
     const tk = api.computeScenarioTakeoff(sc);
     assert.ok(tk.totalMatCost > 0, `Kit ${kit.id} should have >0 cost`);
@@ -145,7 +184,7 @@ check("5. All 9 Quick Assembly Kits span all 6 disciplines with positive takeoff
 });
 
 check("6. CostBook overrides recalculate element takeoff, scenario takeoff & order list", () => {
-  const gar = api.getState().scenarios.find((s) => s.id === "PRJ-2026-06");
+  const gar = api.getState().scenarios.find((s) => s.id === "SCN-GARAGE");
   const baseTk = api.computeScenarioTakeoff(gar);
   const baseShop = api.buildAggregatedShoppingList([gar], 0);
 
@@ -168,8 +207,8 @@ check("6. CostBook overrides recalculate element takeoff, scenario takeoff & ord
 });
 
 check("7. Order list aggregates SKUs across scenarios and scales by waste %", () => {
-  const gar = api.getState().scenarios.find((s) => s.id === "PRJ-2026-06");
-  const shp = api.getState().scenarios.find((s) => s.id === "PRJ-2026-15");
+  const gar = api.getState().scenarios.find((s) => s.id === "SCN-GARAGE");
+  const shp = api.getState().scenarios.find((s) => s.id === "SCN-SHOP");
   const s0 = api.buildAggregatedShoppingList([gar, shp], 0);
   const s15 = api.buildAggregatedShoppingList([gar, shp], 15);
   assert.ok(s0.totalSkus >= 4);
@@ -177,7 +216,7 @@ check("7. Order list aggregates SKUs across scenarios and scales by waste %", ()
 });
 
 check("8. Inspection checklist generates sequenced trade stages matching scenario elements", () => {
-  const gar = api.getState().scenarios.find((s) => s.id === "PRJ-2026-06");
+  const gar = api.getState().scenarios.find((s) => s.id === "SCN-GARAGE");
   const garSteps = api.buildScenarioInspectionChecklist(gar);
   const keys = new Set(garSteps.map((s) => s.stepKey));
   assert.equal(keys.has("demo_isolation"), true);
@@ -188,19 +227,19 @@ check("8. Inspection checklist generates sequenced trade stages matching scenari
 });
 
 check("9. BOM CSV export emits header and properly quotes descriptions/items", () => {
-  const gar = api.getState().scenarios.find((s) => s.id === "PRJ-2026-06");
+  const gar = api.getState().scenarios.find((s) => s.id === "SCN-GARAGE");
   const csv = api.buildScenarioBomCsvString(gar);
   const lines = csv.split("\r\n");
   assert.ok(lines.length > gar.elements.length + 1);
   assert.match(lines[0], /^Scenario,Action,Phase,Discipline/);
-  assert.equal(lines.some((l) => l.includes("DEMOLISH") && l.includes("RM-GARAGE::GDO-WEST")), true);
+  assert.equal(lines.some((l) => l.includes("DEMOLISH") && l.includes("STR-GAR-1::OLD-OPENER")), true);
 });
 
 check("10. Interactive Studio Guides cover all 11 topics with valid steps and action keys", () => {
   assert.equal(guidesApi.STUDIO_GUIDES.length, 11);
   const validActions = new Set([
-    "open_bookmarks", "cut_l1", "toggle_mep", "open_planner", "clone_garage",
-    "open_build_kits", "open_photos", "open_gaps", "open_tree_verify",
+    "open_property_hub", "open_site_editor", "open_bookmarks", "cut_l1", "toggle_mep", "open_planner",
+    "clone_garage", "open_build_kits", "open_photos", "open_gaps", "open_tree_verify",
     "open_tree_systems", "open_qa", "open_shop", "open_checklist",
     "open_costbook", "open_roadmap", "open_settings", "open_portfolio",
     "open_util_panels", "open_util_nec", "open_util_water",
@@ -280,9 +319,9 @@ check("13. WBS Option switching & Monthly Budget change portfolio totals & cash-
   const mA = wbsApi.computeWbsPortfolioMetrics(plan, { monthlyBudgetUsd: 2500, workPackages: {} });
   const mB = wbsApi.computeWbsPortfolioMetrics(plan, {
     monthlyBudgetUsd: 5000,
-    workPackages: { "WP-04-02": { status: "Not Started", selectedOptId: "OPT-0402-B", actualSpendUsd: 0 } }
+    workPackages: { "WP-01-02": { status: "Not Started", selectedOptId: "OPT-0102-B", actualSpendUsd: 0 } }
   });
-  assert.ok(mB.sumMid > mA.sumMid, "Switching WP-04-02 to Option B should raise sumMid");
+  assert.ok(mB.sumMid > mA.sumMid, "Switching WP-01-02 to Option B should raise sumMid");
   assert.ok(mB.monthsToFund < mA.monthsToFund, "Doubling monthly budget should shorten runway");
 });
 
@@ -291,41 +330,41 @@ check("14. WBS filtering & mapWbsToTwinTargetId target correct structures and ro
   const metrics = wbsApi.computeWbsPortfolioMetrics(plan, { monthlyBudgetUsd: 2500, workPackages: {} });
   const blockedOnly = wbsApi.filterWbsWorkPackages(plan, metrics, { readiness: "BLOCKED" });
   assert.ok(blockedOnly.length >= 1);
-  assert.equal(wbsApi.mapWbsToTwinTargetId({ structure_id: "STR-01", zone_or_room: "Attached Garage" }), "RM-GARAGE");
+  assert.equal(wbsApi.mapWbsToTwinTargetId({ structure_id: "STR-RES-1", zone_or_room: "Attached Garage" }), "RM-GARAGE");
   assert.equal(wbsApi.mapWbsToTwinTargetId({ structure_id: "STR-07", zone_or_room: "Heated Shop Bay" }), "STR-07");
 });
 
 check("15. Electrical panel directory merges circuit edits, odd/even bus slots & flags FPE hazard", () => {
-  const edits = [{ id: "PNL-STR01-MAIN::99", panelId: "PNL-STR01-MAIN", slot: "99", amps: "20", poles: "1", wire: "12/2 NM-B", desc: "Well Room Sump" }];
+  const edits = [{ id: "PNL-MAIN-100::99", panelId: "PNL-MAIN-100", slot: "99", amps: "20", poles: "1", wire: "12/2 NM-B", desc: "Well Room Sump" }];
   const map = utilApi.getMergedPanelCircuits(utilApi.FALLBACK_PANELS_ROWS, edits);
-  const main = map.get("PNL-STR01-MAIN");
+  const main = map.get("PNL-MAIN-100");
   assert.equal(main.isFpeHazard, true);
   assert.ok(main.circuits.some(c => c.slot === "99" && c.desc === "Well Room Sump"));
-  const gar = map.get("PNL-STR01-GAR");
+  const gar = map.get("PNL-GAR-SUB");
   assert.equal(gar.isFpeHazard, false);
   const dirHtml = utilApi.buildPrintablePanelDirectoryHtml(gar);
-  assert.match(dirHtml, /PNL-STR01-GAR/);
-  assert.match(dirHtml, /Square D/i.test(gar.headerRow?.load_description || "") ? /Dryer/ : /Circuit/);
+  assert.match(dirHtml, /PNL-GAR-SUB/);
+  assert.match(dirHtml, /Circuit/);
 });
 
 check("16. NEC 220.82 Load Calc detects 100A overload w/ EV vs 200A pass & reads active scenario EV load", () => {
-  const gar = api.getState().scenarios.find((s) => s.id === "PRJ-2026-06");
+  const gar = api.getState().scenarios.find((s) => s.id === "SCN-GARAGE");
   const scenVa = utilApi.estimateActiveScenarioAddedVa(gar);
   assert.ok(scenVa >= 12000, "Garage scenario 50A EV drop should add >=12000 VA");
-  const overloaded = utilApi.computeNec220LoadCalc({ serviceAmps: 100, sqft: 4076, extraEvVa: 12000 });
+  const overloaded = utilApi.computeNec220LoadCalc({ serviceAmps: 100, sqft: 3200, extraEvVa: 12000 });
   assert.equal(overloaded.status, "OVERLOAD");
-  const upgraded = utilApi.computeNec220LoadCalc({ serviceAmps: 200, sqft: 4076, extraEvVa: 12000 });
+  const upgraded = utilApi.computeNec220LoadCalc({ serviceAmps: 200, sqft: 3200, extraEvVa: 12000 });
   assert.notEqual(upgraded.status, "OVERLOAD");
   assert.ok(upgraded.utilizationPct < overloaded.utilizationPct);
 });
 
 check("17. Water winterization merges blowout flags & clears shallow freeze-risk alert", () => {
   const base = utilApi.getMergedWaterRuns(utilApi.FALLBACK_WATER_ROWS, []);
-  assert.equal(base.shallowFreezeRiskCount, 2, "SP-TRUNK and SP-01 at 2.5 ft should flag freeze risk initially");
+  assert.equal(base.shallowFreezeRiskCount, 2, "W-YD-1 and W-YD-2 at 2.5 ft should flag freeze risk initially");
 
   const next = utilApi.getMergedWaterRuns(utilApi.FALLBACK_WATER_ROWS, [
-    { id: "SP-TRUNK", runId: "SP-TRUNK", winterized: true, date: "2026-12-16" },
-    { id: "SP-01", runId: "SP-01", winterized: true, date: "2026-12-16" }
+    { id: "W-YD-1", runId: "W-YD-1", winterized: true, date: "2026-12-16" },
+    { id: "W-YD-2", runId: "W-YD-2", winterized: true, date: "2026-12-16" }
   ]);
   assert.equal(next.shallowFreezeRiskCount, 0);
   assert.equal(next.winterizedCount, base.winterizedCount + 2);
@@ -334,12 +373,12 @@ check("17. Water winterization merges blowout flags & clears shallow freeze-risk
 check("18. Property documentation scorecard computes verified %, group breakdown & gap updates", () => {
   const baseCatalog = fieldDocsApi.collectPropertyGapCatalog(fieldDocsApi.FALLBACK_GAP_ITEMS, []);
   const s0 = fieldDocsApi.computeDocumentationScorecard(baseCatalog, []);
-  assert.ok(s0.totalGaps >= 15);
+  assert.ok(s0.totalGaps >= 5);
   assert.equal(s0.pct, 0);
 
   const first = baseCatalog[0];
   const updatedCatalog = fieldDocsApi.collectPropertyGapCatalog(fieldDocsApi.FALLBACK_GAP_ITEMS, [
-    { id: first.id, gapId: first.gapId, status: "verified", capturedValue: "Measured 100A Square D" }
+    { id: first.id, gapId: first.gapId, status: "verified", capturedValue: "Measured 200A Square D" }
   ]);
   const s1 = fieldDocsApi.computeDocumentationScorecard(updatedCatalog, []);
   assert.equal(s1.verifiedCount, 1);
@@ -349,23 +388,22 @@ check("18. Property documentation scorecard computes verified %, group breakdown
 
 check("19. Gemini phone prompt builder & Master Property Dossier HTML include open GAP-IDs and alerts", () => {
   const catalog = fieldDocsApi.collectPropertyGapCatalog(fieldDocsApi.FALLBACK_GAP_ITEMS, []);
-  const promptStr = fieldDocsApi.buildGeminiPhoneCapturePrompt("str_02", catalog);
+  const promptStr = fieldDocsApi.buildGeminiPhoneCapturePrompt("main_struct", catalog);
   assert.match(promptStr, /GAP-003/);
-  assert.match(promptStr, /7214 S M-66 Hwy/);
+  assert.match(promptStr, /New Property|100 Countryside Way/i);
 
   const html = fieldDocsApi.buildPropertyMasterDossierHtml({
     catalog,
-    notes: [{ id: "FN-1", createdAt: "2026-12-16", category: "Measurement", targetId: "str_02", targetName: "STR-02", gapId: "GAP-003", text: "100A sub-panel verified" }]
+    notes: [{ id: "FN-1", createdAt: "2026-12-16", category: "Measurement", targetId: "main_struct", targetName: "Primary Residence", gapId: "GAP-003", text: "100A sub-panel verified" }]
   });
-  assert.match(html, /PRP-0011 Master Property Dossier/);
-  assert.match(html, /Federal Pacific Stab-Lok/);
+  assert.match(html, /Master Property Dossier/);
   assert.match(html, /100A sub-panel verified/);
 });
 
 check("20. Field notes persistence stores clean records & skips malformed entries", () => {
   const saved = fieldDocsApi.saveFieldNotesList([
-    { id: "FN-101", targetId: "str_07", targetName: "Building 6", category: "Measurement", text: "48x153 interior bay" },
-    { id: "", targetId: "str_07", category: "Measurement" }
+    { id: "FN-101", targetId: "main_struct", targetName: "Workshop Bay", category: "Measurement", text: "40x60 clear span" },
+    { id: "", targetId: "main_struct", category: "Measurement" }
   ]);
   assert.equal(saved.length, 1);
   assert.equal(fieldDocsApi.getFieldNotesList().length, 1);
@@ -373,7 +411,7 @@ check("20. Field notes persistence stores clean records & skips malformed entrie
 });
 
 check("21. True-scale 2D CAD DXF R12 and SVG floor plan exporters generate valid layered geometry", () => {
-  const gar = api.getState().scenarios.find((s) => s.id === "PRJ-2026-06");
+  const gar = api.getState().scenarios.find((s) => s.id === "SCN-GARAGE");
   const dxf = engCadApi.buildScenarioDxf(gar);
   assert.match(dxf, /^0\nSECTION\n2\nHEADER/);
   assert.match(dxf, /A-ENVL|E-ELEC/);
@@ -381,11 +419,11 @@ check("21. True-scale 2D CAD DXF R12 and SVG floor plan exporters generate valid
 
   const svg = engCadApi.buildScenarioSvgPlan(gar);
   assert.match(svg, /^<svg /);
-  assert.match(svg, /7214 S M-66|PRJ-2026-06/);
+  assert.match(svg, /PROP-01 2D True-Scale Plan.*Detached Garage/);
   assert.match(svg, /<\/svg>$/);
 });
 
-check("22. Antrim County calculators compute 70 psf snow span, 42-in frost concrete & LP/well TDH", () => {
+check("22. Parametric snow load, frost concrete & propane/well TDH calculators compute accurately", () => {
   const okSpan = engCadApi.computeSnowLoadAndSpan({ groundSnowPsf: 70, slopeRise: 4, memberSize: "2x10", spacingIn: 16, spanFt: 14 });
   assert.equal(okSpan.status, "PASS");
   const overSpan = engCadApi.computeSnowLoadAndSpan({ groundSnowPsf: 70, slopeRise: 4, memberSize: "2x6", spacingIn: 24, spanFt: 18 });
@@ -395,7 +433,7 @@ check("22. Antrim County calculators compute 70 psf snow span, 42-in frost concr
   assert.equal(frostOk.frostCompliant, true);
   assert.ok(frostOk.cubicYards > 2 && frostOk.bags80lb > 50);
 
-  const frostBad = engCadApi.computeConcreteFootingCalc({ mode: "pier", count: 4, diameterIn: 12, depthIn: 30 });
+  const frostBad = engCadApi.computeConcreteFootingCalc({ mode: "pier", count: 4, diameterIn: 12, depthIn: 24 });
   assert.equal(frostBad.frostCompliant, false);
 
   const util = engCadApi.computePropaneAndWellCalc({ tankGal: 1000, usablePct: 80, btuPerHr: 80000, dutyPct: 35, staticWaterFt: 104, pressurePsi: 50, gpm: 12 });
@@ -405,7 +443,7 @@ check("22. Antrim County calculators compute 70 psf snow span, 42-in frost concr
 check("23. Topological Gantt scheduler sequences upstream prerequisites and frost-free seasons", () => {
   const { plan } = wbsApi.getWbsPlanData();
   const sched = engCadApi.computeWbsGanttSchedule(plan, { monthlyBudgetUsd: 2500, workPackages: {} }, { startCalendarMonth: 4 });
-  assert.ok(sched.items.length >= 5);
+  assert.ok(sched.items.length >= 4);
   const wp1 = sched.items.find((x) => x.code === "WP-01-01");
   const wp2 = sched.items.find((x) => x.code === "WP-01-02");
   assert.ok(wp2.startMonth >= wp1.endMonth, "Dependent WP-01-02 must start on or after prerequisite WP-01-01 finishes");
@@ -414,8 +452,8 @@ check("23. Topological Gantt scheduler sequences upstream prerequisites and fros
 check("24. Contractor Quote comparator pairs WBS estimates, computes variance & marks lowest bid", () => {
   const { plan } = wbsApi.getWbsPlanData();
   const quotes = [
-    { id: "QT-1", wpCode: "WP-10-01", vendor: "Antrim Electric", amountUsd: 2950, status: "Shortlisted" },
-    { id: "QT-2", wpCode: "WP-10-01", vendor: "Northland Power", amountUsd: 3500, status: "Received" }
+    { id: "QT-1", wpCode: "WP-02-01", vendor: "Alpha Electric", amountUsd: 2950, status: "Shortlisted" },
+    { id: "QT-2", wpCode: "WP-02-01", vendor: "Summit Power", amountUsd: 3500, status: "Received" }
   ];
   engCadApi.saveContractorQuotesList(quotes);
   const cmp = engCadApi.compareQuotesForTarget(engCadApi.getContractorQuotesList(), plan);
@@ -427,4 +465,113 @@ check("24. Contractor Quote comparator pairs WBS estimates, computes variance & 
   assert.ok(low.deltaUsd < 0, "2950 vs 3100 WBS estMid should yield negative deltaUsd");
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 24 test groups passed.`);
+check("25. Parametric structure registries rebuild ITEMS, STRUCT_BOUNDS, VIEW_PRESETS & DATUMS for custom buildings", () => {
+  const customProf = {
+    code: "OAK-01",
+    name: "Oak Creek Ranch",
+    lotWidthFt: 300,
+    lotDepthFt: 260,
+    acreage: 1.79,
+    climateSnowPsf: 50,
+    climateFrostIn: 36,
+    datumLabel: "EL. 0'-0\" = Ranch Pad"
+  };
+  const customStructs = [
+    { id: "STR-MAIN", name: "Main Farmhouse", category: "Residences", roofType: "gable", widthFt: 42, lengthFt: 30, xFt: 120, yFt: 120, eaveFt: 10, ridgeFt: 18, hasBasement: true },
+    { id: "STR-TIMBER", name: "Timber Shop", category: "Outbuildings", roofType: "gable", widthFt: 40, lengthFt: 60, xFt: 210, yFt: 150, eaveFt: 14, ridgeFt: 22, hasBasement: false }
+  ];
+  sandbox.syncParametricPropertyRegistries(customProf, customStructs);
+  assert.ok(sandbox.ITEMS["STR-TIMBER"], "ITEMS should contain custom STR-TIMBER");
+  assert.match(sandbox.ITEMS["STR-TIMBER"].name, /Timber Shop/);
+  assert.ok(sandbox.STRUCT_BOUNDS["STR-TIMBER"], "STRUCT_BOUNDS should contain STR-TIMBER");
+  assert.ok(sandbox.VIEW_PRESETS.some(v => v.id === "struct_STR-TIMBER"), "VIEW_PRESETS should include struct_STR-TIMBER");
+  assert.ok(sandbox.STRUCT_DATUMS["STR-MAIN"].some(d => /B1/i.test(d.tag)), "Basement datum should emit when hasBasement=true");
+});
+
+check("26. Dynamic property climate updates propagate into engineering calculators and Gantt window", () => {
+  propApi.setActivePropertyProfile({
+    code: "OAK-01",
+    name: "Oak Creek Ranch",
+    address: "1200 Oak Creek Ln",
+    climateSnowPsf: 50,
+    climateFrostIn: 36,
+    frostFreeStartMonth: 5
+  }, false);
+  const snap = vm.runInContext("({ snow: _engCalcInputs.groundSnowPsf, depth: _engCalcInputs.depthIn, startMonth: _engGanttOpts.startCalendarMonth })", sandbox);
+  assert.equal(snap.snow, 50);
+  assert.equal(snap.depth, 36);
+  assert.equal(snap.startMonth, 5);
+});
+
+check("27. Zero-Hardcoded-Property Guard finds 0 forbidden strings across twin-src, src-tauri, build script & dist", () => {
+  const forbiddenPatterns = [
+    ["72", "14"].join(""),
+    ["PRP-", "0011"].join(""),
+    ["prp", "0011"].join(""),
+    ["M-", "66"].join(""),
+    ["Mance", "lona"].join(""),
+    ["Ant", "rim"].join(""),
+    ["Bur", "gess"].join(""),
+    ["Duerk", "sen"].join(""),
+    ["sid", "bu"].join(""),
+    ["Blarney ", "Castle"].join(""),
+    ["Great Lakes ", "Energy"].join(""),
+    ["Top ", "Notch"].join(""),
+    ["Stab-", "Lok"].join(""),
+    ["Property Twin ", "Studio"].join("")
+  ];
+  const rx = new RegExp(`(${forbiddenPatterns.join("|")})|\\b${["HD", "NW"].join("")}\\b`, "i");
+
+  const scanDir = (dir, exts) => {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, ent.name);
+      if (ent.isDirectory()) {
+        if (ent.name !== "target" && ent.name !== "node_modules") scanDir(full, exts);
+      } else if (exts.some(ext => ent.name.endsWith(ext))) {
+        const content = fs.readFileSync(full, "utf8");
+        const hit = content.match(rx);
+        assert.equal(hit, null, `Found forbidden property string "${hit && hit[0]}" in ${path.relative(rootDir, full)}`);
+      }
+    }
+  };
+  scanDir(path.join(rootDir, "twin-src"), [".js", ".html"]);
+  scanDir(path.join(rootDir, "src-tauri", "src"), [".rs"]);
+  const buildScriptHit = fs.readFileSync(path.join(rootDir, "scripts", "build-web.mjs"), "utf8").match(rx);
+  assert.equal(buildScriptHit, null, `Forbidden string in build-web.mjs: ${buildScriptHit && buildScriptHit[0]}`);
+  const distPath = path.join(rootDir, "dist", "index.html");
+  if (fs.existsSync(distPath)) {
+    const distHit = fs.readFileSync(distPath, "utf8").match(rx);
+    assert.equal(distHit, null, `Forbidden string in dist/index.html: ${distHit && distHit[0]}`);
+  }
+});
+
+check("28. Custom Property Dossier HTML & AI Capture Prompt dynamically render active property metadata", () => {
+  propApi.setActivePropertyProfile({
+    code: "OAK-01",
+    name: "Oak Creek Ranch",
+    address: "1200 Oak Creek Ln, Bozeman, MT",
+    parcelId: "TAX-99201",
+    acreage: 12.5,
+    datumLabel: "EL. 0'-0\" = Ranch Survey Marker",
+    climateSnowPsf: 50,
+    climateFrostIn: 36,
+    utilityElectric: "Rural Co-op 200A Underground",
+    utilityFuel: "1000-Gal Owned LP Tank",
+    utilityWater: "320' Drilled Well + Gravity Septic",
+    safetyNotes: "Check auxiliary barn sub-panel grounding before winter."
+  }, false);
+
+  const catalog = fieldDocsApi.collectPropertyGapCatalog(fieldDocsApi.FALLBACK_GAP_ITEMS, []);
+  const promptStr = fieldDocsApi.buildGeminiPhoneCapturePrompt("ALL_OPEN", catalog);
+  assert.match(promptStr, /Oak Creek Ranch/);
+  assert.match(promptStr, /1200 Oak Creek Ln/);
+
+  const html = fieldDocsApi.buildPropertyMasterDossierHtml({ catalog, notes: [] });
+  assert.match(html, /OAK-01 Master Property Dossier &mdash; Oak Creek Ranch/);
+  assert.match(html, /TAX-99201/);
+  assert.match(html, /Rural Co-op 200A Underground/);
+  assert.match(html, /50 psf snow/);
+  assert.match(html, /Check auxiliary barn sub-panel grounding/);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 28 test groups passed.`);
