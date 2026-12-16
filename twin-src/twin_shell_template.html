@@ -400,6 +400,18 @@ __HEAD_EXTRA__
     box-shadow: 0 12px 30px rgba(0,0,0,0.42); font-size: 12px; gap: 8px; flex-direction: column;
   }
 
+  /* Drive Docs & Manuals Vault */
+  .left-drawer[data-tab="docs"] { width: 410px; }
+  .doc-row {
+    padding: 8px 10px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column;
+    gap: 4px; background: var(--background);
+  }
+  .doc-row:hover { background: var(--card); }
+  .doc-ext {
+    display: inline-block; padding: 1px 5px; border-radius: 4px; font-size: 11px; font-weight: 700;
+    font-family: ui-monospace, Consolas, monospace; background: var(--primary); color: #ffffff;
+  }
+
   #tooltip {
     display: none; position: fixed; pointer-events: none; z-index: 55;
     background: var(--card, #111827); color: var(--foreground, #f8fafc); border: 1px solid var(--border, #334155);
@@ -426,6 +438,7 @@ __HEAD_EXTRA__
         <span>Objects</span>
       </button>
       <select id="preset-select" class="loc-select" onchange="applyPreset(this.value)" title="Jump to any structure, storey, room, or utility system"></select>
+      <button id="btn-save-bookmark" onclick="openBookmarkModal()" class="hdr-btn hide-md" title="Save or Manage Custom 3D Camera Views (Bookmarks.json)">★ View</button>
       <select id="scenario-select" class="elev-select scen-select" onchange="onScenarioSelectChange(this.value)" title="Active Project Scenario (As-Built Baseline vs Proposed Scenarios)"></select>
       <button id="btn-search" onclick="openSearchModal()" class="search-trigger" title="Search rooms, buildings, scenarios, datum levels &amp; GAP IDs (/ or Ctrl+K)">
         <span>Search</span>
@@ -499,6 +512,9 @@ __HEAD_EXTRA__
       </button>
       <button id="tab-btn-photos" onclick="setLeftTab('photos')" class="rail-btn" title="Drive Photo Vault (Shortcut: H)">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      </button>
+      <button id="tab-btn-docs" onclick="setLeftTab('docs')" class="rail-btn" title="Drive Documents, Manuals &amp; Exports Vault (Shortcut: J)">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
       </button>
       <button id="tab-btn-layers" onclick="setLeftTab('layers')" class="rail-btn" title="Architectural Levels, Cutaways, Trees &amp; Utility Layers">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
@@ -583,6 +599,33 @@ __HEAD_EXTRA__
           <div id="photo-vault-grid" class="pv-grid"></div>
         </div>
         <div class="ot-foot">Click: Full Preview · Overlay on 3D · Open in Windows Photos</div>
+      </div>
+
+      <!-- Drive Docs & Manuals Vault Pane -->
+      <div id="pane-docs" class="ot-pane">
+        <div class="ot-toolbar">
+          <div style="display:flex; flex-wrap:wrap; gap:3px;">
+            <button id="dv-cat-ALL" class="ot-chip" data-active="true" onclick="setDocVaultCategory('ALL')">All</button>
+            <button id="dv-cat-Manuals" class="ot-chip" onclick="setDocVaultCategory('Manuals')">Manuals</button>
+            <button id="dv-cat-Warranties" class="ot-chip" onclick="setDocVaultCategory('Warranties')">Warranties</button>
+            <button id="dv-cat-Projects" class="ot-chip" onclick="setDocVaultCategory('Projects')">Projects</button>
+            <button id="dv-cat-Receipts" class="ot-chip" onclick="setDocVaultCategory('Receipts')">Receipts</button>
+            <button id="dv-cat-Legal" class="ot-chip" onclick="setDocVaultCategory('Legal &amp; Title')">Legal</button>
+            <button id="dv-cat-Exports" class="ot-chip" onclick="setDocVaultCategory('Exports')">Exports</button>
+          </div>
+          <div class="ot-search-wrap">
+            <input id="doc-vault-search" type="text" class="ot-search-input" placeholder="Search manuals, warranties, PDFs, receipts, exports…" oninput="onDocVaultSearch(this.value)" />
+            <button id="doc-vault-clear" class="ot-clear-btn" onclick="clearDocVaultSearch()" style="display:none;" title="Clear search">&times;</button>
+          </div>
+          <div class="ot-subbar">
+            <span id="doc-vault-count" class="ot-stat">Loading…</span>
+            <div class="ot-chips">
+              <button class="ot-chip" onclick="refreshDocVault(true)" title="Rescan PRP-0011 Google Drive folders for documents &amp; manuals">Refresh</button>
+            </div>
+          </div>
+        </div>
+        <div id="doc-vault-list" class="ot-viewport"></div>
+        <div class="ot-foot">Open: Launch in Windows Default App · Folder: Reveal in Explorer</div>
       </div>
 
       <div id="left-drawer-scroll" class="drawer-scroll">
@@ -871,6 +914,7 @@ __HEAD_EXTRA__
               • <strong>/ or Ctrl+K:</strong> Global Search Palette<br/>
               • <strong>B:</strong> Open <strong>Scenarios &amp; Build Studio</strong> (Framing, Elec, Plumb, HVAC, Env, Site)<br/>
               • <strong>H:</strong> Open <strong>Drive Photo Vault</strong> (browse, preview &amp; overlay property photos)<br/>
+              • <strong>J:</strong> Open <strong>Drive Docs &amp; Manuals Vault</strong> (PDFs, warranties, receipts &amp; exports)<br/>
               • <strong>C:</strong> Save <strong>3D Architectural Snapshot (.png)</strong> with Title Block to Drive<br/>
               • <strong>Drag Proposed Element (Build Select / Alt+Drag):</strong> Move walls, fixtures &amp; runs live on snapped workplane<br/>
               • <strong>Ctrl+Z / Ctrl+Y:</strong> Undo / Redo Scenario Build Edit · <strong>Enter:</strong> Finish Run<br/>
@@ -1172,6 +1216,21 @@ __HEAD_EXTRA__
       <button onclick="closeDesktopSettingsModal()" class="hdr-btn">Cancel</button>
       <button id="btn-save-settings" onclick="saveDesktopSettingsUI()" class="hdr-btn" data-active="true">Save Settings</button>
     </div>
+  </div>
+</div>
+
+<!-- Saved 3D Camera Views / Bookmarks Modal -->
+<div id="bookmark-modal" class="cmd-backdrop" onclick="if(event.target===this)closeBookmarkModal()">
+  <div class="equip-box" style="width:560px;">
+    <div class="equip-hdr">
+      <div style="font-size:14px; font-weight:700;">Saved 3D Camera Views (Bookmarks.json)</div>
+      <button class="close-btn" onclick="closeBookmarkModal()" title="Close Bookmarks (Esc)">&times;</button>
+    </div>
+    <div class="equip-tools">
+      <input id="bm-new-name" type="text" class="build-input" style="flex:1;" placeholder="e.g., Crawlspace Dehumidifier Angle" onkeydown="if(event.key==='Enter')saveCurrentCameraBookmarkUI()" />
+      <button id="btn-bm-add" onclick="saveCurrentCameraBookmarkUI()" class="hdr-btn" data-active="true">Save Current View</button>
+    </div>
+    <div id="bookmark-list" class="equip-list"></div>
   </div>
 </div>
 

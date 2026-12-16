@@ -38,6 +38,18 @@ pub struct WorkspacePhoto {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct WorkspaceDocument {
+    pub rel_path: String,
+    pub file_name: String,
+    pub ext: String,
+    pub folder: String,
+    pub category: String,
+    pub size_bytes: u64,
+    pub modified_secs: u64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ExportFileResult {
     pub saved_path: String,
     pub rel_path: String,
@@ -149,6 +161,14 @@ fn exports_dir_for(root: &Path) -> PathBuf {
 
 fn photo_pins_path_for(root: &Path) -> PathBuf {
     root.join("07 - 3D Model & Plans").join("PhotoPins.json")
+}
+
+fn bookmarks_path_for(root: &Path) -> PathBuf {
+    root.join("07 - 3D Model & Plans").join("Bookmarks.json")
+}
+
+fn maintenance_log_path_for(root: &Path) -> PathBuf {
+    root.join("07 - 3D Model & Plans").join("MaintenanceLog.json")
 }
 
 pub fn encode_base64(bytes: &[u8]) -> String {
@@ -289,12 +309,43 @@ fn infer_photo_category_and_tag(rel_path: &str) -> (String, String) {
     (category.to_string(), struct_tag)
 }
 
-pub fn index_photos_in_dir(root: &Path) -> Result<Vec<WorkspacePhoto>, String> {
+fn infer_doc_category(rel_path: &str) -> String {
+    let lower = rel_path.to_ascii_lowercase();
+    if lower.contains("exports") {
+        "Exports"
+    } else if lower.contains("warrant") {
+        "Warranties"
+    } else if lower.contains("receipt") {
+        "Receipts"
+    } else if lower.contains("manual") {
+        "Manuals"
+    } else if lower.contains("06 - projects") {
+        "Projects"
+    } else if lower.contains("01 - acquisition") || lower.contains("legal") || lower.contains("title") {
+        "Legal & Title"
+    } else if lower.contains("02 - site") || lower.contains("04 - utilities") {
+        "Site & Utilities"
+    } else {
+        "Other"
+    }
+    .to_string()
+}
+
+struct WalkedFile {
+    rel_path: String,
+    file_name: String,
+    ext_lower: String,
+    folder: String,
+    size_bytes: u64,
+    modified_secs: u64,
+}
+
+fn walk_workspace_files(root: &Path, skip_dirs: &[&str], exts: &[&str]) -> Vec<WalkedFile> {
     if !root.exists() {
-        return Ok(Vec::new());
+        return Vec::new();
     }
     let mut stack = vec![root.to_path_buf()];
-    let mut photos = Vec::new();
+    let mut out = Vec::new();
     while let Some(dir) = stack.pop() {
         let Ok(entries) = fs::read_dir(&dir) else {
             continue;
@@ -304,9 +355,7 @@ pub fn index_photos_in_dir(root: &Path) -> Result<Vec<WorkspacePhoto>, String> {
             if p.is_dir() {
                 let name = p.file_name().and_then(|s| s.to_str()).unwrap_or("");
                 let lower = name.to_ascii_lowercase();
-                if name.starts_with('.')
-                    || matches!(lower.as_str(), "node_modules" | "target" | "scenarios" | "exports")
-                {
+                if name.starts_with('.') || skip_dirs.iter().any(|d| *d == lower) {
                     continue;
                 }
                 stack.push(p);
@@ -315,12 +364,12 @@ pub fn index_photos_in_dir(root: &Path) -> Result<Vec<WorkspacePhoto>, String> {
             if !p.is_file() {
                 continue;
             }
-            let ext = p
+            let ext_lower = p
                 .extension()
                 .and_then(|s| s.to_str())
                 .map(|s| s.to_ascii_lowercase())
                 .unwrap_or_default();
-            if !matches!(ext.as_str(), "jpg" | "jpeg" | "png" | "webp") {
+            if !exts.iter().any(|allowed| *allowed == ext_lower) {
                 continue;
             }
             let Ok(rel) = p.strip_prefix(root) else {
@@ -350,24 +399,68 @@ pub fn index_photos_in_dir(root: &Path) -> Result<Vec<WorkspacePhoto>, String> {
                     (m.len(), secs)
                 })
                 .unwrap_or((0, 0));
-            let (category, struct_tag) = infer_photo_category_and_tag(&rel_path);
-            photos.push(WorkspacePhoto {
+            out.push(WalkedFile {
                 rel_path,
                 file_name,
+                ext_lower,
                 folder,
-                category,
-                struct_tag,
                 size_bytes,
                 modified_secs,
             });
         }
     }
-    photos.sort_by(|a, b| {
+    out.sort_by(|a, b| {
         b.modified_secs
             .cmp(&a.modified_secs)
             .then_with(|| a.file_name.cmp(&b.file_name))
     });
-    Ok(photos)
+    out
+}
+
+pub fn index_photos_in_dir(root: &Path) -> Result<Vec<WorkspacePhoto>, String> {
+    let files = walk_workspace_files(
+        root,
+        &["node_modules", "target", "scenarios", "exports"],
+        &["jpg", "jpeg", "png", "webp"],
+    );
+    Ok(files
+        .into_iter()
+        .map(|f| {
+            let (category, struct_tag) = infer_photo_category_and_tag(&f.rel_path);
+            WorkspacePhoto {
+                rel_path: f.rel_path,
+                file_name: f.file_name,
+                folder: f.folder,
+                category,
+                struct_tag,
+                size_bytes: f.size_bytes,
+                modified_secs: f.modified_secs,
+            }
+        })
+        .collect())
+}
+
+pub fn index_documents_in_dir(root: &Path) -> Result<Vec<WorkspaceDocument>, String> {
+    let files = walk_workspace_files(
+        root,
+        &["node_modules", "target", "scenarios"],
+        &["pdf", "md", "csv", "xlsx", "xls", "docx", "doc", "txt", "html"],
+    );
+    Ok(files
+        .into_iter()
+        .map(|f| {
+            let category = infer_doc_category(&f.rel_path);
+            WorkspaceDocument {
+                rel_path: f.rel_path,
+                file_name: f.file_name,
+                ext: f.ext_lower.to_ascii_uppercase(),
+                folder: f.folder,
+                category,
+                size_bytes: f.size_bytes,
+                modified_secs: f.modified_secs,
+            }
+        })
+        .collect())
 }
 
 pub fn read_photo_data_url_in_dir(root: &Path, rel_path: &str) -> Result<String, String> {
@@ -469,36 +562,59 @@ pub fn export_binary_in_dir(
     )
 }
 
-fn is_valid_pin_value(v: &Value) -> bool {
-    let has_non_empty_str = |key: &str| {
-        v.get(key)
+fn has_required_strings(v: &Value, keys: &[&str]) -> bool {
+    keys.iter().all(|key| {
+        v.get(*key)
             .and_then(|x| x.as_str())
             .map(|s| !s.trim().is_empty())
             .unwrap_or(false)
-    };
-    has_non_empty_str("id") && has_non_empty_str("relPath")
+    })
 }
 
-pub fn load_photo_pins_from_file(path: &Path) -> Result<Vec<Value>, String> {
+fn load_json_records_from_file(path: &Path, required_keys: &[&str]) -> Result<Vec<Value>, String> {
     if !path.exists() {
         return Ok(Vec::new());
     }
     let raw = fs::read_to_string(path).map_err(|e| format!("Failed reading {}: {e}", path.display()))?;
-    let val: Value = serde_json::from_str(&raw).map_err(|e| format!("Invalid PhotoPins JSON: {e}"))?;
+    let val: Value = serde_json::from_str(&raw).map_err(|e| format!("Invalid JSON in {}: {e}", path.display()))?;
     let Some(arr) = val.as_array() else {
         return Ok(Vec::new());
     };
-    Ok(arr.iter().filter(|v| is_valid_pin_value(v)).cloned().collect())
+    Ok(arr.iter().filter(|v| has_required_strings(v, required_keys)).cloned().collect())
 }
 
-pub fn save_photo_pins_to_file(path: &Path, pins: &[Value]) -> Result<usize, String> {
-    let valid: Vec<Value> = pins.iter().filter(|v| is_valid_pin_value(v)).cloned().collect();
+fn save_json_records_to_file(path: &Path, records: &[Value], required_keys: &[&str]) -> Result<usize, String> {
+    let valid: Vec<Value> = records.iter().filter(|v| has_required_strings(v, required_keys)).cloned().collect();
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|e| format!("Failed creating {}: {e}", parent.display()))?;
     }
     let pretty = serde_json::to_string_pretty(&valid).map_err(|e| format!("Serialize error: {e}"))?;
     fs::write(path, pretty).map_err(|e| format!("Write error {}: {e}", path.display()))?;
     Ok(valid.len())
+}
+
+pub fn load_photo_pins_from_file(path: &Path) -> Result<Vec<Value>, String> {
+    load_json_records_from_file(path, &["id", "relPath"])
+}
+
+pub fn save_photo_pins_to_file(path: &Path, pins: &[Value]) -> Result<usize, String> {
+    save_json_records_to_file(path, pins, &["id", "relPath"])
+}
+
+pub fn load_bookmarks_from_file(path: &Path) -> Result<Vec<Value>, String> {
+    load_json_records_from_file(path, &["id", "label"])
+}
+
+pub fn save_bookmarks_to_file(path: &Path, items: &[Value]) -> Result<usize, String> {
+    save_json_records_to_file(path, items, &["id", "label"])
+}
+
+pub fn load_maintenance_log_from_file(path: &Path) -> Result<Vec<Value>, String> {
+    load_json_records_from_file(path, &["id", "code", "date"])
+}
+
+pub fn save_maintenance_log_to_file(path: &Path, items: &[Value]) -> Result<usize, String> {
+    save_json_records_to_file(path, items, &["id", "code", "date"])
 }
 
 fn spawn_detached(cmd: &mut Command) {
@@ -862,6 +978,42 @@ fn save_app_settings(settings: AppSettings) -> Result<AppSettings, String> {
     save_settings_to_file(&settings_file_path(), &settings)
 }
 
+#[tauri::command]
+fn list_workspace_documents_index() -> Result<Vec<WorkspaceDocument>, String> {
+    let root = resolve_workspace_root();
+    index_documents_in_dir(&root)
+}
+
+#[tauri::command]
+fn load_workspace_bookmarks() -> Result<Vec<Value>, String> {
+    let root = resolve_workspace_root();
+    load_bookmarks_from_file(&bookmarks_path_for(&root))
+}
+
+#[tauri::command]
+fn save_workspace_bookmarks(bookmarks: Vec<Value>) -> Result<usize, String> {
+    let root = resolve_workspace_root();
+    if !root.exists() {
+        return Err(format!("Workspace root not found: {}", root.display()));
+    }
+    save_bookmarks_to_file(&bookmarks_path_for(&root), &bookmarks)
+}
+
+#[tauri::command]
+fn load_workspace_maintenance_log() -> Result<Vec<Value>, String> {
+    let root = resolve_workspace_root();
+    load_maintenance_log_from_file(&maintenance_log_path_for(&root))
+}
+
+#[tauri::command]
+fn save_workspace_maintenance_log(entries: Vec<Value>) -> Result<usize, String> {
+    let root = resolve_workspace_root();
+    if !root.exists() {
+        return Err(format!("Workspace root not found: {}", root.display()));
+    }
+    save_maintenance_log_to_file(&maintenance_log_path_for(&root), &entries)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -881,7 +1033,12 @@ pub fn run() {
             save_workspace_photo_pins,
             get_workspace_digest,
             get_app_settings,
-            save_app_settings
+            save_app_settings,
+            list_workspace_documents_index,
+            load_workspace_bookmarks,
+            save_workspace_bookmarks,
+            load_workspace_maintenance_log,
+            save_workspace_maintenance_log
         ])
         .run(tauri::generate_context!())
         .expect("error while running Property Twin Studio");
@@ -1139,6 +1296,82 @@ mod tests {
         sync_scenarios_in_dir(&scenarios_dir_for(&tmp), &scens2).unwrap();
         let d2 = compute_workspace_digest(&tmp);
         assert_ne!(d2.scenario_sig, d1.scenario_sig);
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn index_documents_discovers_and_categorizes_recursively() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_docs_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+
+        let man = tmp.join("05 - Equipment, Manuals & Appliances").join("Manuals");
+        let war = tmp.join("05 - Equipment, Manuals & Appliances").join("Warranties");
+        let rec = tmp.join("06 - Projects, Receipts & Maintenance").join("Receipts");
+        let exp = tmp.join("07 - 3D Model & Plans").join("Exports").join("Sheets");
+        let scen = tmp.join("07 - 3D Model & Plans").join("Scenarios");
+        fs::create_dir_all(&man).unwrap();
+        fs::create_dir_all(&war).unwrap();
+        fs::create_dir_all(&rec).unwrap();
+        fs::create_dir_all(&exp).unwrap();
+        fs::create_dir_all(&scen).unwrap();
+
+        fs::write(man.join("furnace.pdf"), b"pdf").unwrap();
+        fs::write(war.join("roof.pdf"), b"pdf").unwrap();
+        fs::write(rec.join("menards.csv"), b"a,b").unwrap();
+        fs::write(exp.join("plan.html"), b"<html></html>").unwrap();
+        fs::write(scen.join("PRJ-1.json"), b"{}").unwrap();
+        fs::write(man.join("cover.jpg"), b"img").unwrap();
+
+        let docs = index_documents_in_dir(&tmp).expect("doc index should succeed");
+        assert_eq!(docs.len(), 4);
+        let find = |name: &str| docs.iter().find(|d| d.file_name == name).unwrap();
+        assert_eq!(find("furnace.pdf").category, "Manuals");
+        assert_eq!(find("furnace.pdf").ext, "PDF");
+        assert_eq!(find("roof.pdf").category, "Warranties");
+        assert_eq!(find("menards.csv").category, "Receipts");
+        assert_eq!(find("plan.html").category, "Exports");
+        assert_eq!(find("plan.html").ext, "HTML");
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn bookmarks_round_trip_save_and_load() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_bm_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let path = bookmarks_path_for(&tmp);
+        assert!(load_bookmarks_from_file(&path).unwrap().is_empty());
+
+        let items = vec![
+            json!({ "id": "BM-1", "label": "South Porch" }),
+            json!({ "id": "", "label": "Bad" }),
+            json!({ "id": "BM-2", "label": "Crawlspace Sump" }),
+        ];
+        assert_eq!(save_bookmarks_to_file(&path, &items).unwrap(), 2);
+        let loaded = load_bookmarks_from_file(&path).unwrap();
+        assert_eq!(loaded.len(), 2);
+        assert_eq!(loaded[0]["label"], "South Porch");
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn maintenance_log_round_trip_save_and_load() {
+        let tmp = std::env::temp_dir().join(format!("prp0011_maint_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let path = maintenance_log_path_for(&tmp);
+        assert!(load_maintenance_log_from_file(&path).unwrap().is_empty());
+
+        let items = vec![
+            json!({ "id": "ML-1", "code": "PNL-STR01-MAIN", "date": "2026-12-15", "notes": "Inspected breakers" }),
+            json!({ "id": "ML-BAD", "code": "", "date": "2026-12-15" }),
+            json!({ "id": "ML-2", "code": "HVAC-01", "date": "2026-12-10", "notes": "Changed MERV-11 filter" }),
+        ];
+        assert_eq!(save_maintenance_log_to_file(&path, &items).unwrap(), 2);
+        let loaded = load_maintenance_log_from_file(&path).unwrap();
+        assert_eq!(loaded.len(), 2);
+        assert_eq!(loaded[1]["code"], "HVAC-01");
 
         let _ = fs::remove_dir_all(&tmp);
     }

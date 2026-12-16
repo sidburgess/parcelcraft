@@ -2139,12 +2139,133 @@ function populatePresetSelect() {
   if (!sel) return;
   const groups = {};
   VIEW_PRESETS.forEach(vp => { (groups[vp.group] = groups[vp.group] || []).push(vp); });
-  sel.innerHTML = Object.entries(groups).map(([gName, list]) =>
+  const customBms = (typeof window !== "undefined" && Array.isArray(window.__customBookmarks)) ? window.__customBookmarks : [];
+  const customOptGroup = customBms.length > 0
+    ? `<optgroup label="★ Saved Views">` + customBms.map(bm => `<option value="BM::${escHtml(bm.id)}">★ ${escHtml(bm.label)}</option>`).join("") + `</optgroup>`
+    : "";
+  sel.innerHTML = customOptGroup + Object.entries(groups).map(([gName, list]) =>
     `<optgroup label="${gName}">` + list.map(v => `<option value="${v.id}">${v.label}</option>`).join("") + `</optgroup>`
   ).join("");
 }
 
+function applyCustomBookmarkById(bmId) {
+  const list = (typeof window !== "undefined" && Array.isArray(window.__customBookmarks)) ? window.__customBookmarks : [];
+  const bm = list.find(x => x.id === bmId);
+  if (!bm) return;
+  closePhotoLensCard();
+  if (bm.archLevel && typeof setArchLevel === "function") setArchLevel(bm.archLevel, true);
+  if (bm.photoreal !== undefined && state.photoreal !== Boolean(bm.photoreal)) {
+    setRenderLens(Boolean(bm.photoreal));
+  }
+  if (bm.explodeAmt !== undefined && Math.abs((state.explodeAmt || 0) - Number(bm.explodeAmt)) > 0.005) {
+    setExplodeSlider(Math.round(Number(bm.explodeAmt) * 100), true);
+  }
+  if (bm.mepXray !== undefined && state.layers && Boolean(state.layers.mepXray) !== Boolean(bm.mepXray)) {
+    toggleMepXray();
+  }
+  if (bm.selectedId && ITEMS[bm.selectedId]) selectItem(bm.selectedId, false);
+  if (bm.target) {
+    startFlight({
+      target: { x: bm.target.x, y: bm.target.y, z: bm.target.z },
+      az: Number(bm.az !== undefined ? bm.az : state.az),
+      el: Number(bm.el !== undefined ? bm.el : state.el),
+      dist: Number(bm.dist !== undefined ? bm.dist : state.dist),
+      ortho: Boolean(bm.ortho)
+    }, 460);
+  }
+  const sel = document.getElementById("preset-select");
+  if (sel) sel.value = "BM::" + bmId;
+}
+
+function openBookmarkModal() {
+  const modal = document.getElementById("bookmark-modal");
+  if (!modal) return;
+  modal.style.display = "flex";
+  renderBookmarkList();
+  const inp = document.getElementById("bm-new-name");
+  if (inp) setTimeout(() => inp.focus(), 40);
+}
+
+function closeBookmarkModal() {
+  const modal = document.getElementById("bookmark-modal");
+  if (modal) modal.style.display = "none";
+}
+
+function renderBookmarkList() {
+  const box = document.getElementById("bookmark-list");
+  if (!box) return;
+  const list = (typeof window !== "undefined" && Array.isArray(window.__customBookmarks)) ? window.__customBookmarks : [];
+  if (!list.length) {
+    box.innerHTML = `<div class="equip-row"><div class="equip-meta">No custom 3D camera views saved yet. Frame any room, barn, or elevation and click <strong>Save Current View</strong> above!</div></div>`;
+    return;
+  }
+  box.innerHTML = list.map(bm => `
+    <div class="equip-row" style="flex-direction:row; align-items:center; justify-content:space-between; gap:8px;">
+      <div style="min-width:0;">
+        <div style="font-weight:700; font-size:13px;">★ ${escHtml(bm.label)}</div>
+        <div class="equip-meta">${escHtml(bm.createdAt || "")} · Level ${escHtml(bm.archLevel || "FULL")} · Zoom ${Math.round(Number(bm.dist || 0))}'</div>
+      </div>
+      <div style="display:flex; gap:5px; flex-shrink:0;">
+        <button onclick="jumpToCustomBookmarkUI('${escHtml(bm.id)}')" class="ot-chip" data-active="true">Jump</button>
+        <button onclick="deleteCustomBookmarkUI('${escHtml(bm.id)}')" class="ot-chip">Delete</button>
+      </div>
+    </div>`).join("");
+}
+
+function saveCurrentCameraBookmarkUI() {
+  const inp = document.getElementById("bm-new-name");
+  const raw = inp ? inp.value.trim() : "";
+  const label = raw || `Saved View ${(window.__customBookmarks || []).length + 1}`;
+  const bm = {
+    id: "BM-" + Date.now().toString(36).toUpperCase(),
+    label,
+    createdAt: new Date().toISOString().slice(0, 10),
+    target: { x: state.target.x, y: state.target.y, z: state.target.z },
+    az: state.az,
+    el: state.el,
+    dist: state.dist,
+    ortho: Boolean(state.ortho),
+    archLevel: state.archLevel || "FULL",
+    photoreal: Boolean(state.photoreal),
+    explodeAmt: Number((state.explodeAmt || 0).toFixed(2)),
+    mepXray: Boolean(state.layers && state.layers.mepXray),
+    selectedId: state.selectedId || null
+  };
+  if (typeof window !== "undefined") {
+    window.__customBookmarks = [...(window.__customBookmarks || []), bm];
+    if (typeof window.__persistCustomBookmarks === "function") {
+      window.__persistCustomBookmarks();
+    } else {
+      try { localStorage.setItem("prp0011_bookmarks_v1", JSON.stringify(window.__customBookmarks)); } catch (e) {}
+    }
+  }
+  if (inp) inp.value = "";
+  populatePresetSelect();
+  renderBookmarkList();
+}
+
+function jumpToCustomBookmarkUI(bmId) {
+  closeBookmarkModal();
+  applyCustomBookmarkById(bmId);
+}
+
+function deleteCustomBookmarkUI(bmId) {
+  if (typeof window === "undefined") return;
+  window.__customBookmarks = (window.__customBookmarks || []).filter(x => x.id !== bmId);
+  if (typeof window.__persistCustomBookmarks === "function") {
+    window.__persistCustomBookmarks();
+  } else {
+    try { localStorage.setItem("prp0011_bookmarks_v1", JSON.stringify(window.__customBookmarks)); } catch (e) {}
+  }
+  populatePresetSelect();
+  renderBookmarkList();
+}
+
 function applyPreset(id) {
+  if (String(id || "").startsWith("BM::")) {
+    applyCustomBookmarkById(String(id).slice(4));
+    return;
+  }
   const vp = VIEW_PRESETS.find(v => v.id === id);
   if (!vp) return;
   closePhotoLensCard();
@@ -2260,25 +2381,28 @@ function setLeftTab(tab) {
 
   const expPane = document.getElementById("pane-explorer");
   const photosPane = document.getElementById("pane-photos");
+  const docsPane = document.getElementById("pane-docs");
   const scrollWrap = document.getElementById("left-drawer-scroll");
   const resizer = document.getElementById("left-drawer-resizer");
   if (expPane) expPane.style.display = (state.leftTab === "explorer") ? "flex" : "none";
   if (photosPane) photosPane.style.display = (state.leftTab === "photos") ? "flex" : "none";
-  if (scrollWrap) scrollWrap.style.display = (state.leftTab && state.leftTab !== "explorer" && state.leftTab !== "photos") ? "block" : "none";
+  if (docsPane) docsPane.style.display = (state.leftTab === "docs") ? "flex" : "none";
+  if (scrollWrap) scrollWrap.style.display = (state.leftTab && state.leftTab !== "explorer" && state.leftTab !== "photos" && state.leftTab !== "docs") ? "block" : "none";
   if (resizer) resizer.style.display = (state.leftTab === "explorer") ? "block" : "none";
 
-  ["explorer", "planner", "photos", "layers", "gaps", "help"].forEach(t => {
+  ["explorer", "planner", "photos", "docs", "layers", "gaps", "help"].forEach(t => {
     const btn = document.getElementById("tab-btn-" + t);
     const pane = document.getElementById("pane-" + t);
     if (btn) btn.setAttribute("data-active", state.leftTab === t ? "true" : "false");
-    if (pane && t !== "explorer" && t !== "photos") pane.style.display = state.leftTab === t ? "block" : "none";
+    if (pane && t !== "explorer" && t !== "photos" && t !== "docs") pane.style.display = state.leftTab === t ? "block" : "none";
   });
-  const titles = { explorer: "Nested BIM Object Tree", planner: "Scenarios & Build Studio", photos: "Drive Photo Vault", layers: "Levels, Cutaways & Layers", gaps: "Field Data Gaps", help: "Navigation & Shortcuts" };
+  const titles = { explorer: "Nested BIM Object Tree", planner: "Scenarios & Build Studio", photos: "Drive Photo Vault", docs: "Drive Docs & Manuals Vault", layers: "Levels, Cutaways & Layers", gaps: "Field Data Gaps", help: "Navigation & Shortcuts" };
   const dt = document.getElementById("drawer-title");
   if (dt && state.leftTab) dt.textContent = titles[state.leftTab];
   if (state.leftTab === "explorer" && typeof openAndRefreshObjectTree === "function") openAndRefreshObjectTree();
   if (state.leftTab === "planner" && typeof renderPlannerPane === "function") renderPlannerPane();
   if (state.leftTab === "photos" && typeof openAndRefreshPhotoVault === "function") openAndRefreshPhotoVault();
+  if (state.leftTab === "docs" && typeof openAndRefreshDocVault === "function") openAndRefreshDocVault();
   if (state.leftTab === "gaps") renderGapsPane();
   requestRender();
 }
@@ -5972,6 +6096,59 @@ function getFilteredEquipmentRows() {
     .sort((a, b) => (rank[a.r.priority] - rank[b.r.priority]) || (a.origIdx - b.origIdx));
 }
 
+let _openServiceFormCode = null;
+
+function getMaintenanceEntries() {
+  if (typeof window !== "undefined" && Array.isArray(window.__maintenanceLog)) {
+    return window.__maintenanceLog;
+  }
+  return [];
+}
+
+function getMaintEntriesForCode(code) {
+  return getMaintenanceEntries().filter(e => e && e.code === code);
+}
+
+function persistMaintEntries(nextList) {
+  if (typeof window !== "undefined") {
+    window.__maintenanceLog = nextList;
+    if (typeof window.__persistMaintenanceLog === "function") {
+      window.__persistMaintenanceLog();
+    } else {
+      try { localStorage.setItem("prp0011_maint_log_v1", JSON.stringify(nextList)); } catch (e) {}
+    }
+  }
+}
+
+function toggleEquipServiceForm(code) {
+  _openServiceFormCode = (_openServiceFormCode === code) ? null : code;
+  renderEquipmentRegister();
+}
+
+function saveEquipServiceEntry(btnEl, code) {
+  const form = btnEl.closest(".equip-svc-form");
+  if (!form) return;
+  const dateVal = (form.querySelector(".svc-date")?.value || "").trim() || new Date().toISOString().slice(0, 10);
+  const costVal = parseFloat(form.querySelector(".svc-cost")?.value || "0") || 0;
+  const notesVal = (form.querySelector(".svc-notes")?.value || "").trim();
+  if (!notesVal) return;
+  const entry = {
+    id: "ML-" + Date.now().toString(36).toUpperCase(),
+    code,
+    date: dateVal,
+    cost: Number(costVal.toFixed(2)),
+    notes: notesVal
+  };
+  persistMaintEntries([entry, ...getMaintenanceEntries()]);
+  _openServiceFormCode = null;
+  renderEquipmentRegister();
+}
+
+function deleteEquipServiceEntry(entryId) {
+  persistMaintEntries(getMaintenanceEntries().filter(e => e.id !== entryId));
+  renderEquipmentRegister();
+}
+
 function renderEquipmentRegister() {
   const box = document.getElementById("equip-list");
   if (!box) return;
@@ -5982,7 +6159,31 @@ function renderEquipmentRegister() {
     box.innerHTML = `<div style="padding:20px; text-align:center; color:var(--muted-foreground, #94a3b8); font-size:12px;">No equipment or hazard entries match the current filter.</div>`;
     return;
   }
-  box.innerHTML = rows.map(({ r, origIdx }) => `
+  const today = new Date().toISOString().slice(0, 10);
+  const canOpenManuals = typeof window.openDocVaultSearch === "function" && window.__desktopWorkspaceStatus && window.__desktopWorkspaceStatus.exists;
+  box.innerHTML = rows.map(({ r, origIdx }) => {
+    const logs = getMaintEntriesForCode(r.code);
+    const logsHtml = logs.length > 0
+      ? `<div style="margin-top:4px; padding-top:4px; border-top:1px dashed var(--border); display:flex; flex-direction:column; gap:3px;">
+          ${logs.map(lg => `
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:11px; color:var(--muted-foreground);">
+              <span><strong style="color:var(--foreground);">${escHtml(lg.date)}</strong>${lg.cost > 0 ? ` · <strong style="color:#10b981;">\$${lg.cost}</strong>` : ""} — ${escHtml(lg.notes)}</span>
+              <button onclick="deleteEquipServiceEntry('${escHtml(lg.id)}')" class="ot-chip" style="height:19px; padding:0 5px;" title="Remove log entry">&times;</button>
+            </div>`).join("")}
+        </div>`
+      : "";
+    const formHtml = _openServiceFormCode === r.code
+      ? `<div class="equip-svc-form" style="margin-top:5px; padding:7px; border-radius:6px; border:1px solid var(--primary); background:var(--card); display:flex; flex-wrap:wrap; gap:5px; align-items:center;">
+          <input type="date" class="build-input svc-date" value="${today}" style="width:128px;" />
+          <input type="number" step="1" min="0" placeholder="$ Cost" class="build-input svc-cost" style="width:82px;" />
+          <input type="text" placeholder="Filter, inspection, repair, serial #…" class="build-input svc-notes" style="flex:1; min-width:160px;" />
+          <button onclick="saveEquipServiceEntry(this, '${escHtml(r.code)}')" class="ot-chip" data-active="true">Save Log</button>
+        </div>`
+      : "";
+    const manualsBtn = canOpenManuals
+      ? `<button onclick="closeEquipmentRegister(); openDocVaultSearch('${escHtml(r.code)}', '${escHtml(r.name).replace(/'/g, "&#39;")}')" class="ot-chip" style="flex-shrink:0;" title="Find matching PDF manuals &amp; warranties in Drive Docs Vault">Manuals</button>`
+      : "";
+    return `
     <div class="equip-row">
       <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
         <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap; min-width:0;">
@@ -5990,13 +6191,19 @@ function renderEquipmentRegister() {
           <span class="gap-chip">${escHtml(r.code)}</span>
           <strong style="font-size:13px;">${escHtml(r.name)}</strong>
         </div>
-        <button onclick="flyToEquipmentRow(${origIdx})" class="ot-chip" style="flex-shrink:0; font-weight:600;" title="Close register and fly 3D camera directly to this equipment">Fly To &rarr;</button>
+        <div style="display:flex; gap:4px; flex-shrink:0;">
+          <button onclick="toggleEquipServiceForm('${escHtml(r.code)}')" class="ot-chip" title="Log maintenance, filter change, or repair">+ Service${logs.length ? " (" + logs.length + ")" : ""}</button>
+          ${manualsBtn}
+          <button onclick="flyToEquipmentRow(${origIdx})" class="ot-chip" style="font-weight:600;" title="Close register and fly 3D camera directly to this equipment">Fly To &rarr;</button>
+        </div>
       </div>
       <div class="equip-meta"><strong>Location:</strong> ${escHtml(r.location)} &middot; <strong>Spec:</strong> ${escHtml(r.makeModel)}</div>
       <div class="equip-meta"><strong>Utility Feed:</strong> ${escHtml(r.feed)}</div>
       <div style="font-size:12px; line-height:1.45;">${escHtml(r.notes)}</div>
-    </div>
-  `).join("");
+      ${logsHtml}
+      ${formHtml}
+    </div>`;
+  }).join("");
 }
 
 function flyToEquipmentRow(idx) {
@@ -6019,10 +6226,11 @@ function flyToEquipmentRow(idx) {
 function buildEquipmentRegisterCsvString() {
   const rows = getFilteredEquipmentRows();
   const lines = [
-    ["Priority", "Code", "Equipment / Hazard Name", "Location", "Make / Model / Spec", "Utility Feed", "Notes & Action", "3D Part ID"].map(csvEsc).join(",")
+    ["Priority", "Code", "Equipment / Hazard Name", "Location", "Make / Model / Spec", "Utility Feed", "Notes & Action", "3D Part ID", "Service History"].map(csvEsc).join(",")
   ];
   rows.forEach(({ r }) => {
-    lines.push([r.priority, r.code, r.name, r.location, r.makeModel, r.feed, r.notes, r.partId || r.itemId].map(csvEsc).join(","));
+    const svc = getMaintEntriesForCode(r.code).map(lg => `${lg.date}${lg.cost > 0 ? " ($" + lg.cost + ")" : ""}: ${lg.notes}`).join(" | ");
+    lines.push([r.priority, r.code, r.name, r.location, r.makeModel, r.feed, r.notes, r.partId || r.itemId, svc].map(csvEsc).join(","));
   });
   return lines.join("\r\n");
 }
@@ -7541,6 +7749,13 @@ function updateSearchResults(qRaw) {
   VIEW_PRESETS.forEach(vp => {
     if (q && `${vp.label} ${vp.group}`.toLowerCase().includes(q)) list.push({ kind: "preset", id: vp.id, title: `View: ${vp.label}`, sub: vp.group });
   });
+  if (typeof window !== "undefined" && Array.isArray(window.__customBookmarks)) {
+    window.__customBookmarks.forEach(bm => {
+      if (!q || `${bm.label} bookmark saved view`.toLowerCase().includes(q)) {
+        list.push({ kind: "bookmark", id: bm.id, title: `Saved View: ★ ${bm.label}`, sub: `${bm.createdAt || ""} · Level ${bm.archLevel || "FULL"}` });
+      }
+    });
+  }
   cmdResults = list.slice(0, 14); cmdIdx = 0; renderSearchList();
 }
 function renderSearchList() {
@@ -7561,6 +7776,7 @@ function execSearchResult(idx) {
   else if (r.kind === "level") setArchLevel(r.id);
   else if (r.kind === "lens") activatePhotoLens(r.idx);
   else if (r.kind === "preset") applyPreset(r.id);
+  else if (r.kind === "bookmark") applyCustomBookmarkById(r.id);
   else selectItem(r.id, true);
 }
 
@@ -7899,6 +8115,11 @@ window.addEventListener("keydown", e => {
     if (e.key === "Escape" && typeof closeDesktopSettingsModal === "function") closeDesktopSettingsModal();
     return;
   }
+  const bmModal = document.getElementById("bookmark-modal");
+  if (bmModal && bmModal.style.display === "flex") {
+    if (e.key === "Escape") closeBookmarkModal();
+    return;
+  }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !typing) {
     e.preventDefault();
     if (e.shiftKey) redoScenarioEdit(); else undoScenarioEdit();
@@ -7941,6 +8162,7 @@ window.addEventListener("keydown", e => {
     else if (state.leftTab) setLeftTab(null);
   } else if (k === "b") setLeftTab(state.leftTab === "planner" ? null : "planner");
   else if (k === "h") setLeftTab(state.leftTab === "photos" ? null : "photos");
+  else if (k === "j") setLeftTab(state.leftTab === "docs" ? null : "docs");
   else if (k === "c") captureViewportSnapshotPng();
   else if (k === "x") toggleExplodeQuick();
   else if (k === "u") toggleMepXray();

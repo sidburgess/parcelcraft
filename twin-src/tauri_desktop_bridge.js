@@ -55,6 +55,9 @@
     const runDesktopExport = (cmd, payload, title) =>
       invoke(cmd, payload)
         .then((res) => {
+          if (cmd === "export_workspace_file" && typeof DV_STATE !== "undefined") {
+            DV_STATE.loaded = false;
+          }
           showDesktopToast(title, res.relPath || res.savedPath);
           return res;
         })
@@ -717,6 +720,7 @@
         const saved = await invoke("save_app_settings", { settings: nextCfg });
         window.__desktopAppSettings = saved || nextCfg;
         PV_STATE.loaded = false;
+        DV_STATE.loaded = false;
         if (_hydrateWorkspaceFn) await _hydrateWorkspaceFn(true);
       } catch (err) {
         showDesktopToast("Settings Error", String(err || "Unable to save settings"), { hideFileActions: true });
@@ -752,6 +756,211 @@
   window.applyLightboxPhotoAs3dOverlay = applyLightboxPhotoAs3dOverlay;
   window.openActiveLightboxPhoto = openActiveLightboxPhoto;
   window.revealActiveLightboxPhoto = revealActiveLightboxPhoto;
+
+  // --------------------------------------------------------------------------
+  // 2C. Drive Docs & Manuals Vault + Bookmarks / Maintenance Log Hooks
+  // --------------------------------------------------------------------------
+  const DV_STATE = {
+    docs: [],
+    filtered: [],
+    loaded: false,
+    loading: false,
+    category: "ALL",
+    query: ""
+  };
+
+  const DOC_CAT_IDS = [
+    ["ALL", "dv-cat-ALL"],
+    ["Manuals", "dv-cat-Manuals"],
+    ["Warranties", "dv-cat-Warranties"],
+    ["Projects", "dv-cat-Projects"],
+    ["Receipts", "dv-cat-Receipts"],
+    ["Legal & Title", "dv-cat-Legal"],
+    ["Exports", "dv-cat-Exports"]
+  ];
+
+  function applyDocVaultFilters() {
+    const q = DV_STATE.query.trim().toLowerCase();
+    DV_STATE.filtered = DV_STATE.docs.filter((d) => {
+      if (DV_STATE.category !== "ALL" && d.category !== DV_STATE.category) return false;
+      if (!q) return true;
+      const hay = `${d.fileName} ${d.folder} ${d.relPath} ${d.category} ${d.ext}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  function renderDocVaultList() {
+    const listEl = document.getElementById("doc-vault-list");
+    const stat = document.getElementById("doc-vault-count");
+    const clearBtn = document.getElementById("doc-vault-clear");
+    if (!listEl || !stat) return;
+
+    if (clearBtn) clearBtn.style.display = DV_STATE.query ? "flex" : "none";
+    DOC_CAT_IDS.forEach(([catName, elemId]) => {
+      const btn = document.getElementById(elemId);
+      if (btn) btn.setAttribute("data-active", DV_STATE.category === catName ? "true" : "false");
+    });
+
+    listEl.innerHTML = "";
+    if (!hasTauri) {
+      stat.textContent = "Desktop App Required";
+      listEl.innerHTML = `<div class="insp-card" style="margin:8px;"><div class="insp-label">Drive Docs &amp; Manuals Vault</div><div class="insp-prose">Open <strong>Property Twin Studio</strong> to browse PDFs, manuals, warranties, receipts, and exported sheets from Google Drive.</div></div>`;
+      return;
+    }
+    if (DV_STATE.loading) {
+      stat.textContent = "Scanning Drive…";
+      listEl.innerHTML = `<div style="padding:18px; text-align:center; color:var(--muted-foreground);">Indexing documents in PRP-0011 Google Drive…</div>`;
+      return;
+    }
+
+    applyDocVaultFilters();
+    const totalAll = DV_STATE.docs.length;
+    const totalMatch = DV_STATE.filtered.length;
+    stat.textContent = totalMatch === totalAll ? `${totalAll} docs` : `${totalMatch} / ${totalAll} docs`;
+
+    if (totalMatch === 0) {
+      listEl.innerHTML = `<div class="insp-card" style="margin:8px;"><div class="insp-prose">No matching documents found. Clear the filter or click <strong>Refresh</strong>.</div></div>`;
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    DV_STATE.filtered.slice(0, 200).forEach((d) => {
+      const row = document.createElement("div");
+      row.className = "doc-row";
+      row.title = d.relPath;
+
+      const top = document.createElement("div");
+      top.style.cssText = "display:flex; align-items:center; justify-content:space-between; gap:6px;";
+      const left = document.createElement("div");
+      left.style.cssText = "display:flex; align-items:center; gap:6px; min-width:0;";
+      const extSpan = document.createElement("span");
+      extSpan.className = "doc-ext";
+      extSpan.textContent = d.ext;
+      const nameSpan = document.createElement("span");
+      nameSpan.style.cssText = "font-weight:600; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;";
+      nameSpan.textContent = d.fileName;
+      left.appendChild(extSpan);
+      left.appendChild(nameSpan);
+
+      const acts = document.createElement("div");
+      acts.style.cssText = "display:flex; gap:4px; flex-shrink:0;";
+      const openBtn = document.createElement("button");
+      openBtn.className = "ot-chip";
+      openBtn.textContent = "Open";
+      openBtn.onclick = () => window.openWorkspaceDocByPath(d.relPath);
+      const revBtn = document.createElement("button");
+      revBtn.className = "ot-chip";
+      revBtn.textContent = "Folder";
+      revBtn.onclick = () => window.revealWorkspaceDocByPath(d.relPath);
+      acts.appendChild(openBtn);
+      acts.appendChild(revBtn);
+
+      top.appendChild(left);
+      top.appendChild(acts);
+
+      const meta = document.createElement("div");
+      meta.style.cssText = "font-size:11px; color:var(--muted-foreground); display:flex; justify-content:space-between; gap:6px;";
+      const folderEl = document.createElement("span");
+      folderEl.style.cssText = "white-space:nowrap; overflow:hidden; text-overflow:ellipsis;";
+      const dt = formatDateShort(d.modifiedSecs);
+      folderEl.textContent = `${d.category} · ${d.folder}${dt ? " · " + dt : ""}`;
+      const szEl = document.createElement("span");
+      szEl.textContent = formatBytes(d.sizeBytes);
+      meta.appendChild(folderEl);
+      meta.appendChild(szEl);
+
+      row.appendChild(top);
+      row.appendChild(meta);
+      frag.appendChild(row);
+    });
+    listEl.appendChild(frag);
+  }
+
+  async function refreshDocVault(forceRescan = false) {
+    if (!hasTauri) {
+      renderDocVaultList();
+      return;
+    }
+    if (DV_STATE.loaded && !forceRescan) {
+      renderDocVaultList();
+      return;
+    }
+    DV_STATE.loading = true;
+    renderDocVaultList();
+    try {
+      const list = await invoke("list_workspace_documents_index");
+      DV_STATE.docs = Array.isArray(list) ? list : [];
+      DV_STATE.loaded = true;
+    } catch (err) {
+      DV_STATE.docs = [];
+      showDesktopToast("Document Scan Error", String(err || "Unable to list workspace docs"), { hideFileActions: true });
+    } finally {
+      DV_STATE.loading = false;
+      renderDocVaultList();
+    }
+  }
+
+  window.openAndRefreshDocVault = () => refreshDocVault(false);
+  window.refreshDocVault = refreshDocVault;
+  window.setDocVaultCategory = (cat) => {
+    DV_STATE.category = cat || "ALL";
+    renderDocVaultList();
+  };
+  window.onDocVaultSearch = (val) => {
+    DV_STATE.query = String(val || "");
+    renderDocVaultList();
+  };
+  window.clearDocVaultSearch = () => {
+    DV_STATE.query = "";
+    const inp = document.getElementById("doc-vault-search");
+    if (inp) inp.value = "";
+    renderDocVaultList();
+  };
+  window.openDocVaultSearch = (code, name) => {
+    const keywords = ["furnace", "water", "panel", "generator", "well", "garage", "softener", "dryer", "washer", "heater", "dehumidifier", "roof", "septic"];
+    const combined = `${code || ""} ${name || ""}`.toLowerCase();
+    const hitKw = keywords.find((kw) => combined.includes(kw)) || "";
+    DV_STATE.category = hitKw ? "ALL" : "Manuals";
+    DV_STATE.query = hitKw;
+    const inp = document.getElementById("doc-vault-search");
+    if (inp) inp.value = hitKw;
+    if (typeof state !== "undefined" && state.leftTab !== "docs" && typeof setLeftTab === "function") {
+      setLeftTab("docs");
+    } else {
+      refreshDocVault(false);
+    }
+  };
+  window.openWorkspaceDocByPath = (relPath) => invoke("open_workspace_file", { relPath }).catch(() => {});
+  window.revealWorkspaceDocByPath = (relPath) => invoke("reveal_workspace_file", { relPath }).catch(() => {});
+
+  if (!Array.isArray(window.__customBookmarks)) {
+    try {
+      const saved = JSON.parse(localStorage.getItem("prp0011_bookmarks_v1") || "[]");
+      window.__customBookmarks = Array.isArray(saved) ? saved : [];
+    } catch (e) {
+      window.__customBookmarks = [];
+    }
+  }
+  if (!Array.isArray(window.__maintenanceLog)) {
+    try {
+      const saved = JSON.parse(localStorage.getItem("prp0011_maint_log_v1") || "[]");
+      window.__maintenanceLog = Array.isArray(saved) ? saved : [];
+    } catch (e) {
+      window.__maintenanceLog = [];
+    }
+  }
+
+  if (hasTauri) {
+    window.__persistCustomBookmarks = () =>
+      invoke("save_workspace_bookmarks", { bookmarks: window.__customBookmarks || [] })
+        .then((cnt) => {
+          showDesktopToast("Camera View Saved", `${cnt} bookmark(s) synced to Drive Bookmarks.json`, { hideFileActions: true });
+          return cnt;
+        })
+        .catch(() => 0);
+    window.__persistMaintenanceLog = () =>
+      invoke("save_workspace_maintenance_log", { entries: window.__maintenanceLog || [] }).catch(() => 0);
+  }
 
   if (!hasTauri) return;
 
@@ -842,6 +1051,19 @@
       const drivePins = await invoke("load_workspace_photo_pins").catch(() => []);
       if (Array.isArray(drivePins)) {
         window.__customPhotoPins = drivePins;
+      }
+      const driveBookmarks = await invoke("load_workspace_bookmarks").catch(() => []);
+      if (Array.isArray(driveBookmarks)) {
+        window.__customBookmarks = driveBookmarks;
+        if (typeof populatePresetSelect === "function") populatePresetSelect();
+      }
+      const driveMaint = await invoke("load_workspace_maintenance_log").catch(() => []);
+      if (Array.isArray(driveMaint)) {
+        window.__maintenanceLog = driveMaint;
+        const eqModal = document.getElementById("equip-modal");
+        if (eqModal && eqModal.style.display === "flex" && typeof renderEquipmentRegister === "function") {
+          renderEquipmentRegister();
+        }
       }
       mergeDriveScenariosIntoState(driveScenarios, status, !fromSettingsChange);
       updateBrandPillTooltip(status);
