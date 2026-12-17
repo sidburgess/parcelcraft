@@ -49,6 +49,7 @@
     _toastTimer = setTimeout(hideDesktopToast, opts.durationMs || 6500);
   }
 
+  window.showDesktopToast = showDesktopToast;
   window.hideDesktopToast = hideDesktopToast;
 
   if (hasTauri) {
@@ -1163,6 +1164,19 @@
       invoke("save_property_structure", { structure }).catch(() => null);
     window.__deletePropertyStructureRemote = (structureId) =>
       invoke("delete_property_structure", { structureId }).catch(() => null);
+    window.__pickWorkspaceFolderNative = () =>
+      invoke("pick_workspace_folder");
+    window.__registerImportedSeedProperty = async (seedObj) => {
+      try {
+        const prop = await invoke("register_imported_seed_property", { seed: seedObj });
+        PV_STATE.loaded = false;
+        DV_STATE.loaded = false;
+        if (_hydrateWorkspaceFn) await _hydrateWorkspaceFn(true);
+        return prop;
+      } catch (err) {
+        return null;
+      }
+    };
     window.importLegacyWorkspaceNow = async () => {
       try {
         const res = await invoke("import_legacy_workspace_data");

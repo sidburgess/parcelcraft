@@ -971,4 +971,14 @@ check("45. Tauri v2 signed auto-updater config, permissions & release workflow a
   assert.ok(fs.existsSync(path.join(rootDir, "scripts", "build-latest-json.mjs")));
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 45 test groups passed.`);
+check("46. Native folder picker dialog capability & WebView2-safe seed picker APIs exist", () => {
+  const cap = JSON.parse(fs.readFileSync(path.join(rootDir, "src-tauri", "capabilities", "default.json"), "utf8"));
+  assert.ok(cap.permissions.includes("dialog:default"));
+  assert.equal(typeof propApi.triggerPropertySeedFilePicker, "function");
+  assert.equal(typeof propApi.browseAndOpenPropertyFolderUI, "function");
+  assert.equal(typeof propApi.onPropertySeedFileSelected, "function");
+  const bridgeSrc = fs.readFileSync(path.join(rootDir, "app-src", "tauri_desktop_bridge.js"), "utf8");
+  assert.match(bridgeSrc, /window\.showDesktopToast\s*=\s*showDesktopToast/);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 46 test groups passed.`);

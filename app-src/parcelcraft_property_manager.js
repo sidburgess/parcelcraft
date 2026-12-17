@@ -327,8 +327,12 @@ function renderPropertyHubModal() {
 
 function _renderPropSwitchTab(body, prof) {
   const regList = getRegisteredPropertiesList();
+  const isDesktop = typeof window !== "undefined" && Boolean(window.__TAURI_INTERNALS__);
+  const emptyMsg = isDesktop
+    ? `Active workspace: <strong>${_pmEsc(prof.name)}</strong>. Pick a property folder with <strong>Browse Folder…</strong> or import a <code>.json</code> file above to save it here as a portable property.`
+    : `Using local browser preview profile <strong>${_pmEsc(prof.name)}</strong>. Export a backup anytime or open in ParcelCraft Desktop for portable folders and auto-updates.`;
   const cardsHtml = regList.length === 0
-    ? `<div class="insp-card"><div class="insp-prose">Using local browser profile <strong>${_pmEsc(prof.name)}</strong>. In ParcelCraft Desktop, each property stores its own portable <code>parcelcraft.db</code> inside its workspace folder and appears below for 1-click switching.</div></div>`
+    ? `<div class="insp-card"><div class="insp-prose">${emptyMsg}</div></div>`
     : regList.map((r) => `
       <div class="equip-row">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -375,11 +379,13 @@ function _renderPropSwitchTab(body, prof) {
         <div class="insp-prose" style="margin-bottom:8px;">Open an existing ParcelCraft property folder or import a saved <code>property-seed.json</code> file.</div>
         <input data-prop-role="open-ws" type="text" class="build-input" style="width:100%; margin-bottom:6px;" placeholder="e.g., D:\\Properties\\MyHomestead" />
         <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
-          <button class="ot-chip" data-active="true" onclick="submitOpenExistingProperty()">Open &amp; Import Folder</button>
-          <button class="ot-chip" onclick="if(typeof window.importLegacyWorkspaceNow==='function'){window.importLegacyWorkspaceNow();}">Re-Scan Active Folder</button>
-          <label class="ot-chip" style="cursor:pointer;" title="Import full property-seed.json (profile, buildings, rooms, land, equipment, accounts, lab tests, expenses &amp; timeline)">Import Property Seed (.json)<input data-prop-role="seed-file" type="file" accept=".json" style="display:none;" onchange="onPropertySeedFileSelected(this)" /></label>
-          <button class="ot-chip" data-active="true" onclick="exportFullPropertyBundleUI()" title="Export complete portable backup (.json) with all buildings, utilities, WBS plans, receipts, and scenarios">Export Property Bundle (.json)</button>
-          <button class="ot-chip" onclick="closePropertyHubModal(); if(typeof openIntakeInboxModal==='function')openIntakeInboxModal('photo');" title="Log field photos, receipts, or lab reports into your property">📥 Quick Intake</button>
+          <button type="button" class="ot-chip" data-active="true" onclick="browseAndOpenPropertyFolderUI()">📁 Browse Folder…</button>
+          <button type="button" class="ot-chip" onclick="submitOpenExistingProperty()">Open Path</button>
+          <button type="button" class="ot-chip" onclick="triggerPropertySeedFilePicker(this)" title="Import full property-seed.json (profile, buildings, rooms, land, equipment, accounts, lab tests, expenses &amp; timeline)">Import Property File (.json)</button>
+          <input data-prop-role="seed-file" type="file" accept=".json" style="display:none;" onchange="onPropertySeedFileSelected(this)" />
+          <button type="button" class="ot-chip" onclick="exportFullPropertyBundleUI()" title="Export complete portable backup (.json) with all buildings, utilities, WBS plans, receipts, and scenarios">Export Backup (.json)</button>
+          <button type="button" class="ot-chip" onclick="if(typeof window.importLegacyWorkspaceNow==='function'){window.importLegacyWorkspaceNow();}">Re-Scan</button>
+          <button type="button" class="ot-chip" onclick="closePropertyHubModal(); if(typeof openIntakeInboxModal==='function')openIntakeInboxModal('photo');" title="Log field photos, receipts, or lab reports into your property">📥 Quick Intake</button>
         </div>
         <div style="font-weight:700; font-size:12px; margin-bottom:4px;">Registered Properties (${regList.length})</div>
         <div style="display:flex; flex-direction:column; gap:6px; max-height:220px; overflow-y:auto;">${cardsHtml}</div>
@@ -670,7 +676,7 @@ function submitCreateNewProperty() {
       showDesktopToast("Property Created", `${name} (${snow} psf / ${frost}" frost)`, { hideFileActions: true });
     }
   }
-  renderPropertyHubModal();
+  closePropertyHubModal();
 }
 
 function submitOpenExistingProperty() {
@@ -680,7 +686,43 @@ function submitOpenExistingProperty() {
   const root = _pmRoot();
   if (typeof root.__openExistingPropertyFolder === "function") {
     root.__openExistingPropertyFolder(wsPath);
+    closePropertyHubModal();
   }
+}
+
+async function browseAndOpenPropertyFolderUI() {
+  const root = _pmRoot();
+  if (typeof root.__pickWorkspaceFolderNative !== "function") {
+    if (typeof showDesktopToast === "function") {
+      showDesktopToast("Folder Picker", "Paste a folder path or use Import Property File (.json) in browser mode.", { hideFileActions: true });
+    }
+    return null;
+  }
+  try {
+    const picked = await root.__pickWorkspaceFolderNative();
+    if (!picked) return null;
+    const inp = document.querySelector("#prop-body [data-prop-role='open-ws']");
+    if (inp) inp.value = picked;
+    if (typeof root.__openExistingPropertyFolder === "function") {
+      await root.__openExistingPropertyFolder(picked);
+      closePropertyHubModal();
+    }
+    return picked;
+  } catch (err) {
+    if (typeof showDesktopToast === "function") {
+      showDesktopToast("Browse Error", String(err || "Unable to pick folder"), { hideFileActions: true });
+    }
+    return null;
+  }
+}
+
+function triggerPropertySeedFilePicker(btnEl) {
+  const wrap = btnEl ? btnEl.parentElement : null;
+  const inp = wrap?.querySelector?.("[data-prop-role='seed-file']") || document.querySelector("[data-prop-role='seed-file']");
+  if (!inp) return false;
+  inp.value = "";
+  inp.click();
+  return true;
 }
 
 function switchRegisteredProperty(id) {
@@ -1051,9 +1093,19 @@ function onPropertySeedFileSelected(inp) {
     try {
       const parsed = JSON.parse(String(reader.result || "{}"));
       if (applyPropertySeedBundle(parsed, true)) {
-        renderPropertyHubModal();
+        const root = _pmRoot();
+        if (typeof root.__registerImportedSeedProperty === "function") {
+          Promise.resolve(root.__registerImportedSeedProperty(parsed)).catch(() => {});
+        }
+        closePropertyHubModal();
+        if (typeof closeOnboardingWizard === "function") closeOnboardingWizard(true);
+        const sCnt = Array.isArray(parsed.structures) ? parsed.structures.length : 0;
+        const rCnt = Array.isArray(parsed.rooms) ? parsed.rooms.length : 0;
+        const wCnt = parsed.wbsPlan && Array.isArray(parsed.wbsPlan.work_packages) ? parsed.wbsPlan.work_packages.length : 0;
+        const summaryParts = [`${sCnt} Buildings`, `${rCnt} Rooms`];
+        if (wCnt > 0) summaryParts.push(`${wCnt} Plans`);
         if (typeof showDesktopToast === "function") {
-          showDesktopToast("Property Seed Loaded", `${(parsed.profile && parsed.profile.name) || file.name} (${(parsed.structures || []).length} structures, ${(parsed.siteFeatures || []).length} site features)`, { hideFileActions: true });
+          showDesktopToast("Property Loaded ✓", `${(parsed.profile && parsed.profile.name) || file.name} (${summaryParts.join(" · ")})`, { hideFileActions: true });
         }
       }
     } catch (err) {
@@ -1119,6 +1171,9 @@ if (typeof window !== "undefined") {
     setPropertyHubTab,
     renderPropertyHubModal,
     applyPropertySeedBundle,
+    onPropertySeedFileSelected,
+    triggerPropertySeedFilePicker,
+    browseAndOpenPropertyFolderUI,
     buildFullPropertyExportBundle,
     exportFullPropertyBundleUI
   };

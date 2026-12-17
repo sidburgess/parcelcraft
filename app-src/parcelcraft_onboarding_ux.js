@@ -290,6 +290,14 @@ function toggleOnbBuildingTemplateUI(tplKey) {
   renderOnboardingWizard();
 }
 
+function triggerOnbSeedButtonUI(btnEl) {
+  const inp = btnEl?.parentElement?.querySelector?.(".onb-seed-file") || document.querySelector("#onb-body .onb-seed-file");
+  if (!inp) return false;
+  inp.value = "";
+  inp.click();
+  return true;
+}
+
 function triggerOnbSeedUploadUI(inp) {
   if (!inp || !inp.files || !inp.files[0]) return;
   try {
@@ -445,12 +453,12 @@ function renderOnboardingWizard() {
           <strong>Set Up My Property</strong>
           <span style="font-size:11.5px; color:var(--muted-foreground);">Enter your address, acreage, and starter buildings in 60 seconds.</span>
         </button>
-        <label class="onb-card" style="margin:0;">
+        <button type="button" class="onb-card" onclick="triggerOnbSeedButtonUI(this)">
           <span style="font-size:22px;">📂</span>
           <strong>Import Property File (.json)</strong>
           <span style="font-size:11.5px; color:var(--muted-foreground);">Load a saved ParcelCraft backup or property seed bundle.</span>
-          <input type="file" accept=".json" style="display:none;" class="onb-seed-file" onchange="triggerOnbSeedUploadUI(this)" />
-        </label>
+        </button>
+        <input type="file" accept=".json" style="display:none;" class="onb-seed-file" onchange="triggerOnbSeedUploadUI(this)" />
         <button class="onb-card" onclick="exploreSamplePropertyUI()">
           <span style="font-size:22px;">✨</span>
           <strong>Explore Sample Homestead</strong>

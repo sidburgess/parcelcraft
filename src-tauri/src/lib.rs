@@ -1196,6 +1196,75 @@ fn open_existing_property_folder(workspace_path: String, name: Option<String>) -
     Ok(prop)
 }
 
+fn register_imported_seed_in_dir(
+    base_dir: &Path,
+    reg_path: &Path,
+    seed: &Value,
+) -> Result<RegisteredProperty, String> {
+    let prof = seed.get("profile").and_then(|v| v.as_object());
+    let name = prof
+        .and_then(|m| m.get("name"))
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("Imported Property");
+    let code = prof
+        .and_then(|m| m.get("code"))
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("SEED-01");
+    let addr = prof
+        .and_then(|m| m.get("address"))
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .unwrap_or("");
+    let slug: String = format!("{code}_{name}")
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .collect();
+    let folder_name = if slug.trim_matches('_').is_empty() { "ImportedProperty" } else { slug.trim_matches('_') };
+    let ws = base_dir.join(folder_name);
+    fs::create_dir_all(&ws).map_err(|e| format!("Failed creating property workspace: {e}"))?;
+    let seed_file = ws.join("property-seed.json");
+    let serialized = serde_json::to_string_pretty(seed).map_err(|e| format!("Seed serialize error: {e}"))?;
+    fs::write(&seed_file, serialized).map_err(|e| format!("Failed saving seed JSON: {e}"))?;
+    let prop = register_property_db(reg_path, &ws, code, name, addr, true)?;
+    let db_path = PathBuf::from(&prop.db_path);
+    let _ = import_legacy_folder_into_db(&ws, &db_path);
+    Ok(prop)
+}
+
+#[tauri::command]
+async fn pick_workspace_folder(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let (tx, rx) = std::sync::mpsc::channel();
+    app.dialog()
+        .file()
+        .set_title("Select Property Workspace Folder")
+        .pick_folder(move |folder| {
+            let path = folder
+                .and_then(|f| f.into_path().ok())
+                .map(|p| p.to_string_lossy().into_owned());
+            let _ = tx.send(path);
+        });
+    tauri::async_runtime::spawn_blocking(move || rx.recv().unwrap_or(None))
+        .await
+        .map_err(|e| format!("Folder dialog error: {e}"))
+}
+
+#[tauri::command]
+fn register_imported_seed_property(seed: Value) -> Result<RegisteredProperty, String> {
+    let reg = registry_db_path_default();
+    let cfg = load_app_settings_from_registry(&reg);
+    let base = if !cfg.default_properties_dir.trim().is_empty() {
+        PathBuf::from(cfg.default_properties_dir.trim())
+    } else {
+        reg.parent().unwrap_or_else(|| Path::new(".")).join("Properties")
+    };
+    register_imported_seed_in_dir(&base, &reg, &seed)
+}
+
 #[tauri::command]
 fn switch_active_property(property_id: String) -> Result<Option<RegisteredProperty>, String> {
     set_active_property_db(&registry_db_path_default(), &property_id)
@@ -1797,11 +1866,14 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             get_workspace_status,
             list_registered_properties,
             create_new_property,
             open_existing_property_folder,
+            pick_workspace_folder,
+            register_imported_seed_property,
             switch_active_property,
             remove_property_registration,
             get_property_profile,
@@ -2250,5 +2322,26 @@ mod tests {
         assert_eq!(j["currentVersion"], "3.5.0");
         assert_eq!(j["available"], true);
         assert_eq!(j["latestVersion"], "3.6.0");
+    }
+
+    #[test]
+    fn register_imported_seed_creates_sqlite_workspace() {
+        let tmp = std::env::temp_dir().join(format!("pc_reg_seed_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+        let reg = tmp.join("registry.db");
+        let base = tmp.join("Properties");
+        let seed = serde_json::json!({
+            "profile": { "code": "CEDAR-01", "name": "Cedar Hollow Farm", "address": "100 Cedar Rd" },
+            "structures": [{ "id": "STR-01", "name": "Main House", "widthFt": 44, "lengthFt": 30 }]
+        });
+        let prop = register_imported_seed_in_dir(&base, &reg, &seed).unwrap();
+        assert_eq!(prop.name, "Cedar Hollow Farm");
+        assert_eq!(prop.code, "CEDAR-01");
+        let list = list_properties_db(&reg).unwrap();
+        assert_eq!(list.len(), 1);
+        let db = PathBuf::from(&prop.db_path);
+        assert_eq!(list_structures_db(&db).unwrap().len(), 1);
+        let _ = fs::remove_dir_all(&tmp);
     }
 }
