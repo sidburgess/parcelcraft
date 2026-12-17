@@ -1074,6 +1074,258 @@ function renderIntakeInboxModal() {
   }
 }
 
+// ---------- F. Multi-Point Draw Paths on 3D Land (Driveways / Fences / Buried Lines) ----------
+const PATH_DRAW_PRESETS = {
+  driveway: { key: "driveway", label: "Driveway / Access Lane", kind: "Driveway / Access", widthFt: 12, depthFt: 0, color: "#94a3b8" },
+  fence: { key: "fence", label: "Paddock / Fence Line", kind: "Paddock / Fence", widthFt: 1, depthFt: 0, color: "#eab308" },
+  water: { key: "water", label: "Buried Water Line", kind: "Buried Utility - Water", widthFt: 1, depthFt: 4.0, color: "#38bdf8" },
+  electric: { key: "electric", label: "Buried Electric Feeder", kind: "Buried Utility - Electric", widthFt: 1, depthFt: 2.5, color: "#f59e0b" },
+  propane: { key: "propane", label: "Buried Propane / Gas Line", kind: "Buried Utility - Propane", widthFt: 1, depthFt: 2.0, color: "#f97316" }
+};
+
+if (!_vsR.__pcPathDraw) {
+  _vsR.__pcPathDraw = {
+    active: false,
+    presetKey: "fence",
+    name: "",
+    widthFt: 1,
+    depthFt: 0,
+    pts: [],
+    hoverPt: null
+  };
+}
+
+function computePolylineLengthFt(pts) {
+  if (!Array.isArray(pts) || pts.length < 2) return 0;
+  let total = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1];
+    if (!a || !b) continue;
+    total += Math.hypot(Number(b[0] || 0) - Number(a[0] || 0), Number(b[1] || 0) - Number(a[1] || 0));
+  }
+  return Number(total.toFixed(1));
+}
+
+function _updatePathDrawBanner() {
+  const st = _vsRoot().__pcPathDraw;
+  if (!st) return;
+  const preset = PATH_DRAW_PRESETS[st.presetKey] || PATH_DRAW_PRESETS.fence;
+  const titleEl = document.getElementById("pd-title");
+  const subEl = document.getElementById("pd-sub");
+  const selEl = document.getElementById("pd-preset-select");
+  if (selEl) selEl.value = preset.key;
+  if (titleEl) {
+    titleEl.textContent = `Draw ${st.name || preset.label} on 3D Land`;
+  }
+  if (subEl) {
+    const len = computePolylineLengthFt(st.pts);
+    const depthTxt = st.depthFt > 0 ? ` · ${st.depthFt}' buried` : (st.widthFt > 2 ? ` · ${st.widthFt}' wide` : "");
+    subEl.textContent = `${st.pts.length} pt${st.pts.length === 1 ? "" : "s"} · ${len} LF${depthTxt} · Click points on yard · Double-click or Enter to Finish · Esc to Cancel`;
+  }
+}
+
+function startPathDrawMode(presetKey = "fence", customName = "", opts = {}) {
+  const preset = PATH_DRAW_PRESETS[presetKey] || PATH_DRAW_PRESETS.fence;
+  if (typeof cancelMapPlacementMode === "function") cancelMapPlacementMode();
+  if (typeof stopDirectEditStructure3D === "function") stopDirectEditStructure3D();
+  if (typeof closePropertyHubModal === "function") closePropertyHubModal();
+  if (typeof closeDashboardModal === "function") closeDashboardModal();
+
+  const st = _vsRoot().__pcPathDraw;
+  st.active = true;
+  st.presetKey = preset.key;
+  st.name = String(customName || "").trim() || preset.label;
+  st.widthFt = Number(opts.widthFt !== undefined ? opts.widthFt : preset.widthFt) || preset.widthFt;
+  st.depthFt = Number(opts.depthFt !== undefined ? opts.depthFt : preset.depthFt) || 0;
+  st.pts = [];
+  st.hoverPt = null;
+
+  const banner = document.getElementById("path-draw-banner");
+  if (banner) banner.style.display = "flex";
+  if (typeof glCanvas !== "undefined" && glCanvas && glCanvas.style) {
+    glCanvas.style.cursor = "crosshair";
+  }
+  _updatePathDrawBanner();
+  if (typeof requestRender === "function") requestRender();
+  return true;
+}
+
+function setPathDrawPresetUI(presetKey) {
+  const preset = PATH_DRAW_PRESETS[presetKey];
+  const st = _vsRoot().__pcPathDraw;
+  if (!preset || !st) return;
+  const prevPreset = PATH_DRAW_PRESETS[st.presetKey];
+  st.presetKey = preset.key;
+  if (!st.name || (prevPreset && st.name === prevPreset.label)) {
+    st.name = preset.label;
+  }
+  st.widthFt = preset.widthFt;
+  st.depthFt = preset.depthFt;
+  _updatePathDrawBanner();
+  if (typeof requestRender === "function") requestRender();
+}
+
+function updatePathDrawHover(pt, shiftKey = false) {
+  const st = _vsRoot().__pcPathDraw;
+  if (!st || !st.active || !pt) return;
+  const snap = shiftKey ? 0.5 : 1.0;
+  st.hoverPt = [
+    Math.round((-pt.x) / snap) * snap,
+    Math.round((pt.y) / snap) * snap
+  ];
+  if (typeof requestRender === "function") requestRender();
+}
+
+function addPathDrawPoint(w, n, shiftKey = false) {
+  const st = _vsRoot().__pcPathDraw;
+  if (!st || !st.active) return null;
+  const snap = shiftKey ? 0.5 : 1.0;
+  const pt = [
+    Math.round(Number(w || 0) / snap) * snap,
+    Math.round(Number(n || 0) / snap) * snap
+  ];
+  st.pts.push(pt);
+  _updatePathDrawBanner();
+  if (typeof requestRender === "function") requestRender();
+  return pt;
+}
+
+function undoPathDrawPoint() {
+  const st = _vsRoot().__pcPathDraw;
+  if (!st || !st.active || !st.pts.length) return false;
+  st.pts.pop();
+  _updatePathDrawBanner();
+  if (typeof requestRender === "function") requestRender();
+  return true;
+}
+
+function cancelPathDrawMode() {
+  const st = _vsRoot().__pcPathDraw;
+  if (st) {
+    st.active = false;
+    st.pts = [];
+    st.hoverPt = null;
+  }
+  const banner = document.getElementById("path-draw-banner");
+  if (banner) banner.style.display = "none";
+  if (typeof glCanvas !== "undefined" && glCanvas && glCanvas.style) {
+    glCanvas.style.cursor = (typeof state !== "undefined" && state && state.measureMode) ? "crosshair" : "grab";
+  }
+  if (typeof requestRender === "function") requestRender();
+}
+
+function finishPathDrawMode() {
+  const st = _vsRoot().__pcPathDraw;
+  if (!st || !st.active || st.pts.length < 2) return null;
+  const preset = PATH_DRAW_PRESETS[st.presetKey] || PATH_DRAW_PRESETS.fence;
+  const pts = st.pts.map((p) => [Number(p[0]), Number(p[1])]);
+  const totalFt = computePolylineLengthFt(pts);
+  let minW = Infinity, maxW = -Infinity, minN = Infinity, maxN = -Infinity, sumW = 0, sumN = 0;
+  pts.forEach(([w, n]) => {
+    if (w < minW) minW = w;
+    if (w > maxW) maxW = w;
+    if (n < minN) minN = n;
+    if (n > maxN) maxN = n;
+    sumW += w;
+    sumN += n;
+  });
+  const cx = sumW / pts.length;
+  const cy = sumN / pts.length;
+  const spanW = Math.max(1, maxW - minW);
+  const spanN = Math.max(1, maxN - minN);
+  const dimsParts = [`${totalFt} LF`];
+  if (st.depthFt > 0) dimsParts.push(`@ ${st.depthFt}' depth`);
+  else if (st.widthFt > 2) dimsParts.push(`${st.widthFt}' wide`);
+
+  const feat = {
+    id: `SF-PATH-${Date.now().toString(36).toUpperCase()}`,
+    kind: preset.kind,
+    name: st.name || preset.label,
+    dimsOrQty: dimsParts.join(" · "),
+    location: `W ${cx.toFixed(0)}', N ${cy.toFixed(0)}'`,
+    status: "Verified",
+    notes: `Drawn directly on 3D parcel (${pts.length} vertices)`,
+    xFt: Number(cx.toFixed(1)),
+    yFt: Number(cy.toFixed(1)),
+    widthFt: st.widthFt > 2 ? st.widthFt : Number(spanW.toFixed(1)),
+    lengthFt: Number(spanN.toFixed(1)),
+    depthFt: st.depthFt,
+    points: pts
+  };
+
+  if (typeof getPropertySiteFeaturesList === "function" && typeof savePropertySiteFeaturesList === "function") {
+    const next = [...getPropertySiteFeaturesList(), feat];
+    savePropertySiteFeaturesList(next, true);
+  }
+  cancelPathDrawMode();
+  if (typeof sceneDirty !== "undefined") sceneDirty = true;
+  if (typeof shadowDirty !== "undefined") shadowDirty = true;
+  if (typeof requestRender === "function") requestRender();
+  if (typeof showDesktopToast === "function") {
+    showDesktopToast("Path Saved to 3D Land", `${feat.name} (${feat.dimsOrQty})`, { hideFileActions: true });
+  }
+  return feat;
+}
+
+function drawPathDrawHUD(W, H, light) {
+  const st = _vsRoot().__pcPathDraw;
+  if (!st || !st.active || typeof ctx === "undefined" || !ctx || typeof projectPt2D !== "function") return;
+  const preset = PATH_DRAW_PRESETS[st.presetKey] || PATH_DRAW_PRESETS.fence;
+  const allPts = [...st.pts];
+  if (st.hoverPt) allPts.push(st.hoverPt);
+  if (allPts.length === 0) return;
+
+  ctx.save();
+  const scrPts = st.pts.map((p) => projectPt2D(-p[0], p[1], 0.35)).filter(Boolean);
+  if (scrPts.length >= 2) {
+    ctx.strokeStyle = preset.color;
+    ctx.lineWidth = st.widthFt > 2 ? 4.5 : 3.0;
+    ctx.beginPath();
+    ctx.moveTo(scrPts[0].x, scrPts[0].y);
+    for (let i = 1; i < scrPts.length; i++) ctx.lineTo(scrPts[i].x, scrPts[i].y);
+    ctx.stroke();
+  }
+  if (st.pts.length > 0 && st.hoverPt) {
+    const pLast = projectPt2D(-st.pts[st.pts.length - 1][0], st.pts[st.pts.length - 1][1], 0.35);
+    const pHov = projectPt2D(-st.hoverPt[0], st.hoverPt[1], 0.35);
+    if (pLast && pHov) {
+      ctx.strokeStyle = preset.color;
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.moveTo(pLast.x, pLast.y);
+      ctx.lineTo(pHov.x, pHov.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+  scrPts.forEach((sp, idx) => {
+    ctx.fillStyle = idx === scrPts.length - 1 ? "#ffffff" : preset.color;
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(sp.x, sp.y, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  });
+
+  const tailPt = st.hoverPt || st.pts[st.pts.length - 1];
+  const tailScr = tailPt ? projectPt2D(-tailPt[0], tailPt[1], 0.6) : null;
+  if (tailScr && allPts.length >= 2) {
+    const totalFt = computePolylineLengthFt(allPts);
+    const lbl = `${preset.label}: ${totalFt} LF (${st.pts.length} pts)`;
+    ctx.font = "700 11px ui-monospace, SFMono-Regular, Consolas, monospace";
+    const lw = ctx.measureText(lbl).width + 14;
+    ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+    ctx.fillRect(tailScr.x - lw * 0.5, tailScr.y - 26, lw, 19);
+    ctx.fillStyle = preset.color;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(lbl, tailScr.x, tailScr.y - 16);
+  }
+  ctx.restore();
+}
+
 if (typeof window !== "undefined") {
   window.__pcVisualStudioApi = {
     toggleProToolsMenu,
@@ -1100,6 +1352,16 @@ if (typeof window !== "undefined") {
     processIntakeSubmission,
     openIntakeInboxModal,
     closeIntakeInboxModal,
-    setIntakeTab
+    setIntakeTab,
+    PATH_DRAW_PRESETS,
+    computePolylineLengthFt,
+    startPathDrawMode,
+    setPathDrawPresetUI,
+    updatePathDrawHover,
+    addPathDrawPoint,
+    undoPathDrawPoint,
+    finishPathDrawMode,
+    cancelPathDrawMode,
+    drawPathDrawHUD
   };
 }

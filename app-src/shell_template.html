@@ -624,6 +624,7 @@ __HEAD_EXTRA__
             <button id="btn-build-top" onclick="openBuildStudio(); toggleProToolsMenu(false)" class="hdr-btn" title="Plan renovations, additions, framing, plumbing, or wiring (Shortcut: B)">Build</button>
             <button id="btn-equip-register" onclick="openEquipmentRegister(); toggleProToolsMenu(false)" class="hdr-btn" title="Browse furnaces, electrical panels, wells, tanks, and safety notes">Equip</button>
             <button id="btn-measure" onclick="toggleMeasure(); toggleProToolsMenu(false)" class="hdr-btn" title="Measure distances across your yard or buildings (Shortcut: M)">Tape</button>
+            <button id="btn-draw-path-top" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('fence'); toggleProToolsMenu(false)" class="hdr-btn" title="Click points on your yard to draw a driveway, fence, or buried utility run">Draw Path</button>
             <button id="btn-capture-snap" onclick="captureViewportSnapshotPng(); toggleProToolsMenu(false)" class="hdr-btn" title="Save an image snapshot of your current 3D view (Shortcut: C)">Snap</button>
             <button id="btn-open-guides" onclick="openGuidesModal(); toggleProToolsMenu(false)" class="hdr-btn" title="Step-by-step interactive tutorials and keyboard shortcuts (?)" style="border-color:var(--primary);">? Guides</button>
           </div>
@@ -647,6 +648,10 @@ __HEAD_EXTRA__
   <div class="main-area">
     <!-- Labeled Left Navigation Rail -->
     <nav class="icon-rail">
+      <button id="tab-btn-dashboard" onclick="openDashboardModal()" class="rail-btn" title="Homeowner Command Center, Maintenance Calendar &amp; CPA Tax Basis Export">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+        <span class="rail-lbl">Dashboard</span>
+      </button>
       <button id="tab-btn-property" onclick="openPropertyHubModal('switch')" class="rail-btn" title="Multi-Property Switcher, New Property Wizard &amp; 3D Site/Building Editor">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
         <span class="rail-lbl">Property</span>
@@ -1790,6 +1795,41 @@ __HEAD_EXTRA__
     <button id="btn-se-rot" onclick="rotateDirectStructureUI(15)" class="ot-chip" data-active="true">↻ 15° (R)</button>
     <button id="btn-se-undo" onclick="undoDirectStructureTransform()" class="ot-chip">↩ Undo</button>
     <button onclick="stopDirectEditStructure3D()" class="ot-chip">Done (Esc)</button>
+  </div>
+</div>
+
+<!-- Multi-Point Draw Path on 3D Land Banner -->
+<div id="path-draw-banner" class="map-place-banner" style="border-color:#10b981;">
+  <span style="font-size:16px;">✏️</span>
+  <div>
+    <strong id="pd-title">Draw Path on 3D Land</strong>
+    <div id="pd-sub" style="font-size:11px; color:#a7f3d0;">Click points on yard · Double-click or Enter to Finish · Esc to Cancel</div>
+  </div>
+  <div style="display:flex; gap:5px; align-items:center; margin-left:6px;">
+    <select id="pd-preset-select" class="build-select" style="height:24px; width:142px; font-size:11px;" onchange="setPathDrawPresetUI(this.value)">
+      <option value="driveway">Driveway / Access</option>
+      <option value="fence">Paddock / Fence</option>
+      <option value="water">Buried Water Line</option>
+      <option value="electric">Buried Electric Line</option>
+      <option value="propane">Buried Propane Line</option>
+    </select>
+    <button onclick="undoPathDrawPoint()" class="ot-chip">↩ Undo</button>
+    <button onclick="finishPathDrawMode()" class="ot-chip" data-active="true" style="background:#10b981; border-color:#10b981;">✓ Finish (Enter)</button>
+    <button onclick="cancelPathDrawMode()" class="ot-chip">Cancel (Esc)</button>
+  </div>
+</div>
+
+<!-- Homeowner Command Center & Maintenance Calendar Modal -->
+<div id="dashboard-modal" class="cmd-backdrop" onclick="if(event.target===this)closeDashboardModal()">
+  <div class="equip-box" style="width:1020px; max-height:90vh;">
+    <div class="equip-hdr">
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <div style="font-size:14px; font-weight:700;">Homeowner Command Center &amp; Maintenance Calendar</div>
+        <span id="dash-prop-badge" class="gap-chip">Active Property</span>
+      </div>
+      <button class="close-btn" onclick="closeDashboardModal()" title="Close Dashboard (Esc)">&times;</button>
+    </div>
+    <div id="dashboard-body" class="equip-list" style="gap:10px;"></div>
   </div>
 </div>
 

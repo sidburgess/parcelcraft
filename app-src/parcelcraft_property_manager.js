@@ -594,6 +594,16 @@ function _renderPropLandTab(body, prof, structs) {
   body.innerHTML = `
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
       <div style="display:flex; flex-direction:column; gap:8px;">
+        <div class="insp-card" style="margin:0; padding:8px 10px; border-color:#10b981;">
+          <div style="font-weight:700; font-size:12px; margin-bottom:5px;">✏️ Draw Paths Directly on 3D Land</div>
+          <div style="display:flex; gap:5px; flex-wrap:wrap;">
+            <button class="ot-chip" data-active="true" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('driveway')">🛣️ Driveway</button>
+            <button class="ot-chip" data-active="true" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('fence')">🚧 Fence Line</button>
+            <button class="ot-chip" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('water')">💧 Water Line</button>
+            <button class="ot-chip" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('electric')">⚡ Electric Line</button>
+            <button class="ot-chip" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('propane')">🔥 Propane Line</button>
+          </div>
+        </div>
         <div class="insp-card" style="margin:0; padding:10px;">
           <div style="font-weight:700; font-size:12px; margin-bottom:6px;">Rooms &amp; Interior Zones (${rooms.length})</div>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:11px;">
@@ -615,6 +625,16 @@ function _renderPropLandTab(body, prof, structs) {
       </div>
 
       <div style="display:flex; flex-direction:column; gap:8px;">
+        <div class="insp-card" style="margin:0; padding:8px 10px; border-color:#10b981;">
+          <div style="font-weight:700; font-size:12px; margin-bottom:5px;">✏️ Draw Paths Directly on 3D Land</div>
+          <div style="display:flex; gap:5px; flex-wrap:wrap;">
+            <button class="ot-chip" data-active="true" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('driveway')">🛣️ Driveway</button>
+            <button class="ot-chip" data-active="true" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('fence')">🚧 Fence Line</button>
+            <button class="ot-chip" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('water')">💧 Water Line</button>
+            <button class="ot-chip" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('electric')">⚡ Electric Line</button>
+            <button class="ot-chip" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('propane')">🔥 Propane Line</button>
+          </div>
+        </div>
         <div class="insp-card" style="margin:0; padding:10px;">
           <div style="font-weight:700; font-size:12px; margin-bottom:6px;">Land, Paddocks, Drives, Utilities &amp; GIS (${features.length})</div>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:11px;">
@@ -1050,6 +1070,9 @@ function applyPropertySeedBundle(seedObj, persistRemote = true) {
     SCEN_STATE.scenarios = seedObj.scenarios;
     saveScenariosToStorage();
   }
+  if (Array.isArray(seedObj.maintenanceTasks) && typeof saveMaintenanceTasksList === "function") {
+    saveMaintenanceTasksList(seedObj.maintenanceTasks, persistRemote);
+  }
   try {
     if (typeof localStorage !== "undefined") localStorage.setItem("parcelcraft_onboarding_done_v1", "1");
   } catch (e) {}
@@ -1122,7 +1145,7 @@ function buildFullPropertyExportBundle() {
   const root = _pmRoot();
   const prof = getActivePropertyProfile();
   return {
-    schema_version: "2026-12-17-v3.4.0",
+    schema_version: "2026-12-17-v3.7.0",
     exported_at: new Date().toISOString(),
     profile: prof,
     structures: getPropertyStructuresList(),
@@ -1137,7 +1160,8 @@ function buildFullPropertyExportBundle() {
     wbsPlan: typeof getWbsPlanData === "function" ? getWbsPlanData().plan : null,
     panelsRows: typeof getEditablePanelsRows === "function" ? getEditablePanelsRows() : [],
     waterRows: typeof getEditableWaterRows === "function" ? getEditableWaterRows() : [],
-    scenarios: typeof getState === "function" ? (getState()?.scenarios || []) : []
+    scenarios: typeof getState === "function" ? (getState()?.scenarios || []) : [],
+    maintenanceTasks: typeof getMaintenanceTasksList === "function" ? getMaintenanceTasksList() : []
   };
 }
 

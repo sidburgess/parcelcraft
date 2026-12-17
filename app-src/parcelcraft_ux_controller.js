@@ -1692,6 +1692,7 @@ function renderLoop(now) {
   if (typeof drawBuildModeHUD === "function") drawBuildModeHUD(W, H, light);
   if (typeof drawMapPlacementHUD === "function") drawMapPlacementHUD(W, H, light);
   if (typeof drawDirectEditHUD === "function") drawDirectEditHUD(W, H, light);
+  if (typeof drawPathDrawHUD === "function") drawPathDrawHUD(W, H, light);
 
   ctx.restore();
   if (flying || walking || state.activeClash) requestRender();
@@ -8855,6 +8856,14 @@ window.addEventListener("mousemove", e => {
       if (pt) updateMapPlacementHover(pt, e.shiftKey);
     }
   }
+  if (window.__pcPathDraw && window.__pcPathDraw.active && typeof updatePathDrawHover === "function") {
+    const rect = glCanvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+    if (sx >= 0 && sy >= 0 && sx <= rect.width && sy <= rect.height) {
+      const pt = screenToGround(sx, sy);
+      if (pt) updatePathDrawHover(pt, e.shiftKey);
+    }
+  }
   lastHoverClientX = e.clientX;
   lastHoverClientY = e.clientY;
   if (!hoverRafPending) {
@@ -8901,6 +8910,11 @@ window.addEventListener("mouseup", e => {
   glCanvas.style.cursor = state.measureMode ? "crosshair" : "grab";
 
   if (wasClick && sx >= 0 && sy >= 0 && sx <= rect.width && sy <= rect.height) {
+    if (window.__pcPathDraw && window.__pcPathDraw.active && typeof addPathDrawPoint === "function") {
+      const pt = screenToGround(sx, sy);
+      if (pt) addPathDrawPoint(-pt.x, pt.y, e.shiftKey);
+      return;
+    }
     if (window.__pcMapPlacement && window.__pcMapPlacement.active && typeof commitMapPlacementAt === "function") {
       const pt = screenToGround(sx, sy);
       if (pt) commitMapPlacementAt(-pt.x, pt.y);
@@ -8926,6 +8940,10 @@ window.addEventListener("mouseup", e => {
 glCanvas.addEventListener("dblclick", e => {
   const rect = glCanvas.getBoundingClientRect();
   const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+  if (window.__pcPathDraw && window.__pcPathDraw.active && window.__pcPathDraw.pts && window.__pcPathDraw.pts.length >= 2 && typeof finishPathDrawMode === "function") {
+    finishPathDrawMode();
+    return;
+  }
   if (typeof SCEN_STATE !== "undefined" && state.leftTab === "planner" && SCEN_STATE.activeTool !== "select") {
     const tInfo = getBuildToolInfo(SCEN_STATE.activeTool);
     if (tInfo.mode === "poly" && SCEN_STATE.draftPts.length >= 2) {
@@ -9026,6 +9044,24 @@ window.addEventListener("keydown", e => {
   if (inModal && inModal.style.display === "flex") {
     if (e.key === "Escape" && typeof closeIntakeInboxModal === "function") closeIntakeInboxModal();
     return;
+  }
+  const dashModal = document.getElementById("dashboard-modal");
+  if (dashModal && dashModal.style.display === "flex") {
+    if (e.key === "Escape" && typeof closeDashboardModal === "function") closeDashboardModal();
+    return;
+  }
+  if (!typing && window.__pcPathDraw && window.__pcPathDraw.active) {
+    if (e.key === "Escape" && typeof cancelPathDrawMode === "function") { cancelPathDrawMode(); return; }
+    if (e.key === "Enter" && typeof finishPathDrawMode === "function") {
+      e.preventDefault();
+      finishPathDrawMode();
+      return;
+    }
+    if ((e.key === "Backspace" || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z")) && typeof undoPathDrawPoint === "function") {
+      e.preventDefault();
+      undoPathDrawPoint();
+      return;
+    }
   }
   if (!typing && window.__pcStructEdit && window.__pcStructEdit.active) {
     if (e.key === "Escape" && typeof stopDirectEditStructure3D === "function") { stopDirectEditStructure3D(); return; }

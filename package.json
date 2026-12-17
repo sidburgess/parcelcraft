@@ -1,6 +1,6 @@
 {
   "name": "parcelcraft",
-  "version": "3.6.0",
+  "version": "3.7.0",
   "private": true,
   "scripts": {
     "build:web": "node scripts/build-web.mjs",

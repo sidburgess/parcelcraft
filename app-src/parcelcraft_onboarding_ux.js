@@ -172,6 +172,7 @@ function applyUxModeToDom(mode) {
   if (sel) sel.value = cleanMode;
 
   const railLabels = {
+    "tab-btn-dashboard": isSimple ? "Home" : "Dashboard",
     "tab-btn-property": isSimple ? "My Land" : "Property",
     "tab-btn-explorer": isSimple ? "Explorer" : "Objects",
     "tab-btn-planner": isSimple ? "Build" : "Projects",

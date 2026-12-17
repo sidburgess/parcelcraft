@@ -1,0 +1,539 @@
+// ============================================================================
+// PART 1D: HOMEOWNER COMMAND CENTER, MAINTENANCE CALENDAR & CPA TAX BASIS EXPORT
+// ============================================================================
+
+const MAINTENANCE_STORAGE_KEY = "parcelcraft_maintenance_v1";
+
+const DEFAULT_MAINTENANCE_TASKS = [
+  {
+    id: "MNT-WINTER-WATER",
+    title: "Fall Water Line Winterization & Air Blowout",
+    category: "Water & Plumbing",
+    intervalMonths: 12,
+    lastDoneDate: "2025-10-15",
+    nextDueDate: "2026-10-15",
+    seasonHint: "Fall (Pre-Freeze)",
+    notes: "Shut off yard isolation valves and blow out shallow exterior hydrants."
+  },
+  {
+    id: "MNT-WELL-TEST",
+    title: "Annual Well Water Quality Lab Test",
+    category: "Water & Environmental",
+    intervalMonths: 12,
+    lastDoneDate: "2026-04-10",
+    nextDueDate: "2027-04-10",
+    seasonHint: "Spring",
+    notes: "Test coliform bacteria, nitrate/nitrite, hardness, and iron with accredited lab."
+  },
+  {
+    id: "MNT-SEPTIC",
+    title: "Septic Tank Inspection & Pump-Out",
+    category: "Sanitary / Septic",
+    intervalMonths: 36,
+    lastDoneDate: "2025-07-01",
+    nextDueDate: "2028-07-01",
+    seasonHint: "Summer (Every 3 Yrs)",
+    notes: "Inspect baffles, sludge depth, and outlet filter; log pump receipt in Expenses."
+  },
+  {
+    id: "MNT-HVAC",
+    title: "Annual Heating / HVAC Filter & Safety Check",
+    category: "HVAC & Mechanical",
+    intervalMonths: 6,
+    lastDoneDate: "2026-08-01",
+    nextDueDate: "2027-02-01",
+    seasonHint: "Fall & Spring",
+    notes: "Replace pleated filters, inspect condensate drain, and verify burner ignition."
+  },
+  {
+    id: "MNT-ELEC-SAFETY",
+    title: "Electrical Panel Torque, GFCI & Smoke/CO Test",
+    category: "Electrical & Life Safety",
+    intervalMonths: 6,
+    lastDoneDate: "2026-06-15",
+    nextDueDate: "2026-12-15",
+    seasonHint: "Twice Yearly",
+    notes: "Test GFCI outlets, smoke/CO alarms, and clear 36\" NEC clearance around panels."
+  },
+  {
+    id: "MNT-ROOF-FENCE",
+    title: "Seasonal Roof, Gutter & Perimeter Fence Walk",
+    category: "Envelope & Site",
+    intervalMonths: 6,
+    lastDoneDate: "2026-07-01",
+    nextDueDate: "2027-01-01",
+    seasonHint: "Spring & Fall",
+    notes: "Check roof flashing, clear downspouts, walk paddock fence posts and culverts."
+  }
+];
+
+function _dashRoot() {
+  if (typeof window !== "undefined") return window;
+  if (typeof globalThis !== "undefined") return globalThis;
+  return {};
+}
+
+function _dashEsc(str) {
+  return String(str == null ? "" : str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function _isoToday() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function _addMonthsIso(isoDateStr, monthsToAdd) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(isoDateStr || ""));
+  const base = m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))) : new Date();
+  const y = base.getUTCFullYear();
+  const mo = base.getUTCMonth();
+  const d = base.getUTCDate();
+  const targetMonth = mo + Math.max(1, Number(monthsToAdd || 12));
+  const lastDayOfTarget = new Date(Date.UTC(y, targetMonth + 1, 0)).getUTCDate();
+  const clampedDay = Math.min(d, lastDayOfTarget);
+  return new Date(Date.UTC(y, targetMonth, clampedDay)).toISOString().slice(0, 10);
+}
+
+function _daysBetweenIso(fromIso, toIso) {
+  const p = (s) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || ""));
+    return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : NaN;
+  };
+  const a = p(fromIso);
+  const b = p(toIso);
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return 999;
+  return Math.round((b - a) / 86400000);
+}
+
+function getMaintenanceTasksList() {
+  const root = _dashRoot();
+  if (Array.isArray(root.__maintenanceTasks)) return root.__maintenanceTasks;
+  try {
+    const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(MAINTENANCE_STORAGE_KEY) || "null") : null;
+    if (Array.isArray(saved)) {
+      root.__maintenanceTasks = saved;
+      return saved;
+    }
+  } catch (e) {}
+  root.__maintenanceTasks = DEFAULT_MAINTENANCE_TASKS.map((t) => ({ ...t }));
+  return root.__maintenanceTasks;
+}
+
+function saveMaintenanceTasksList(list, persistRemote = true) {
+  const root = _dashRoot();
+  const clean = Array.isArray(list) ? list.filter(Boolean) : [];
+  root.__maintenanceTasks = clean;
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(MAINTENANCE_STORAGE_KEY, JSON.stringify(clean));
+  } catch (e) {}
+  if (persistRemote && typeof root.__persistMaintenanceTasks === "function") {
+    root.__persistMaintenanceTasks(clean);
+  }
+  return clean;
+}
+
+function computeMaintenanceStatus(task, refDateStr = _isoToday()) {
+  const ref = String(refDateStr || _isoToday()).slice(0, 10);
+  const interval = Math.max(1, Number((task && task.intervalMonths) || 12));
+  const nextDueDate = (task && task.nextDueDate)
+    ? String(task.nextDueDate).slice(0, 10)
+    : _addMonthsIso((task && task.lastDoneDate) || ref, interval);
+  const daysUntil = _daysBetweenIso(ref, nextDueDate);
+  let status = "UPCOMING";
+  if (daysUntil < 0) status = "OVERDUE";
+  else if (daysUntil <= 30) status = "DUE_SOON";
+  return { status, daysUntil, nextDueDate };
+}
+
+function addMaintenanceTask(input) {
+  if (!input || !String(input.title || "").trim()) return null;
+  const list = getMaintenanceTasksList().slice();
+  const intervalMonths = Math.max(1, Number(input.intervalMonths || 12));
+  const lastDoneDate = String(input.lastDoneDate || _isoToday()).slice(0, 10);
+  const nextDueDate = String(input.nextDueDate || _addMonthsIso(lastDoneDate, intervalMonths)).slice(0, 10);
+  const rec = {
+    id: String(input.id || `MNT-${Date.now().toString(36).toUpperCase()}`),
+    title: String(input.title).trim(),
+    category: String(input.category || "General").trim(),
+    intervalMonths,
+    lastDoneDate,
+    nextDueDate,
+    seasonHint: String(input.seasonHint || `Every ${intervalMonths} mo`).trim(),
+    notes: String(input.notes || "").trim()
+  };
+  const idx = list.findIndex((t) => t.id === rec.id);
+  if (idx >= 0) list[idx] = { ...list[idx], ...rec };
+  else list.push(rec);
+  saveMaintenanceTasksList(list, true);
+  return rec;
+}
+
+function completeMaintenanceTask(id, completedDateStr = _isoToday()) {
+  const list = getMaintenanceTasksList().slice();
+  const idx = list.findIndex((t) => t.id === id);
+  if (idx < 0) return null;
+  const doneDate = String(completedDateStr || _isoToday()).slice(0, 10);
+  const interval = Math.max(1, Number(list[idx].intervalMonths || 12));
+  const nextDue = _addMonthsIso(doneDate, interval);
+  const updated = { ...list[idx], lastDoneDate: doneDate, nextDueDate: nextDue };
+  list[idx] = updated;
+  saveMaintenanceTasksList(list, true);
+  if (typeof addPropertyHistoryEvent === "function") {
+    addPropertyHistoryEvent({
+      eventDate: doneDate,
+      eraType: "Maintenance Completed",
+      structureId: "PARCEL",
+      title: `Completed: ${updated.title}`,
+      details: `${updated.category} · Next due ${nextDue}`
+    });
+  }
+  return updated;
+}
+
+function deleteMaintenanceTask(id) {
+  return saveMaintenanceTasksList(getMaintenanceTasksList().filter((t) => t.id !== id), true);
+}
+
+function computeHomeownerDashboardSummary(refDateStr = _isoToday()) {
+  const prof = typeof getActivePropertyProfile === "function" ? getActivePropertyProfile() : {};
+  const structs = typeof getPropertyStructuresList === "function" ? getPropertyStructuresList() : [];
+  const rooms = typeof getPropertyRoomsList === "function" ? getPropertyRoomsList() : [];
+  const siteFeats = typeof getPropertySiteFeaturesList === "function" ? getPropertySiteFeaturesList() : [];
+  const accounts = typeof getPropertyAccountsList === "function" ? getPropertyAccountsList() : [];
+  const expenses = typeof getPropertyExpensesList === "function" ? getPropertyExpensesList() : [];
+
+  const totalSqFt = structs.reduce((acc, s) => acc + Math.round(Number(s.widthFt || 0) * Number(s.lengthFt || 0)), 0);
+
+  let annualUtilityEst = 0;
+  let accountIncomeEst = 0;
+  accounts.forEach((a) => {
+    const mo = Number(a.monthlyEstUsd ?? a.monthlyCostEst ?? 0);
+    if (!Number.isFinite(mo) || mo === 0) return;
+    if (mo < 0 || /royalt|lease\s*income|credit/i.test(String(a.serviceType || a.utilityType || "") + " " + String(a.planOrRate || a.ratePlan || ""))) {
+      accountIncomeEst += Math.abs(mo) * 12;
+    } else {
+      annualUtilityEst += mo * 12;
+    }
+  });
+  const annualPropertyTaxEst = Number(prof.propertyTaxEst || 0) || 0;
+  const annualRoyaltyIncomeEst = (Number(prof.royaltyMonthlyEst || 0) || 0) * 12 + accountIncomeEst;
+  const netAnnualCarryEst = Number((annualUtilityEst + annualPropertyTaxEst - annualRoyaltyIncomeEst).toFixed(2));
+
+  let capitalBasisTotalUsd = 0;
+  let repairOpexTotalUsd = 0;
+  expenses.forEach((e) => {
+    const amt = Number(e.amountUsd || 0) || 0;
+    if (String(e.basisType || "").toUpperCase() === "CAPITAL_BASIS") capitalBasisTotalUsd += amt;
+    else repairOpexTotalUsd += amt;
+  });
+
+  const gaps = typeof collectPropertyGapCatalog === "function" ? collectPropertyGapCatalog() : [];
+  const openGapsCount = gaps.filter((g) => g.status !== "verified").length;
+  const verifiedGapsCount = gaps.filter((g) => g.status === "verified").length;
+
+  const rawTasks = getMaintenanceTasksList();
+  const tasks = rawTasks.map((t) => {
+    const st = computeMaintenanceStatus(t, refDateStr);
+    return { ...t, ...st };
+  }).sort((a, b) => a.daysUntil - b.daysUntil);
+
+  const overdueCount = tasks.filter((t) => t.status === "OVERDUE").length;
+  const dueSoonCount = tasks.filter((t) => t.status === "DUE_SOON").length;
+  const upcomingCount = tasks.length - overdueCount - dueSoonCount;
+
+  let readyWorkPackages = [];
+  let totalWps = 0;
+  let remainingBudgetMid = 0;
+  if (typeof getWbsPlanData === "function" && typeof getWbsState === "function" && typeof computeWbsPortfolioMetrics === "function") {
+    const { plan } = getWbsPlanData();
+    const wMetrics = computeWbsPortfolioMetrics(plan, getWbsState());
+    totalWps = wMetrics.totalCount || 0;
+    remainingBudgetMid = wMetrics.remainingMid || 0;
+    readyWorkPackages = (wMetrics.rows || [])
+      .filter((r) => r.readiness === "READY" && r.status !== "Done")
+      .sort((a, b) => (a.wp.execution_order_rank || 999) - (b.wp.execution_order_rank || 999))
+      .slice(0, 6);
+  }
+
+  return {
+    profile: prof,
+    structureCount: structs.length,
+    totalSqFt,
+    roomCount: rooms.length,
+    siteFeatureCount: siteFeats.length,
+    openGapsCount,
+    verifiedGapsCount,
+    annualUtilityEst: Number(annualUtilityEst.toFixed(2)),
+    annualPropertyTaxEst: Number(annualPropertyTaxEst.toFixed(2)),
+    annualRoyaltyIncomeEst: Number(annualRoyaltyIncomeEst.toFixed(2)),
+    netAnnualCarryEst,
+    capitalBasisTotalUsd: Number(capitalBasisTotalUsd.toFixed(2)),
+    repairOpexTotalUsd: Number(repairOpexTotalUsd.toFixed(2)),
+    totalLoggedExpensesUsd: Number((capitalBasisTotalUsd + repairOpexTotalUsd).toFixed(2)),
+    expenseCount: expenses.length,
+    maintenance: { overdueCount, dueSoonCount, upcomingCount, tasks },
+    readyWorkPackages,
+    totalWps,
+    remainingBudgetMid
+  };
+}
+
+function buildCpaCapitalBasisCsv() {
+  const prof = typeof getActivePropertyProfile === "function" ? getActivePropertyProfile() : {};
+  const expenses = typeof getPropertyExpensesList === "function" ? getPropertyExpensesList() : [];
+  const escCsv = (val) => {
+    const s = String(val == null ? "" : val);
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, "\"\"")}"` : s;
+  };
+  const sorted = expenses.slice().sort((a, b) => {
+    const aCap = String(a.basisType || "").toUpperCase() === "CAPITAL_BASIS" ? 0 : 1;
+    const bCap = String(b.basisType || "").toUpperCase() === "CAPITAL_BASIS" ? 0 : 1;
+    if (aCap !== bCap) return aCap - bCap;
+    return String(a.date || "").localeCompare(String(b.date || ""));
+  });
+
+  let capTotal = 0;
+  let repTotal = 0;
+  const lines = [
+    ["Date", "Tax_Basis_Class", "Category", "Vendor", "Structure_ID", "Project_Code", "Description", "Amount_USD", "Property_Code", "Property_Name"].join(",")
+  ];
+  sorted.forEach((e) => {
+    const basis = String(e.basisType || "").toUpperCase() === "CAPITAL_BASIS" ? "CAPITAL_BASIS" : "REPAIR_OPEX";
+    const amt = Number(e.amountUsd || 0) || 0;
+    if (basis === "CAPITAL_BASIS") capTotal += amt;
+    else repTotal += amt;
+    lines.push([
+      e.date || "",
+      basis,
+      e.category || "",
+      e.vendor || "",
+      e.structureId || "",
+      e.projectCode || "",
+      e.description || "",
+      amt.toFixed(2),
+      prof.code || "",
+      prof.name || ""
+    ].map(escCsv).join(","));
+  });
+
+  lines.push(["SUMMARY", "CAPITAL_BASIS_TOTAL", "IRS Basis Adjustment", "", "", "", "Total Capitalized Improvements", capTotal.toFixed(2), prof.code || "", prof.name || ""].map(escCsv).join(","));
+  lines.push(["SUMMARY", "REPAIR_OPEX_TOTAL", "Operating & Maintenance", "", "", "", "Total Repairs & Routine OpEx", repTotal.toFixed(2), prof.code || "", prof.name || ""].map(escCsv).join(","));
+  return lines.join("\r\n");
+}
+
+function exportCpaCapitalBasisCsv() {
+  const csv = buildCpaCapitalBasisCsv();
+  const slug = typeof getActivePropertySlug === "function" ? getActivePropertySlug() : "Parcel";
+  const today = _isoToday();
+  if (typeof triggerCsvDownload === "function") {
+    triggerCsvDownload(`${slug}_CPA_Capital_Basis_${today}.csv`, csv, "Portfolio");
+  }
+  if (typeof showDesktopToast === "function") {
+    showDesktopToast("CPA Basis Exported", `Saved ${slug}_CPA_Capital_Basis_${today}.csv`, { hideFileActions: true });
+  }
+  return csv;
+}
+
+function openDashboardModal() {
+  const modal = document.getElementById("dashboard-modal");
+  if (!modal) return;
+  modal.style.display = "flex";
+  renderDashboardModal();
+}
+
+function closeDashboardModal() {
+  const modal = document.getElementById("dashboard-modal");
+  if (modal) modal.style.display = "none";
+}
+
+function completeMaintenanceTaskUI(id) {
+  completeMaintenanceTask(id, _isoToday());
+  renderDashboardModal();
+  if (typeof showDesktopToast === "function") {
+    showDesktopToast("Maintenance Logged ✓", "Next due date rolled forward and added to Timeline.", { hideFileActions: true });
+  }
+}
+
+function deleteMaintenanceTaskUI(id) {
+  deleteMaintenanceTask(id);
+  renderDashboardModal();
+}
+
+function addMaintenanceTaskUI() {
+  const body = document.getElementById("dashboard-body");
+  if (!body) return;
+  const g = (cls) => String(body.querySelector(`.${cls}`)?.value || "").trim();
+  const title = g("dash-mnt-title");
+  if (!title) return;
+  addMaintenanceTask({
+    title,
+    category: g("dash-mnt-cat") || "General",
+    intervalMonths: parseInt(g("dash-mnt-int") || "12", 10) || 12,
+    nextDueDate: g("dash-mnt-due") || "",
+    seasonHint: g("dash-mnt-cat") || "Recurring",
+    notes: g("dash-mnt-notes")
+  });
+  renderDashboardModal();
+}
+
+function renderDashboardModal() {
+  const body = document.getElementById("dashboard-body");
+  const badge = document.getElementById("dash-prop-badge");
+  if (!body) return;
+  const s = computeHomeownerDashboardSummary();
+  if (badge) {
+    badge.textContent = `${s.profile.code || "PROP"} · ${s.profile.name || "Property"} (${s.structureCount} Bldgs · ${s.totalSqFt.toLocaleString()} sq ft)`;
+  }
+
+  const fmtUsd = (n) => {
+    const num = Number(n || 0);
+    return `${num < 0 ? "-" : ""}\$${Math.abs(Math.round(num)).toLocaleString()}`;
+  };
+  const mAlerts = s.maintenance.overdueCount + s.maintenance.dueSoonCount;
+
+  const taskRows = s.maintenance.tasks.map((t) => {
+    const badgeCls = t.status === "OVERDUE" ? "SAFETY" : (t.status === "DUE_SOON" ? "MAINTENANCE" : "ACTIVE");
+    const statusTxt = t.status === "OVERDUE"
+      ? `OVERDUE (${Math.abs(t.daysUntil)}d)`
+      : (t.status === "DUE_SOON" ? `DUE IN ${t.daysUntil}d` : `Due ${t.nextDueDate}`);
+    return `
+      <div class="equip-row" style="padding:7px 9px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <span class="equip-badge ${badgeCls}">${_dashEsc(statusTxt)}</span>
+            <strong>${_dashEsc(t.title)}</strong>
+            <span class="gap-chip">${_dashEsc(t.category)}</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:5px;">
+            <button class="ot-chip" data-active="true" onclick="completeMaintenanceTaskUI('${_dashEsc(t.id)}')">✓ Mark Done</button>
+            <button class="ot-chip" onclick="deleteMaintenanceTaskUI('${_dashEsc(t.id)}')" title="Delete reminder">&times;</button>
+          </div>
+        </div>
+        <div class="equip-meta">Last done: ${_dashEsc(t.lastDoneDate || "—")} · Every ${t.intervalMonths} mo (${_dashEsc(t.seasonHint)})${t.notes ? ` · ${_dashEsc(t.notes)}` : ""}</div>
+      </div>`;
+  }).join("");
+
+  const readyRows = s.readyWorkPackages.length
+    ? s.readyWorkPackages.map((r) => `
+      <div class="equip-row" style="padding:7px 9px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+          <div>
+            <span class="gap-chip">${_dashEsc(r.wp.project_code)}</span>
+            <strong>${_dashEsc(r.wp.project_title)}</strong>
+          </div>
+          <div style="display:flex; align-items:center; gap:5px;">
+            <span class="equip-badge ACTIVE">${fmtUsd(r.mid)} · ${r.diyHrs || 0}h DIY</span>
+            <button class="ot-chip" onclick="closeDashboardModal(); if(typeof launch3DScenarioFromWp==='function') launch3DScenarioFromWp('${_dashEsc(r.wp.project_code)}');">3D Plan</button>
+          </div>
+        </div>
+        <div class="equip-meta">${_dashEsc(r.wp.building_name || "")} · ${_dashEsc(r.wp.season_window || "")}</div>
+      </div>`).join("")
+    : `<div class="equip-row"><div class="equip-meta">No ready work packages queued right now. Open Portfolio to plan or adjust prerequisites.</div></div>`;
+
+  body.innerHTML = `
+    <div style="display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:8px;">
+      <div class="insp-card" style="margin:0; padding:8px 10px;">
+        <div class="equip-meta">Buildings &amp; Footprint</div>
+        <div style="font-size:16px; font-weight:800;">${s.structureCount} Bldgs · ${s.totalSqFt.toLocaleString()} sf</div>
+        <div class="equip-meta">${s.roomCount} rooms · ${s.siteFeatureCount} site features</div>
+      </div>
+      <div class="insp-card" style="margin:0; padding:8px 10px;">
+        <div class="equip-meta">Net Annual Carry</div>
+        <div style="font-size:16px; font-weight:800; color:${s.netAnnualCarryEst > 0 ? "#f59e0b" : "#10b981"};">${fmtUsd(s.netAnnualCarryEst)}/yr</div>
+        <div class="equip-meta">Util + Tax - Lease/Royalty</div>
+      </div>
+      <div class="insp-card" style="margin:0; padding:8px 10px;">
+        <div class="equip-meta">Capital Basis Logged</div>
+        <div style="font-size:16px; font-weight:800; color:#38bdf8;">${fmtUsd(s.capitalBasisTotalUsd)}</div>
+        <div class="equip-meta">${s.expenseCount} receipts · ${fmtUsd(s.repairOpexTotalUsd)} OpEx</div>
+      </div>
+      <div class="insp-card" style="margin:0; padding:8px 10px; border-color:${mAlerts > 0 ? "#f59e0b" : "var(--border)"};">
+        <div class="equip-meta">Maintenance Alerts</div>
+        <div style="font-size:16px; font-weight:800; color:${s.maintenance.overdueCount > 0 ? "#ef4444" : (s.maintenance.dueSoonCount > 0 ? "#f59e0b" : "#10b981")};">${mAlerts} Due / Overdue</div>
+        <div class="equip-meta">${s.maintenance.tasks.length} tracked schedules</div>
+      </div>
+      <div class="insp-card" style="margin:0; padding:8px 10px;">
+        <div class="equip-meta">Ready Work Packages</div>
+        <div style="font-size:16px; font-weight:800;">${s.readyWorkPackages.length} / ${s.totalWps}</div>
+        <div class="equip-meta">Unblocked &amp; ready to build</div>
+      </div>
+    </div>
+
+    <div class="equip-row" style="flex-direction:row; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; border-color:#10b981;">
+      <strong style="font-size:12px;">Quick Property Actions</strong>
+      <div style="display:flex; gap:5px; flex-wrap:wrap;">
+        <button class="ot-chip" data-active="true" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('driveway')">🛣️ Draw Driveway</button>
+        <button class="ot-chip" data-active="true" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('fence')">🚧 Draw Fence</button>
+        <button class="ot-chip" data-active="true" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('water')">💧 Draw Water Line</button>
+        <button class="ot-chip" onclick="closeDashboardModal(); if(typeof openFloorplanSketcherModal==='function') openFloorplanSketcherModal();">📐 2D Floor Plan</button>
+        <button class="ot-chip" onclick="closeDashboardModal(); if(typeof openIntakeInboxModal==='function') openIntakeInboxModal('receipt');">🧾 Log Receipt</button>
+        <button class="ot-chip" data-active="true" onclick="exportCpaCapitalBasisCsv()">📥 Export CPA CSV</button>
+        <button class="ot-chip" onclick="if(typeof exportFullPropertyBundleUI==='function') exportFullPropertyBundleUI()">📦 Full Backup JSON</button>
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:1.25fr 1fr; gap:10px;">
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <div class="equip-row" style="border-color:var(--primary);">
+          <strong>Recurring Maintenance Calendar &amp; Safety Reminders (${s.maintenance.tasks.length})</strong>
+          <div style="display:flex; flex-direction:column; gap:5px; max-height:275px; overflow-y:auto; margin-top:4px;">${taskRows}</div>
+          <div style="display:flex; flex-wrap:wrap; gap:5px; align-items:center; margin-top:6px; padding-top:6px; border-top:1px solid var(--border);">
+            <input type="text" class="build-input dash-mnt-title" style="flex:1; min-width:150px;" placeholder="New reminder (e.g., Chimney Sweep) *" />
+            <input type="text" class="build-input dash-mnt-cat" style="width:105px;" value="Mechanical" placeholder="Category" />
+            <input type="number" min="1" class="build-input dash-mnt-int" style="width:62px;" value="12" title="Interval in months" />
+            <input type="text" class="build-input dash-mnt-due" style="width:98px;" placeholder="YYYY-MM-DD" />
+            <input type="text" class="build-input dash-mnt-notes" style="width:130px;" placeholder="Notes" />
+            <button class="ot-chip" data-active="true" onclick="addMaintenanceTaskUI()">+ Add</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <div class="equip-row" style="border-color:#38bdf8;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong>Annual Cash Flow &amp; CPA Tax Basis Summary</strong>
+            <button class="ot-chip" data-active="true" onclick="exportCpaCapitalBasisCsv()">CPA Basis CSV</button>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr auto; gap:4px 10px; font-size:12px; margin-top:4px;">
+            <span>Utility Accounts (Annualized):</span><strong>${fmtUsd(s.annualUtilityEst)}</strong>
+            <span>Annual Property Tax Est:</span><strong>${fmtUsd(s.annualPropertyTaxEst)}</strong>
+            <span>Royalty / Lease Offset (Annual):</span><strong style="color:#10b981;">-${fmtUsd(s.annualRoyaltyIncomeEst)}</strong>
+            <span style="border-top:1px solid var(--border); padding-top:3px;"><strong>Net Annual Carry:</strong></span><strong style="border-top:1px solid var(--border); padding-top:3px;">${fmtUsd(s.netAnnualCarryEst)}</strong>
+            <span>Capital Improvements (Basis +):</span><strong style="color:#38bdf8;">${fmtUsd(s.capitalBasisTotalUsd)}</strong>
+            <span>Repairs &amp; Routine OpEx:</span><strong>${fmtUsd(s.repairOpexTotalUsd)}</strong>
+          </div>
+        </div>
+
+        <div class="equip-row">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong>Top Ready Work Packages (${s.readyWorkPackages.length})</strong>
+            <button class="ot-chip" onclick="closeDashboardModal(); if(typeof openWbsPortfolioModal==='function') openWbsPortfolioModal();">Open Portfolio</button>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:5px; max-height:195px; overflow-y:auto; margin-top:4px;">${readyRows}</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+if (typeof window !== "undefined") {
+  window.__pcDashboardApi = {
+    DEFAULT_MAINTENANCE_TASKS,
+    getMaintenanceTasksList,
+    saveMaintenanceTasksList,
+    addMaintenanceTask,
+    completeMaintenanceTask,
+    deleteMaintenanceTask,
+    computeMaintenanceStatus,
+    computeHomeownerDashboardSummary,
+    buildCpaCapitalBasisCsv,
+    exportCpaCapitalBasisCsv,
+    openDashboardModal,
+    closeDashboardModal,
+    renderDashboardModal
+  };
+}

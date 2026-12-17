@@ -12,6 +12,7 @@ const srcPath = path.join(rootDir, "app-src", "parcelcraft_planner_scenarios.js"
 const guidesPath = path.join(rootDir, "app-src", "parcelcraft_guides_coach.js");
 const onbPath = path.join(rootDir, "app-src", "parcelcraft_onboarding_ux.js");
 const visPath = path.join(rootDir, "app-src", "parcelcraft_visual_studio.js");
+const dashPath = path.join(rootDir, "app-src", "parcelcraft_dashboard.js");
 const wbsPath = path.join(rootDir, "app-src", "parcelcraft_wbs_portfolio.js");
 const utilPath = path.join(rootDir, "app-src", "parcelcraft_utilities_studio.js");
 const fieldDocsPath = path.join(rootDir, "app-src", "parcelcraft_field_docs.js");
@@ -24,6 +25,7 @@ const srcCode = fs.readFileSync(srcPath, "utf8");
 const guidesCode = fs.readFileSync(guidesPath, "utf8");
 const onbCode = fs.readFileSync(onbPath, "utf8");
 const visCode = fs.readFileSync(visPath, "utf8");
+const dashCode = fs.readFileSync(dashPath, "utf8");
 const wbsCode = fs.readFileSync(wbsPath, "utf8");
 const utilCode = fs.readFileSync(utilPath, "utf8");
 const fieldDocsCode = fs.readFileSync(fieldDocsPath, "utf8");
@@ -54,6 +56,10 @@ function makeSandbox() {
     requestRender: () => {},
     sceneDirty: false,
     shadowDirty: false,
+    hudLabels: [],
+    pickBoxes: [],
+    partPickBoxes: [],
+    fastenerGroups: [],
     state: {
       selectedId: "STR-01",
       target: { x: -42, y: 45, z: 4 },
@@ -94,6 +100,7 @@ function makeSandbox() {
   vm.runInContext(guidesCode, sandbox, { filename: "parcelcraft_guides_coach.js" });
   vm.runInContext(onbCode, sandbox, { filename: "parcelcraft_onboarding_ux.js" });
   vm.runInContext(visCode, sandbox, { filename: "parcelcraft_visual_studio.js" });
+  vm.runInContext(dashCode, sandbox, { filename: "parcelcraft_dashboard.js" });
   vm.runInContext(wbsCode, sandbox, { filename: "parcelcraft_wbs_portfolio.js" });
   vm.runInContext(utilCode, sandbox, { filename: "parcelcraft_utilities_studio.js" });
   vm.runInContext(fieldDocsCode, sandbox, { filename: "parcelcraft_field_docs.js" });
@@ -106,6 +113,7 @@ function makeSandbox() {
     guidesApi: winObj.__pcGuidesApi,
     onbApi: winObj.__pcOnboardingApi,
     visApi: winObj.__pcVisualStudioApi,
+    dashApi: winObj.__pcDashboardApi,
     wbsApi: winObj.__pcWbsApi,
     utilApi: winObj.__pcUtilitiesApi,
     fieldDocsApi: winObj.__pcFieldDocsApi,
@@ -121,7 +129,7 @@ function check(name, fn) {
   console.log(`  PASS: ${name}`);
 }
 
-const { sandbox, propApi, api, guidesApi, onbApi, visApi, wbsApi, utilApi, fieldDocsApi, engCadApi } = makeSandbox();
+const { sandbox, propApi, api, guidesApi, onbApi, visApi, dashApi, wbsApi, utilApi, fieldDocsApi, engCadApi } = makeSandbox();
 
 check("1. Default scenarios load with locked As-Built first + 2 unlocked starter projects", () => {
   const st = api.getState();
@@ -981,4 +989,121 @@ check("46. Native folder picker dialog capability & WebView2-safe seed picker AP
   assert.match(bridgeSrc, /window\.showDesktopToast\s*=\s*showDesktopToast/);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 46 test groups passed.`);
+check("47. 3D architectural detail renders interior walls, windows, fixtures & polyline site features", () => {
+  propApi.setPropertyStructuresList([
+    {
+      id: "STR-RES-9", code: "HOME", name: "Main Residence", category: "Residence",
+      xFt: 100, yFt: 100, zFt: 0, widthFt: 48, lengthFt: 32, eaveFt: 10, ridgeFt: 17,
+      rotDeg: 0, roofType: "gable", wallColor: "#e2e8f0", roofColor: "#334155",
+      hasBasement: false, metaJson: JSON.stringify({ constructionType: "Wood Frame" })
+    }
+  ]);
+  propApi.savePropertyRoomsList([
+    {
+      id: "RM-KITCH", structId: "STR-RES-9", level: "L1", name: "Kitchen",
+      widthFt: 14, lengthFt: 12, xFt: -8, yFt: 0, ceilingFt: 8,
+      fixtures: [
+        { kind: "door", label: "DOOR", rx: 4, ry: -5 },
+        { kind: "outlet", label: "OUTLET", rx: -4, ry: 3 },
+        { kind: "plumbing", label: "PLUMBING", rx: 0, ry: 4 }
+      ]
+    }
+  ], false);
+  propApi.savePropertySiteFeaturesList([
+    { id: "SF-DRV-1", kind: "Driveway / Access", name: "Entry Drive", widthFt: 12, points: [[10, 10], [50, 10], [80, 40]] },
+    { id: "SF-FNC-1", kind: "Paddock / Fence", name: "South Fence", points: [[20, 20], [80, 20]] },
+    { id: "SF-WAT-1", kind: "Buried Utility - Water", name: "Main Water", depthFt: 4, points: [[40, 40], [100, 100]] }
+  ], false);
+
+  const mb = sandbox.rebuildScene(true);
+  const catParts = [...mb.catMap.values()];
+  const cats = new Set(catParts.map((p) => p.cat));
+  assert.ok(cats.has("INT_WALL"), "Expected INT_WALL part picks from 2D rooms");
+  assert.ok(cats.has("WINDOW"), "Expected WINDOW part picks on residence exterior");
+  assert.ok(cats.has("DOOR"), "Expected DOOR part picks");
+  assert.ok(cats.has("ELEC"), "Expected ELEC outlet fixture part pick");
+  assert.ok(cats.has("PLUMB"), "Expected PLUMB fixture part pick");
+  assert.ok(cats.has("CIVIL"), "Expected CIVIL driveway polyline part pick");
+  assert.ok(catParts.some((p) => p.partId === "SF::SF-WAT-1" && p.cat === "MEP"), "Expected buried water MEP pick");
+});
+
+check("48. Draw Paths on 3D Land measures LF, undoes vertices & saves polyline to siteFeatures", () => {
+  assert.equal(visApi.computePolylineLengthFt([[0, 0], [30, 0], [30, 40]]), 70);
+  const beforeCount = propApi.getPropertySiteFeaturesList().length;
+
+  assert.equal(visApi.startPathDrawMode("water", "Barn Water Trench"), true);
+  visApi.addPathDrawPoint(10, 10);
+  visApi.addPathDrawPoint(40, 10);
+  visApi.addPathDrawPoint(99, 99);
+  assert.equal(visApi.undoPathDrawPoint(), true);
+  visApi.addPathDrawPoint(40, 50);
+
+  const savedFeat = visApi.finishPathDrawMode();
+  assert.ok(savedFeat && savedFeat.id.startsWith("SF-PATH-"));
+  assert.equal(savedFeat.points.length, 3);
+  assert.match(savedFeat.dimsOrQty, /70 LF/);
+  assert.equal(savedFeat.depthFt, 4);
+  assert.equal(propApi.getPropertySiteFeaturesList().length, beforeCount + 1);
+
+  assert.equal(visApi.startPathDrawMode("fence", "Temp"), true);
+  visApi.addPathDrawPoint(0, 0);
+  visApi.cancelPathDrawMode();
+  assert.equal(visApi.finishPathDrawMode(), null);
+});
+
+check("49. Homeowner Command Center & Maintenance Calendar status, roll-forward & cashflow summary", () => {
+  assert.equal(dashApi.computeMaintenanceStatus({ intervalMonths: 12, nextDueDate: "2026-10-01" }, "2026-12-01").status, "OVERDUE");
+  assert.equal(dashApi.computeMaintenanceStatus({ intervalMonths: 12, nextDueDate: "2026-12-20" }, "2026-12-01").status, "DUE_SOON");
+  assert.equal(dashApi.computeMaintenanceStatus({ intervalMonths: 12, nextDueDate: "2027-06-01" }, "2026-12-01").status, "UPCOMING");
+
+  const added = dashApi.addMaintenanceTask({
+    id: "MNT-CUSTOM-1",
+    title: "Chimney Sweeping",
+    category: "Fire Safety",
+    intervalMonths: 12,
+    lastDoneDate: "2025-11-01",
+    nextDueDate: "2026-11-01"
+  });
+  assert.equal(added.title, "Chimney Sweeping");
+  const completed = dashApi.completeMaintenanceTask("MNT-CUSTOM-1", "2026-12-17");
+  assert.equal(completed.lastDoneDate, "2026-12-17");
+  assert.equal(completed.nextDueDate, "2027-12-17");
+
+  propApi.setActivePropertyProfile({ ...propApi.getActivePropertyProfile(), propertyTaxEst: 2400, royaltyMonthlyEst: 50 }, false);
+  utilApi.addOrUpdatePropertyAccount({ serviceType: "Electric", provider: "Co-op Power", monthlyEstUsd: 150 });
+  const summary = dashApi.computeHomeownerDashboardSummary("2026-12-17");
+  assert.ok(summary.annualUtilityEst >= 1800);
+  assert.equal(summary.annualPropertyTaxEst, 2400);
+  assert.ok(summary.annualRoyaltyIncomeEst >= 600);
+  assert.ok(summary.maintenance.tasks.some((t) => t.id === "MNT-CUSTOM-1"));
+});
+
+check("50. CPA Capital Basis CSV export & full bundle round-trip include maintenanceTasks", () => {
+  wbsApi.addPropertyExpense({
+    id: "EXP-CAP-50", date: "2026-08-12", vendor: "Valley Builders",
+    category: "Roofing", basisType: "CAPITAL_BASIS", structureId: "STR-RES-9",
+    amountUsd: 12500, description: "Standing seam roof upgrade"
+  });
+  wbsApi.addPropertyExpense({
+    id: "EXP-OPX-50", date: "2026-09-04", vendor: "Local Hardware",
+    category: "Repair", basisType: "REPAIR_OPEX", structureId: "STR-RES-9",
+    amountUsd: 175, description: "Gate latch replacement"
+  });
+  const csv = dashApi.buildCpaCapitalBasisCsv();
+  assert.match(csv, /CAPITAL_BASIS/);
+  assert.match(csv, /REPAIR_OPEX/);
+  assert.match(csv, /CAPITAL_BASIS_TOTAL/);
+  assert.match(csv, /REPAIR_OPEX_TOTAL/);
+  assert.match(csv, /Valley Builders/);
+
+  const bundle = propApi.buildFullPropertyExportBundle();
+  assert.equal(bundle.schema_version, "2026-12-17-v3.7.0");
+  assert.ok(Array.isArray(bundle.maintenanceTasks) && bundle.maintenanceTasks.some((t) => t.id === "MNT-CUSTOM-1"));
+
+  dashApi.deleteMaintenanceTask("MNT-CUSTOM-1");
+  assert.equal(dashApi.getMaintenanceTasksList().some((t) => t.id === "MNT-CUSTOM-1"), false);
+  propApi.applyPropertySeedBundle(bundle, false);
+  assert.equal(dashApi.getMaintenanceTasksList().some((t) => t.id === "MNT-CUSTOM-1"), true);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 50 test groups passed.`);

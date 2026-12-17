@@ -419,9 +419,144 @@ function rebuildScene(catalogPass = false) {
       }
     }
 
-    // Entry Door Marker on Front (South) Wall
-    const dp = xf(0, -hl - 0.08, 0);
-    mb.addRotBoxWN(-dp[0], dp[1], 3.0, 0.25, wallZ0, Math.min(wallZ1 - 0.5, wallZ0 + 6.7), deg, "#b45309", 1.0, 0.6, null, 2, MAT.FLAT);
+    // Entry Door, Exterior Windows & Garage/Barn Bay Openings
+    if (state.barnMode !== "none") {
+      const dp = xf(0, -hl - 0.08, 0);
+      const doorTop = Math.min(wallZ1 - 0.4, wallZ0 + 6.7);
+      if (doorTop > wallZ0 + 1.0) {
+        mb.addRotBoxPartWN(
+          { partId: `${id}::DOOR-ENTRY`, parentId: id, cat: "DOOR", name: `${s.name} Entry Door`, dims: `3'x6'-8"` },
+          -dp[0], dp[1], 3.0, 0.25, wallZ0, doorTop, deg, "#b45309", 1.0, 0.6, MAT.FLAT
+        );
+      }
+
+      const isRes = /res|house|cabin|home/i.test(String(s.category || "") + " " + String(s.name || ""));
+      if (isRes) {
+        const winZ0 = wallZ0 + 2.6;
+        const winZ1 = Math.min(wallZ1 - 0.5, wallZ0 + 6.8);
+        if (winZ1 > winZ0 + 1.0) {
+          const spanX = Math.max(0, w - 8);
+          const countX = Math.max(2, Math.min(5, Math.floor(spanX / 12) + 1));
+          for (let wi = 0; wi < countX; wi++) {
+            const lx = countX === 1 ? 0 : -w * 0.36 + (w * 0.72 * wi) / (countX - 1);
+            if (Math.abs(lx) >= 4.2) {
+              const wps = xf(lx, -hl - 0.06, 0);
+              mb.addRotBoxPartWN(
+                { partId: `${id}::WIN-S-${wi}`, parentId: id, cat: "WINDOW", name: `${s.name} South Window #${wi + 1}`, dims: `3'-2"x4'-2"` },
+                -wps[0], wps[1], 3.2, 0.24, winZ0, winZ1, deg, "#38bdf8", 0.65, 0.75, MAT.FLAT
+              );
+            }
+            const wpn = xf(lx, hl + 0.06, 0);
+            mb.addRotBoxPartWN(
+              { partId: `${id}::WIN-N-${wi}`, parentId: id, cat: "WINDOW", name: `${s.name} North Window #${wi + 1}`, dims: `3'-2"x4'-2"` },
+              -wpn[0], wpn[1], 3.2, 0.24, winZ0, winZ1, deg, "#38bdf8", 0.65, 0.75, MAT.FLAT
+            );
+          }
+          if (l >= 18) {
+            const countY = Math.max(1, Math.min(4, Math.floor((l - 8) / 14) + 1));
+            for (let wi = 0; wi < countY; wi++) {
+              const ly = countY === 1 ? 0 : -l * 0.32 + (l * 0.64 * wi) / (countY - 1);
+              [[-hw - 0.06, "West"], [hw + 0.06, "East"]].forEach(([sideX, lbl], si) => {
+                const wp = xf(sideX, ly, 0);
+                mb.addRotBoxPartWN(
+                  { partId: `${id}::WIN-${lbl[0]}-${wi}`, parentId: id, cat: "WINDOW", name: `${s.name} ${lbl} Window #${wi + 1}`, dims: `3'-2"x4'-2"` },
+                  -wp[0], wp[1], 0.24, 3.2, winZ0, winZ1, deg, "#38bdf8", 0.65, 0.75, MAT.FLAT
+                );
+              });
+            }
+          }
+        }
+      } else if (!isStilt && (w >= 18 || l >= 18)) {
+        const bayCount = w >= 34 ? 2 : 1;
+        const bayTop = Math.min(wallZ1 - 0.7, wallZ0 + 9.0);
+        if (bayTop > wallZ0 + 3.0) {
+          for (let bi = 0; bi < bayCount; bi++) {
+            const bxOff = bayCount === 1 ? (w >= 20 ? -w * 0.22 : 0) : (bi === 0 ? -w * 0.24 : w * 0.24);
+            const bp = xf(bxOff, -hl - 0.08, 0);
+            mb.addRotBoxPartWN(
+              { partId: `${id}::OHD-${bi}`, parentId: id, cat: "DOOR", name: `${s.name} Overhead Bay #${bi + 1}`, dims: `10'x${(bayTop - wallZ0).toFixed(1)}'` },
+              -bp[0], bp[1], Math.min(10.0, w * 0.35), 0.28, wallZ0, bayTop, deg, "#cbd5e1", 1.0, 0.85, MAT.PANEL_VERT
+            );
+          }
+        }
+        const mdp = xf(hw + 0.06, -hl * 0.35, 0);
+        if (doorTop > wallZ0 + 1.0) {
+          mb.addRotBoxPartWN(
+            { partId: `${id}::DOOR-MAN`, parentId: id, cat: "DOOR", name: `${s.name} Service Man Door`, dims: `3'x6'-8"` },
+            -mdp[0], mdp[1], 0.25, 3.0, wallZ0, doorTop, deg, "#92400e", 1.0, 0.65, MAT.FLAT
+          );
+        }
+      }
+    }
+
+    // Interior Room Partitions & Fixtures from 2D Floor Plan Sketcher / Rooms DB
+    const allRoomsList = Array.isArray(root.__activePropertyRooms) ? root.__activePropertyRooms : [];
+    const primaryResId = (structs.find((st) => /res|house|cabin|home/i.test(String(st.category || "") + " " + String(st.name || ""))) || structs[0] || {}).id;
+    const structRooms = allRoomsList.filter((rm) => rm && (rm.structId === id || (rm.structId === "STR-01" && id === primaryResId)));
+    if (structRooms.length > 0 && !isStilt) {
+      const cols = Math.ceil(Math.sqrt(structRooms.length));
+      const rows = Math.max(1, Math.ceil(structRooms.length / cols));
+      const intAlpha = state.barnMode === "xray" ? 0.55 : 0.95;
+      structRooms.forEach((rm, rIdx) => {
+        const hasCoords = Number.isFinite(Number(rm.xFt)) && Number.isFinite(Number(rm.yFt)) && (Number(rm.xFt) !== 0 || Number(rm.yFt) !== 0 || Array.isArray(rm.fixtures));
+        let rx = Number(rm.xFt || 0);
+        let ry = Number(rm.yFt || 0);
+        if (!hasCoords) {
+          const col = rIdx % cols;
+          const row = Math.floor(rIdx / cols);
+          rx = ((col + 0.5) / cols - 0.5) * Math.max(4, w - 2.4);
+          ry = ((row + 0.5) / rows - 0.5) * Math.max(4, l - 2.4);
+        }
+        const rw = Math.min(Math.max(4, Number(rm.widthFt || 10)), Math.max(4, w - 1.2));
+        const rl = Math.min(Math.max(4, Number(rm.lengthFt || 10)), Math.max(4, l - 1.2));
+        rx = Math.max(-hw + rw * 0.5 + 0.5, Math.min(hw - rw * 0.5 - 0.5, rx));
+        ry = Math.max(-hl + rl * 0.5 + 0.5, Math.min(hl - rl * 0.5 - 0.5, ry));
+
+        const isB1 = rm.level === "B1" && s.hasBasement;
+        const rz0 = isB1 ? (-Math.max(4, Number(s.basementDepthFt || 8)) + 0.25 + expLift * 0.15) : wallZ0;
+        const rz1 = isB1 ? (-0.15 + expLift * 0.15) : Math.min(wallZ1 - 0.15, wallZ0 + Math.min(8.5, Number(rm.ceilingFt || 8.0)));
+        if (rz1 <= rz0 + 1.0) return;
+
+        const rhw = rw * 0.5;
+        const rhl = rl * 0.5;
+        const pThk = 0.33;
+        [
+          { lx: rx, ly: ry - rhl, lxLen: rw, lyLen: pThk, lbl: "South Partition" },
+          { lx: rx, ly: ry + rhl, lxLen: rw, lyLen: pThk, lbl: "North Partition" },
+          { lx: rx - rhw, ly: ry, lxLen: pThk, lyLen: rl, lbl: "West Partition" },
+          { lx: rx + rhw, ly: ry, lxLen: pThk, lyLen: rl, lbl: "East Partition" }
+        ].forEach((pw, wi) => {
+          const wp = xf(pw.lx, pw.ly, 0);
+          mb.addRotBoxPartWN(
+            { partId: `${id}::RM-${rm.id}-W${wi}`, parentId: id, cat: "INT_WALL", name: `${rm.name} ${pw.lbl}`, dims: `${pw.lxLen.toFixed(1)}'x${pw.lyLen.toFixed(1)}'` },
+            -wp[0], wp[1], pw.lxLen, pw.lyLen, rz0, rz1, deg, "#e2e8f0", intAlpha, 0.45, MAT.FLAT
+          );
+        });
+
+        (Array.isArray(rm.fixtures) ? rm.fixtures : []).forEach((fx, fIdx) => {
+          const fLx = rx + Number(fx.rx || 0);
+          const fLy = ry + Number(fx.ry || 0);
+          const fp = xf(fLx, fLy, 0);
+          const fKind = String(fx.kind || "outlet").toLowerCase();
+          if (fKind === "door") {
+            mb.addRotBoxPartWN(
+              { partId: `${id}::RM-${rm.id}-FX${fIdx}`, parentId: id, cat: "DOOR", name: `${rm.name} Interior Door`, dims: `2'-10"x6'-8"` },
+              -fp[0], fp[1], 2.8, 0.42, rz0, Math.min(rz1 - 0.25, rz0 + 6.7), deg, "#92400e", 1.0, 0.6, MAT.FLAT
+            );
+          } else if (fKind === "plumbing") {
+            mb.addRotBoxPartWN(
+              { partId: `${id}::RM-${rm.id}-FX${fIdx}`, parentId: id, cat: "PLUMB", name: `${rm.name} Plumbing Fixture`, dims: `1.6'x1.2'` },
+              -fp[0], fp[1], 1.6, 1.2, rz0, Math.min(rz1 - 0.3, rz0 + 2.5), deg, "#3b82f6", 1.0, 0.6, MAT.FLAT
+            );
+          } else {
+            mb.addRotBoxPartWN(
+              { partId: `${id}::RM-${rm.id}-FX${fIdx}`, parentId: id, cat: "ELEC", name: `${rm.name} Electrical Outlet`, dims: `0.55'x0.35'` },
+              -fp[0], fp[1], 0.55, 0.35, rz0 + 1.2, Math.min(rz1 - 0.3, rz0 + 2.1), deg, "#f59e0b", 1.0, 0.7, MAT.FLAT
+            );
+          }
+        });
+      });
+    }
 
     // Roof System (Gable / Shed / Flat)
     const roofZ0 = eave + expLift;
@@ -429,24 +564,25 @@ function rebuildScene(catalogPass = false) {
     const rType = String(s.roofType || "gable").toLowerCase();
     const showSheathing = !state.stripSheathing;
     const rAlpha = state.roofXray ? 0.42 : 1.0;
+    const roofMat = /pole|metal|steel/i.test(cType + " " + String(sMeta.roofMaterial || "")) ? MAT.STEEL_RIB : MAT.SHINGLE;
 
     if (rType === "flat") {
       if (showSheathing) {
         mb.addRotBoxPartWN(
           { partId: `${id}::ROOF`, parentId: id, cat: "ROOF", name: `${s.name} Flat Roof Deck`, dims: `${w + 2}'x${l + 2}'` },
-          x, y, w + 2.0, l + 2.0, roofZ0, roofZ0 + 0.65, deg, roofHex, rAlpha, 0.6, MAT.SHINGLE
+          x, y, w + 2.0, l + 2.0, roofZ0, roofZ0 + 0.65, deg, roofHex, rAlpha, 0.6, roofMat
         );
       }
     } else if (rType === "shed") {
       if (showSheathing) {
         mb.addRotBoxPartWN(
           { partId: `${id}::ROOF`, parentId: id, cat: "ROOF", name: `${s.name} Shed Roof Deck`, dims: `${w + 2}'x${l + 2}'` },
-          x, y, w + 2.0, l + 2.0, roofZ0, roofZ0 + 0.65, deg, roofHex, rAlpha, 0.6, MAT.SHINGLE
+          x, y, w + 2.0, l + 2.0, roofZ0, roofZ0 + 0.65, deg, roofHex, rAlpha, 0.6, roofMat
         );
       }
     } else {
       if (showSheathing) {
-        mb.addRotGableRoofWN(x, y, w, l, roofZ0, roofZ1, true, deg, roofHex, wallHex, rAlpha, 1.0, id, MAT.SHINGLE);
+        mb.addRotGableRoofWN(x, y, w, l, roofZ0, roofZ1, true, deg, roofHex, wallHex, rAlpha, 1.5, roofMat, MAT.LAP_WHITE);
       } else {
         mb.addTrussArrayWN(x, y, w, l, roofZ0, roofZ1, true, deg, 4.0);
       }
@@ -474,16 +610,70 @@ function rebuildScene(catalogPass = false) {
     }
   });
 
-  // Spatial Site Features (Paddocks, Fences, Drives, Forestry, Wells, Septic, Tanks & GIS Rings)
+  // Spatial Site Features (Paddocks, Fences, Drives, Forestry, Wells, Septic, Tanks, Polylines & GIS Rings)
   const siteFeats = Array.isArray(root.__activePropertySiteFeatures) ? root.__activePropertySiteFeatures : [];
   siteFeats.forEach((f) => {
+    const hasPolyline = Array.isArray(f.points) && f.points.length >= 2;
     const fx = Number(f.xFt || 0);
     const fy = Number(f.yFt || 0);
     const fw = Number(f.widthFt || 0);
     const fl = Number(f.lengthFt || 0);
     const fr = Number(f.radiusFt || 0);
-    if (!fx && !fy && !fw && !fl && !fr) return;
+    if (!hasPolyline && !fx && !fy && !fw && !fl && !fr) return;
     const kind = String(f.kind || "").toLowerCase();
+
+    if (hasPolyline) {
+      const pts = f.points.map((p) => [Number(p[0] || 0), Number(p[1] || 0)]);
+      if (kind.includes("buried") || kind.includes("water") || kind.includes("electric") || kind.includes("propane") || kind.includes("gas") || kind.includes("sewer") || kind.includes("utility")) {
+        const uCol = kind.includes("electric") ? "#f59e0b" : ((kind.includes("propane") || kind.includes("gas")) ? "#f97316" : (kind.includes("sewer") || kind.includes("septic") ? "#10b981" : "#38bdf8"));
+        const depthFt = Math.max(0.5, Math.abs(Number(f.depthFt || 3.0)));
+        mb.addPipePath(
+          pts.map(([pw, pn]) => [pw, pn, -depthFt]),
+          0.22,
+          uCol,
+          f.id,
+          { partId: `SF::${f.id}`, parentId: "site_ground", cat: "MEP", name: f.name || "Buried Line", dims: f.dimsOrQty || `@ ${depthFt}' depth` }
+        );
+        const traceCol = hexToRgba(uCol, 0.85);
+        for (let i = 0; i < pts.length - 1; i++) {
+          mb.addLine([-pts[i][0], pts[i][1], 0.16], [-pts[i + 1][0], pts[i + 1][1], 0.16], traceCol);
+        }
+      } else if (kind.includes("fence") || kind.includes("paddock")) {
+        const fc = hexToRgba("#eab308", 0.92);
+        for (let i = 0; i < pts.length - 1; i++) {
+          const p0 = pts[i], p1 = pts[i + 1];
+          mb.addLine([-p0[0], p0[1], 3.8], [-p1[0], p1[1], 3.8], fc);
+          mb.addLine([-p0[0], p0[1], 1.8], [-p1[0], p1[1], 1.8], fc);
+          const segLen = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+          const steps = Math.max(1, Math.min(24, Math.ceil(segLen / 14)));
+          for (let sIdx = 0; sIdx <= steps; sIdx++) {
+            const t = sIdx / steps;
+            const px = p0[0] + (p1[0] - p0[0]) * t;
+            const py = p0[1] + (p1[1] - p0[1]) * t;
+            mb.addRotBoxWN(px, py, 0.35, 0.35, 0, 4.2, 0, "#92400e", 1.0, 0.5, null, 2, MAT.FLAT);
+          }
+        }
+      } else {
+        const ribW = Math.max(6, Number(f.widthFt || 12));
+        for (let i = 0; i < pts.length - 1; i++) {
+          const p0 = pts[i], p1 = pts[i + 1];
+          const mx = (p0[0] + p1[0]) * 0.5;
+          const my = (p0[1] + p1[1]) * 0.5;
+          const segLen = Math.max(1.0, Math.hypot(p1[0] - p0[0], p1[1] - p0[1]));
+          const segDeg = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]) * (180 / Math.PI);
+          mb.addRotBoxPartWN(
+            { partId: `SF::${f.id}-S${i}`, parentId: "site_ground", cat: "CIVIL", name: f.name || "Driveway", dims: f.dimsOrQty || `${segLen.toFixed(0)}'` },
+            mx, my, segLen, ribW, 0.0, 0.16, segDeg, "#94a3b8", 1.0, 0.5, MAT.CONCRETE
+          );
+        }
+      }
+      if (hudSink) {
+        const mid = pts[Math.floor(pts.length * 0.5)];
+        hudSink.push({ id: f.id, text: f.name, sub: f.dimsOrQty || "", x: -mid[0], y: mid[1], z: 3.2, kind: "civil" });
+      }
+      return;
+    }
+
     if (fr > 0 || kind.includes("legal") || kind.includes("soil")) {
       const segs = 36, r = fr > 0 ? fr : Math.max(20, fw * 0.5 || 40);
       const col = hexToRgba("#f59e0b", 0.9);
@@ -500,14 +690,18 @@ function rebuildScene(catalogPass = false) {
         const p0 = pts[i], p1 = pts[(i + 1) % 4];
         mb.addLine([-p0[0], p0[1], 3.8], [-p1[0], p1[1], 3.8], fc);
         mb.addLine([-p0[0], p0[1], 1.8], [-p1[0], p1[1], 1.8], fc);
-        mb.addRotBoxWN(-p0[0], p0[1], 0.4, 0.4, 0, 4.2, 0, "#92400e", 1.0, 0.5, null, 2, MAT.FLAT);
+        const edgeLen = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+        const steps = Math.max(1, Math.min(18, Math.ceil(edgeLen / 16)));
+        for (let sIdx = 0; sIdx < steps; sIdx++) {
+          const t = sIdx / steps;
+          mb.addRotBoxWN(p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t, 0.4, 0.4, 0, 4.2, 0, "#92400e", 1.0, 0.5, null, 2, MAT.FLAT);
+        }
       }
       if (hudSink) hudSink.push({ id: f.id, text: f.name, sub: f.dimsOrQty || "Paddock", x: -fx, y: fy, z: 4.5, kind: "fence" });
     } else if (kind.includes("driveway") || kind.includes("culvert")) {
-      mb.addRotBoxWN(fx, fy, Math.max(8, fw || 14), Math.max(12, fl || 40), 0.0, 0.14, 0, "#94a3b8", 1.0, 0.5, null, 2, MAT.FLAT);
+      mb.addRotBoxWN(fx, fy, Math.max(8, fw || 14), Math.max(12, fl || 40), 0.0, 0.14, 0, "#94a3b8", 1.0, 0.5, null, 2, MAT.CONCRETE);
       if (hudSink) hudSink.push({ id: f.id, text: f.name, sub: f.dimsOrQty || "", x: -fx, y: fy, z: 1.5, kind: "civil" });
     } else if (kind.includes("forestry") || kind.includes("tree")) {
-      const hw = (fw || 60) * 0.5, hl = (fl || 60) * 0.5;
       mb.addRotBoxWN(fx, fy, fw || 60, fl || 60, 0.0, 0.2, 0, "#065f46", 0.35, 0.5, null, 2, MAT.FLAT);
       [[-0.28, -0.28], [0.28, -0.28], [0, 0], [-0.28, 0.28], [0.28, 0.28]].forEach(([ox, oy]) => {
         mb.addRotBoxWN(fx + ox * fw, fy + oy * fl, 4.5, 4.5, 4.0, 26.0, 0, "#047857", 0.9, 0.6, null, 2, MAT.FLAT);
@@ -524,25 +718,37 @@ function rebuildScene(catalogPass = false) {
   const roomsList = Array.isArray(root.__activePropertyRooms) ? root.__activePropertyRooms : [];
   if (hudSink && roomsList.length > 0 && ((state.cutZ || 32) <= 12 || state.archLevel === "L1" || state.archLevel === "B1")) {
     const roomsByStruct = new Map();
+    const primaryResId = (structs.find((st) => /res|house|cabin|home/i.test(String(st.category || "") + " " + String(st.name || ""))) || structs[0] || {}).id;
     roomsList.forEach((rm) => {
-      const sid = rm.structId || "STR-01";
+      const sid = (rm.structId === "STR-01" && !structs.some((st) => st.id === "STR-01") && primaryResId) ? primaryResId : (rm.structId || primaryResId || "STR-01");
       if (!roomsByStruct.has(sid)) roomsByStruct.set(sid, []);
       roomsByStruct.get(sid).push(rm);
     });
     roomsByStruct.forEach((list, sid) => {
       const st = structs.find((s) => s.id === sid) || structs[0];
       if (!st) return;
+      const sx = Number(st.xFt || 0), sy = Number(st.yFt || 0);
+      const sw = Math.max(4, Number(st.widthFt || 32)), sl = Math.max(4, Number(st.lengthFt || 32));
+      const rad = (Number(st.rotDeg || 0) * Math.PI) / 180;
       const cols = Math.ceil(Math.sqrt(list.length));
+      const rows = Math.max(1, Math.ceil(list.length / cols));
       list.forEach((rm, idx) => {
-        const col = idx % cols, row = Math.floor(idx / cols);
-        const ox = ((col + 0.5) / cols - 0.5) * (Number(st.widthFt || 32) * 0.7);
-        const oy = ((row + 0.5) / Math.ceil(list.length / cols) - 0.5) * (Number(st.lengthFt || 32) * 0.7);
+        const hasCoords = Number.isFinite(Number(rm.xFt)) && Number.isFinite(Number(rm.yFt)) && (Number(rm.xFt) !== 0 || Number(rm.yFt) !== 0 || Array.isArray(rm.fixtures));
+        let ox = Number(rm.xFt || 0);
+        let oy = Number(rm.yFt || 0);
+        if (!hasCoords) {
+          const col = idx % cols, row = Math.floor(idx / cols);
+          ox = ((col + 0.5) / cols - 0.5) * (sw * 0.7);
+          oy = ((row + 0.5) / rows - 0.5) * (sl * 0.7);
+        }
+        const wx = sx + ox * Math.cos(rad) - oy * Math.sin(rad);
+        const wy = sy + ox * Math.sin(rad) + oy * Math.cos(rad);
         hudSink.push({
           id: rm.id,
           text: rm.name,
           sub: `${rm.level || "L1"} · ${rm.widthFt}'x${rm.lengthFt}'`,
-          x: -(Number(st.xFt || 0) + ox),
-          y: Number(st.yFt || 0) + oy,
+          x: -wx,
+          y: wy,
           z: rm.level === "B1" ? -4.0 : 5.0,
           kind: "room"
         });
