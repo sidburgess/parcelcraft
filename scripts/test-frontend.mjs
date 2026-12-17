@@ -1270,4 +1270,50 @@ check("59. Unified 8-button sidebar rail, #left-drawer .drawer-tabs & plain-Engl
   assert.match(uxSrc, /layers:\s*"Show \/ Hide Layers"/);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 59 test groups passed.`);
+check("60. Plain-English Projects workspace labels, building names & live Simple/Pro re-render", () => {
+  const wbsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_wbs_portfolio.js"), "utf8");
+  assert.match(wbsSrc, /Estimated Total/);
+  assert.match(wbsSrc, /Left to Budget/);
+  assert.match(wbsSrc, /Time to Save/);
+  assert.match(wbsSrc, /Project Status/);
+  assert.match(wbsSrc, /All Buildings/);
+  assert.match(wbsSrc, /Show in 3D/);
+  assert.match(wbsSrc, /Plan in 3D/);
+  assert.doesNotMatch(wbsSrc, /Preview \(\$\{metrics\.totalCount\} Sample WPs\)/);
+  assert.doesNotMatch(wbsSrc, /All Structures \(/);
+
+  const onbSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_onboarding_ux.js"), "utf8");
+  assert.match(onbSrc, /ot-lens-assembly/);
+  assert.match(onbSrc, /renderWbsPortfolioModal/);
+  assert.equal(onbApi.setUxMode("pro"), "pro");
+  assert.equal(onbApi.setUxMode("simple"), "simple");
+});
+
+check("61. Plain-English Utilities & Library UI with zero raw filenames or internal panel codes", () => {
+  const utilSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_utilities_studio.js"), "utf8");
+  assert.match(utilSrc, /Left Side — Odd Breakers/);
+  assert.match(utilSrc, /Home Power Capacity Check/);
+  assert.match(utilSrc, /Main Breaker Size/);
+  assert.doesNotMatch(utilSrc, /WP-10-01/);
+  assert.doesNotMatch(utilSrc, /Est\. FPE Legacy/);
+  assert.doesNotMatch(utilSrc, /Property DB Live/);
+
+  const fdocSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_field_docs.js"), "utf8");
+  const fdocUiSlice = fdocSrc.slice(fdocSrc.indexOf("function _renderFdocGapsTab"));
+  assert.match(fdocUiSlice, /\+ Add Item to Check/);
+  assert.match(fdocUiSlice, /Add a Property Note or Measurement/);
+  assert.match(fdocUiSlice, /Saved automatically to your property folder/);
+  assert.doesNotMatch(fdocUiSlice, /FieldCaptureNotes\.json/);
+  assert.doesNotMatch(fdocUiSlice, /Field_Capture_Log\.md/);
+});
+
+check("62. Dynamic property-agnostic buildAssemblyLensRoots & zero hardcoded building lists", () => {
+  const uxSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_ux_controller.js"), "utf8");
+  assert.match(uxSrc, /getPropertyStructuresList/);
+  assert.match(uxSrc, /Yard, Fences & Utilities/);
+  assert.equal(uxSrc.includes("Bldgs 1–7 & Shelter"), false, "Found legacy Bldgs 1–7 string");
+  assert.equal(uxSrc.includes("Building 1 — 48'×192' South Pole Barn"), false, "Found legacy South Pole Barn string");
+  assert.equal(uxSrc.includes("STR-01 Main House & Attached Garage"), false, "Found legacy STR-01 string");
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 62 test groups passed.`);

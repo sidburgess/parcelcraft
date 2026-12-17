@@ -739,6 +739,7 @@ function renderFieldDocsModal() {
 }
 
 function _renderFdocGapsTab(body, catalog, score) {
+  const isSimple = typeof getUxMode !== "function" || getUxMode() === "simple";
   const groups = Array.from(new Set(catalog.map((r) => r.group))).sort();
   const q = _fdocGapQuery.trim().toLowerCase();
   const filtered = catalog.filter((r) => {
@@ -764,35 +765,35 @@ function _renderFdocGapsTab(body, catalog, score) {
         <div style="height:4px; border-radius:3px; background:var(--muted); overflow:hidden;">
           <div style="height:100%; width:${g.pct}%; background:var(--primary);"></div>
         </div>
-        <div style="font-size:10px; color:var(--muted-foreground); margin-top:3px;">${g.open} open · ${g.verified + g.na}/${g.total} done</div>
+        <div style="font-size:10px; color:var(--muted-foreground); margin-top:3px;">${g.open} left · ${g.verified + g.na}/${g.total} done</div>
       </div>
     `).join("");
 
   const rowsHtml = filtered.length === 0
-    ? `<div class="insp-card"><div class="insp-prose">No data gaps match the current filter. Reset filters above to view all ${catalog.length} tracked field checks.</div></div>`
+    ? `<div class="insp-card"><div class="insp-prose">No checklist items match this filter. Click All above to view all ${catalog.length} items.</div></div>`
     : filtered.map((r) => `
       <div class="equip-row" data-gap-key="${_fdEsc(r.id)}">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
           <div>
-            <span class="gap-chip" style="margin-right:6px;">${_fdEsc(r.gapId)}</span>
+            ${!isSimple ? `<span class="gap-chip" style="margin-right:6px;">${_fdEsc(r.gapId)}</span>` : ""}
             <strong>${_fdEsc(r.itemName)}</strong>
             <span style="font-size:11px; color:var(--muted-foreground);"> &middot; ${_fdEsc(r.group)}</span>
           </div>
           <div style="display:inline-flex; gap:5px; align-items:center;">
-            <select class="build-select" style="width:120px; padding:2px 6px;" onchange="updateGapRecordState('${_fdEsc(r.id)}', { status: this.value })">
-              <option value="open" ${r.status === "open" ? "selected" : ""}>Open</option>
-              <option value="in_progress" ${r.status === "in_progress" ? "selected" : ""}>Partial / WIP</option>
+            <select class="build-select" style="width:130px; padding:2px 6px;" onchange="updateGapRecordState('${_fdEsc(r.id)}', { status: this.value })">
+              <option value="open" ${r.status === "open" ? "selected" : ""}>To Check</option>
+              <option value="in_progress" ${r.status === "in_progress" ? "selected" : ""}>In Progress</option>
               <option value="verified" ${r.status === "verified" ? "selected" : ""}>Verified</option>
-              <option value="na" ${r.status === "na" ? "selected" : ""}>N/A Closed</option>
+              <option value="na" ${r.status === "na" ? "selected" : ""}>Not Applicable</option>
             </select>
-            <button class="ot-chip" onclick="flyToGapZone('${_fdEsc(r.itemId)}')">Fly 3D</button>
-            ${r.isCustom ? `<button class="ot-chip" onclick="deleteCustomDataGapUI('${_fdEsc(r.gapId)}')" title="Remove custom data gap">&times;</button>` : ""}
+            <button class="ot-chip" onclick="flyToGapZone('${_fdEsc(r.itemId)}')">${isSimple ? "Show in 3D" : "Fly 3D"}</button>
+            ${r.isCustom ? `<button class="ot-chip" onclick="deleteCustomDataGapUI('${_fdEsc(r.gapId)}')" title="Remove item">&times;</button>` : ""}
           </div>
         </div>
         <div style="font-size:12px; color:var(--muted-foreground);">${_fdEsc(r.summary)}</div>
         <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-          <input type="text" class="build-input" style="flex:1; min-width:220px;" placeholder="Captured value / measurement (e.g., 200A Square D, 4-inch slab, etc.)" value="${_fdEsc(r.capturedValue)}" onchange="updateGapRecordState('${_fdEsc(r.id)}', { capturedValue: this.value })" />
-          <input type="text" class="build-input" style="flex:1; min-width:180px;" placeholder="Photo / verification note…" value="${_fdEsc(r.note)}" onchange="updateGapRecordState('${_fdEsc(r.id)}', { note: this.value })" />
+          <input type="text" class="build-input" style="flex:1; min-width:220px;" placeholder="Saved answer or measurement (e.g., 200A panel, 4-inch slab)" value="${_fdEsc(r.capturedValue)}" onchange="updateGapRecordState('${_fdEsc(r.id)}', { capturedValue: this.value })" />
+          <input type="text" class="build-input" style="flex:1; min-width:180px;" placeholder="Note or photo reference…" value="${_fdEsc(r.note)}" onchange="updateGapRecordState('${_fdEsc(r.id)}', { note: this.value })" />
         </div>
       </div>
     `).join("");
@@ -802,26 +803,26 @@ function _renderFdocGapsTab(body, catalog, score) {
       ${groupCards}
     </div>
     <div class="equip-row fdoc-add-gap-form" style="margin-bottom:8px;">
-      <div style="font-weight:700; font-size:12px; margin-bottom:4px;">+ Add Custom Field Verification Check / Data Gap</div>
+      <div style="font-weight:700; font-size:12px; margin-bottom:4px;">+ Add Item to Check</div>
       <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-        <input type="text" class="build-input fg-id" style="width:105px;" placeholder="GAP-901 *" />
-        <input type="text" class="build-input fg-target" style="width:155px;" placeholder="Target Building / Zone" />
-        <input type="text" class="build-input fg-group" style="width:130px;" value="Field Check" placeholder="Group" />
-        <input type="text" class="build-input fg-summary" style="flex:1; min-width:180px;" placeholder="Verification check or measurement needed *" />
-        <button class="ot-chip" data-active="true" onclick="submitAddCustomGapUI(this)">+ Add Gap</button>
+        <input type="text" class="build-input fg-id" style="width:105px;" placeholder="Item # *" />
+        <input type="text" class="build-input fg-target" style="width:155px;" placeholder="Building or Room" />
+        <input type="text" class="build-input fg-group" style="width:130px;" value="Property Check" placeholder="Category" />
+        <input type="text" class="build-input fg-summary" style="flex:1; min-width:180px;" placeholder="What needs to be measured or checked? *" />
+        <button class="ot-chip" data-active="true" onclick="submitAddCustomGapUI(this)">+ Add Item</button>
       </div>
     </div>
     <div class="equip-row" style="margin-bottom:10px; background:var(--muted);">
       <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
         <button class="ot-chip" data-active="${_fdocGapFilter === "ALL" ? "true" : "false"}" onclick="onFdocGapFilterSelect('ALL')">All (${score.totalGaps})</button>
-        <button class="ot-chip" data-active="${_fdocGapFilter === "OPEN" ? "true" : "false"}" onclick="onFdocGapFilterSelect('OPEN')">Remaining Open (${score.openCount + score.inProgressCount})</button>
+        <button class="ot-chip" data-active="${_fdocGapFilter === "OPEN" ? "true" : "false"}" onclick="onFdocGapFilterSelect('OPEN')">To Check (${score.openCount + score.inProgressCount})</button>
         <button class="ot-chip" data-active="${_fdocGapFilter === "VERIFIED" ? "true" : "false"}" onclick="onFdocGapFilterSelect('VERIFIED')">Verified (${score.verifiedCount})</button>
-        <button class="ot-chip" data-active="${_fdocGapFilter === "NA" ? "true" : "false"}" onclick="onFdocGapFilterSelect('NA')">N/A (${score.naCount})</button>
+        <button class="ot-chip" data-active="${_fdocGapFilter === "NA" ? "true" : "false"}" onclick="onFdocGapFilterSelect('NA')">Not Applicable (${score.naCount})</button>
         <select class="build-select" style="width:170px;" onchange="onFdocGapGroupSelect(this.value, true)">
-          <option value="ALL">All Groups</option>
+          <option value="ALL">All Categories</option>
           ${groups.map((g) => `<option value="${_fdEsc(g)}" ${_fdocGapGroup === g ? "selected" : ""}>${_fdEsc(g)}</option>`).join("")}
         </select>
-        <input type="text" class="build-input" style="flex:1; min-width:150px;" placeholder="Filter GAP-ID or description…" value="${_fdEsc(_fdocGapQuery)}" oninput="onFdocGapQueryInput(this.value)" />
+        <input type="text" class="build-input" style="flex:1; min-width:150px;" placeholder="Search checklist items…" value="${_fdEsc(_fdocGapQuery)}" oninput="onFdocGapQueryInput(this.value)" />
         <button class="ot-chip" onclick="exportFieldGapsCsv()">Export CSV</button>
       </div>
     </div>
@@ -830,6 +831,7 @@ function _renderFdocGapsTab(body, catalog, score) {
 }
 
 function _renderFdocNotesTab(body, catalog, notes) {
+  const isSimple = typeof getUxMode !== "function" || getUxMode() === "simple";
   const dict = _getSourceItemsDict();
   const activeId = (typeof state !== "undefined" && state.selectedId) ? state.selectedId : Object.keys(dict)[0];
   const itemOptions = Object.values(dict)
@@ -849,18 +851,18 @@ function _renderFdocNotesTab(body, catalog, notes) {
   });
 
   const notesRows = filteredNotes.length === 0
-    ? `<div class="insp-card"><div class="insp-prose">No field capture notes logged yet. Record a measurement, voice note, or Gemini phone observation above to save to <code>FieldCaptureNotes.json</code> &amp; <code>Field_Capture_Log.md</code>.</div></div>`
+    ? `<div class="insp-card"><div class="insp-prose">No property notes saved yet. Add a measurement, photo note, or inspection reminder above — saved automatically to your property folder.</div></div>`
     : filteredNotes.map((n) => `
       <div class="equip-row">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
           <div>
             <span class="equip-badge ACTIVE" style="margin-right:6px;">${_fdEsc(n.category)}</span>
             <strong>${_fdEsc(n.targetName || n.targetId)}</strong>
-            ${n.gapId ? `<span class="gap-chip" style="margin-left:6px;">${_fdEsc(n.gapId)}</span>` : ""}
+            ${(!isSimple && n.gapId) ? `<span class="gap-chip" style="margin-left:6px;">${_fdEsc(n.gapId)}</span>` : ""}
             <span style="font-size:11px; color:var(--muted-foreground);"> &middot; ${_fdEsc(n.createdAt || "")}</span>
           </div>
           <div style="display:inline-flex; gap:5px;">
-            ${n.camera ? `<button class="ot-chip" onclick="flyToFieldNoteCamera('${_fdEsc(n.id)}')">Fly Camera</button>` : `<button class="ot-chip" onclick="flyToGapZone('${_fdEsc(n.targetId)}')">Fly Zone</button>`}
+            ${n.camera ? `<button class="ot-chip" onclick="flyToFieldNoteCamera('${_fdEsc(n.id)}')">${isSimple ? "Show in 3D" : "Fly Camera"}</button>` : `<button class="ot-chip" onclick="flyToGapZone('${_fdEsc(n.targetId)}')">${isSimple ? "Show in 3D" : "Fly Zone"}</button>`}
             <button class="ot-chip" onclick="deleteFieldNoteRecord('${_fdEsc(n.id)}')">Delete</button>
           </div>
         </div>
@@ -871,42 +873,42 @@ function _renderFdocNotesTab(body, catalog, notes) {
   body.innerHTML = `
     <div style="display:grid; grid-template-columns:1.15fr 1fr; gap:10px; margin-bottom:10px;">
       <div class="insp-card" style="padding:10px; margin:0;">
-        <div style="font-weight:700; font-size:12px; margin-bottom:6px;">Log New Field Observation / Measurement</div>
+        <div style="font-weight:700; font-size:12px; margin-bottom:6px;">Add a Property Note or Measurement</div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:6px;">
           <select data-fdoc-role="note-target" class="build-select">${itemOptions}</select>
           <select data-fdoc-role="note-cat" class="build-select">
             <option value="Measurement">Measurement</option>
             <option value="Photo Check">Photo Check</option>
-            <option value="Utility Trace">Utility Trace</option>
-            <option value="Safety / Hazard">Safety / Hazard</option>
-            <option value="Material / Spec">Material / Spec</option>
-            <option value="WBS Field Note">WBS Field Note</option>
+            <option value="Utility Trace">Utility Note</option>
+            <option value="Safety / Hazard">Safety Note</option>
+            <option value="Material / Spec">Material / Model #</option>
+            <option value="WBS Field Note">Project Note</option>
           </select>
         </div>
         <div style="display:flex; gap:6px; margin-bottom:6px; align-items:center;">
           <select data-fdoc-role="note-gap" class="build-select" style="flex:1;">
-            <option value="">(Optional) Link Open GAP-ID…</option>
-            ${openGaps.slice(0, 60).map((g) => `<option value="${_fdEsc(g.gapId)}">${_fdEsc(g.gapId)} — ${_fdEsc(g.itemName)}</option>`).join("")}
+            <option value="">(Optional) Link to checklist item…</option>
+            ${openGaps.slice(0, 60).map((g) => `<option value="${_fdEsc(g.gapId)}">${_fdEsc(isSimple ? `${g.itemName} — ${g.summary.slice(0, 48)}` : `${g.gapId} — ${g.itemName}`)}</option>`).join("")}
           </select>
           <label style="display:inline-flex; align-items:center; gap:4px; font-size:11px; white-space:nowrap;">
             <input data-fdoc-role="note-cam" type="checkbox" checked />
-            <span>Pin 3D Camera</span>
+            <span>Save 3D Camera Angle</span>
           </label>
         </div>
-        <textarea data-fdoc-role="note-text" class="build-input" style="width:100%; min-height:66px; resize:vertical; margin-bottom:6px;" placeholder="Enter tape measure reading, breaker slot observation, wellhead pressure, framing spacing, or Gemini voice transcription…"></textarea>
+        <textarea data-fdoc-role="note-text" class="build-input" style="width:100%; min-height:66px; resize:vertical; margin-bottom:6px;" placeholder="Write down measurements, breaker numbers, water pressure, model numbers, or photo notes…"></textarea>
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-          <span style="font-size:10px; color:var(--muted-foreground);">Saves to <code>FieldCaptureNotes.json</code> &amp; appends to <code>Field_Capture_Log.md</code></span>
-          <button class="ot-chip" data-active="true" onclick="submitNewFieldNote()">Save Field Note</button>
+          <span style="font-size:11px; color:var(--muted-foreground);">Saved automatically to your property folder</span>
+          <button class="ot-chip" data-active="true" onclick="submitNewFieldNote()">Save Note</button>
         </div>
       </div>
 
       <div class="insp-card" style="padding:10px; margin:0;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
-          <strong style="font-size:12px;">Gemini Phone Capture Prompt Builder</strong>
+          <strong style="font-size:12px;">Phone Walkthrough Photo &amp; Note Prompt</strong>
           <button class="ot-chip" data-active="true" onclick="copyGeminiPhonePrompt()">Copy Prompt</button>
         </div>
         <select class="build-select" style="width:100%; margin-bottom:6px;" onchange="onFdocPromptTargetChange(this.value)">
-          <option value="ALL_OPEN" ${_fdocPromptTarget === "ALL_OPEN" ? "selected" : ""}>All Remaining Open Gaps (${openGaps.length})</option>
+          <option value="ALL_OPEN" ${_fdocPromptTarget === "ALL_OPEN" ? "selected" : ""}>All Remaining Items (${openGaps.length})</option>
           ${promptScopes}
         </select>
         <textarea data-fdoc-role="gemini-prompt" readonly class="build-input" style="width:100%; min-height:92px; font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:11px;">${_fdEsc(promptText)}</textarea>
@@ -915,9 +917,9 @@ function _renderFdocNotesTab(body, catalog, notes) {
 
     <div class="equip-row" style="margin-bottom:8px; background:var(--muted);">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-        <strong>Logged Field Notes (${filteredNotes.length})</strong>
+        <strong>Saved Property Notes (${filteredNotes.length})</strong>
         <div style="display:flex; gap:6px; align-items:center;">
-          <input type="text" class="build-input" style="width:220px;" placeholder="Search field notes…" value="${_fdEsc(_fdocNoteQuery)}" oninput="onFdocNoteQueryInput(this.value)" />
+          <input type="text" class="build-input" style="width:220px;" placeholder="Search notes…" value="${_fdEsc(_fdocNoteQuery)}" oninput="onFdocNoteQueryInput(this.value)" />
           <button class="ot-chip" onclick="exportFieldNotesCsv()">Export CSV</button>
         </div>
       </div>
@@ -946,14 +948,14 @@ function _renderFdocBinderTab(body, catalog, notes, score) {
         <div class="insp-prose">${score.verifiedCount} verified &middot; ${score.openCount} open &middot; ${score.totalGaps} total</div>
       </div>
       <div class="insp-card" style="margin:0;">
-        <div class="insp-label">Logged Field Observations</div>
+        <div class="insp-label">Saved Property Notes</div>
         <div style="font-size:20px; font-weight:800; color:#10b981;">${notes.length}</div>
-        <div class="insp-prose">Persists in SQLite <code>parcelcraft.db</code> &amp; appends to <code>Field_Capture_Log.md</code></div>
+        <div class="insp-prose">Saved automatically to your property folder</div>
       </div>
       <div class="insp-card" style="margin:0;">
-        <div class="insp-label">Baseline Protection</div>
-        <div style="font-size:15px; font-weight:800; color:#f59e0b;">Read-Only Master</div>
-        <div class="insp-prose">All verification edits isolate cleanly in SQLite without altering existing sources</div>
+        <div class="insp-label">Record Protection</div>
+        <div style="font-size:15px; font-weight:800; color:#f59e0b;">Protected Baseline</div>
+        <div class="insp-prose">Notes and checklist updates are stored separately without modifying original files</div>
       </div>
     </div>
 
@@ -1064,7 +1066,7 @@ function submitNewFieldNote() {
   renderEnhancedGapsPane();
   renderFieldDocsModal();
   if (typeof showDesktopToast === "function") {
-    showDesktopToast("Field Note Saved", `${targetName} — saved to FieldCaptureNotes.json`, { hideFileActions: true });
+    showDesktopToast("Note Saved", `${targetName} — saved to your property library`, { hideFileActions: true });
   }
 }
 

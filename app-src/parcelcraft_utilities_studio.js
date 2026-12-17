@@ -801,13 +801,14 @@ function renderUtilitiesModal() {
     document.getElementById(`util-tab-${t}`)?.setAttribute("data-active", _utilActiveTab === t ? "true" : "false");
   });
 
+  const isSimple = typeof getUxMode !== "function" || getUxMode() === "simple";
   const rawPanels = getRawPanelsData();
   const rawWater = getRawWaterData();
   const accountsList = getPropertyAccountsList();
   const labsList = getPropertyLabTestsList();
   const isLive = rawPanels.isLive || rawWater.isLive || accountsList.length > 0 || labsList.length > 0;
   if (badgeEl) {
-    badgeEl.textContent = isLive ? "Property DB Live" : "Preview Dataset";
+    badgeEl.textContent = isLive ? "Saved" : "Sample Data";
     badgeEl.className = `equip-badge ${isLive ? "ACTIVE" : "MAINTENANCE"}`;
   }
 
@@ -824,20 +825,20 @@ function renderUtilitiesModal() {
 
     const hazardHtml = p && p.isFpeHazard
       ? `<div class="equip-row" style="border-color:#ef4444;">
-          <div style="font-weight:700; color:#f87171;">SAFETY PRIORITY: Legacy Non-Trip Hazard Electrical Panel Flagged</div>
-          <div class="equip-meta">Plan a main load-center upgrade in Portfolio &amp; Scenarios before adding heavy 240V shop/EV loads.</div>
+          <div style="font-weight:700; color:#f87171;">Safety Alert: Older Breaker Panel Needs Inspection or Replacement</div>
+          <div class="equip-meta">Plan a main panel upgrade in Projects before adding heavy 240V shop tools, heaters, or EV chargers.</div>
         </div>`
       : "";
 
     const renderSide = (arr, sideTitle) => `
       <div class="equip-row">
-        <div style="font-weight:700; color:#38bdf8; margin-bottom:4px;">${sideTitle} (${arr.length} ckts)</div>
+        <div style="font-weight:700; color:#38bdf8; margin-bottom:4px;">${sideTitle} (${arr.length})</div>
         ${arr.map(c => `
           <div style="display:flex; align-items:center; gap:6px; padding:4px 0; border-bottom:1px solid var(--border); font-size:12px;">
             <span class="gap-chip" style="min-width:50px; text-align:center;">#${escUtil(c.slot)}</span>
             <span class="equip-badge ${String(c.poles) === "2" ? "MAINTENANCE" : "ACTIVE"}">${escUtil(c.amps)}A${String(c.poles) === "2" ? "·2P" : ""}</span>
             <span style="flex:1; min-width:0;"><strong>${escUtil(c.desc)}</strong> <span class="equip-meta">${escUtil(c.wire)}${c.gfci && c.gfci !== "None" ? ` · ${escUtil(c.gfci)}` : ""}</span></span>
-          </div>`).join("") || `<div class="equip-meta">No circuits logged on this bus side.</div>`}
+          </div>`).join("") || `<div class="equip-meta">No circuits logged on this side yet.</div>`}
       </div>`;
 
     body.innerHTML = `
@@ -845,35 +846,35 @@ function renderUtilitiesModal() {
         <div style="display:flex; flex-wrap:wrap; gap:5px; align-items:center; justify-content:space-between;">
           <div style="display:flex; flex-wrap:wrap; gap:5px;">${pillsHtml}</div>
           <div style="display:flex; gap:5px;">
-            <button class="ot-chip" onclick="flyToUtilBuildingUI('${escUtil(p ? p.buildingId : "STR-01")}', false)">Fly 3D</button>
-            <button class="ot-chip" data-active="true" onclick="printPanelDirectoryUI()">Print Panel Card</button>
-            ${p ? `<button class="ot-chip" onclick="deleteSelectedPanelUI('${escUtil(p.panelId)}')" title="Delete this panel from property DB">Delete Panel</button>` : ""}
+            <button class="ot-chip" onclick="flyToUtilBuildingUI('${escUtil(p ? p.buildingId : "STR-01")}', false)">${isSimple ? "Show in 3D" : "Fly 3D"}</button>
+            <button class="ot-chip" data-active="true" onclick="printPanelDirectoryUI()">Print Directory</button>
+            ${p ? `<button class="ot-chip" onclick="deleteSelectedPanelUI('${escUtil(p.panelId)}')" title="Remove this breaker panel">Delete Panel</button>` : ""}
           </div>
         </div>
-        ${p ? `<div class="equip-meta" style="margin-top:4px;">${p.headerRow && p.headerRow.load_description ? `<strong>${escUtil(p.headerRow.load_description)}</strong> · ` : ""}Meter: <strong>${escUtil(p.meterId)}</strong> · Main: <strong>${escUtil(p.mainAmps)}</strong> · Location: ${escUtil(p.location)} · ${p.twoPoleCount} 2-Pole · ${p.gfciCount} GFCI</div>` : ""}
+        ${p ? `<div class="equip-meta" style="margin-top:4px;">${p.headerRow && p.headerRow.load_description ? `<strong>${escUtil(p.headerRow.load_description)}</strong> · ` : ""}Meter: <strong>${escUtil(p.meterId)}</strong> · Main Breaker: <strong>${escUtil(p.mainAmps)}</strong> · Location: ${escUtil(p.location)} · ${p.twoPoleCount} 240V Breakers · ${p.gfciCount} GFCI</div>` : ""}
       </div>
       ${hazardHtml}
-      ${p ? `<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">${renderSide(p.oddSlots, "Left Bus (Odd Slots)")}${renderSide(p.evenSlots, "Right Bus (Even Slots)")}</div>` : ""}
+      ${p ? `<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">${renderSide(p.oddSlots, isSimple ? "Left Side — Odd Breakers" : "Left Bus (Odd Slots)")}${renderSide(p.evenSlots, isSimple ? "Right Side — Even Breakers" : "Right Bus (Even Slots)")}</div>` : ""}
       <div class="equip-row">
-        <div style="font-weight:700; margin-bottom:4px;">Log / Update Traced Circuit in ${escUtil(_utilSelectedPanel || "Panel")}</div>
+        <div style="font-weight:700; margin-bottom:4px;">Add or Update a Breaker Circuit (${escUtil(_utilSelectedPanel || "Panel")})</div>
         <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
           <input id="util-add-slot" type="text" class="build-input" style="width:74px;" placeholder="Slot #" />
           <input id="util-add-amps" type="text" class="build-input" style="width:66px;" value="20" placeholder="Amps" />
-          <select id="util-add-poles" class="build-select" style="width:76px;"><option value="1">1-Pole</option><option value="2">2-Pole</option></select>
-          <input id="util-add-wire" type="text" class="build-input" style="width:110px;" value="12/2 NM-B" placeholder="Wire" />
-          <input id="util-add-desc" type="text" class="build-input" style="flex:1; min-width:160px;" placeholder="Load description (e.g., Well House GFI Outlets)" />
+          <select id="util-add-poles" class="build-select" style="width:86px;"><option value="1">1-Pole (120V)</option><option value="2">2-Pole (240V)</option></select>
+          <input id="util-add-wire" type="text" class="build-input" style="width:110px;" value="12/2 NM-B" placeholder="Wire Size" />
+          <input id="util-add-desc" type="text" class="build-input" style="flex:1; min-width:160px;" placeholder="What it powers (e.g., Garage Outlets)" />
           <button id="btn-util-add-ckt" class="hdr-btn" data-active="true" onclick="saveCustomPanelCircuitUI()">Save Circuit</button>
         </div>
       </div>
       <div class="equip-row util-add-panel-form">
-        <div style="font-weight:700; margin-bottom:4px;">+ Add Electrical Panel / Meter to Property DB</div>
+        <div style="font-weight:700; margin-bottom:4px;">+ Add Breaker Panel</div>
         <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
-          <input type="text" class="build-input up-id" style="width:120px;" placeholder="PNL-BARN-100 *" />
+          <input type="text" class="build-input up-id" style="width:120px;" placeholder="Panel Name *" />
           <input type="text" class="build-input up-meter" style="width:86px;" value="MTR-01" placeholder="Meter" />
-          <input type="text" class="build-input up-bldg" style="width:86px;" value="STR-01" placeholder="Bldg ID" />
-          <input type="text" class="build-input up-amps" style="width:82px;" value="100A" placeholder="Main A" />
+          <input type="text" class="build-input up-bldg" style="width:86px;" value="STR-01" placeholder="Building" />
+          <input type="text" class="build-input up-amps" style="width:82px;" value="100A" placeholder="Main Amps" />
           <input type="text" class="build-input up-loc" style="width:140px;" placeholder="Wall / Location" />
-          <input type="text" class="build-input up-desc" style="flex:1; min-width:140px;" placeholder="Panel description" />
+          <input type="text" class="build-input up-desc" style="flex:1; min-width:140px;" placeholder="Notes or panel brand" />
           <button class="ot-chip" data-active="true" onclick="saveNewPanelHeaderUI(this)">+ Add Panel</button>
         </div>
       </div>`;
@@ -886,47 +887,48 @@ function renderUtilitiesModal() {
     const calc = computeNec220LoadCalc(Object.assign({}, _utilNecOpts, { scenarioAddedVa: scenVa }));
     const barColor = calc.status === "OVERLOAD" ? "#ef4444" : (calc.status === "TIGHT" ? "#f59e0b" : "#10b981");
     const pctClamped = Math.min(100, calc.utilizationPct);
+    const statusLabel = isSimple ? ({ OVERLOAD: "Over Capacity", TIGHT: "Tight Margin", OK: "Good Margin" }[calc.status] || calc.status) : calc.status;
 
     body.innerHTML = `
       <div class="equip-row" style="border-color:${barColor};">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
           <div>
-            <strong style="font-size:14px;">Electrical Panel Capacity Check (NEC 220.82)</strong>
+            <strong style="font-size:14px;">${isSimple ? "Home Power Capacity Check" : "Electrical Panel Capacity Check (NEC 220.82)"}</strong>
             <div class="equip-meta">Checks whether your main breaker has enough room for existing loads plus new heaters, shop tools, or EV chargers.</div>
           </div>
-          <span id="nec-status-badge" class="equip-badge ${calc.status === "OVERLOAD" ? "SAFETY" : (calc.status === "TIGHT" ? "MAINTENANCE" : "ACTIVE")}">${calc.status} · ${calc.utilizationPct}%</span>
+          <span id="nec-status-badge" class="equip-badge ${calc.status === "OVERLOAD" ? "SAFETY" : (calc.status === "TIGHT" ? "MAINTENANCE" : "ACTIVE")}">${statusLabel} · ${calc.utilizationPct}%</span>
         </div>
         <div style="height:12px; border-radius:999px; background:var(--card); border:1px solid var(--border); overflow:hidden; margin:6px 0;">
           <div style="width:${pctClamped}%; height:100%; background:${barColor}; transition:width 0.15s;"></div>
         </div>
         <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:8px;">
-          <div class="insp-card" style="margin:0;"><div class="insp-label">Calculated Demand</div><div class="insp-val" id="nec-demand-amps">${calc.demandAmps} A @ 240V</div></div>
-          <div class="insp-card" style="margin:0;"><div class="insp-label">Total Demand VA</div><div class="insp-val">${calc.totalDemandVa.toLocaleString()} VA</div></div>
-          <div class="insp-card" style="margin:0;"><div class="insp-label">Service Rating</div><div class="insp-val">${calc.serviceAmps} A</div></div>
-          <div class="insp-card" style="margin:0;"><div class="insp-label">Active 3D Scenario Load</div><div class="insp-val">+${calc.scenarioAddedVa.toLocaleString()} VA</div></div>
+          <div class="insp-card" style="margin:0;"><div class="insp-label">${isSimple ? "Estimated Load" : "Calculated Demand"}</div><div class="insp-val" id="nec-demand-amps">${calc.demandAmps} A @ 240V</div></div>
+          <div class="insp-card" style="margin:0;"><div class="insp-label">${isSimple ? "Estimated Watts" : "Total Demand VA"}</div><div class="insp-val">${calc.totalDemandVa.toLocaleString()} ${isSimple ? "Watts" : "VA"}</div></div>
+          <div class="insp-card" style="margin:0;"><div class="insp-label">${isSimple ? "Main Breaker Size" : "Service Rating"}</div><div class="insp-val">${calc.serviceAmps} A</div></div>
+          <div class="insp-card" style="margin:0;"><div class="insp-label">${isSimple ? "Added by Project Plan" : "Active 3D Scenario Load"}</div><div class="insp-val">+${calc.scenarioAddedVa.toLocaleString()} ${isSimple ? "W" : "VA"}</div></div>
         </div>
       </div>
       <div class="equip-row">
         <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:10px;">
-          <label><span class="equip-meta">Main Service Size (Amps)</span>
+          <label><span class="equip-meta">Main Breaker Size (Amps)</span>
             <select id="nec-service-select" class="build-select" onchange="updateNecInputUI('serviceAmps', this.value)">
-              ${[100, 125, 200, 400].map(a => `<option value="${a}" ${_utilNecOpts.serviceAmps === a ? "selected" : ""}>${a}A Service${a === 100 ? " (Est. FPE Legacy)" : (a === 200 ? " (WP-10-01 Upgrade)" : "")}</option>`).join("")}
+              ${[100, 125, 200, 400].map(a => `<option value="${a}" ${_utilNecOpts.serviceAmps === a ? "selected" : ""}>${a}A Main Service</option>`).join("")}
             </select>
           </label>
-          <label><span class="equip-meta">EV Charger / Welder Add (VA)</span>
+          <label><span class="equip-meta">EV Charger / Welder Add</span>
             <select id="nec-ev-select" class="build-select" onchange="updateNecInputUI('extraEvVa', this.value)">
-              <option value="0" ${_utilNecOpts.extraEvVa === 0 ? "selected" : ""}>None (0 VA)</option>
-              <option value="7200" ${_utilNecOpts.extraEvVa === 7200 ? "selected" : ""}>30A Dryer/Shop (7,200 VA)</option>
-              <option value="12000" ${_utilNecOpts.extraEvVa === 12000 ? "selected" : ""}>50A NEMA 14-50 EV/Welder (12,000 VA)</option>
-              <option value="19200" ${_utilNecOpts.extraEvVa === 19200 ? "selected" : ""}>Dual 50A EV + Shop Sub-Panel (19,200 VA)</option>
+              <option value="0" ${_utilNecOpts.extraEvVa === 0 ? "selected" : ""}>None</option>
+              <option value="7200" ${_utilNecOpts.extraEvVa === 7200 ? "selected" : ""}>30A Dryer / Shop Tool (7,200W)</option>
+              <option value="12000" ${_utilNecOpts.extraEvVa === 12000 ? "selected" : ""}>50A EV Charger / Welder (12,000W)</option>
+              <option value="19200" ${_utilNecOpts.extraEvVa === 19200 ? "selected" : ""}>Dual 50A EV + Shop Sub-Panel (19,200W)</option>
             </select>
           </label>
-          <label><span class="equip-meta">Conditioned Area (Sq Ft)</span>
+          <label><span class="equip-meta">Home Heated Size (Sq Ft)</span>
             <input type="number" step="50" min="800" class="build-input" value="${_utilNecOpts.sqft}" onchange="updateNecInputUI('sqft', this.value)" />
           </label>
         </div>
         <label class="chk-line" style="margin-top:6px;">
-          <span>Include electrical additions from active 3D Scenario (${escUtil(scen ? scen.name : "None")})</span>
+          <span>Include electrical additions from active project plan (${escUtil(scen ? scen.name : "None")})</span>
           <input type="checkbox" ${_utilNecOpts.includeScenarioLoads ? "checked" : ""} onchange="updateNecInputUI('includeScenarioLoads', this.checked, true)" />
         </label>
       </div>`;
@@ -1045,9 +1047,9 @@ function renderUtilitiesModal() {
           <div style="display:flex; align-items:center; gap:8px;">
             <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer; font-size:12px;">
               <input type="checkbox" ${r.winterized ? "checked" : ""} onchange="toggleWaterRunWinterizedUI('${escUtil(r.runId)}', this.checked)" />
-              <span>Blown Out${r.date ? ` (${escUtil(r.date)})` : ""}</span>
+              <span>${isSimple ? "Drained / Winterized" : "Blown Out"}${r.date ? ` (${escUtil(r.date)})` : ""}</span>
             </label>
-            <button class="ot-chip" onclick="flyToUtilBuildingUI('${escUtil((r.toNode.match(/STR-\d+/) || ["STR-01"])[0])}', true)">Water X-Ray 3D</button>
+            <button class="ot-chip" onclick="flyToUtilBuildingUI('${escUtil((r.toNode.match(/STR-\d+/) || ["STR-01"])[0])}', true)">${isSimple ? "Show Pipe in 3D" : "Water X-Ray 3D"}</button>
             <button class="ot-chip" onclick="deleteWaterRunUI('${escUtil(r.runId)}')" title="Remove water line">&times;</button>
           </div>
         </div>
@@ -1055,7 +1057,7 @@ function renderUtilitiesModal() {
         ${r.notes ? `<div style="font-size:11.5px; color:var(--foreground);">${escUtil(r.notes)}</div>` : ""}
       </div>`).join("")}
     <div class="equip-row util-add-water-form">
-      <div style="font-weight:700; margin-bottom:4px;">+ Add Buried Water Line / Yard Run to Property DB</div>
+      <div style="font-weight:700; margin-bottom:4px;">+ Add Buried Water Line</div>
       <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
         <input type="text" class="build-input uw-id" style="width:105px;" placeholder="W-BARN-2 *" />
         <select class="build-select uw-col" style="width:105px;"><option value="Blue">Blue (Year-Round)</option><option value="Red">Red (Seasonal)</option></select>

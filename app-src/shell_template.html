@@ -781,7 +781,7 @@ __HEAD_EXTRA__
             <button id="ot-lens-verify" onclick="setTreeLens('verify')" title="Evidence level of every object + room-by-room photo shot list (V tints the 3D view)">Verify</button>
           </div>
           <div class="ot-search-wrap">
-            <input id="tree-filter" type="text" class="ot-search-input" placeholder="Filter objects, specs, rooms, circuits, fasteners…" oninput="onTreeFilterInput(this.value)" />
+            <input id="tree-filter" type="text" class="ot-search-input" placeholder="Search buildings, rooms, and items…" oninput="onTreeFilterInput(this.value)" />
             <button id="tree-filter-clear" class="ot-clear-btn" onclick="clearTreeFilter()" style="display:none;" title="Clear filter">&times;</button>
           </div>
           <div class="ot-subbar">
@@ -817,7 +817,7 @@ __HEAD_EXTRA__
             <button id="pv-cat-Pinned" class="ot-chip" onclick="setPhotoVaultCategory('Pinned')">Pinned</button>
           </div>
           <div class="ot-search-wrap">
-            <input id="photo-vault-search" type="text" class="ot-search-input" placeholder="Search photo filename, room, STR tag, or folder…" oninput="onPhotoVaultSearch(this.value)" />
+            <input id="photo-vault-search" type="text" class="ot-search-input" placeholder="Search photos by name, room, or folder…" oninput="onPhotoVaultSearch(this.value)" />
             <button id="photo-vault-clear" class="ot-clear-btn" onclick="clearPhotoVaultSearch()" style="display:none;" title="Clear search">&times;</button>
           </div>
           <div class="ot-subbar">
@@ -1357,10 +1357,10 @@ __HEAD_EXTRA__
 <div id="equip-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="Equipment and Safety Register" onclick="if(event.target===this)closeEquipmentRegister()">
   <div class="equip-box">
     <div class="equip-hdr">
-      <div style="font-size:14px; font-weight:700;">Equipment &amp; Hazard Register</div>
+      <div class="ws-title">Equipment &amp; Safety List</div>
       <div style="display:flex; align-items:center; gap:6px;">
-        <button id="btn-equip-export" onclick="exportEquipmentRegisterCsv()" class="ot-chip" style="height:26px;" title="Download full Equipment &amp; Hazard Register as CSV">Export CSV</button>
-        <button class="close-btn" onclick="closeEquipmentRegister()" title="Close Equipment Register">&times;</button>
+        <button id="btn-equip-export" onclick="exportEquipmentRegisterCsv()" class="btn-secondary" title="Download Equipment List as CSV">Export CSV</button>
+        <button class="close-btn" onclick="closeEquipmentRegister()" title="Close Equipment List">&times;</button>
       </div>
     </div>
     <div class="equip-tools">
@@ -1449,7 +1449,7 @@ __HEAD_EXTRA__
 <div id="settings-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="App Settings" onclick="if(event.target===this)closeDesktopSettingsModal()">
   <div class="equip-box" style="width:650px;">
     <div class="equip-hdr">
-      <div style="font-size:14px; font-weight:700;">App Settings, Folders &amp; Backups</div>
+      <div class="ws-title">App Settings, Folders &amp; Backups</div>
       <button class="close-btn" aria-label="Close" onclick="closeDesktopSettingsModal()" title="Close Settings (Esc)">&times;</button>
     </div>
     <div class="equip-list" style="gap:10px;">
@@ -1557,12 +1557,12 @@ __HEAD_EXTRA__
 <div id="bookmark-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="Saved 3D Views" onclick="if(event.target===this)closeBookmarkModal()">
   <div class="equip-box" style="width:560px;">
     <div class="equip-hdr">
-      <div style="font-size:14px; font-weight:700;">Saved 3D Camera Views</div>
+      <div class="ws-title">Saved 3D Camera Views</div>
       <button class="close-btn" aria-label="Close" onclick="closeBookmarkModal()" title="Close Views (Esc)">&times;</button>
     </div>
     <div class="equip-tools">
-      <input id="bm-new-name" type="text" class="build-input" style="flex:1;" placeholder="e.g., Crawlspace Dehumidifier Angle" onkeydown="if(event.key==='Enter')saveCurrentCameraBookmarkUI()" />
-      <button id="btn-bm-add" onclick="saveCurrentCameraBookmarkUI()" class="hdr-btn" data-active="true">Save Current View</button>
+      <input id="bm-new-name" type="text" class="build-input" style="flex:1;" placeholder="e.g., Front Porch Angle" onkeydown="if(event.key==='Enter')saveCurrentCameraBookmarkUI()" />
+      <button id="btn-bm-add" onclick="saveCurrentCameraBookmarkUI()" class="btn-primary">Save Current View</button>
     </div>
     <div id="bookmark-list" class="equip-list"></div>
   </div>
@@ -1631,10 +1631,10 @@ __HEAD_EXTRA__
 <div id="costbook-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="Material and Labor Price Book" onclick="if(event.target===this)closeCostBookModal()">
   <div class="equip-box" style="width:840px;">
     <div class="equip-hdr">
-      <div style="font-size:14px; font-weight:700;">Material &amp; Labor Price Book</div>
+      <div class="ws-title">Material &amp; Labor Price Book</div>
       <div style="display:flex; align-items:center; gap:6px;">
-        <button id="btn-cb-reset" onclick="resetCostBookDefaultsUI()" class="ot-chip" style="height:26px;">Reset Defaults</button>
-        <button id="btn-cb-save" onclick="saveCostBookModalUI()" class="hdr-btn" data-active="true" style="height:26px;">Save Prices</button>
+        <button id="btn-cb-reset" onclick="resetCostBookDefaultsUI()" class="btn-secondary">Reset Defaults</button>
+        <button id="btn-cb-save" onclick="saveCostBookModalUI()" class="btn-primary">Save Prices</button>
         <button class="close-btn" aria-label="Close" onclick="closeCostBookModal()" title="Close Price Book (Esc)">&times;</button>
       </div>
     </div>
@@ -1651,16 +1651,16 @@ __HEAD_EXTRA__
 <div id="wbs-modal" class="cmd-backdrop ws-page" role="dialog" aria-modal="true" aria-label="Home Projects and Budget Planner">
   <div class="equip-box">
     <div class="equip-hdr">
-      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; min-width:0; flex:1;">
         <span class="ws-title">Projects &amp; Budget Planner</span>
-        <span class="ws-sub">Track improvements, receipts, shopping lists, and seasonal steps</span>
-        <span id="wbs-source-badge" class="equip-badge ACTIVE">Projects</span>
+        <span class="ws-sub hide-md">Track improvements, receipts, shopping lists, and seasonal steps</span>
+        <span id="wbs-source-badge" class="equip-badge ACTIVE">Saved</span>
       </div>
-      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+      <div style="display:flex; align-items:center; gap:6px; flex-wrap:nowrap; flex-shrink:0;">
         <button id="btn-wbs-renovate" onclick="toggle3dPanelDrawer('planner')" class="btn-secondary">🔧 3D Renovate</button>
-        <button id="btn-wbs-shop" onclick="openCostBookModal()" class="btn-secondary">🛒 Shopping List</button>
-        <button id="btn-wbs-csv" onclick="exportWbsPortfolioCsv()" class="btn-secondary">Export CSV</button>
-        <button id="btn-wbs-md" onclick="exportWbsCashflowMd()" class="btn-secondary">Export Summary</button>
+        <button id="btn-wbs-shop" onclick="openCostBookModal()" class="btn-secondary">🛒 Prices</button>
+        <button id="btn-wbs-csv" onclick="exportWbsPortfolioCsv()" class="btn-secondary">CSV</button>
+        <button id="btn-wbs-md" onclick="exportWbsCashflowMd()" class="btn-secondary">Summary</button>
         <button onclick="setActiveWorkspace('3d')" class="btn-primary">&larr; 3D View</button>
       </div>
     </div>
@@ -1802,7 +1802,7 @@ __HEAD_EXTRA__
 <div id="guide-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="Help Guides and Workflows" onclick="if(event.target===this)closeGuidesModal()">
   <div class="equip-box" style="width:920px; height:640px;">
     <div class="equip-hdr">
-      <div style="font-size:14px; font-weight:700;">ParcelCraft &mdash; Interactive Guides &amp; Workflows</div>
+      <div class="ws-title">ParcelCraft &mdash; Help &amp; How-To Guides</div>
       <div style="display:flex; align-items:center; gap:8px;">
         <span id="guide-tour-progress" class="equip-badge MAINTENANCE">Quick Tour: 0 / 5 Complete</span>
         <button class="close-btn" onclick="closeGuidesModal()" title="Close Guides (Esc)">&times;</button>
@@ -1915,7 +1915,7 @@ __HEAD_EXTRA__
 <div id="sat-cal-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="Satellite Map Overlay and Scale Tool" onclick="if(event.target===this)closeSatCalibratorModal()">
   <div class="equip-box" style="width:860px; max-height:90vh;">
     <div class="equip-hdr">
-      <div style="font-size:14px; font-weight:700;">Satellite Map Overlay &amp; Scale Tool</div>
+      <div class="ws-title">Satellite Map Overlay &amp; Scale Tool</div>
       <button class="close-btn" aria-label="Close" onclick="closeSatCalibratorModal()" title="Close Scale Tool (Esc)">&times;</button>
     </div>
     <div class="equip-tools" style="justify-content:space-between; flex-wrap:wrap;">
@@ -1931,8 +1931,8 @@ __HEAD_EXTRA__
       <canvas id="sat-cal-canvas" width="760" height="420" style="width:100%; max-height:420px; border:1px solid var(--border); border-radius:8px; background:#0f172a; cursor:crosshair;"></canvas>
     </div>
     <div style="padding:10px 14px; border-top:1px solid var(--border); display:flex; justify-content:flex-end; gap:8px; background:var(--card);">
-      <button class="ot-chip" onclick="closeSatCalibratorModal()">Cancel</button>
-      <button id="btn-sat-apply" class="hdr-btn" data-active="true" onclick="applySatCalibrationUI()">Apply Scale &amp; Overlay to 3D</button>
+      <button class="btn-secondary" onclick="closeSatCalibratorModal()">Cancel</button>
+      <button id="btn-sat-apply" class="btn-primary" onclick="applySatCalibrationUI()">Apply Scale &amp; Overlay to 3D</button>
     </div>
   </div>
 </div>
@@ -1941,7 +1941,7 @@ __HEAD_EXTRA__
 <div id="floorplan-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="2D Room and Floor Plan Editor" onclick="if(event.target===this)closeFloorplanSketcherModal()">
   <div class="equip-box" style="width:960px; max-height:90vh;">
     <div class="equip-hdr">
-      <div style="font-size:14px; font-weight:700;">2D Room &amp; Floor Plan Editor</div>
+      <div class="ws-title">2D Room &amp; Floor Plan Editor</div>
       <button class="close-btn" aria-label="Close" onclick="closeFloorplanSketcherModal()" title="Close Room Editor (Esc)">&times;</button>
     </div>
     <div class="equip-tools" style="justify-content:space-between; flex-wrap:wrap; gap:6px;">
@@ -1960,7 +1960,7 @@ __HEAD_EXTRA__
           <button id="fp-tool-plumbing" class="seg-btn" onclick="setFloorplanTool('plumbing')">+ Plumbing</button>
         </div>
       </div>
-      <button class="hdr-btn" data-active="true" onclick="syncFloorplanTo3dUI()">Save &amp; Sync to 3D</button>
+      <button class="btn-primary" onclick="syncFloorplanTo3dUI()">Save &amp; Sync to 3D</button>
     </div>
     <div style="display:grid; grid-template-columns:1fr 270px; gap:10px; padding:10px 14px; background:var(--background); overflow:auto;">
       <canvas id="fp-sketch-canvas" width="630" height="440" style="width:100%; border:1px solid var(--border); border-radius:8px; background:#0b1120; cursor:crosshair;"></canvas>
@@ -1973,7 +1973,7 @@ __HEAD_EXTRA__
 <div id="intake-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="Quick Add Photo, Receipt, or Water Test" onclick="if(event.target===this)closeIntakeInboxModal()">
   <div class="equip-box" style="width:760px; max-height:88vh;">
     <div class="equip-hdr">
-      <div style="font-size:14px; font-weight:700;">Quick Add: Photo, Receipt, or Water Test</div>
+      <div class="ws-title">Quick Add: Photo, Receipt, or Water Test</div>
       <button class="close-btn" aria-label="Close" onclick="closeIntakeInboxModal()" title="Close (Esc)">&times;</button>
     </div>
     <div class="equip-tools" style="justify-content:space-between;">

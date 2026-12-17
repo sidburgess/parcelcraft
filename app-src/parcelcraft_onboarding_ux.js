@@ -218,6 +218,17 @@ function applyUxModeToDom(mode) {
   if (regLbl) {
     regLbl.textContent = isSimple ? "Saved on this computer" : "SQLite Registry + Portable Database";
   }
+
+  const treeLensLabels = {
+    "ot-lens-assembly": isSimple ? "Rooms" : "Assembly",
+    "ot-lens-similar": isSimple ? "Parts" : "BOM",
+    "ot-lens-clashes": isSimple ? "Checks" : "Clashes",
+    "ot-lens-verify": isSimple ? "Photos" : "Verify"
+  };
+  Object.entries(treeLensLabels).forEach(([id, txt]) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = txt;
+  });
   return cleanMode;
 }
 
@@ -264,6 +275,15 @@ function setUxMode(mode) {
     if (typeof localStorage !== "undefined") localStorage.setItem(UX_MODE_STORAGE_KEY, clean);
   } catch (e) {}
   applyUxModeToDom(clean);
+  const ws = typeof getActiveWorkspace === "function" ? getActiveWorkspace() : "3d";
+  try {
+    if (ws === "home" && typeof renderDashboardModal === "function") renderDashboardModal();
+    else if (ws === "projects" && typeof renderWbsPortfolioModal === "function") renderWbsPortfolioModal();
+    else if (ws === "utilities" && typeof renderUtilitiesModal === "function") renderUtilitiesModal();
+    else if (ws === "library" && typeof renderFieldDocsModal === "function") renderFieldDocsModal();
+    else if (ws === "properties" && typeof renderPropertyHubModal === "function") renderPropertyHubModal();
+    if (typeof requestRender === "function") requestRender();
+  } catch (e) {}
   if (typeof showDesktopToast === "function") {
     showDesktopToast(
       clean === "simple" ? "Simple Mode Active" : "Pro / Engineering Mode Active",

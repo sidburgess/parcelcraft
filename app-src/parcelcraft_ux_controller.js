@@ -3744,169 +3744,67 @@ function buildAssemblyLensRoots() {
   }
 
   const roots = [];
+  const structs = typeof getPropertyStructuresList === "function" ? getPropertyStructuresList() : [];
+  const rooms = typeof getPropertyRoomsList === "function" ? getPropertyRoomsList() : [];
+  const roomsByStruct = new Map();
+  rooms.forEach(rm => {
+    const sid = rm.structureId || "";
+    if (!sid) return;
+    let arr = roomsByStruct.get(sid);
+    if (!arr) { arr = []; roomsByStruct.set(sid, arr); }
+    arr.push(rm);
+  });
 
-  // 1. STR-01 Main House & Attached Garage (All 12 Rooms/Zones)
-  const houseRooms = [
-    ["RM-LL-FAM",  "B1 Lower Level — Family Room & B1 Office"],
-    ["RM-LL-MECH", "B1 Lower Level — Mechanical, Well Tank & Storage"],
-    ["RM-LIVING",  "L1 Living Room & East Front Porch"],
-    ["RM-OFFICE1", "L1 1st-Floor Study / Office"],
-    ["RM-DINING",  "L1 Central Dining Room"],
-    ["RM-PORCH",   "L1 South Sun Room / Screened Porch"],
-    ["RM-KITCHEN", "L1 Kitchen & West Courtyard Deck"],
-    ["RM-UTILITY", "L1 Mudroom, Pantry, Laundry & Half Bath"],
-    ["RM-BED2",    "L1 Bedroom 2 (East Wing)"],
-    ["RM-BED4",    "L1 Bedroom 4 & Full Hall Bath"],
-    ["RM-PRIMARY", "L1 Primary Bedroom & En-Suite Bath"],
-    ["RM-GARAGE",  "Attached 2.5-Car Garage & Aprons"]
-  ];
-  const houseRoomNodes = [];
-  houseRooms.forEach(([rmId, rmTitle]) => {
-    const list = rootsByParent.get(rmId) || [];
-    rootsByParent.delete(rmId);
-    if (!list.length) return;
-    houseRoomNodes.push({
-      id: `asm:room:${rmId}`,
-      kind: "group",
-      itemId: rmId,
-      structKey: "HOUSE",
-      label: rmTitle,
-      pipHex: rmId.startsWith("RM-LL") ? "#94a3b8" : (rmId === "RM-GARAGE" ? "#f59e0b" : "#38bdf8"),
-      children: buildZoneDisciplineSubfolders(list, `asm:${rmId}`, visited)
+  // 1. Dynamic Buildings & Rooms from active property registry
+  const buildingNodes = [];
+  structs.forEach((s, idx) => {
+    const sid = s.id || `STR-${idx + 1}`;
+    const directParts = rootsByParent.get(sid) || [];
+    rootsByParent.delete(sid);
+    const sRooms = roomsByStruct.get(sid) || [];
+    const roomChildren = [];
+    sRooms.forEach(rm => {
+      const rList = rootsByParent.get(rm.id) || [];
+      rootsByParent.delete(rm.id);
+      if (!rList.length) return;
+      roomChildren.push({
+        id: `asm:room:${rm.id}`,
+        kind: "group",
+        itemId: rm.id,
+        structKey: sid,
+        label: rm.name || rm.id,
+        pipHex: rm.level === "B1" ? "#94a3b8" : "#38bdf8",
+        children: buildZoneDisciplineSubfolders(rList, `asm:${rm.id}`, visited)
+      });
     });
-  });
-  roots.push({
-    id: "asm:top:HOUSE",
-    kind: "root",
-    structKey: "HOUSE",
-    wholeHideId: "STRUCT:HOUSE",
-    label: "STR-01 Main House & Attached Garage",
-    pipHex: "#38bdf8",
-    children: houseRoomNodes
-  });
-
-  // 2. Outbuildings & Agricultural Structures (STR-02..STR-09)
-  const barnOrder = [
-    ["STR-03", "Building 1 — 48'×192' South Pole Barn"],
-    ["STR-04", "Building 2 — 48'×192' Middle Pole Barn"],
-    ["STR-05", "Building 3 — 36'×50' Brooder / Livestock Barn"],
-    ["STR-02", "Building 4 — 40'×50' Insulated Heated Barn"],
-    ["STR-06", "Building 5 — 38'×62' Gable Equipment Barn"],
-    ["STR-07", "Building 6 — 48'×152' Main Workshop"],
-    ["STR-08", "Building 7 — 36'×64' North Barn (Meter MTR-02)"],
-    ["STR-09", "3-Sided Pasture Run-In Shelter"]
-  ];
-  const barnNodes = [];
-  barnOrder.forEach(([bId, bTitle]) => {
-    const list = rootsByParent.get(bId) || [];
-    rootsByParent.delete(bId);
-    if (!list.length) return;
-    barnNodes.push({
-      id: `asm:bldg:${bId}`,
-      kind: "group",
-      itemId: bId,
-      structKey: bId,
-      wholeHideId: "STRUCT:" + bId,
-      label: bTitle,
-      pipHex: "#ef4444",
-      children: buildZoneDisciplineSubfolders(list, `asm:${bId}`, visited)
-    });
-  });
-  roots.push({
-    id: "asm:top:BARNS",
-    kind: "root",
-    label: "Outbuildings & Agricultural Structures (Bldgs 1–7 & Shelter)",
-    pipHex: "#ef4444",
-    children: barnNodes
-  });
-
-  // 3. STR-11 Stilted Wood Playhouse & Sandbox
-  const playParts = rootsByParent.get("STR-11") || [];
-  rootsByParent.delete("STR-11");
-  if (playParts.length) {
-    roots.push({
-      id: "asm:top:STR-11",
+    const directFolders = directParts.length ? buildZoneDisciplineSubfolders(directParts, `asm:${sid}`, visited) : [];
+    const children = [...roomChildren, ...directFolders];
+    if (!children.length) return;
+    const isAccessory = /barn|garage|shop|shed|shelter|outbuilding/i.test(`${s.category || ""} ${s.name || ""}`);
+    buildingNodes.push({
+      id: `asm:bldg:${sid}`,
       kind: "root",
-      itemId: "STR-11",
-      structKey: "STR-11",
-      wholeHideId: "STRUCT:STR-11",
-      label: "STR-11 Stilted Wood Playhouse & Ground Sandbox",
-      pipHex: "#f59e0b",
-      children: buildZoneDisciplineSubfolders(playParts, "asm:STR-11", visited)
+      itemId: sid,
+      structKey: sid,
+      wholeHideId: "STRUCT:" + sid,
+      label: s.name || (typeof ITEMS !== "undefined" && ITEMS[sid] ? ITEMS[sid].name : sid),
+      pipHex: isAccessory ? "#ef4444" : "#38bdf8",
+      children
     });
+  });
+
+  if (buildingNodes.length) {
+    roots.push(...buildingNodes);
   }
 
-  // 4. STR-10 Full-Court Outdoor Sport Court
-  const courtParts = rootsByParent.get("STR-10") || [];
-  rootsByParent.delete("STR-10");
-  if (courtParts.length) {
-    const cNodes = courtParts.map(p => makePartNodeRecursive(p, "asm:STR-10", false, visited, true)).filter(Boolean);
-    roots.push({
-      id: "asm:top:STR-10",
-      kind: "root",
-      itemId: "STR-10",
-      label: "STR-10 Full-Court Outdoor Sport Court & Hoops",
-      pipHex: "#3b82f6",
-      children: cNodes
-    });
-  }
-
-  // 5. Rotational Paddocks & Livestock Gates + 7. Forestry & Trees (both share parentId LAND-PINES)
-  const landParts = rootsByParent.get("LAND-PINES") || [];
-  rootsByParent.delete("LAND-PINES");
-  const fenceSouth = [], fenceNorth = [];
-  const pineRowsMap = new Map();
-  const swPines = [], cmpdTrees = [], otherLand = [];
-
-  for (let i = 0; i < landParts.length; i++) {
-    const p = landParts[i];
-    if (p.cat === "FENCE_RUN" || p.cat === "FARM_GATE") {
-      const fn = makePartNodeRecursive(p, "asm:FENCE", false, visited, true);
-      if (!fn) continue;
-      if (/North/i.test(p.name)) fenceNorth.push(fn);
-      else fenceSouth.push(fn);
-    } else if (p.cat === "TREE_PINE" || p.cat === "TREE_DECID") {
-      const mRow = p.partId.match(/PINE-R(\d+)-/);
-      const tn = makePartNodeRecursive(p, "asm:TREE", false, visited, true);
-      if (!tn) continue;
-      if (mRow) {
-        const rNum = mRow[1];
-        let rArr = pineRowsMap.get(rNum);
-        if (!rArr) { rArr = []; pineRowsMap.set(rNum, rArr); }
-        rArr.push(tn);
-      } else if (p.partId.indexOf("PINE-SW-") !== -1) {
-        swPines.push(tn);
-      } else {
-        cmpdTrees.push(tn);
-      }
-    } else {
-      const on = makePartNodeRecursive(p, "asm:LAND", false, visited, true);
-      if (on) otherLand.push(on);
-    }
-  }
-
-  if (fenceSouth.length || fenceNorth.length) {
-    roots.push({
-      id: "asm:top:FENCES",
-      kind: "root",
-      itemId: "LAND-PINES",
-      label: "Rotational Paddocks, Transfer Alleys & 12' Farm Gates",
-      pipHex: "#eab308",
-      children: [
-        { id: "asm:fence:SOUTH", kind: "group", label: "South Pasture Block (SP-1..SP-5 & 16' Barn-1 Transfer Alley)", pipHex: "#eab308", children: fenceSouth },
-        { id: "asm:fence:NORTH", kind: "group", label: "North Pasture Block (NP-1..NP-7 & 18' North Transfer Alley)", pipHex: "#facc15", children: fenceNorth }
-      ].filter(g => g.children.length > 0)
-    });
-  }
-
-  // 6. Site Utilities (Well, Water Mains, Septic, LP & Power Grid)
+  // 2. Site Utilities (Well, Water, Septic, Fuel, Electric Service)
   const utilSpecs = [
-    ["UTIL-POWER",  "Primary Overhead Grid, Transformers & URD Feeders", "#facc15"],
-    ["UTIL-WELL",   "Drilled Well, Casing, Screen & Aquifer Strata", "#38bdf8"],
-    ["WATER-BLUE",  "Year-Round Buried HDPE Water Mains & Yard Hydrants", "#0284c7"],
-    ["WATER-RED",   "Seasonal Pasture Water Mains, Laterals & Risers", "#ef4444"],
-    ["UTIL-SEPTIC", "Septic Tank, Distribution Box & Leach Laterals", "#10b981"],
-    ["UTIL-LP",     "Fuel Storage Tanks & Buried Supply Lines", "#f97316"]
+    ["UTIL-POWER",  "Power & Electric Lines", "#facc15"],
+    ["UTIL-WELL",   "Water Well & Pump", "#38bdf8"],
+    ["WATER-BLUE",  "Year-Round Water Lines", "#0284c7"],
+    ["WATER-RED",   "Seasonal Water Lines", "#ef4444"],
+    ["UTIL-SEPTIC", "Septic System", "#10b981"],
+    ["UTIL-LP",     "Propane & Fuel Lines", "#f97316"]
   ];
   const utilFolders = [];
   utilSpecs.forEach(([uId, uLbl, uHex]) => {
@@ -3923,63 +3821,57 @@ function buildAssemblyLensRoots() {
       children: maybeClusterSiblingNodes(uNodes, `asm:${uId}`)
     });
   });
-  if (utilFolders.length) {
-    roots.push({
-      id: "asm:top:SITE-UTIL",
-      kind: "root",
-      label: "Site Utilities (Well, Water Mains, Septic, LP & Power Grid)",
-      pipHex: "#06b6d4",
-      children: utilFolders
-    });
+
+  // 3. Fences, Trees, Driveways & Yard Features
+  const yardChildren = [...utilFolders];
+  const landParts = rootsByParent.get("LAND-PINES") || [];
+  rootsByParent.delete("LAND-PINES");
+  const fenceNodes = [], treeNodes = [], yardParts = [];
+  landParts.forEach(p => {
+    const node = makePartNodeRecursive(p, "asm:LAND", false, visited, true);
+    if (!node) return;
+    if (p.cat === "FENCE_RUN" || p.cat === "FARM_GATE") fenceNodes.push(node);
+    else if (p.cat === "TREE_PINE" || p.cat === "TREE_DECID") treeNodes.push(node);
+    else yardParts.push(node);
+  });
+  if (fenceNodes.length) {
+    yardChildren.push({ id: "asm:yard:FENCES", kind: "group", label: "Fences & Gates", pipHex: "#eab308", children: maybeClusterSiblingNodes(fenceNodes, "asm:FENCES") });
+  }
+  if (treeNodes.length) {
+    yardChildren.push({ id: "asm:yard:TREES", kind: "group", label: "Trees & Woods", pipHex: "#10b981", children: maybeClusterSiblingNodes(treeNodes, "asm:TREES") });
   }
 
-  // 7. Forestry, Red Pine Plantation & Compound Trees
-  const pineRowFolders = Array.from(pineRowsMap.entries())
-    .sort((a, b) => parseInt(a[0], 10) - parseInt(b[0], 10))
-    .map(([rNum, rNodes]) => ({
-      id: `asm:pinerow:${rNum}`,
+  const remainingKeys = Array.from(rootsByParent.keys());
+  remainingKeys.forEach(parentKey => {
+    const remList = rootsByParent.get(parentKey) || [];
+    rootsByParent.delete(parentKey);
+    if (!remList.length) return;
+    const nodes = remList.map(p => makePartNodeRecursive(p, `asm:${parentKey}`, false, visited, true)).filter(Boolean);
+    if (!nodes.length) return;
+    const itemName = (typeof ITEMS !== "undefined" && ITEMS[parentKey] && ITEMS[parentKey].name)
+      ? ITEMS[parentKey].name
+      : (parentKey === "SITE-CIVIL" ? "Driveways & Drainage" : parentKey);
+    yardChildren.push({
+      id: `asm:rem:${parentKey}`,
       kind: "group",
-      label: `Plantation Row #${rNum} (${rNodes.length} Mature Red Pines)`,
-      pipHex: "#10b981",
-      children: rNodes
-    }));
-  const treeChildren = [];
-  if (pineRowFolders.length) {
-    treeChildren.push({ id: "asm:trees:PLANTATION", kind: "group", itemId: "LAND-PINES", label: `West 6.5-Acre Red Pine Plantation (${pineRowFolders.length} Rows)`, pipHex: "#10b981", children: pineRowFolders });
-  }
-  if (swPines.length) {
-    treeChildren.push({ id: "asm:trees:SW-POCKET", kind: "group", itemId: "LAND-PINES", label: "SW Property Corner Pine Pocket", pipHex: "#059669", children: swPines });
-  }
-  if (cmpdTrees.length) {
-    treeChildren.push({ id: "asm:trees:COMPOUND", kind: "group", itemId: "LAND-PINES", label: "Compound Yard & Windbreak Shade Trees", pipHex: "#34d399", children: cmpdTrees });
-  }
-  if (otherLand.length) {
-    treeChildren.push({ id: "asm:trees:LAND-OTHER", kind: "group", itemId: "LAND-PINES", label: "Grounds & Landscape Elements", pipHex: "#10b981", children: otherLand });
-  }
-  if (treeChildren.length) {
-    roots.push({
-      id: "asm:top:FORESTRY",
-      kind: "root",
-      itemId: "LAND-PINES",
-      label: "Forestry, Red Pine Plantation & Compound Shade Trees",
-      pipHex: "#10b981",
-      children: treeChildren
+      itemId: (typeof ITEMS !== "undefined" && ITEMS[parentKey]) ? parentKey : undefined,
+      label: itemName,
+      pipHex: "#94a3b8",
+      children: maybeClusterSiblingNodes(nodes, `asm:${parentKey}`)
     });
+  });
+
+  if (yardParts.length) {
+    yardChildren.push({ id: "asm:yard:OTHER", kind: "group", label: "Grounds & Landscape", pipHex: "#10b981", children: yardParts });
   }
 
-  // 8. Driveways, Aprons & Drainage Culverts + any remaining root items
-  const civilParts = rootsByParent.get("SITE-CIVIL") || [];
-  rootsByParent.delete("SITE-CIVIL");
-  rootsByParent.forEach(remList => { remList.forEach(p => civilParts.push(p)); });
-  if (civilParts.length) {
-    const civNodes = civilParts.map(p => makePartNodeRecursive(p, "asm:SITE-CIVIL", false, visited, true)).filter(Boolean);
+  if (yardChildren.length) {
     roots.push({
-      id: "asm:top:SITE-CIVIL",
+      id: "asm:top:YARD-UTILS",
       kind: "root",
-      itemId: "SITE-CIVIL",
-      label: "Roadway Frontage, Gravel Driveways, Aprons & Culverts",
-      pipHex: "#94a3b8",
-      children: maybeClusterSiblingNodes(civNodes, "asm:SITE-CIVIL")
+      label: "Yard, Fences & Utilities",
+      pipHex: "#06b6d4",
+      children: yardChildren
     });
   }
 
@@ -4064,13 +3956,13 @@ function buildSystemsLensRoots() {
   const sysElecRoot = {
     id: "sys:ELEC",
     kind: "root",
-    label: "⚡ Electrical Power Distribution (Utility Grid -> Meters -> Circuits)",
+    label: "⚡ Electrical Panels & Wiring",
     pipHex: "#facc15",
     children: [
-      { id: "sys:ELEC:GRID", kind: "group", itemId: "UTIL-POWER", label: "Primary Overhead Utility Grid, Transformers & URD Feeders", pipHex: "#facc15", children: buildSysSubtreeList(elecGrid, "sys:ELEC:GRID", vElec) },
-      { id: "sys:ELEC:MTR01-HOUSE", kind: "group", structKey: "HOUSE", label: "Service 1 (MTR-01): Primary Residence & Attached Garage", pipHex: "#fde047", children: houseBySub },
-      { id: "sys:ELEC:MTR01-BARNS", kind: "group", label: "Service 1 Sub-Feeders: Outbuildings & Accessory Structures", pipHex: "#fbbf24", children: barnElecNodes },
-      { id: "sys:ELEC:MTR02-STR08", kind: "group", itemId: "STR-08", structKey: "STR-08", label: "Service 2 (MTR-02 Dedicated Ag/Shop): Secondary Buildings", pipHex: "#f59e0b", children: buildSysSubtreeList(elecMtr02, "sys:ELEC:MTR02", vElec) }
+      { id: "sys:ELEC:GRID", kind: "group", itemId: "UTIL-POWER", label: "Utility Service & Feeders", pipHex: "#facc15", children: buildSysSubtreeList(elecGrid, "sys:ELEC:GRID", vElec) },
+      { id: "sys:ELEC:MTR01-HOUSE", kind: "group", structKey: "HOUSE", label: "Main Electrical Service & Residence", pipHex: "#fde047", children: houseBySub },
+      { id: "sys:ELEC:MTR01-BARNS", kind: "group", label: "Outbuilding Sub-Panels", pipHex: "#fbbf24", children: barnElecNodes },
+      { id: "sys:ELEC:MTR02-STR08", kind: "group", itemId: "STR-08", structKey: "STR-08", label: "Secondary Utility Service", pipHex: "#f59e0b", children: buildSysSubtreeList(elecMtr02, "sys:ELEC:MTR02", vElec) }
     ].filter(g => g.children && g.children.length > 0)
   };
 
@@ -5368,7 +5260,8 @@ function runPropertyClashDetection(force = false) {
     checked: { devices: deviceParts.length, runSegments: runSegs.length, openings: cat.openings.length, indexed: idxEntries.length }
   };
   const lensBtn = document.getElementById("ot-lens-clashes");
-  if (lensBtn) lensBtn.textContent = `Clashes (${clashes.length})`;
+  const isSimpleLens = typeof getUxMode !== "function" || getUxMode() === "simple";
+  if (lensBtn) lensBtn.textContent = `${isSimpleLens ? "Checks" : "Clashes"} (${clashes.length})`;
   return _clashReport;
 }
 
