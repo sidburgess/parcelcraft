@@ -682,6 +682,10 @@ function openFieldDocsForTarget(targetId, tab) {
 
 function openFieldDocsModal(tab) {
   if (tab) _fdocActiveTab = tab;
+  if (typeof setActiveWorkspace === "function") {
+    setActiveWorkspace("library");
+    return;
+  }
   const m = document.getElementById("field-docs-modal");
   if (!m) return;
   m.style.display = "flex";
@@ -689,6 +693,10 @@ function openFieldDocsModal(tab) {
 }
 
 function closeFieldDocsModal() {
+  if (typeof setActiveWorkspace === "function" && typeof getActiveWorkspace === "function" && getActiveWorkspace() === "library") {
+    setActiveWorkspace("3d");
+    return;
+  }
   const m = document.getElementById("field-docs-modal");
   if (m) m.style.display = "none";
 }

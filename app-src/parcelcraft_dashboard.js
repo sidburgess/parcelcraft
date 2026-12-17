@@ -339,6 +339,10 @@ function exportCpaCapitalBasisCsv() {
 }
 
 function openDashboardModal() {
+  if (typeof setActiveWorkspace === "function") {
+    setActiveWorkspace("home");
+    return;
+  }
   const modal = document.getElementById("dashboard-modal");
   if (!modal) return;
   modal.style.display = "flex";
@@ -346,6 +350,10 @@ function openDashboardModal() {
 }
 
 function closeDashboardModal() {
+  if (typeof setActiveWorkspace === "function" && typeof getActiveWorkspace === "function" && getActiveWorkspace() === "home") {
+    setActiveWorkspace("3d");
+    return;
+  }
   const modal = document.getElementById("dashboard-modal");
   if (modal) modal.style.display = "none";
 }

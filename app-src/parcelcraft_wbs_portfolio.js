@@ -698,14 +698,22 @@ function escWbs(s) {
 }
 
 function openWbsPortfolioModal(initialTab) {
+  if (initialTab) _wbsActiveTab = initialTab;
+  if (typeof setActiveWorkspace === "function") {
+    setActiveWorkspace("projects");
+    return;
+  }
   const modal = document.getElementById("wbs-modal");
   if (!modal) return;
-  if (initialTab) _wbsActiveTab = initialTab;
   modal.style.display = "flex";
   renderWbsPortfolioModal();
 }
 
 function closeWbsPortfolioModal() {
+  if (typeof setActiveWorkspace === "function" && typeof getActiveWorkspace === "function" && getActiveWorkspace() === "projects") {
+    setActiveWorkspace("3d");
+    return;
+  }
   const modal = document.getElementById("wbs-modal");
   if (modal) modal.style.display = "none";
 }

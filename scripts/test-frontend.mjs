@@ -13,6 +13,7 @@ const guidesPath = path.join(rootDir, "app-src", "parcelcraft_guides_coach.js");
 const onbPath = path.join(rootDir, "app-src", "parcelcraft_onboarding_ux.js");
 const visPath = path.join(rootDir, "app-src", "parcelcraft_visual_studio.js");
 const dashPath = path.join(rootDir, "app-src", "parcelcraft_dashboard.js");
+const wsPath = path.join(rootDir, "app-src", "parcelcraft_workspace_shell.js");
 const wbsPath = path.join(rootDir, "app-src", "parcelcraft_wbs_portfolio.js");
 const utilPath = path.join(rootDir, "app-src", "parcelcraft_utilities_studio.js");
 const fieldDocsPath = path.join(rootDir, "app-src", "parcelcraft_field_docs.js");
@@ -26,6 +27,7 @@ const guidesCode = fs.readFileSync(guidesPath, "utf8");
 const onbCode = fs.readFileSync(onbPath, "utf8");
 const visCode = fs.readFileSync(visPath, "utf8");
 const dashCode = fs.readFileSync(dashPath, "utf8");
+const wsCode = fs.readFileSync(wsPath, "utf8");
 const wbsCode = fs.readFileSync(wbsPath, "utf8");
 const utilCode = fs.readFileSync(utilPath, "utf8");
 const fieldDocsCode = fs.readFileSync(fieldDocsPath, "utf8");
@@ -40,9 +42,21 @@ function makeSandbox() {
       removeItem: (k) => memStore.delete(String(k))
     }
   };
+  const bodyClassSet = new Set();
   const docStub = {
     getElementById: () => null,
-    documentElement: { classList: { contains: () => false, toggle: () => {} } }
+    documentElement: { classList: { contains: () => false, toggle: () => {} } },
+    body: {
+      classList: {
+        contains: (c) => bodyClassSet.has(c),
+        toggle: (c, force) => {
+          const on = force === undefined ? !bodyClassSet.has(c) : !!force;
+          if (on) bodyClassSet.add(c);
+          else bodyClassSet.delete(c);
+          return on;
+        }
+      }
+    }
   };
   const sandbox = {
     window: winObj,
@@ -101,6 +115,7 @@ function makeSandbox() {
   vm.runInContext(onbCode, sandbox, { filename: "parcelcraft_onboarding_ux.js" });
   vm.runInContext(visCode, sandbox, { filename: "parcelcraft_visual_studio.js" });
   vm.runInContext(dashCode, sandbox, { filename: "parcelcraft_dashboard.js" });
+  vm.runInContext(wsCode, sandbox, { filename: "parcelcraft_workspace_shell.js" });
   vm.runInContext(wbsCode, sandbox, { filename: "parcelcraft_wbs_portfolio.js" });
   vm.runInContext(utilCode, sandbox, { filename: "parcelcraft_utilities_studio.js" });
   vm.runInContext(fieldDocsCode, sandbox, { filename: "parcelcraft_field_docs.js" });
@@ -114,6 +129,7 @@ function makeSandbox() {
     onbApi: winObj.__pcOnboardingApi,
     visApi: winObj.__pcVisualStudioApi,
     dashApi: winObj.__pcDashboardApi,
+    wsApi: winObj.__pcWorkspaceApi,
     wbsApi: winObj.__pcWbsApi,
     utilApi: winObj.__pcUtilitiesApi,
     fieldDocsApi: winObj.__pcFieldDocsApi,
@@ -129,7 +145,7 @@ function check(name, fn) {
   console.log(`  PASS: ${name}`);
 }
 
-const { sandbox, propApi, api, guidesApi, onbApi, visApi, dashApi, wbsApi, utilApi, fieldDocsApi, engCadApi } = makeSandbox();
+const { sandbox, propApi, api, guidesApi, onbApi, visApi, dashApi, wsApi, wbsApi, utilApi, fieldDocsApi, engCadApi } = makeSandbox();
 
 check("1. Default scenarios load with locked As-Built first + 2 unlocked starter projects", () => {
   const st = api.getState();
@@ -1201,4 +1217,57 @@ check("56. High-contrast CSS tokens & plain-English dashboard/path units", () =>
   assert.doesNotMatch(visSrc, /LF/);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 56 test groups passed.`);
+check("57. Unified 5-workspace shell controller switches workspaces and toggles body.ws-not-3d", () => {
+  assert.equal(wsApi.getActiveWorkspace(), "3d");
+  assert.equal(sandbox.document.body.classList.contains("ws-not-3d"), false);
+
+  wsApi.setActiveWorkspace("home");
+  assert.equal(wsApi.getActiveWorkspace(), "home");
+  assert.equal(sandbox.document.body.classList.contains("ws-not-3d"), true);
+
+  ["projects", "utilities", "library", "properties"].forEach((wsId) => {
+    wsApi.setActiveWorkspace(wsId);
+    assert.equal(wsApi.getActiveWorkspace(), wsId);
+    assert.equal(sandbox.document.body.classList.contains("ws-not-3d"), true);
+  });
+
+  wsApi.setActiveWorkspace("3d");
+  assert.equal(wsApi.getActiveWorkspace(), "3d");
+  assert.equal(sandbox.document.body.classList.contains("ws-not-3d"), false);
+});
+
+check("58. Full-canvas .ws-page template, unified #viewport-dock, and 3-tier button design tokens", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  ["dashboard-modal", "wbs-modal", "utilities-modal", "field-docs-modal", "property-modal"].forEach((id) => {
+    const rx = new RegExp(`id="${id}"[^>]*class="cmd-backdrop ws-page"`);
+    assert.match(html, rx, `Expected #${id} to use .ws-page docked layout`);
+  });
+  assert.match(html, /id="viewport-dock"\s+class="viewport-dock"/);
+  assert.match(html, /\.btn-primary/);
+  assert.match(html, /\.btn-secondary/);
+  assert.match(html, /\.btn-danger/);
+  assert.match(html, /body\.ws-not-3d \.only-3d/);
+});
+
+check("59. Unified 8-button sidebar rail, #left-drawer .drawer-tabs & plain-English drawer titles", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const navMatch = html.match(/<nav class="icon-rail"[\s\S]*?<\/nav>/);
+  assert.ok(navMatch, "Missing <nav class='icon-rail'>");
+  const railButtons = navMatch[0].match(/class="rail-btn"/g) || [];
+  assert.equal(railButtons.length, 8, `Expected exactly 8 top-level sidebar buttons, found ${railButtons.length}`);
+  assert.match(navMatch[0], /class="rail-sep"/);
+
+  const drawerMatch = html.match(/<div class="drawer-tabs"[\s\S]*?<\/div>/);
+  assert.ok(drawerMatch, "Missing .drawer-tabs inside #left-drawer");
+  ["tab-btn-explorer", "tab-btn-planner", "tab-btn-layers", "tab-btn-photos", "tab-btn-docs", "tab-btn-bookmarks", "tab-btn-engcad", "tab-btn-help"].forEach((id) => {
+    assert.match(drawerMatch[0], new RegExp(`id="${id}"`), `Missing drawer tab #${id}`);
+  });
+
+  const uxSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_ux_controller.js"), "utf8");
+  assert.match(uxSrc, /explorer:\s*"Buildings & Items"/);
+  assert.match(uxSrc, /planner:\s*"Renovation Planner"/);
+  assert.match(uxSrc, /photos:\s*"Property Photos"/);
+  assert.match(uxSrc, /layers:\s*"Show \/ Hide Layers"/);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 59 test groups passed.`);

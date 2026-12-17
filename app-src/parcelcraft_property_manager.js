@@ -285,6 +285,10 @@ function syncPropertyHeaderBranding() {
 
 function openPropertyHubModal(tab) {
   if (tab) _propActiveTab = tab;
+  if (typeof setActiveWorkspace === "function") {
+    setActiveWorkspace("properties");
+    return;
+  }
   const m = document.getElementById("property-modal");
   if (!m) return;
   m.style.display = "flex";
@@ -292,6 +296,10 @@ function openPropertyHubModal(tab) {
 }
 
 function closePropertyHubModal() {
+  if (typeof setActiveWorkspace === "function" && typeof getActiveWorkspace === "function" && getActiveWorkspace() === "properties") {
+    setActiveWorkspace("3d");
+    return;
+  }
   const m = document.getElementById("property-modal");
   if (m) m.style.display = "none";
 }

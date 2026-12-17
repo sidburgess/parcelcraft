@@ -173,14 +173,14 @@ function applyUxModeToDom(mode) {
   if (sel) sel.value = cleanMode;
 
   const railLabels = {
-    "tab-btn-dashboard": isSimple ? "Home" : "Dashboard",
-    "tab-btn-property": isSimple ? "Property" : "Property",
-    "tab-btn-explorer": isSimple ? "Items" : "Objects",
-    "tab-btn-planner": isSimple ? "Renovate" : "Projects",
-    "tab-btn-portfolio": isSimple ? "Projects" : "Portfolio",
-    "tab-btn-utilities": isSimple ? "Utilities" : "Utilities",
-    "tab-btn-gaps": isSimple ? "Checklist" : "Gaps",
-    "tab-btn-guides": isSimple ? "Help" : "Guides"
+    "tab-btn-dashboard": "Home",
+    "ws-btn-3d": "3D View",
+    "tab-btn-portfolio": "Projects",
+    "tab-btn-utilities": "Utilities",
+    "tab-btn-gaps": "Library",
+    "tab-btn-property": "Properties",
+    "tab-btn-guides": "Help",
+    "tab-btn-settings": "Settings"
   };
   Object.entries(railLabels).forEach(([id, txt]) => {
     const lbl = document.getElementById(id)?.querySelector?.(".rail-lbl");

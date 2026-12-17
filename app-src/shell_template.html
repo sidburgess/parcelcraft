@@ -77,12 +77,12 @@ __HEAD_EXTRA__
 
   .main-area { flex: 1; display: flex; min-height: 0; position: relative; }
   .icon-rail {
-    width: 66px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center;
+    width: 78px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center;
     padding: 8px 4px; gap: 4px; background: var(--card, #111827); border-right: 1px solid var(--border, #334155); z-index: 25;
     overflow-y: auto; overflow-x: hidden;
   }
   .rail-btn {
-    width: 58px; min-height: 44px; border-radius: 8px; border: 1px solid transparent;
+    width: 66px; min-height: 46px; border-radius: 8px; border: 1px solid transparent;
     background: transparent; color: var(--muted-foreground); cursor: pointer;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 3px 2px;
     transition: background 0.12s ease, color 0.12s ease; flex-shrink: 0;
@@ -90,12 +90,26 @@ __HEAD_EXTRA__
   .rail-lbl { font-size: 11px; font-weight: 600; line-height: 1.08; letter-spacing: 0.01em; white-space: nowrap; }
   .rail-btn:hover { color: var(--foreground); background: var(--background); border-color: var(--border); }
   .rail-btn[data-active="true"] { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+  .rail-sep { width: 44px; height: 1px; background: var(--border); opacity: 0.7; margin: 4px 0; flex-shrink: 0; }
 
   .left-drawer {
-    display: none; flex-direction: column; width: 312px; max-width: calc(100vw - 82px);
-    position: absolute; top: 8px; bottom: 48px; left: 74px; z-index: 24;
+    display: none; flex-direction: column; width: 320px; max-width: calc(100vw - 96px);
+    position: absolute; top: 8px; bottom: 58px; left: 86px; z-index: 24;
     background: var(--card, #111827); border: 1px solid var(--border, #334155); border-radius: 12px;
     box-shadow: 0 12px 32px rgba(0,0,0,0.30); overflow: hidden;
+  }
+  .drawer-tabs {
+    display: flex; flex-wrap: wrap; gap: 4px; padding: 7px 10px;
+    border-bottom: 1px solid var(--border); background: var(--background); flex-shrink: 0;
+  }
+  .drawer-tab-btn {
+    height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--card); color: var(--muted-foreground); font-size: 11.5px; font-weight: 600;
+    cursor: pointer; white-space: nowrap;
+  }
+  .drawer-tab-btn:hover { color: var(--foreground); border-color: var(--primary); }
+  .drawer-tab-btn[data-active="true"] {
+    background: var(--primary); color: var(--primary-foreground); border-color: var(--primary);
   }
   .left-drawer[data-tab="explorer"] { width: 420px; }
   .drawer-resizer {
@@ -428,7 +442,7 @@ __HEAD_EXTRA__
   .kit-card-meta { font-size: 10.5px; color: var(--muted-foreground); font-family: ui-monospace, Consolas, monospace; }
 
   .coach-bar {
-    position: absolute; bottom: 48px; left: 50%; transform: translateX(-50%); z-index: 21;
+    position: absolute; bottom: 64px; left: 50%; transform: translateX(-50%); z-index: 21;
     max-width: calc(100% - 24px); display: flex; align-items: center; gap: 8px; padding: 5px 10px;
     border-radius: 999px; background: var(--card, #111827); border: 1px solid var(--border, #334155);
     box-shadow: 0 8px 24px rgba(0,0,0,0.30); font-size: 12px; pointer-events: auto;
@@ -528,6 +542,45 @@ __HEAD_EXTRA__
     .elev-select { max-width: 92px; }
   }
   html.ux-simple .pro-only { display: none !important; }
+  html.ux-simple #coach-bar { display: none !important; }
+
+  .ws-crumb {
+    font-size: 12px; font-weight: 700; color: var(--foreground); padding: 0 4px;
+    white-space: nowrap; letter-spacing: 0.01em;
+  }
+  body.ws-not-3d .only-3d { display: none !important; }
+
+  .cmd-backdrop.ws-page {
+    top: 48px; left: 78px; right: 0; bottom: 0;
+    padding: 0; background: var(--background); z-index: 40;
+    align-items: stretch; justify-content: stretch;
+  }
+  .cmd-backdrop.ws-page > .equip-box {
+    width: 100% !important; max-width: 100% !important; height: 100% !important; max-height: 100% !important;
+    border-radius: 0; border: none; box-shadow: none;
+  }
+  .ws-title { font-size: 16px; font-weight: 700; color: var(--foreground); }
+  .ws-sub { font-size: 12.5px; color: var(--muted-foreground); }
+
+  .btn-primary, .btn-secondary, .btn-danger {
+    height: 30px; padding: 0 11px; border-radius: 6px; font-size: 12px; font-weight: 600;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap;
+    border: 1px solid transparent;
+  }
+  .btn-primary { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+  .btn-secondary { background: var(--background); color: var(--foreground); border-color: var(--border); }
+  .btn-secondary:hover { border-color: var(--primary); }
+  .btn-danger { background: #dc2626; color: #ffffff; border-color: #dc2626; }
+
+  .viewport-dock {
+    position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
+    width: max-content; max-width: calc(100% - 24px); z-index: 21;
+    display: inline-flex; align-items: center; flex-wrap: nowrap; white-space: nowrap; gap: 6px;
+    padding: 5px 10px; border-radius: 10px; overflow-x: auto;
+    background: var(--card, #111827); border: 1px solid var(--border, #334155);
+    box-shadow: 0 10px 26px rgba(0,0,0,0.34); font-size: 12px;
+  }
+  .dock-sep { width: 1px; height: 20px; background: var(--border); opacity: 0.75; flex-shrink: 0; }
   .onb-steps { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .onb-step-pill { padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; border: 1px solid var(--border); color: var(--muted-foreground); background: var(--background); }
   .onb-step-pill[data-active="true"] { background: var(--primary); border-color: var(--primary); color: #ffffff; }
@@ -579,13 +632,15 @@ __HEAD_EXTRA__
   <header class="top-bar">
     <div class="top-left">
       <button id="brand-property-btn" onclick="openPropertyHubModal('switch')" class="brand-pill" style="cursor:pointer; border:none;" title="Switch or edit your active property">New Property</button>
-      <button id="btn-tree-top" onclick="setLeftTab(state.leftTab==='explorer'?null:'explorer')" class="hdr-btn hide-xl" title="Browse all items and rooms in your property (Shortcut: [)">
+      <span id="ws-breadcrumb" class="ws-crumb hide-sm">3D Property View</span>
+      <button id="btn-3d-panels" onclick="toggle3dPanelDrawer()" class="hdr-btn only-3d" title="Open 3D panels: Items, Renovate, Layers, Photos, Files (Shortcut: [)">Panels</button>
+      <button id="btn-tree-top" onclick="setLeftTab(state.leftTab==='explorer'?null:'explorer')" class="hdr-btn hide-xl only-3d" title="Browse all items and rooms in your property (Shortcut: [)">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 5h6v4H4zM14 10h6v4h-6zM14 17h6v4h-6zM7 9v10h7M7 12h7"/></svg>
         <span>Items</span>
       </button>
-      <select id="preset-select" class="loc-select" aria-label="Jump to view or building" onchange="applyPreset(this.value)" title="Jump to any building, room, or area"></select>
-      <button id="btn-save-bookmark" onclick="openBookmarkModal()" class="hdr-btn hide-xl" title="Save or open your camera viewpoints">★ View</button>
-      <select id="scenario-select" class="elev-select scen-select" aria-label="Project plan selector" onchange="onScenarioSelectChange(this.value)" title="Switch between your existing property and project plans"></select>
+      <select id="preset-select" class="loc-select only-3d" aria-label="Jump to view or building" onchange="applyPreset(this.value)" title="Jump to any building, room, or area"></select>
+      <button id="btn-save-bookmark" onclick="openBookmarkModal()" class="hdr-btn hide-xl only-3d" title="Save or open your camera viewpoints">★ View</button>
+      <select id="scenario-select" class="elev-select scen-select only-3d" aria-label="Project plan selector" onchange="onScenarioSelectChange(this.value)" title="Switch between your existing property and project plans"></select>
       <button id="btn-search" onclick="openSearchModal()" class="search-trigger" title="Search rooms, buildings, projects, or utilities (/ or Ctrl+K)">
         <span>Search</span>
         <span class="kbd-tag hide-sm">/</span>
@@ -594,21 +649,21 @@ __HEAD_EXTRA__
 
     <div class="top-right">
       <!-- Render Lens Switcher: Technical BIM vs Photorealistic PBR + Sun Shadows (P) -->
-      <div class="seg-bar" title="Toggle between Technical BIM View and Photorealistic Sun/Shadow Lens (Shortcut: P)">
+      <div class="seg-bar only-3d" title="Toggle between Technical BIM View and Photorealistic Sun/Shadow Lens (Shortcut: P)">
         <button id="lens-bim" onclick="setRenderLens(false)" class="seg-btn" data-active="true">BIM</button>
         <button id="lens-photo" onclick="setRenderLens(true)" class="seg-btn">Photoreal</button>
       </div>
 
       <!-- Camera Navigation + Architectural Elevation / Cross-Section Projection -->
-      <div class="seg-bar" title="Switch between 3D Orbit, Eye-Level WASD Walk, and 2D Survey Plan">
+      <div class="seg-bar only-3d" title="Switch between 3D Orbit, Eye-Level WASD Walk, and 2D Survey Plan">
         <button id="cam-orbit" onclick="setNavMode('orbit')" class="seg-btn" data-active="true">Orbit</button>
         <button id="cam-walk" onclick="setNavMode('walk')" class="seg-btn">Walk</button>
         <button id="cam-plan" onclick="setNavMode('plan')" class="seg-btn hide-md">Plan</button>
       </div>
 
-      <button id="btn-mep-xray" onclick="toggleMepXray()" class="hdr-btn" title="See through walls and floors to inspect pipes, wiring, and ducts (Shortcut: U)">⚡ MEP</button>
+      <button id="btn-mep-xray" onclick="toggleMepXray()" class="hdr-btn only-3d" title="See through walls and floors to inspect pipes, wiring, and ducts (Shortcut: U)">⚡ MEP</button>
 
-      <div id="pro-tools-wrap" class="pro-only pro-tools-wrap">
+      <div id="pro-tools-wrap" class="pro-only pro-tools-wrap only-3d">
         <button id="btn-pro-tools" onclick="toggleProToolsMenu()" class="hdr-btn" title="Advanced CAD Views, GIS Overlays, Benchmark Ruler, Equipment &amp; Tape Tools">Pro Tools ▾</button>
         <div id="pro-tools-menu" class="pro-tools-menu">
           <div style="font-weight:700; font-size:11px; color:var(--muted-foreground);">PRO ENGINEERING &amp; CAD TOOLS</div>
@@ -645,7 +700,7 @@ __HEAD_EXTRA__
         </div>
       </div>
 
-      <button id="compass-btn" onclick="snapNorthUp()" class="hdr-btn hide-md" title="Point camera straight North (Shortcut: N)">
+      <button id="compass-btn" onclick="snapNorthUp()" class="hdr-btn hide-md only-3d" title="Point camera straight North (Shortcut: N)">
         <svg id="compass-needle" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
           <polygon points="12,2 16,12 12,10 8,12" fill="#ef4444" stroke="none"></polygon>
           <polygon points="12,22 16,12 12,14 8,12" fill="currentColor" opacity="0.45" stroke="none"></polygon>
@@ -653,71 +708,44 @@ __HEAD_EXTRA__
         <span>N</span>
       </button>
 
-      <button id="btn-inspector-toggle" onclick="toggleInspector()" class="hdr-btn" title="Show or hide details for whatever you clicked in 3D (Shortcut: ])">Info</button>
+      <button id="btn-inspector-toggle" onclick="toggleInspector()" class="hdr-btn only-3d" title="Show or hide details for whatever you clicked in 3D (Shortcut: ])">Info</button>
       <button id="btn-ux-mode" onclick="toggleUxModeUI()" class="hdr-btn" title="Switch between clean Simple Mode (plain English) and Pro / Engineering Mode" style="border-color:#10b981; color:#10b981; font-weight:700;">Simple</button>
       __THEME_BTN__
     </div>
   </header>
 
   <div class="main-area">
-    <!-- Labeled Left Navigation Rail -->
+    <!-- Unified 5-Workspace Navigation Rail + 3 Bottom Tools -->
     <nav class="icon-rail" aria-label="Main Navigation">
-      <button id="tab-btn-dashboard" onclick="openDashboardModal()" class="rail-btn" title="Home overview, maintenance schedule, and tax summaries">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+      <button id="tab-btn-dashboard" onclick="setActiveWorkspace('home')" class="rail-btn" title="Home overview, maintenance schedule, and quick actions">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
         <span class="rail-lbl">Home</span>
       </button>
-      <button id="tab-btn-property" onclick="openPropertyHubModal('switch')" class="rail-btn" title="Switch properties, add buildings, or edit your land and rooms">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
-        <span class="rail-lbl">Property</span>
+      <button id="ws-btn-3d" onclick="setActiveWorkspace('3d')" class="rail-btn" data-active="true" title="Interactive 3D view of your buildings, rooms, and yard">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+        <span class="rail-lbl">3D View</span>
       </button>
-      <button id="tab-btn-explorer" onclick="setLeftTab('explorer')" class="rail-btn" title="Browse buildings, rooms, and equipment (Shortcut: [)">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h6v4H4zM14 10h6v4h-6zM14 17h6v4h-6zM7 9v10h7M7 12h7"/></svg>
-        <span class="rail-lbl">Items</span>
-      </button>
-      <button id="tab-btn-planner" onclick="setLeftTab('planner')" class="rail-btn" title="Plan renovations, additions, framing, plumbing, or wiring (B)">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
-        <span class="rail-lbl">Renovate</span>
-      </button>
-      <button id="tab-btn-portfolio" onclick="openWbsPortfolioModal()" class="rail-btn" title="Home projects, budgets, receipts, and timeline">
+      <button id="tab-btn-portfolio" onclick="setActiveWorkspace('projects')" class="rail-btn" title="Home projects, budgets, shopping lists, and receipts">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="20"/></svg>
         <span class="rail-lbl">Projects</span>
       </button>
-      <button id="tab-btn-utilities" onclick="openUtilitiesModal('panels')" class="rail-btn" title="Breaker panels, power capacity, water shutoffs, and bills">
+      <button id="tab-btn-utilities" onclick="setActiveWorkspace('utilities')" class="rail-btn" title="Breaker panels, power capacity, water shutoffs, and bills">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
         <span class="rail-lbl">Utilities</span>
       </button>
-      <button id="tab-btn-engcad" onclick="openEngCadModal('cad')" class="rail-btn pro-only" title="2D CAD DXF/SVG Plan Export, Engineering Calculators, Gantt &amp; Quotes">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
-        <span class="rail-lbl">CAD/Eng</span>
-      </button>
-      <button id="tab-btn-photos" onclick="setLeftTab('photos')" class="rail-btn" title="Property Photo Library (Shortcut: H)">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-        <span class="rail-lbl">Photos</span>
-      </button>
-      <button id="tab-btn-docs" onclick="setLeftTab('docs')" class="rail-btn" title="Manuals, Warranties &amp; Documents (Shortcut: J)">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-        <span class="rail-lbl">Files</span>
-      </button>
-      <button id="tab-btn-bookmarks" onclick="openBookmarkModal()" class="rail-btn" title="Saved 3D Camera Views">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-        <span class="rail-lbl">Views</span>
-      </button>
-      <button id="tab-btn-layers" onclick="setLeftTab('layers')" class="rail-btn" title="Architectural Levels, Cutaways, Trees &amp; Utility Layers">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
-        <span class="rail-lbl">Layers</span>
-      </button>
-      <button id="tab-btn-gaps" onclick="setLeftTab('gaps')" class="rail-btn" title="Missing Property Details &amp; Capture Checklist">
+      <button id="tab-btn-gaps" onclick="setActiveWorkspace('library')" class="rail-btn" title="Missing details checklist, notes, photos, and printable reports">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-        <span class="rail-lbl">Checklist</span>
+        <span class="rail-lbl">Library</span>
       </button>
-      <div style="flex:1; min-height:6px;"></div>
+      <div style="flex:1; min-height:8px;"></div>
+      <div class="rail-sep"></div>
+      <button id="tab-btn-property" onclick="setActiveWorkspace('properties')" class="rail-btn" title="Switch properties, add buildings, or edit land and room details">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+        <span class="rail-lbl">Properties</span>
+      </button>
       <button id="tab-btn-guides" onclick="openGuidesModal()" class="rail-btn" title="Step-by-step help and how-to guides (?)">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
         <span class="rail-lbl">Help</span>
-      </button>
-      <button id="tab-btn-help" onclick="setLeftTab('help')" class="rail-btn pro-only" title="Controls &amp; Keyboard Shortcuts">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-        <span class="rail-lbl">Keys</span>
       </button>
       <button id="tab-btn-settings" onclick="openDesktopSettingsModal()" class="rail-btn" title="Text size, backups, updates, and app settings">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -725,11 +753,21 @@ __HEAD_EXTRA__
       </button>
     </nav>
 
-    <!-- Left Flyout Drawer -->
+    <!-- Left 3D Tools Drawer with Unified Secondary Tabs -->
     <aside id="left-drawer" class="left-drawer">
       <div class="drawer-hdr">
-        <span id="drawer-title">Nested Object Tree</span>
+        <span id="drawer-title">Buildings &amp; Items</span>
         <button class="close-btn" onclick="setLeftTab(null)">&times;</button>
+      </div>
+      <div class="drawer-tabs" role="tablist" aria-label="3D Panels">
+        <button id="tab-btn-explorer" onclick="setLeftTab('explorer')" class="drawer-tab-btn" title="Browse buildings, rooms, and equipment (Shortcut: [)">Items</button>
+        <button id="tab-btn-planner" onclick="setLeftTab('planner')" class="drawer-tab-btn" title="Plan renovations, additions, framing, plumbing, or wiring (B)">Renovate</button>
+        <button id="tab-btn-layers" onclick="setLeftTab('layers')" class="drawer-tab-btn" title="Show or hide levels, roofs, trees, and utilities">Layers</button>
+        <button id="tab-btn-photos" onclick="setLeftTab('photos')" class="drawer-tab-btn" title="Property Photo Library (Shortcut: H)">Photos</button>
+        <button id="tab-btn-docs" onclick="setLeftTab('docs')" class="drawer-tab-btn" title="Manuals, Warranties &amp; Documents (Shortcut: J)">Files</button>
+        <button id="tab-btn-bookmarks" onclick="openBookmarkModal()" class="drawer-tab-btn" title="Saved 3D Camera Views">Views</button>
+        <button id="tab-btn-engcad" onclick="openEngCadModal('cad')" class="drawer-tab-btn pro-only" title="2D CAD DXF/SVG Plan Export, Engineering Calculators, Gantt &amp; Quotes">CAD/Eng</button>
+        <button id="tab-btn-help" onclick="setLeftTab('help')" class="drawer-tab-btn pro-only" title="Controls &amp; Keyboard Shortcuts">Keys</button>
       </div>
 
       <!-- Virtualized 3-Lens Nested BIM Object Tree Outliner -->
@@ -1148,13 +1186,6 @@ __HEAD_EXTRA__
       <img id="lens-ghost-overlay" alt="Field Photo Lens Overlay" />
       <canvas id="hudcanvas"></canvas>
 
-      <!-- 1-Click 3D Cutaway View Pill (Exterior / Inside Rooms / Underground Utilities) -->
-      <div id="quick-cut-pill" class="seg-bar" style="position:absolute; top:10px; left:12px; z-index:20; background:var(--card); box-shadow:0 8px 20px rgba(0,0,0,0.30);" title="Quick 3D Cutaway: Exterior, Slice Roofs for Interior Rooms, or See Underground Utilities">
-        <button id="qcut-exterior" class="seg-btn" data-active="true" onclick="if(typeof setQuickViewPresetUI==='function') setQuickViewPresetUI('exterior')" title="Full 3D exterior view of roofs, siding, and yard">🏠 Exterior</button>
-        <button id="qcut-inside" class="seg-btn" onclick="if(typeof setQuickViewPresetUI==='function') setQuickViewPresetUI('inside')" title="Slice roofs off and ghost outer walls to inspect 3D interior rooms &amp; fixtures">🛋️ Inside</button>
-        <button id="qcut-underground" class="seg-btn" onclick="if(typeof setQuickViewPresetUI==='function') setQuickViewPresetUI('underground')" title="Turn ground transparent to inspect buried water, electric, propane &amp; basements">⚡ Underground</button>
-      </div>
-
       <!-- Interactive Right-Edge AIA Architectural Storey Pole & Live Section Controller -->
       <aside id="storey-pole" class="storey-pole" style="display:none;">
         <div class="storey-hdr">
@@ -1272,13 +1303,21 @@ __HEAD_EXTRA__
         <button id="btn-coach-toggle" onclick="toggleContextCoachCollapse()" class="ot-chip" style="height:22px;" title="Hide or show tip bar">Hide</button>
       </div>
 
-      <div class="hud-bottom">
-        <div class="hud-pill">
-          <span id="cursor-coords" style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-weight:600;">120 ft W, 120 ft N · Ground</span>
-          <span style="opacity:0.35;">|</span>
-          <span id="scale-readout" style="color:var(--muted-foreground);">3D View · Full Exterior · 430 ft view</span>
+      <!-- Unified Bottom 3D Control Dock -->
+      <div id="viewport-dock" class="viewport-dock" aria-label="3D Viewport Controls">
+        <div id="quick-cut-pill" class="seg-bar" title="Quick 3D Cutaway: Exterior, Slice Roofs for Interior Rooms, or See Underground Utilities">
+          <button id="qcut-exterior" class="seg-btn" data-active="true" onclick="if(typeof setQuickViewPresetUI==='function') setQuickViewPresetUI('exterior')" title="Full 3D exterior view of roofs, siding, and yard">🏠 Exterior</button>
+          <button id="qcut-inside" class="seg-btn" onclick="if(typeof setQuickViewPresetUI==='function') setQuickViewPresetUI('inside')" title="Slice roofs off and ghost outer walls to inspect 3D interior rooms &amp; fixtures">🛋️ Inside</button>
+          <button id="qcut-underground" class="seg-btn" onclick="if(typeof setQuickViewPresetUI==='function') setQuickViewPresetUI('underground')" title="Turn ground transparent to inspect buried water, electric, propane &amp; basements">⚡ Underground</button>
         </div>
-        <div id="measure-readout" class="hud-pill" style="display:none; background:var(--primary); color:var(--primary-foreground); border-color:var(--primary);"></div>
+        <div class="dock-sep"></div>
+        <button id="btn-dock-draw" class="seg-btn" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('fence');" title="Click points on your yard to draw a fence, driveway, or utility run">✏️ Draw</button>
+        <button id="btn-dock-floorplan" class="seg-btn" onclick="if(typeof setQuickViewPresetUI==='function') setQuickViewPresetUI('inside');" title="Slice roofs off to inspect interior rooms and fixtures">📐 Floor Plan</button>
+        <div class="dock-sep hide-sm"></div>
+        <span id="cursor-coords" class="hide-sm" style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-weight:600;">120 ft W, 120 ft N · Ground</span>
+        <span class="hide-md" style="opacity:0.35;">|</span>
+        <span id="scale-readout" class="hide-md" style="color:var(--muted-foreground);">3D View · Full Exterior · 430 ft view</span>
+        <span id="measure-readout" class="hud-pill" style="display:none; background:var(--primary); color:var(--primary-foreground); border-color:var(--primary); padding:2px 8px;"></span>
       </div>
     </div>
 
@@ -1608,18 +1647,21 @@ __HEAD_EXTRA__
   </div>
 </div>
 
-<!-- Master 61-Work-Package Property Portfolio & Cash-Flow Modal -->
-<div id="wbs-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="Home Projects and Budget Planner" onclick="if(event.target===this)closeWbsPortfolioModal()">
-  <div class="equip-box" style="width:1060px; height:84vh;">
+<!-- Master Property Projects & Budget Workspace Page -->
+<div id="wbs-modal" class="cmd-backdrop ws-page" role="dialog" aria-modal="true" aria-label="Home Projects and Budget Planner">
+  <div class="equip-box">
     <div class="equip-hdr">
-      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-        <span style="font-size:14px; font-weight:700;">Home Projects &amp; Budget Planner</span>
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <span class="ws-title">Projects &amp; Budget Planner</span>
+        <span class="ws-sub">Track improvements, receipts, shopping lists, and seasonal steps</span>
         <span id="wbs-source-badge" class="equip-badge ACTIVE">Projects</span>
       </div>
-      <div style="display:flex; align-items:center; gap:6px;">
-        <button id="btn-wbs-csv" onclick="exportWbsPortfolioCsv()" class="ot-chip" style="height:26px;">Export Spreadsheet</button>
-        <button id="btn-wbs-md" onclick="exportWbsCashflowMd()" class="ot-chip" style="height:26px;">Export Summary</button>
-        <button class="close-btn" aria-label="Close" onclick="closeWbsPortfolioModal()" title="Close Projects (Esc)">&times;</button>
+      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+        <button id="btn-wbs-renovate" onclick="toggle3dPanelDrawer('planner')" class="btn-secondary">🔧 3D Renovate</button>
+        <button id="btn-wbs-shop" onclick="openCostBookModal()" class="btn-secondary">🛒 Shopping List</button>
+        <button id="btn-wbs-csv" onclick="exportWbsPortfolioCsv()" class="btn-secondary">Export CSV</button>
+        <button id="btn-wbs-md" onclick="exportWbsCashflowMd()" class="btn-secondary">Export Summary</button>
+        <button onclick="setActiveWorkspace('3d')" class="btn-primary">&larr; 3D View</button>
       </div>
     </div>
     <div class="equip-tools" style="justify-content:space-between;">
@@ -1655,15 +1697,19 @@ __HEAD_EXTRA__
   </div>
 </div>
 
-<!-- Property Utilities Command Center Modal (Electrical Panels, NEC 220 Load & Water Winterization) -->
-<div id="utilities-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="Home Utilities and Water Systems" onclick="if(event.target===this)closeUtilitiesModal()">
-  <div class="equip-box" style="width:980px; height:82vh;">
+<!-- Property Utilities Workspace Page -->
+<div id="utilities-modal" class="cmd-backdrop ws-page" role="dialog" aria-modal="true" aria-label="Home Utilities and Water Systems">
+  <div class="equip-box">
     <div class="equip-hdr">
-      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-        <span style="font-size:14px; font-weight:700;">Home Utilities &amp; Water Systems</span>
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <span class="ws-title">Systems &amp; Utilities</span>
+        <span class="ws-sub">Breaker panels, power capacity, water shutoffs, bills, and equipment</span>
         <span id="util-source-badge" class="equip-badge ACTIVE">Saved</span>
       </div>
-      <button class="close-btn" aria-label="Close" onclick="closeUtilitiesModal()" title="Close Utilities (Esc)">&times;</button>
+      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+        <button id="btn-util-equip" onclick="openEquipmentRegister()" class="btn-secondary">⚙️ Equipment List</button>
+        <button onclick="setActiveWorkspace('3d')" class="btn-primary">&larr; 3D View</button>
+      </div>
     </div>
     <div class="equip-tools" style="justify-content:space-between;">
       <div class="seg-bar">
@@ -1678,15 +1724,20 @@ __HEAD_EXTRA__
   </div>
 </div>
 
-<!-- Property Checklist & Notes Modal -->
-<div id="field-docs-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="Property Checklist and Notes" onclick="if(event.target===this)closeFieldDocsModal()">
-  <div class="equip-box" style="width:980px; height:82vh;">
+<!-- Property Library, Checklist & Reports Workspace Page -->
+<div id="field-docs-modal" class="cmd-backdrop ws-page" role="dialog" aria-modal="true" aria-label="Property Library and Checklist">
+  <div class="equip-box">
     <div class="equip-hdr">
-      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-        <span style="font-size:14px; font-weight:700;">Property Checklist &amp; Notes</span>
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <span class="ws-title">Property Library</span>
+        <span class="ws-sub">Missing details checklist, room notes, photos, manuals, and printable reports</span>
         <span id="fdoc-progress-badge" class="equip-badge MAINTENANCE">0% Verified</span>
       </div>
-      <button class="close-btn" aria-label="Close" onclick="closeFieldDocsModal()" title="Close Checklist (Esc)">&times;</button>
+      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+        <button id="btn-lib-photos" onclick="toggle3dPanelDrawer('photos')" class="btn-secondary">📷 Photos</button>
+        <button id="btn-lib-docs" onclick="toggle3dPanelDrawer('docs')" class="btn-secondary">📁 Documents</button>
+        <button onclick="setActiveWorkspace('3d')" class="btn-primary">&larr; 3D View</button>
+      </div>
     </div>
     <div class="equip-tools" style="justify-content:space-between;">
       <div class="seg-bar">
@@ -1723,15 +1774,16 @@ __HEAD_EXTRA__
   </div>
 </div>
 
-<!-- ParcelCraft Property & Buildings Hub Modal -->
-<div id="property-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="Your Property and Buildings" onclick="if(event.target===this)closePropertyHubModal()">
-  <div class="equip-box" style="width:940px; height:82vh;">
+<!-- ParcelCraft Property & Buildings Hub Workspace Page -->
+<div id="property-modal" class="cmd-backdrop ws-page" role="dialog" aria-modal="true" aria-label="Your Property and Buildings">
+  <div class="equip-box">
     <div class="equip-hdr">
-      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-        <span style="font-size:14px; font-weight:700;">ParcelCraft &mdash; Your Property &amp; Buildings</span>
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <span class="ws-title">Properties &amp; Setup</span>
+        <span class="ws-sub">Switch properties, add buildings, adjust rooms, and manage property files</span>
         <span id="prop-active-badge" class="equip-badge ACTIVE">My Property</span>
       </div>
-      <button class="close-btn" aria-label="Close" onclick="closePropertyHubModal()" title="Close Property (Esc)">&times;</button>
+      <button onclick="setActiveWorkspace('3d')" class="btn-primary">&larr; 3D View</button>
     </div>
     <div class="equip-tools" style="justify-content:space-between;">
       <div class="seg-bar">
@@ -1844,15 +1896,16 @@ __HEAD_EXTRA__
   </div>
 </div>
 
-<!-- Homeowner Command Center & Maintenance Calendar Modal -->
-<div id="dashboard-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="Home Overview and Maintenance Calendar" onclick="if(event.target===this)closeDashboardModal()">
-  <div class="equip-box" style="width:1020px; max-height:90vh;">
+<!-- Homeowner Command Center & Maintenance Calendar Workspace Page -->
+<div id="dashboard-modal" class="cmd-backdrop ws-page" role="dialog" aria-modal="true" aria-label="Home Overview and Maintenance Calendar">
+  <div class="equip-box">
     <div class="equip-hdr">
-      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-        <div style="font-size:14px; font-weight:700;">Home Overview &amp; Maintenance Calendar</div>
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <span class="ws-title">Property Home</span>
+        <span class="ws-sub">Seasonal tasks, quick actions, and a snapshot of your property</span>
         <span id="dash-prop-badge" class="gap-chip">Active Property</span>
       </div>
-      <button class="close-btn" aria-label="Close" onclick="closeDashboardModal()" title="Close Home Overview (Esc)">&times;</button>
+      <button onclick="setActiveWorkspace('3d')" class="btn-primary">&larr; 3D View</button>
     </div>
     <div id="dashboard-body" class="equip-list" style="gap:10px;"></div>
   </div>

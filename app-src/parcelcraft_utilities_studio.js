@@ -627,14 +627,22 @@ function escUtil(s) {
 }
 
 function openUtilitiesModal(initialTab) {
+  if (initialTab) _utilActiveTab = initialTab;
+  if (typeof setActiveWorkspace === "function") {
+    setActiveWorkspace("utilities");
+    return;
+  }
   const modal = document.getElementById("utilities-modal");
   if (!modal) return;
-  if (initialTab) _utilActiveTab = initialTab;
   modal.style.display = "flex";
   renderUtilitiesModal();
 }
 
 function closeUtilitiesModal() {
+  if (typeof setActiveWorkspace === "function" && typeof getActiveWorkspace === "function" && getActiveWorkspace() === "utilities") {
+    setActiveWorkspace("3d");
+    return;
+  }
   const modal = document.getElementById("utilities-modal");
   if (modal) modal.style.display = "none";
 }

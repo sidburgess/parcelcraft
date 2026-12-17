@@ -2400,6 +2400,9 @@ function snapNorthUp() {
 }
 
 function setLeftTab(tab) {
+  if (tab && typeof getActiveWorkspace === "function" && getActiveWorkspace() !== "3d" && typeof setActiveWorkspace === "function") {
+    setActiveWorkspace("3d", { silent: true });
+  }
   state.leftTab = (state.leftTab === tab) ? null : tab;
   if (!state.leftTab) state.hoveredTreeNode = null;
   const drawer = document.getElementById("left-drawer");
@@ -2412,6 +2415,8 @@ function setLeftTab(tab) {
   if (topTreeBtn) topTreeBtn.setAttribute("data-active", state.leftTab === "explorer" ? "true" : "false");
   const topBuildBtn = document.getElementById("btn-build-top");
   if (topBuildBtn) topBuildBtn.setAttribute("data-active", state.leftTab === "planner" ? "true" : "false");
+  const panelsBtn = document.getElementById("btn-3d-panels");
+  if (panelsBtn) panelsBtn.setAttribute("data-active", state.leftTab ? "true" : "false");
 
   const expPane = document.getElementById("pane-explorer");
   const photosPane = document.getElementById("pane-photos");
@@ -2425,12 +2430,12 @@ function setLeftTab(tab) {
   if (resizer) resizer.style.display = (state.leftTab === "explorer") ? "block" : "none";
 
   ["explorer", "planner", "photos", "docs", "layers", "gaps", "help"].forEach(t => {
-    const btn = document.getElementById("tab-btn-" + t);
+    const btn = (t !== "gaps") ? document.getElementById("tab-btn-" + t) : null;
     const pane = document.getElementById("pane-" + t);
     if (btn) btn.setAttribute("data-active", state.leftTab === t ? "true" : "false");
     if (pane && t !== "explorer" && t !== "photos" && t !== "docs") pane.style.display = state.leftTab === t ? "block" : "none";
   });
-  const titles = { explorer: "Nested BIM Object Tree", planner: "Scenarios & Build Studio", photos: "Drive Photo Vault", docs: "Drive Docs & Manuals Vault", layers: "Levels, Cutaways & Layers", gaps: "Field Data Gaps", help: "Navigation & Shortcuts" };
+  const titles = { explorer: "Buildings & Items", planner: "Renovation Planner", photos: "Property Photos", docs: "Documents & Manuals", layers: "Show / Hide Layers", gaps: "Property Checklist", help: "Keyboard Shortcuts" };
   const dt = document.getElementById("drawer-title");
   if (dt && state.leftTab) dt.textContent = titles[state.leftTab];
   if (state.leftTab === "explorer" && typeof openAndRefreshObjectTree === "function") openAndRefreshObjectTree();
@@ -3329,7 +3334,7 @@ const CAT_PIP_HEX = {
 function ensurePropertyCatalog() {
   if (_propCatalog) return _propCatalog;
   const raw = buildFullPropertyCatalog();
-  const partsMap = raw.partsMap;
+  const partsMap = (raw && (raw.partsMap || raw.catMap)) || new Map();
   const partsList = Array.from(partsMap.values());
   const childrenByRelId = new Map();
   const catCounts = new Map();
@@ -3354,9 +3359,9 @@ function ensurePropertyCatalog() {
     }
   }
 
-  const fc = raw.fastCoords;
+  const fc = (raw && raw.fastCoords) || (raw && typeof raw.getFastenerSubarray === "function" ? raw.getFastenerSubarray() : []);
   const nFast = fc.length / 5;
-  const grpRecs = raw.fastGroups.map((g, idx) => ({
+  const grpRecs = ((raw && raw.fastGroups) || []).map((g, idx) => ({
     id: "FGRP:" + g.relPanelId,
     grpIdx: idx,
     parentId: g.parentId,
