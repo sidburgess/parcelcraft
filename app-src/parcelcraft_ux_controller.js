@@ -22,7 +22,7 @@ let state = {
   cutScope: "all",       // "all" (All Structures) | "bldg" (Selected Structure Section Box Only!)
   secMode: 0,            // 0 = Off, 1 = E-W Cross-Section (North-facing), 2 = N-S Cross-Section (West-facing)
   secVal: 620.0,         // World Y (for E-W) or World X (for N-S) section plane coordinate
-  storeyPoleOpen: true,  // Collapsible right-edge AIA Storey Pole ruler
+  storeyPoleOpen: false, // Collapsible right-edge AIA Storey Pole ruler
 
   barnMode: "solid",     // "solid" | "xray" | "none"
   explodeAmt: 0.0,       // 0.0 = Assembled | 0.01..1.0 = Standards-Driven Multi-Layer & Fastener Explode!
@@ -1690,6 +1690,7 @@ function renderLoop(now) {
   }
 
   if (typeof drawBuildModeHUD === "function") drawBuildModeHUD(W, H, light);
+  if (typeof drawMapPlacementHUD === "function") drawMapPlacementHUD(W, H, light);
 
   ctx.restore();
   if (flying || walking || state.activeClash) requestRender();
@@ -8832,6 +8833,14 @@ window.addEventListener("mousemove", e => {
     return;
   }
 
+  if (window.__pcMapPlacement && window.__pcMapPlacement.active && typeof updateMapPlacementHover === "function") {
+    const rect = glCanvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+    if (sx >= 0 && sy >= 0 && sx <= rect.width && sy <= rect.height) {
+      const pt = screenToGround(sx, sy);
+      if (pt) updateMapPlacementHover(pt, e.shiftKey);
+    }
+  }
   lastHoverClientX = e.clientX;
   lastHoverClientY = e.clientY;
   if (!hoverRafPending) {
@@ -8873,6 +8882,11 @@ window.addEventListener("mouseup", e => {
   glCanvas.style.cursor = state.measureMode ? "crosshair" : "grab";
 
   if (wasClick && sx >= 0 && sy >= 0 && sx <= rect.width && sy <= rect.height) {
+    if (window.__pcMapPlacement && window.__pcMapPlacement.active && typeof commitMapPlacementAt === "function") {
+      const pt = screenToGround(sx, sy);
+      if (pt) commitMapPlacementAt(-pt.x, pt.y);
+      return;
+    }
     if (typeof SCEN_STATE !== "undefined" && state.leftTab === "planner" && SCEN_STATE.activeTool !== "select") {
       if (handleBuildModeCanvasClick(sx, sy, e.shiftKey, e.altKey)) return;
     }
@@ -8978,6 +8992,19 @@ window.addEventListener("keydown", e => {
   if (stModal && stModal.style.display === "flex") {
     if (e.key === "Escape" && typeof closeDesktopSettingsModal === "function") closeDesktopSettingsModal();
     return;
+  }
+  const onbModal = document.getElementById("onboarding-modal");
+  if (onbModal && onbModal.style.display === "flex") {
+    if (e.key === "Escape" && typeof closeOnboardingWizard === "function") closeOnboardingWizard(false);
+    return;
+  }
+  if (!typing && window.__pcMapPlacement && window.__pcMapPlacement.active) {
+    if (e.key === "Escape" && typeof cancelMapPlacementMode === "function") { cancelMapPlacementMode(); return; }
+    if ((e.key === "r" || e.key === "R") && typeof rotateMapPlacement === "function") {
+      e.preventDefault();
+      rotateMapPlacement(e.shiftKey ? 90 : 15);
+      return;
+    }
   }
   const propModal = document.getElementById("property-modal");
   if (propModal && propModal.style.display === "flex") {

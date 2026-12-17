@@ -10,6 +10,7 @@ const propMgrPath = path.join(rootDir, "app-src", "parcelcraft_property_manager.
 const paramWorldPath = path.join(rootDir, "app-src", "parcelcraft_parametric_world.js");
 const srcPath = path.join(rootDir, "app-src", "parcelcraft_planner_scenarios.js");
 const guidesPath = path.join(rootDir, "app-src", "parcelcraft_guides_coach.js");
+const onbPath = path.join(rootDir, "app-src", "parcelcraft_onboarding_ux.js");
 const wbsPath = path.join(rootDir, "app-src", "parcelcraft_wbs_portfolio.js");
 const utilPath = path.join(rootDir, "app-src", "parcelcraft_utilities_studio.js");
 const fieldDocsPath = path.join(rootDir, "app-src", "parcelcraft_field_docs.js");
@@ -20,6 +21,7 @@ const propMgrCode = fs.readFileSync(propMgrPath, "utf8");
 const paramWorldCode = fs.readFileSync(paramWorldPath, "utf8");
 const srcCode = fs.readFileSync(srcPath, "utf8");
 const guidesCode = fs.readFileSync(guidesPath, "utf8");
+const onbCode = fs.readFileSync(onbPath, "utf8");
 const wbsCode = fs.readFileSync(wbsPath, "utf8");
 const utilCode = fs.readFileSync(utilPath, "utf8");
 const fieldDocsCode = fs.readFileSync(fieldDocsPath, "utf8");
@@ -88,6 +90,7 @@ function makeSandbox() {
   vm.runInContext(paramWorldCode, sandbox, { filename: "parcelcraft_parametric_world.js" });
   vm.runInContext(srcCode, sandbox, { filename: "parcelcraft_planner_scenarios.js" });
   vm.runInContext(guidesCode, sandbox, { filename: "parcelcraft_guides_coach.js" });
+  vm.runInContext(onbCode, sandbox, { filename: "parcelcraft_onboarding_ux.js" });
   vm.runInContext(wbsCode, sandbox, { filename: "parcelcraft_wbs_portfolio.js" });
   vm.runInContext(utilCode, sandbox, { filename: "parcelcraft_utilities_studio.js" });
   vm.runInContext(fieldDocsCode, sandbox, { filename: "parcelcraft_field_docs.js" });
@@ -98,6 +101,7 @@ function makeSandbox() {
     propApi: winObj.__pcPropertyApi,
     api: winObj.__pcScenarioApi,
     guidesApi: winObj.__pcGuidesApi,
+    onbApi: winObj.__pcOnboardingApi,
     wbsApi: winObj.__pcWbsApi,
     utilApi: winObj.__pcUtilitiesApi,
     fieldDocsApi: winObj.__pcFieldDocsApi,
@@ -113,7 +117,7 @@ function check(name, fn) {
   console.log(`  PASS: ${name}`);
 }
 
-const { sandbox, propApi, api, guidesApi, wbsApi, utilApi, fieldDocsApi, engCadApi } = makeSandbox();
+const { sandbox, propApi, api, guidesApi, onbApi, wbsApi, utilApi, fieldDocsApi, engCadApi } = makeSandbox();
 
 check("1. Default scenarios load with locked As-Built first + 2 unlocked starter projects", () => {
   const st = api.getState();
@@ -789,4 +793,83 @@ check("36. Master Dossier renders Ownership/Royalty/Telecom + Accounts/Labs/Ledg
   assert.equal(sf[0].radiusFt, 200);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 36 test groups passed.`);
+check("37. Simple vs Pro UX Mode defaults simple and toggles cleanly", () => {
+  assert.equal(onbApi.getUxMode(), "simple");
+  assert.equal(onbApi.setUxMode("pro"), "pro");
+  assert.equal(onbApi.getUxMode(), "pro");
+  assert.equal(onbApi.toggleUxModeUI(), "simple");
+  assert.equal(onbApi.getUxMode(), "simple");
+});
+
+check("38. 4-Step Setup Wizard applies climate/lot presets, starter buildings & checklist progress", () => {
+  const created = onbApi.completeOnboardingWizard({
+    name: "Birch Hollow Ranch",
+    address: "750 Ridge Trail",
+    owners: "Taylor Family",
+    lotKey: "20ac",
+    climateKey: "northern",
+    buildings: ["house", "barn"]
+  });
+  assert.equal(created.profile.name, "Birch Hollow Ranch");
+  assert.equal(created.profile.climateSnowPsf, 70);
+  assert.equal(created.profile.climateFrostIn, 48);
+  assert.equal(created.profile.lotWidthFt, 930);
+  assert.equal(created.structures.length, 2);
+  assert.equal(onbApi.shouldAutoOpenOnboarding(), false);
+
+  const prog = onbApi.computeOnboardingProgress();
+  assert.equal(prog.totalCount, 6);
+  assert.ok(prog.doneCount >= 2);
+});
+
+check("39. Click-on-Land placement creates structure & siteFeature with snapped coords and rotation", () => {
+  const beforeS = propApi.getPropertyStructuresList().length;
+  onbApi.startMapPlacementMode({
+    kind: "structure",
+    template: { name: "Timber Shed", category: "Outbuildings", widthFt: 14, lengthFt: 20, constructionType: "Skid / Shelter" }
+  });
+  assert.equal(onbApi.rotateMapPlacement(15), 15);
+  assert.equal(onbApi.rotateMapPlacement(30), 45);
+  const placedStruct = onbApi.commitMapPlacementAt(220, 315);
+  assert.equal(placedStruct.xFt, 220);
+  assert.equal(placedStruct.yFt, 315);
+  assert.equal(placedStruct.rotDeg, 45);
+  assert.equal(propApi.getPropertyStructuresList().length, beforeS + 1);
+
+  const beforeSf = propApi.getPropertySiteFeaturesList().length;
+  onbApi.startMapPlacementMode({
+    kind: "siteFeature",
+    template: { kind: "Well / Septic / Tank", name: "Yard Hydrant", widthFt: 6, lengthFt: 6 }
+  });
+  const placedSf = onbApi.commitMapPlacementAt(185, 290);
+  assert.equal(placedSf.xFt, 185);
+  assert.equal(placedSf.yFt, 290);
+  assert.equal(propApi.getPropertySiteFeaturesList().length, beforeSf + 1);
+});
+
+check("40. applyPropertySeedBundle ingests wbsPlan alongside property registries", () => {
+  const ok = propApi.applyPropertySeedBundle({
+    profile: { code: "MAPLE-01", name: "Maple Meadow", lotWidthFt: 400, lotDepthFt: 400 },
+    structures: [{ id: "STR-01", name: "Main House", xFt: 180, yFt: 200, widthFt: 40, lengthFt: 30 }],
+    wbsPlan: {
+      schema_version: "2026-12-17-v1",
+      wbs_zone_workbooks: [{ wbs_id: "WBS-01", structure_id: "STR-01", building_name: "Main House", zone_or_room: "Core" }],
+      work_packages: [{
+        project_code: "WP-50-01",
+        project_title: "Service Panel Replacement",
+        wbs_zone: "WBS-01",
+        structure_id: "STR-01",
+        zone_or_room: "Basement",
+        phase_tier: "Tier 1",
+        trade_discipline: "Electrical",
+        upstream_prerequisites: "NONE",
+        options: [{ opt_id: "OPT-A", name: "200A Swap", total_low: 3200, total_mid: 3800, total_high: 4500 }]
+      }]
+    }
+  }, false);
+  assert.equal(ok, true);
+  assert.equal(wbsApi.getWbsPlanData().plan.work_packages.length, 1);
+  assert.equal(wbsApi.getWbsPlanData().plan.work_packages[0].project_code, "WP-50-01");
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 40 test groups passed.`);

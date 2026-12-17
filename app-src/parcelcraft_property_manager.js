@@ -349,27 +349,30 @@ function _renderPropSwitchTab(body, prof) {
   body.innerHTML = `
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
       <div class="insp-card" style="margin:0; padding:10px;">
-        <div style="font-weight:700; font-size:12px; margin-bottom:6px;">+ Create New Property Workspace (SQLite DB)</div>
+        <div style="font-weight:700; font-size:12px; margin-bottom:6px;">+ Start New Property Workspace</div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
           <input data-prop-role="new-name" type="text" class="build-input" placeholder="Property Name (e.g., Oak Creek Ranch)" />
-          <input data-prop-role="new-code" type="text" class="build-input" placeholder="Code (e.g., OAK-01)" />
+          <input data-prop-role="new-code" type="text" class="build-input" placeholder="Short Code (e.g., OAK-01)" />
           <input data-prop-role="new-addr" type="text" class="build-input" style="grid-column:span 2;" placeholder="Street Address, City, State" />
-          <input data-prop-role="new-ws" type="text" class="build-input" style="grid-column:span 2;" placeholder="Desktop Folder Path (optional in web mode)" />
+          <input data-prop-role="new-ws" type="text" class="build-input" style="grid-column:span 2;" placeholder="Desktop Save Folder (optional in web mode)" />
           <label style="font-size:11px;">Lot Width (ft)<input data-prop-role="new-w" type="number" class="build-input" value="240" /></label>
           <label style="font-size:11px;">Lot Depth (ft)<input data-prop-role="new-d" type="number" class="build-input" value="240" /></label>
-          <label style="font-size:11px;">Design Snow (psf)<input data-prop-role="new-snow" type="number" class="build-input" value="35" /></label>
+          <label style="font-size:11px;">Snow Load (psf)<input data-prop-role="new-snow" type="number" class="build-input" value="35" /></label>
           <label style="font-size:11px;">Frost Depth (in)<input data-prop-role="new-frost" type="number" class="build-input" value="36" /></label>
         </div>
         <label style="display:flex; align-items:center; gap:6px; font-size:11px; margin:8px 0;">
           <input data-prop-role="new-starter" type="checkbox" checked />
-          <span>Seed 2 sample parametric buildings (Main Residence + Garage)</span>
+          <span>Start with 2 sample buildings (Main House + Garage)</span>
         </label>
-        <button class="ot-chip" data-active="true" onclick="submitCreateNewProperty()">Create &amp; Switch Property</button>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="ot-chip" data-active="true" onclick="submitCreateNewProperty()">Create &amp; Switch Property</button>
+          <button class="ot-chip" onclick="closePropertyHubModal(); if(typeof openOnboardingWizard==='function')openOnboardingWizard(0);">✨ Guided Setup Wizard</button>
+        </div>
       </div>
 
       <div class="insp-card" style="margin:0; padding:10px;">
-        <div style="font-weight:700; font-size:12px; margin-bottom:6px;">Open Existing Property Folder / Import Legacy Data</div>
-        <div class="insp-prose" style="margin-bottom:8px;">Open any folder containing a portable <code>parcelcraft.db</code>, or a legacy property folder with CSVs, Scenarios JSONs, or an external <code>parcelcraft-rich-pack.js</code>.</div>
+        <div style="font-weight:700; font-size:12px; margin-bottom:6px;">Open Saved Folder or Import Property File</div>
+        <div class="insp-prose" style="margin-bottom:8px;">Open an existing ParcelCraft property folder or import a saved <code>property-seed.json</code> file.</div>
         <input data-prop-role="open-ws" type="text" class="build-input" style="width:100%; margin-bottom:6px;" placeholder="e.g., D:\\Properties\\MyHomestead" />
         <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
           <button class="ot-chip" data-active="true" onclick="submitOpenExistingProperty()">Open &amp; Import Folder</button>
@@ -434,8 +437,8 @@ function _renderPropSiteTab(body, prof) {
           <label>Build / Phase Year(s)<input data-prop-role="st-year" type="text" class="build-input" value="${_pmEsc(editMeta.yearBuilt || "")}" placeholder="e.g., 1960 / 1990" /></label>
           <label>Width X (ft)<input data-prop-role="st-w" type="number" class="build-input" value="${editObj ? editObj.widthFt : 32}" /></label>
           <label>Length Y (ft)<input data-prop-role="st-l" type="number" class="build-input" value="${editObj ? editObj.lengthFt : 40}" /></label>
-          <label>Center X (ft)<input data-prop-role="st-x" type="number" class="build-input" value="${editObj ? editObj.xFt : Math.round((prof.lotWidthFt || 200) * 0.5)}" /></label>
-          <label>Center Y (ft)<input data-prop-role="st-y" type="number" class="build-input" value="${editObj ? editObj.yFt : Math.round((prof.lotDepthFt || 200) * 0.5)}" /></label>
+          <label>Position West (ft)<input data-prop-role="st-x" type="number" class="build-input" value="${editObj ? editObj.xFt : Math.round((prof.lotWidthFt || 200) * 0.5)}" /></label>
+          <label>Position North (ft)<input data-prop-role="st-y" type="number" class="build-input" value="${editObj ? editObj.yFt : Math.round((prof.lotDepthFt || 200) * 0.5)}" /></label>
           <label>Eave (ft)<input data-prop-role="st-eave" type="number" class="build-input" value="${editObj ? editObj.eaveFt : 10}" /></label>
           <label>Ridge (ft)<input data-prop-role="st-ridge" type="number" class="build-input" value="${editObj ? editObj.ridgeFt : 16}" /></label>
           <label>Rot (deg)<input data-prop-role="st-rot" type="number" class="build-input" value="${editObj ? editObj.rotDeg : 0}" /></label>
@@ -453,9 +456,19 @@ function _renderPropSiteTab(body, prof) {
           <label>Roof Hex<input data-prop-role="st-rcol" type="text" class="build-input" value="${_pmEsc(editObj ? editObj.roofColor : "#334155")}" /></label>
           <label style="grid-column:span 2;">Notes / Utilities / Water &amp; Power<input data-prop-role="st-notes" type="text" class="build-input" value="${_pmEsc(editObj ? editObj.notes : "")}" /></label>
         </div>
-        <div style="display:flex; gap:6px; margin-top:8px;">
-          <button class="ot-chip" data-active="true" onclick="submitPropertyStructureUI()">${editObj ? "Update 3D Structure" : "+ Add to 3D Scene"}</button>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
+          <button class="ot-chip" data-active="true" onclick="submitPropertyStructureUI()">${editObj ? "Update 3D Structure" : "+ Add by Numbers"}</button>
+          <button class="ot-chip" data-active="true" style="border-color:#10b981; background:#10b981;" onclick="startPlaceStructureFromFormUI()">📍 Place on Map</button>
           ${editObj ? `<button class="ot-chip" onclick="_editingStructId=null; renderPropertyHubModal();">Cancel</button>` : ""}
+        </div>
+        <div style="margin-top:8px; padding-top:8px; border-top:1px solid var(--border);">
+          <div style="font-size:11px; font-weight:700; margin-bottom:4px;">Quick Drop Starter Building on 3D Map:</div>
+          <div style="display:flex; gap:5px; flex-wrap:wrap;">
+            <button class="ot-chip" onclick="quickPlaceBuildingPresetUI('house')">+ Place House</button>
+            <button class="ot-chip" onclick="quickPlaceBuildingPresetUI('garage')">+ Place Garage</button>
+            <button class="ot-chip" onclick="quickPlaceBuildingPresetUI('barn')">+ Place Barn</button>
+            <button class="ot-chip" onclick="quickPlaceBuildingPresetUI('shed')">+ Place Shed</button>
+          </div>
         </div>
       </div>
 
@@ -598,13 +611,14 @@ function _renderPropLandTab(body, prof, structs) {
             <label style="grid-column:span 2;">Feature Name<input data-prop-role="sf-name" type="text" class="build-input" placeholder="e.g., North Paddock Fence" /></label>
             <label>Details / Notes<input data-prop-role="sf-notes" type="text" class="build-input" placeholder="Material, setback rule, valve location…" /></label>
             <label>Status<input data-prop-role="sf-status" type="text" class="build-input" value="Verified" /></label>
-            <label>Center X (ft)<input data-prop-role="sf-x" type="number" class="build-input" placeholder="0" /></label>
-            <label>Center Y (ft)<input data-prop-role="sf-y" type="number" class="build-input" placeholder="0" /></label>
+            <label>Position West (ft)<input data-prop-role="sf-x" type="number" class="build-input" placeholder="0" /></label>
+            <label>Position North (ft)<input data-prop-role="sf-y" type="number" class="build-input" placeholder="0" /></label>
             <label>Span W / L (ft)<input data-prop-role="sf-w" type="number" class="build-input" placeholder="Width" /></label>
             <label>Depth L / Radius (ft)<input data-prop-role="sf-l" type="number" class="build-input" placeholder="Length or Radius" /></label>
           </div>
-          <div style="margin-top:8px;">
-            <button class="ot-chip" data-active="true" onclick="submitAddSiteFeatureUI()">+ Add Site Feature</button>
+          <div style="display:flex; gap:6px; margin-top:8px;">
+            <button class="ot-chip" data-active="true" onclick="submitAddSiteFeatureUI()">+ Add Feature</button>
+            <button class="ot-chip" data-active="true" style="border-color:#10b981; background:#10b981;" onclick="startPlaceSiteFeatureFromFormUI()">📍 Place on Map</button>
           </div>
         </div>
         <div style="display:flex; flex-direction:column; gap:5px; max-height:240px; overflow-y:auto;">${featHtml}</div>
@@ -876,6 +890,66 @@ function deletePropertySiteFeatureUI(featId) {
   renderPropertyHubModal();
 }
 
+function startPlaceStructureFromFormUI() {
+  const body = document.getElementById("prop-body");
+  if (!body || typeof startMapPlacementMode !== "function") return;
+  const name = String(body.querySelector("[data-prop-role='st-name']")?.value || "").trim() || "New Building";
+  const category = String(body.querySelector("[data-prop-role='st-cat']")?.value || "Outbuildings");
+  const roofType = String(body.querySelector("[data-prop-role='st-roof']")?.value || "gable");
+  const constructionType = String(body.querySelector("[data-prop-role='st-const']")?.value || "IRC Light-Frame");
+  const widthFt = Number(body.querySelector("[data-prop-role='st-w']")?.value || 32) || 32;
+  const lengthFt = Number(body.querySelector("[data-prop-role='st-l']")?.value || 40) || 40;
+  const eaveFt = Number(body.querySelector("[data-prop-role='st-eave']")?.value || 10) || 10;
+  const ridgeFt = Number(body.querySelector("[data-prop-role='st-ridge']")?.value || 16) || 16;
+  const rotDeg = Number(body.querySelector("[data-prop-role='st-rot']")?.value || 0) || 0;
+  const floorType = String(body.querySelector("[data-prop-role='st-floor']")?.value || "slab");
+  const hasBasement = !!body.querySelector("[data-prop-role='st-bsmt']")?.checked;
+  const wallColor = String(body.querySelector("[data-prop-role='st-wcol']")?.value || "#cbd5e1");
+  const roofColor = String(body.querySelector("[data-prop-role='st-rcol']")?.value || "#334155");
+  const notes = String(body.querySelector("[data-prop-role='st-notes']")?.value || "");
+  startMapPlacementMode({
+    kind: "structure",
+    template: {
+      id: _editingStructId || "",
+      name, category, roofType, constructionType,
+      widthFt, lengthFt, eaveFt, ridgeFt, rotDeg,
+      floorType, hasBasement, wallColor, roofColor, notes
+    }
+  });
+}
+
+function quickPlaceBuildingPresetUI(presetKey) {
+  if (typeof startMapPlacementMode !== "function") return;
+  const tpls = typeof STARTER_BUILDING_TEMPLATES !== "undefined" ? STARTER_BUILDING_TEMPLATES : {};
+  const t = tpls[presetKey] || { name: "Outbuilding", category: "Outbuildings", widthFt: 24, lengthFt: 32, eaveFt: 10, ridgeFt: 15, constructionType: "Pole Barn" };
+  startMapPlacementMode({
+    kind: "structure",
+    template: { ...t, id: "", code: "" }
+  });
+}
+
+function startPlaceSiteFeatureFromFormUI() {
+  const body = document.getElementById("prop-body");
+  if (!body || typeof startMapPlacementMode !== "function") return;
+  const kind = String(body.querySelector("[data-prop-role='sf-kind']")?.value || "Paddock / Fence");
+  const name = String(body.querySelector("[data-prop-role='sf-name']")?.value || "").trim() || kind;
+  const dimsOrQty = String(body.querySelector("[data-prop-role='sf-dims']")?.value || "").trim();
+  const notes = String(body.querySelector("[data-prop-role='sf-notes']")?.value || "").trim();
+  const status = String(body.querySelector("[data-prop-role='sf-status']")?.value || "Verified").trim();
+  const w = Number(body.querySelector("[data-prop-role='sf-w']")?.value || 20) || 20;
+  const l = Number(body.querySelector("[data-prop-role='sf-l']")?.value || 20) || 20;
+  const isRing = kind.includes("GIS") || dimsOrQty.toLowerCase().includes("radius");
+  startMapPlacementMode({
+    kind: "siteFeature",
+    template: {
+      kind, name, dimsOrQty, notes, status,
+      widthFt: w,
+      lengthFt: l,
+      radiusFt: isRing ? Math.max(w, l) : 0
+    }
+  });
+}
+
 function applyPropertySeedBundle(seedObj, persistRemote = true) {
   if (!seedObj || typeof seedObj !== "object") return false;
   const root = _pmRoot();
@@ -915,6 +989,17 @@ function applyPropertySeedBundle(seedObj, persistRemote = true) {
   if (Array.isArray(seedObj.history) && typeof savePropertyHistoryList === "function") {
     savePropertyHistoryList(seedObj.history, persistRemote);
   }
+  if (seedObj.wbsPlan && Array.isArray(seedObj.wbsPlan.work_packages) && typeof saveWbsPlanData === "function") {
+    saveWbsPlanData(seedObj.wbsPlan, persistRemote);
+  }
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem("parcelcraft_onboarding_done_v1", "1");
+  } catch (e) {}
+  if (typeof closeOnboardingWizard === "function") {
+    const om = document.getElementById("onboarding-modal");
+    if (om) om.style.display = "none";
+  }
+  if (typeof renderSetupChecklistUI === "function") renderSetupChecklistUI();
 
   let savedProf = getActivePropertyProfile();
   if (seedObj.profile && typeof seedObj.profile === "object") {

@@ -1011,6 +1011,14 @@ pub fn import_legacy_folder_into_db(root: &Path, db_path: &Path) -> Result<Legac
                         }
                     }
                 }
+                if get_kv_blob_db(db_path, "wbs_plan", "default")?.is_none() {
+                    if let Some(wbs_val) = seed_val.get("wbsPlan") {
+                        if wbs_val.get("work_packages").and_then(|x| x.as_array()).is_some() {
+                            let _ = put_kv_blob_db(db_path, "wbs_plan", "default", wbs_val);
+                            collections_imported += 1;
+                        }
+                    }
+                }
             }
         }
     }
@@ -2117,6 +2125,31 @@ mod tests {
         assert_eq!(load_collection_records_db(&db, "lab_tests").unwrap().len(), 1);
         assert_eq!(load_collection_records_db(&db, "expenses_ledger").unwrap().len(), 1);
         assert_eq!(load_collection_records_db(&db, "property_history").unwrap().len(), 1);
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn seed_importer_ingests_wbs_plan() {
+        let tmp = std::env::temp_dir().join(format!("pc_wbs_seed_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let plans = tmp.join("07 - 3D Model & Plans");
+        fs::create_dir_all(&plans).unwrap();
+        fs::write(
+            plans.join("property-seed.json"),
+            r#"{
+              "wbsPlan": {
+                "schema_version": "2026-12-17-v1",
+                "work_packages": [{ "project_code": "WP-10-01", "project_title": "Upgrade Main Service" }]
+              }
+            }"#,
+        )
+        .unwrap();
+
+        let db = resolve_property_db_path(&tmp);
+        let res = import_legacy_folder_into_db(&tmp, &db).unwrap();
+        assert_eq!(res.collections_imported, 1);
+        let saved = get_kv_blob_db(&db, "wbs_plan", "default").unwrap().expect("wbs_plan stored");
+        assert_eq!(saved["work_packages"][0]["project_code"], "WP-10-01");
         let _ = fs::remove_dir_all(&tmp);
     }
 }

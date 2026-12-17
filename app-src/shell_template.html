@@ -513,6 +513,42 @@ __HEAD_EXTRA__
     .loc-select { max-width: 118px; }
     .elev-select { max-width: 92px; }
   }
+  html.ux-simple .pro-only { display: none !important; }
+  .onb-steps { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .onb-step-pill { padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; border: 1px solid var(--border); color: var(--muted-foreground); background: var(--background); }
+  .onb-step-pill[data-active="true"] { background: var(--primary); border-color: var(--primary); color: #ffffff; }
+  .onb-step-pill[data-done="true"] { border-color: #10b981; color: #10b981; }
+  .onb-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .onb-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .onb-card {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 5px;
+    padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--background); color: var(--foreground); cursor: pointer; text-align: left;
+  }
+  .onb-card:hover { border-color: #38bdf8; }
+  .onb-card[data-selected="true"] { border-color: #10b981; background: rgba(16,185,129,0.12); }
+  .setup-checklist-wrap {
+    position: fixed; bottom: 56px; right: 16px; z-index: 35;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+  }
+  .setup-checklist-pill {
+    display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px;
+    border-radius: 999px; border: 1px solid var(--border); background: var(--card);
+    color: var(--foreground); font-size: 12px; font-weight: 700; cursor: pointer;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+  }
+  .setup-checklist-pill:hover { border-color: var(--primary); }
+  .setup-checklist-card {
+    width: 320px; padding: 12px; border-radius: 12px; border: 1px solid var(--border);
+    background: var(--card); color: var(--foreground); box-shadow: 0 12px 28px rgba(0,0,0,0.36);
+    display: none; flex-direction: column; gap: 7px; font-size: 12px;
+  }
+  .map-place-banner {
+    display: none; position: fixed; top: 58px; left: 50%; transform: translateX(-50%); z-index: 38;
+    align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 14px; border-radius: 10px;
+    border: 1px solid #10b981; background: rgba(15, 23, 42, 0.94); color: #f8fafc;
+    box-shadow: 0 10px 26px rgba(0,0,0,0.4); font-size: 12px;
+  }
 </style>
 </head>
 <body>
@@ -548,9 +584,9 @@ __HEAD_EXTRA__
         <button id="cam-plan" onclick="setNavMode('plan')" class="seg-btn hide-md">Plan</button>
       </div>
 
-      <span class="bar-sep hide-md"></span>
+      <span class="bar-sep hide-md pro-only"></span>
 
-      <select id="elev-select" class="elev-select" onchange="setElevationView(this.value)" title="Orthographic Architectural Elevations &amp; Vertical Cross-Sections (with AIA ⊕ Datum Leaders)">
+      <select id="elev-select" class="elev-select pro-only" onchange="setElevationView(this.value)" title="Switch between 3D view, top-down map, and side architectural views">
         <option value="3d">3D Persp</option>
         <option value="plan">Site Plan (Top)</option>
         <option value="east">East Elev</option>
@@ -561,7 +597,7 @@ __HEAD_EXTRA__
         <option value="secNS">N–S Cross-Sec</option>
       </select>
 
-      <select id="gis-lens-select" class="elev-select" onchange="setGisLens(this.value)" title="Public GIS &amp; Engineering Data Overlays (Shortcut: O)">
+      <select id="gis-lens-select" class="elev-select pro-only" onchange="setGisLens(this.value)" title="Show elevation contours, soil maps, or utility easements over your land (O)">
         <option value="off">Overlay: Off</option>
         <option value="topo">GIS: LiDAR Contours</option>
         <option value="soil">GIS: USDA Soils</option>
@@ -569,15 +605,15 @@ __HEAD_EXTRA__
         <option value="climate">GIS: Wind, Snow &amp; PV</option>
       </select>
 
-      <span class="bar-sep hide-md"></span>
+      <span class="bar-sep hide-md pro-only"></span>
 
-      <button id="btn-mep-xray" onclick="toggleMepXray()" class="hdr-btn" title="Toggle MEP Wall &amp; Ceiling X-Ray to inspect all in-wall wires, switches, vents, ducts &amp; pipes (Shortcut: U)">⚡ MEP</button>
+      <button id="btn-mep-xray" onclick="toggleMepXray()" class="hdr-btn" title="See through walls and floors to inspect pipes, wiring, and ducts (Shortcut: U)">⚡ MEP</button>
 
-      <button id="btn-storey-toggle" onclick="toggleStoreyPole()" class="hdr-btn" data-active="true" title="Toggle AIA Architectural Storey Pole &amp; Section Plane (L)">⊕ Datum</button>
+      <button id="btn-storey-toggle" onclick="toggleStoreyPole()" class="hdr-btn pro-only" data-active="false" title="Show or hide the floor-level cut &amp; height ruler panel (Shortcut: L)">⊕ Datum</button>
 
-      <button id="btn-build-top" onclick="openBuildStudio()" class="hdr-btn" title="Open Scenarios &amp; Discipline Build Studio (Shortcut: B)">Build</button>
+      <button id="btn-build-top" onclick="openBuildStudio()" class="hdr-btn pro-only" title="Plan renovations, additions, framing, plumbing, or wiring (Shortcut: B)">Build</button>
 
-      <button id="compass-btn" onclick="snapNorthUp()" class="hdr-btn hide-md" title="Live Compass — Click to align North-Up (N)">
+      <button id="compass-btn" onclick="snapNorthUp()" class="hdr-btn hide-md" title="Point camera straight North (Shortcut: N)">
         <svg id="compass-needle" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
           <polygon points="12,2 16,12 12,10 8,12" fill="#ef4444" stroke="none"></polygon>
           <polygon points="12,22 16,12 12,14 8,12" fill="currentColor" opacity="0.45" stroke="none"></polygon>
@@ -585,11 +621,12 @@ __HEAD_EXTRA__
         <span>N</span>
       </button>
 
-      <button id="btn-equip-register" onclick="openEquipmentRegister()" class="hdr-btn" title="Major Property Equipment, Appliances &amp; Safety/Hazard Register (with 3D Fly-To &amp; CSV Export)">Equip</button>
-      <button id="btn-capture-snap" onclick="captureViewportSnapshotPng()" class="hdr-btn hide-md" title="Save 3D Architectural Snapshot PNG with Title Block to Drive (Shortcut: C)">Snap</button>
-      <button id="btn-measure" onclick="toggleMeasure()" class="hdr-btn hide-md" title="Multi-point survey tape measure (M)">Tape</button>
-      <button id="btn-inspector-toggle" onclick="toggleInspector()" class="hdr-btn" title="Toggle object inspector drawer (])">Info</button>
-      <button id="btn-open-guides" onclick="openGuidesModal()" class="hdr-btn" title="Interactive Guides, Step-by-Step Workflows &amp; Shortcuts (?)" style="border-color:var(--primary);">? Guides</button>
+      <button id="btn-equip-register" onclick="openEquipmentRegister()" class="hdr-btn pro-only" title="Browse furnaces, electrical panels, wells, tanks, and safety notes">Equip</button>
+      <button id="btn-capture-snap" onclick="captureViewportSnapshotPng()" class="hdr-btn hide-md pro-only" title="Save an image snapshot of your current 3D view (Shortcut: C)">Snap</button>
+      <button id="btn-measure" onclick="toggleMeasure()" class="hdr-btn hide-md pro-only" title="Measure distances across your yard or buildings (Shortcut: M)">Tape</button>
+      <button id="btn-inspector-toggle" onclick="toggleInspector()" class="hdr-btn" title="Show or hide details for whatever you clicked in 3D (Shortcut: ])">Info</button>
+      <button id="btn-open-guides" onclick="openGuidesModal()" class="hdr-btn pro-only" title="Step-by-step interactive tutorials and keyboard shortcuts (?)" style="border-color:var(--primary);">? Guides</button>
+      <button id="btn-ux-mode" onclick="toggleUxModeUI()" class="hdr-btn" title="Switch between clean Simple Mode (plain English) and Pro / Engineering Mode" style="border-color:#10b981; color:#10b981; font-weight:700;">Simple</button>
       __THEME_BTN__
     </div>
   </header>
@@ -617,7 +654,7 @@ __HEAD_EXTRA__
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
         <span class="rail-lbl">Utilities</span>
       </button>
-      <button id="tab-btn-engcad" onclick="openEngCadModal('cad')" class="rail-btn" title="2D CAD DXF/SVG Plan Export, Engineering Calculators, Gantt &amp; Quotes">
+      <button id="tab-btn-engcad" onclick="openEngCadModal('cad')" class="rail-btn pro-only" title="2D CAD DXF/SVG Plan Export, Engineering Calculators, Gantt &amp; Quotes">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
         <span class="rail-lbl">CAD/Eng</span>
       </button>
@@ -646,7 +683,7 @@ __HEAD_EXTRA__
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
         <span class="rail-lbl">Guides</span>
       </button>
-      <button id="tab-btn-help" onclick="setLeftTab('help')" class="rail-btn" title="Controls &amp; Keyboard Shortcuts">
+      <button id="tab-btn-help" onclick="setLeftTab('help')" class="rail-btn pro-only" title="Controls &amp; Keyboard Shortcuts">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
         <span class="rail-lbl">Keys</span>
       </button>
@@ -1080,7 +1117,7 @@ __HEAD_EXTRA__
       <canvas id="hudcanvas"></canvas>
 
       <!-- Interactive Right-Edge AIA Architectural Storey Pole & Live Section Controller -->
-      <aside id="storey-pole" class="storey-pole">
+      <aside id="storey-pole" class="storey-pole" style="display:none;">
         <div class="storey-hdr">
           <span id="storey-profile-name" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Site Benchmark</span>
           <button class="close-btn" style="width:20px; height:20px;" onclick="toggleStoreyPole(false)" title="Hide Storey Pole (L)">&times;</button>
@@ -1382,6 +1419,21 @@ __HEAD_EXTRA__
         </div>
       </div>
       <div class="equip-row">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <div>
+            <div style="font-weight:700;">Interface Experience Mode</div>
+            <div style="font-size:11px; color:var(--muted-foreground);">Simple Mode uses plain English and hides CAD/engineering clutter; Pro Mode unlocks every CAD, NEC, and survey tool.</div>
+          </div>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <select id="set-ux-mode" class="build-select" style="width:210px;" onchange="setUxMode(this.value)">
+              <option value="simple">Simple Mode (Plain English)</option>
+              <option value="pro">Pro / Engineering Mode</option>
+            </select>
+            <button onclick="closeDesktopSettingsModal(); openOnboardingWizard(0);" class="ot-chip" data-active="true">Run Setup Wizard</button>
+          </div>
+        </div>
+      </div>
+      <div class="equip-row">
         <label class="chk-line" style="font-weight:600;">
           <span>Auto-Watch Workspace Folder for External Scenario, Pin &amp; Photo Changes (10s)</span>
           <input id="set-auto-watch" type="checkbox" checked />
@@ -1631,7 +1683,7 @@ __HEAD_EXTRA__
         <button id="prop-tab-profile" onclick="setPropertyHubTab('profile')" class="seg-btn">🌡️ Profile &amp; Climate</button>
         <button id="prop-tab-land" onclick="setPropertyHubTab('land')" class="seg-btn">🌿 Rooms &amp; Land</button>
       </div>
-      <span class="equip-meta">SQLite Registry + Portable <code>parcelcraft.db</code></span>
+      <span id="prop-registry-label" class="equip-meta">My Property Workspace</span>
     </div>
     <div id="prop-body" class="equip-list"></div>
   </div>
@@ -1664,6 +1716,39 @@ __HEAD_EXTRA__
   <div style="display:flex; gap:6px;">
     <button id="desktop-toast-open" class="ot-chip" data-active="true">Open File</button>
     <button id="desktop-toast-reveal" class="ot-chip">Show in Explorer</button>
+  </div>
+</div>
+
+<div id="map-place-banner" class="map-place-banner">
+  <span style="font-size:16px;">📍</span>
+  <div>
+    <strong id="map-place-title">Click on the 3D land to place item</strong>
+    <div id="map-place-sub" style="font-size:11px; color:#94a3b8;">Move mouse over your parcel · Press R to rotate · Esc to cancel</div>
+  </div>
+  <div style="display:flex; gap:5px; margin-left:6px;">
+    <button onclick="rotateMapPlacement(15)" class="ot-chip" data-active="true">↻ Rotate 15° (R)</button>
+    <button onclick="rotateMapPlacement(90)" class="ot-chip">↻ 90°</button>
+    <button onclick="cancelMapPlacementMode()" class="ot-chip">Cancel (Esc)</button>
+  </div>
+</div>
+
+<div id="setup-checklist-wrap" class="setup-checklist-wrap" style="display:none;">
+  <div id="setup-checklist-card" class="setup-checklist-card"></div>
+  <button id="setup-checklist-pill" class="setup-checklist-pill" onclick="toggleSetupChecklistOpen()" title="Open your step-by-step property setup checklist">✨ Setup Progress: 0 / 6</button>
+</div>
+
+<!-- 4-Step First-Run Guided Setup Wizard -->
+<div id="onboarding-modal" class="cmd-backdrop" onclick="if(event.target===this)closeOnboardingWizard(false)">
+  <div class="equip-box" style="width:780px; max-height:88vh;">
+    <div class="equip-hdr">
+      <div>
+        <div style="font-size:15px; font-weight:800;">Welcome to ParcelCraft &mdash; Let&apos;s Set Up Your Property</div>
+        <div id="onb-step-indicator" class="onb-steps" style="margin-top:6px;"></div>
+      </div>
+      <button class="close-btn" onclick="closeOnboardingWizard(false)" title="Skip for now">&times;</button>
+    </div>
+    <div id="onb-body" class="equip-list" style="gap:12px;"></div>
+    <div id="onb-footer" style="padding:10px 14px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; background:var(--card);"></div>
   </div>
 </div>
 

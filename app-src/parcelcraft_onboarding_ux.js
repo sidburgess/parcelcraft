@@ -1,0 +1,933 @@
+// ============================================================================
+// PART 1B: FIRST-RUN SETUP WIZARD, SIMPLE/PRO UX MODE, CHECKLIST & MAP PLACEMENT
+// ============================================================================
+
+const UX_MODE_STORAGE_KEY = "parcelcraft_ux_mode_v1";
+const ONBOARDING_DONE_KEY = "parcelcraft_onboarding_done_v1";
+const CHECKLIST_HIDDEN_KEY = "parcelcraft_checklist_hidden_v1";
+const MAP_PLACE_DONE_KEY = "parcelcraft_map_place_done_v1";
+
+const CLIMATE_PRESETS = {
+  northern: {
+    id: "northern",
+    label: "Northern Heavy Snow",
+    summary: "Deep winters, heavy roof snow (70 psf) & 48\" frost footings",
+    snowPsf: 70,
+    frostIn: 48,
+    frostFreeStartMonth: 5,
+    frostFreeEndMonth: 10
+  },
+  moderate: {
+    id: "moderate",
+    label: "Four-Season Moderate",
+    summary: "Balanced mid-latitude climate (35 psf snow, 36\" frost footings)",
+    snowPsf: 35,
+    frostIn: 36,
+    frostFreeStartMonth: 4,
+    frostFreeEndMonth: 10
+  },
+  mild: {
+    id: "mild",
+    label: "Mild / Southern",
+    summary: "Warm climate with light frost (15 psf load, 12\" footings)",
+    snowPsf: 15,
+    frostIn: 12,
+    frostFreeStartMonth: 3,
+    frostFreeEndMonth: 11
+  }
+};
+
+const LOT_SIZE_PRESETS = {
+  "1ac": { id: "1ac", label: "1 Acre", acreage: 1.0, widthFt: 210, depthFt: 210, sub: "210' × 210' homestead" },
+  "5ac": { id: "5ac", label: "5 Acres", acreage: 5.0, widthFt: 460, depthFt: 470, sub: "460' × 470' small acreage" },
+  "20ac": { id: "20ac", label: "20 Acres", acreage: 20.0, widthFt: 930, depthFt: 930, sub: "930' × 930' rural parcel" },
+  "40ac": { id: "40ac", label: "40+ Acres", acreage: 40.0, widthFt: 1320, depthFt: 1320, sub: "1,320' × 1,320' estate / farm" }
+};
+
+const STARTER_BUILDING_TEMPLATES = {
+  house: {
+    key: "house",
+    id: "STR-RES-1",
+    code: "STR-01",
+    name: "Main House",
+    category: "Residence",
+    widthFt: 48,
+    lengthFt: 32,
+    eaveFt: 9,
+    ridgeFt: 16,
+    wallColor: "#e2e8f0",
+    roofColor: "#334155",
+    hasBasement: true,
+    basementDepthFt: 8,
+    constructionType: "Wood Frame"
+  },
+  garage: {
+    key: "garage",
+    id: "STR-GAR-1",
+    code: "STR-02",
+    name: "Detached Garage",
+    category: "Outbuildings",
+    widthFt: 24,
+    lengthFt: 28,
+    eaveFt: 9,
+    ridgeFt: 15,
+    wallColor: "#cbd5e1",
+    roofColor: "#334155",
+    hasBasement: false,
+    basementDepthFt: 0,
+    constructionType: "Wood Frame"
+  },
+  barn: {
+    key: "barn",
+    id: "STR-BARN-1",
+    code: "STR-03",
+    name: "Pole Barn / Shop",
+    category: "Outbuildings",
+    widthFt: 40,
+    lengthFt: 60,
+    eaveFt: 12,
+    ridgeFt: 20,
+    wallColor: "#991b1b",
+    roofColor: "#f8fafc",
+    hasBasement: false,
+    basementDepthFt: 0,
+    constructionType: "Pole Barn"
+  },
+  shed: {
+    key: "shed",
+    id: "STR-SHED-1",
+    code: "STR-04",
+    name: "Garden Shed",
+    category: "Outbuildings",
+    widthFt: 12,
+    lengthFt: 16,
+    eaveFt: 8,
+    ridgeFt: 11,
+    wallColor: "#7c2d12",
+    roofColor: "#475569",
+    hasBasement: false,
+    basementDepthFt: 0,
+    constructionType: "Skid / Shelter"
+  }
+};
+
+let _onbStep = 0; // 0: Welcome, 1: Land & Climate, 2: Buildings, 3: Launch Summary
+let _onbChecklistExpanded = false;
+let _onbDraft = {
+  mode: "new",
+  name: "",
+  address: "",
+  owners: "",
+  lotKey: "5ac",
+  climateKey: "moderate",
+  buildings: ["house", "garage"]
+};
+
+function _onbRoot() {
+  if (typeof window !== "undefined") return window;
+  if (typeof globalThis !== "undefined") return globalThis;
+  return {};
+}
+
+function _onbEsc(str) {
+  return String(str == null ? "" : str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+// ---------- A. Simple vs Pro UX Mode ----------
+function getUxMode() {
+  const root = _onbRoot();
+  if (root.__parcelCraftUxMode === "pro" || root.__parcelCraftUxMode === "simple") {
+    return root.__parcelCraftUxMode;
+  }
+  try {
+    const saved = typeof localStorage !== "undefined" ? localStorage.getItem(UX_MODE_STORAGE_KEY) : null;
+    if (saved === "pro" || saved === "simple") {
+      root.__parcelCraftUxMode = saved;
+      return saved;
+    }
+  } catch (e) {}
+  return "simple";
+}
+
+function applyUxModeToDom(mode) {
+  const cleanMode = mode === "pro" ? "pro" : "simple";
+  const isSimple = cleanMode === "simple";
+  if (typeof document === "undefined") return cleanMode;
+  const docEl = document.documentElement;
+  if (docEl && docEl.classList) {
+    docEl.classList.toggle("ux-simple", isSimple);
+  }
+  const btn = document.getElementById("btn-ux-mode");
+  if (btn) {
+    btn.textContent = isSimple ? "Simple" : "Pro";
+    btn.style.borderColor = isSimple ? "#10b981" : "#38bdf8";
+    btn.style.color = isSimple ? "#10b981" : "#38bdf8";
+  }
+  const sel = document.getElementById("set-ux-mode");
+  if (sel) sel.value = cleanMode;
+
+  const railLabels = {
+    "tab-btn-property": isSimple ? "My Land" : "Property",
+    "tab-btn-explorer": isSimple ? "Explorer" : "Objects",
+    "tab-btn-planner": isSimple ? "Build" : "Projects",
+    "tab-btn-portfolio": isSimple ? "Plans" : "Portfolio",
+    "tab-btn-utilities": isSimple ? "Systems" : "Utilities",
+    "tab-btn-gaps": isSimple ? "To-Dos" : "Gaps",
+    "tab-btn-guides": isSimple ? "Help" : "Guides"
+  };
+  Object.entries(railLabels).forEach(([id, txt]) => {
+    const lbl = document.getElementById(id)?.querySelector?.(".rail-lbl");
+    if (lbl) lbl.textContent = txt;
+  });
+
+  const topLabels = {
+    "lens-bim": isSimple ? "3D View" : "BIM",
+    "lens-photo": isSimple ? "Realistic" : "Photoreal",
+    "btn-mep-xray": isSimple ? "Wiring & Pipes" : "⚡ MEP",
+    "btn-inspector-toggle": isSimple ? "Details" : "Info"
+  };
+  Object.entries(topLabels).forEach(([id, txt]) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = txt;
+  });
+
+  const regLbl = document.getElementById("prop-registry-label");
+  if (regLbl) {
+    regLbl.textContent = isSimple ? "My Property Workspace" : "SQLite Registry + Portable Database";
+  }
+  return cleanMode;
+}
+
+function setUxMode(mode) {
+  const clean = mode === "pro" ? "pro" : "simple";
+  const root = _onbRoot();
+  root.__parcelCraftUxMode = clean;
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(UX_MODE_STORAGE_KEY, clean);
+  } catch (e) {}
+  applyUxModeToDom(clean);
+  if (typeof showDesktopToast === "function") {
+    showDesktopToast(
+      clean === "simple" ? "Simple Mode Active" : "Pro / Engineering Mode Active",
+      clean === "simple"
+        ? "Plain-English labels enabled and advanced CAD tools tucked away."
+        : "All CAD, NEC 220, GIS overlay, and datum controls unlocked.",
+      { hideFileActions: true }
+    );
+  }
+  return clean;
+}
+
+function toggleUxModeUI() {
+  return setUxMode(getUxMode() === "simple" ? "pro" : "simple");
+}
+
+// ---------- B. 4-Step First-Run Setup Wizard ----------
+function shouldAutoOpenOnboarding() {
+  try {
+    if (typeof localStorage !== "undefined" && localStorage.getItem(ONBOARDING_DONE_KEY) === "1") {
+      return false;
+    }
+  } catch (e) {}
+  const prof = typeof getActivePropertyProfile === "function" ? getActivePropertyProfile() : null;
+  if (!prof) return true;
+  return String(prof.code || "") === "PROP-01" && String(prof.name || "") === "New Property";
+}
+
+function openOnboardingWizard(step = 0) {
+  const modal = document.getElementById("onboarding-modal");
+  if (!modal) return;
+  _onbStep = Math.max(0, Math.min(3, Number(step) || 0));
+  const prof = typeof getActivePropertyProfile === "function" ? getActivePropertyProfile() : null;
+  if (prof && prof.name && prof.name !== "New Property" && !_onbDraft.name) {
+    _onbDraft.name = prof.name;
+    _onbDraft.address = prof.address || "";
+    _onbDraft.owners = prof.owners || "";
+  }
+  modal.style.display = "flex";
+  renderOnboardingWizard();
+}
+
+function closeOnboardingWizard(markDone = true) {
+  const modal = document.getElementById("onboarding-modal");
+  if (modal) modal.style.display = "none";
+  if (markDone) {
+    try {
+      if (typeof localStorage !== "undefined") localStorage.setItem(ONBOARDING_DONE_KEY, "1");
+    } catch (e) {}
+  }
+  renderSetupChecklistUI();
+}
+
+function setOnboardingStep(step) {
+  _saveOnbStepInputs();
+  _onbStep = Math.max(0, Math.min(3, Number(step) || 0));
+  renderOnboardingWizard();
+}
+
+function selectOnbLotPresetUI(lotKey) {
+  _saveOnbStepInputs();
+  if (LOT_SIZE_PRESETS[lotKey]) _onbDraft.lotKey = lotKey;
+  renderOnboardingWizard();
+}
+
+function selectOnbClimatePresetUI(climateKey) {
+  _saveOnbStepInputs();
+  if (CLIMATE_PRESETS[climateKey]) _onbDraft.climateKey = climateKey;
+  renderOnboardingWizard();
+}
+
+function toggleOnbBuildingTemplateUI(tplKey) {
+  _saveOnbStepInputs();
+  const idx = _onbDraft.buildings.indexOf(tplKey);
+  if (idx >= 0) _onbDraft.buildings.splice(idx, 1);
+  else _onbDraft.buildings.push(tplKey);
+  renderOnboardingWizard();
+}
+
+function triggerOnbSeedUploadUI(inp) {
+  if (!inp || !inp.files || !inp.files[0]) return;
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(ONBOARDING_DONE_KEY, "1");
+  } catch (e) {}
+  if (typeof onPropertySeedFileSelected === "function") {
+    onPropertySeedFileSelected(inp);
+  }
+  closeOnboardingWizard(true);
+}
+
+function _saveOnbStepInputs() {
+  const body = document.getElementById("onb-body");
+  if (!body) return;
+  const nEl = body.querySelector(".onb-in-name");
+  const aEl = body.querySelector(".onb-in-addr");
+  const oEl = body.querySelector(".onb-in-owners");
+  if (nEl) _onbDraft.name = nEl.value.trim();
+  if (aEl) _onbDraft.address = aEl.value.trim();
+  if (oEl) _onbDraft.owners = oEl.value.trim();
+}
+
+function exploreSamplePropertyUI() {
+  completeOnboardingWizard({
+    name: "Sample Homestead",
+    address: "100 Meadow Lane",
+    owners: "Homeowner",
+    lotKey: "5ac",
+    climateKey: "moderate",
+    buildings: ["house", "garage", "barn"]
+  });
+}
+
+function completeOnboardingWizard(overrideDraft = null) {
+  _saveOnbStepInputs();
+  const d = overrideDraft ? { ..._onbDraft, ...overrideDraft } : _onbDraft;
+  const lot = LOT_SIZE_PRESETS[d.lotKey] || LOT_SIZE_PRESETS["5ac"];
+  const clim = CLIMATE_PRESETS[d.climateKey] || CLIMATE_PRESETS.moderate;
+  const propName = (d.name || "").trim() || "My Homestead";
+  const slug = propName.replace(/[^A-Za-z0-9]/g, "").slice(0, 4).toUpperCase() || "HOME";
+  const profCode = `${slug}-01`;
+
+  const baseProf = typeof getActivePropertyProfile === "function" ? getActivePropertyProfile() : {};
+  const nextProf = {
+    ...baseProf,
+    code: profCode,
+    name: propName,
+    address: d.address || "",
+    owners: d.owners || "",
+    acreage: lot.acreage,
+    lotWidthFt: lot.widthFt,
+    lotDepthFt: lot.depthFt,
+    climateSnowPsf: clim.snowPsf,
+    climateFrostIn: clim.frostIn,
+    frostFreeStartMonth: clim.frostFreeStartMonth,
+    frostFreeEndMonth: clim.frostFreeEndMonth,
+    sceneMode: "parametric"
+  };
+
+  if (typeof setActivePropertyProfile === "function") {
+    setActivePropertyProfile(nextProf, true);
+  }
+
+  const chosen = Array.isArray(d.buildings) && d.buildings.length ? d.buildings : ["house"];
+  const cx = lot.widthFt * 0.45;
+  const cy = lot.depthFt * 0.45;
+  const offsets = [
+    [0, 0],
+    [-68, -22],
+    [10, 72],
+    [76, -34]
+  ];
+  const createdStructs = chosen.map((key, idx) => {
+    const tpl = STARTER_BUILDING_TEMPLATES[key] || STARTER_BUILDING_TEMPLATES.house;
+    const off = offsets[idx] || [idx * 45, 0];
+    return {
+      id: tpl.id,
+      code: tpl.code,
+      name: tpl.name,
+      category: tpl.category,
+      xFt: Math.round(cx + off[0]),
+      yFt: Math.round(cy + off[1]),
+      zFt: 0,
+      widthFt: tpl.widthFt,
+      lengthFt: tpl.lengthFt,
+      eaveFt: tpl.eaveFt,
+      ridgeFt: tpl.ridgeFt,
+      rotDeg: 0,
+      roofType: "gable",
+      wallColor: tpl.wallColor,
+      roofColor: tpl.roofColor,
+      floorType: tpl.hasBasement ? "basement" : "slab",
+      hasBasement: !!tpl.hasBasement,
+      basementDepthFt: Number(tpl.basementDepthFt || 0),
+      notes: "Starter building added via Setup Wizard",
+      metaJson: JSON.stringify({
+        constructionType: tpl.constructionType,
+        grossSqFt: Math.round(tpl.widthFt * tpl.lengthFt)
+      })
+    };
+  });
+
+  if (typeof setPropertyStructuresList === "function") {
+    setPropertyStructuresList(createdStructs);
+  }
+  const root = _onbRoot();
+  if (typeof root.__savePropertyStructureRemote === "function") {
+    createdStructs.forEach((s) => root.__savePropertyStructureRemote(s));
+  }
+  if (typeof state !== "undefined" && state && state.target) {
+    state.target.x = -cx;
+    state.target.y = cy;
+    state.dist = Math.max(180, Math.max(lot.widthFt, lot.depthFt) * 0.55);
+  }
+  if (typeof syncParametricPropertyRegistries === "function") {
+    syncParametricPropertyRegistries(nextProf, createdStructs);
+  }
+  if (typeof applyPropertyClimateToCalculators === "function") {
+    applyPropertyClimateToCalculators(nextProf);
+  }
+  if (typeof syncPropertyHeaderBranding === "function") syncPropertyHeaderBranding();
+  if (typeof populatePresetSelect === "function") populatePresetSelect();
+  if (typeof sceneDirty !== "undefined") sceneDirty = true;
+  if (typeof shadowDirty !== "undefined") shadowDirty = true;
+  if (typeof requestRender === "function") requestRender();
+
+  closeOnboardingWizard(true);
+  if (typeof showDesktopToast === "function") {
+    showDesktopToast("Property Ready", `${propName} created with ${createdStructs.length} starter building(s).`, { hideFileActions: true });
+  }
+  return { profile: nextProf, structures: createdStructs };
+}
+
+function renderOnboardingWizard() {
+  const stepsEl = document.getElementById("onb-step-indicator");
+  const bodyEl = document.getElementById("onb-body");
+  const footEl = document.getElementById("onb-footer");
+  if (!stepsEl || !bodyEl || !footEl) return;
+
+  const titles = ["1. Welcome", "2. Land & Climate", "3. Buildings", "4. Ready"];
+  stepsEl.innerHTML = titles.map((t, idx) =>
+    `<span class="onb-step-pill" data-active="${_onbStep === idx}" data-done="${_onbStep > idx}">${t}</span>`
+  ).join("");
+
+  if (_onbStep === 0) {
+    bodyEl.innerHTML = `
+      <div style="font-size:13px; color:var(--muted-foreground);">
+        Build an interactive 3D map of your home, outbuildings, land, utilities, and projects—no CAD background required.
+      </div>
+      <div class="onb-grid">
+        <button class="onb-card" data-selected="true" onclick="setOnboardingStep(1)">
+          <span style="font-size:22px;">🏡</span>
+          <strong>Set Up My Property</strong>
+          <span style="font-size:11.5px; color:var(--muted-foreground);">Enter your address, acreage, and starter buildings in 60 seconds.</span>
+        </button>
+        <label class="onb-card" style="margin:0;">
+          <span style="font-size:22px;">📂</span>
+          <strong>Import Property File (.json)</strong>
+          <span style="font-size:11.5px; color:var(--muted-foreground);">Load a saved ParcelCraft backup or property seed bundle.</span>
+          <input type="file" accept=".json" style="display:none;" class="onb-seed-file" onchange="triggerOnbSeedUploadUI(this)" />
+        </label>
+        <button class="onb-card" onclick="exploreSamplePropertyUI()">
+          <span style="font-size:22px;">✨</span>
+          <strong>Explore Sample Homestead</strong>
+          <span style="font-size:11.5px; color:var(--muted-foreground);">Jump straight into a 5-acre homestead with house, garage, and barn.</span>
+        </button>
+      </div>`;
+    footEl.innerHTML = `
+      <button class="ot-chip" onclick="closeOnboardingWizard(true)">Skip &amp; Explore Empty Grid</button>
+      <button class="hdr-btn" data-active="true" onclick="setOnboardingStep(1)">Start Guided Setup &rarr;</button>`;
+    return;
+  }
+
+  if (_onbStep === 1) {
+    const lotCards = Object.values(LOT_SIZE_PRESETS).map((l) => `
+      <button type="button" class="onb-card" data-selected="${_onbDraft.lotKey === l.id}" onclick="selectOnbLotPresetUI('${l.id}')">
+        <strong>${_onbEsc(l.label)}</strong>
+        <span style="font-size:11px; color:var(--muted-foreground);">${_onbEsc(l.sub)}</span>
+      </button>`).join("");
+    const climCards = Object.values(CLIMATE_PRESETS).map((c) => `
+      <button type="button" class="onb-card" data-selected="${_onbDraft.climateKey === c.id}" onclick="selectOnbClimatePresetUI('${c.id}')">
+        <strong>${_onbEsc(c.label)}</strong>
+        <span style="font-size:11px; color:var(--muted-foreground);">${_onbEsc(c.summary)}</span>
+      </button>`).join("");
+    bodyEl.innerHTML = `
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <label style="font-size:11.5px; font-weight:600;">Property Nickname
+          <input type="text" class="build-input onb-in-name" value="${_onbEsc(_onbDraft.name)}" placeholder="e.g., Oak Ridge Homestead" style="margin-top:4px;" />
+        </label>
+        <label style="font-size:11.5px; font-weight:600;">Owner Name(s) <span style="font-weight:400; color:var(--muted-foreground);">(optional)</span>
+          <input type="text" class="build-input onb-in-owners" value="${_onbEsc(_onbDraft.owners)}" placeholder="e.g., Alex &amp; Sam Rivera" style="margin-top:4px;" />
+        </label>
+        <label style="grid-column:span 2; font-size:11.5px; font-weight:600;">Street Address / Location <span style="font-weight:400; color:var(--muted-foreground);">(optional)</span>
+          <input type="text" class="build-input onb-in-addr" value="${_onbEsc(_onbDraft.address)}" placeholder="e.g., 420 Country Rd, Springfield" style="margin-top:4px;" />
+        </label>
+      </div>
+      <div>
+        <div style="font-size:12px; font-weight:700; margin-bottom:6px;">Approximate Lot Size</div>
+        <div class="onb-grid-2" style="grid-template-columns:repeat(4,1fr);">${lotCards}</div>
+      </div>
+      <div>
+        <div style="font-size:12px; font-weight:700; margin-bottom:6px;">Local Winter Climate (Sets Snow &amp; Frost Defaults)</div>
+        <div class="onb-grid">${climCards}</div>
+      </div>`;
+    footEl.innerHTML = `
+      <button class="ot-chip" onclick="setOnboardingStep(0)">&larr; Back</button>
+      <button class="hdr-btn" data-active="true" onclick="setOnboardingStep(2)">Next: Pick Buildings &rarr;</button>`;
+    return;
+  }
+
+  if (_onbStep === 2) {
+    const bCards = Object.values(STARTER_BUILDING_TEMPLATES).map((b) => {
+      const sel = _onbDraft.buildings.includes(b.key);
+      return `
+        <button type="button" class="onb-card" data-selected="${sel}" onclick="toggleOnbBuildingTemplateUI('${b.key}')">
+          <div style="display:flex; width:100%; justify-content:space-between; align-items:center;">
+            <strong>${_onbEsc(b.name)}</strong>
+            <span class="gap-chip">${sel ? "✓ Included" : "Click to add"}</span>
+          </div>
+          <span style="font-size:11.5px; color:var(--muted-foreground);">${b.widthFt}' × ${b.lengthFt}' · ${_onbEsc(b.constructionType)}</span>
+        </button>`;
+    }).join("");
+    bodyEl.innerHTML = `
+      <div style="font-size:13px; color:var(--muted-foreground);">
+        Choose any starter buildings to drop onto your map automatically. You can resize, move, or add custom ones anytime using <strong>Click on Map</strong>.
+      </div>
+      <div class="onb-grid-2">${bCards}</div>`;
+    footEl.innerHTML = `
+      <button class="ot-chip" onclick="setOnboardingStep(1)">&larr; Back</button>
+      <button class="hdr-btn" data-active="true" onclick="setOnboardingStep(3)">Next: Review &rarr;</button>`;
+    return;
+  }
+
+  const lot = LOT_SIZE_PRESETS[_onbDraft.lotKey] || LOT_SIZE_PRESETS["5ac"];
+  const clim = CLIMATE_PRESETS[_onbDraft.climateKey] || CLIMATE_PRESETS.moderate;
+  const bNames = (_onbDraft.buildings.length ? _onbDraft.buildings : ["house"])
+    .map((k) => (STARTER_BUILDING_TEMPLATES[k] ? STARTER_BUILDING_TEMPLATES[k].name : k))
+    .join(", ");
+  bodyEl.innerHTML = `
+    <div class="equip-row" style="border-color:#10b981;">
+      <strong style="font-size:14px;">Ready to build your interactive property!</strong>
+      <div style="font-size:12px; margin-top:4px;">
+        <strong>Name:</strong> ${_onbEsc(_onbDraft.name || "My Homestead")}<br/>
+        <strong>Lot &amp; Climate:</strong> ${_onbEsc(lot.label)} (${lot.widthFt}' × ${lot.depthFt}') · ${_onbEsc(clim.label)}<br/>
+        <strong>Starter Buildings:</strong> ${_onbEsc(bNames)}
+      </div>
+    </div>
+    <div class="equip-row">
+      <strong style="font-size:12.5px;">Quick Navigation Tips</strong>
+      <div style="font-size:12px; color:var(--muted-foreground); line-height:1.5;">
+        &bull; <strong>Left-drag</strong> to orbit around your property · <strong>Scroll</strong> to zoom · <strong>Shift + drag</strong> to slide sideways.<br/>
+        &bull; Click <strong>My Land</strong> (top left) anytime to place new barns, sheds, driveways, fences, wells, or rooms directly on the 3D map.<br/>
+        &bull; Prefer full CAD/engineering terminology? Click <strong>Simple</strong> in the top-right corner to toggle <strong>Pro Mode</strong>.
+      </div>
+    </div>`;
+  footEl.innerHTML = `
+    <button class="ot-chip" onclick="setOnboardingStep(2)">&larr; Back</button>
+    <button id="btn-onb-launch" class="hdr-btn" data-active="true" onclick="completeOnboardingWizard()">Create &amp; Launch 3D View</button>`;
+}
+
+// ---------- C. Getting Started Checklist ----------
+function computeOnboardingProgress() {
+  const prof = typeof getActivePropertyProfile === "function" ? getActivePropertyProfile() : {};
+  const structs = typeof getPropertyStructuresList === "function" ? getPropertyStructuresList() : [];
+  const rooms = typeof getPropertyRoomsList === "function" ? getPropertyRoomsList() : [];
+  const sfs = typeof getPropertySiteFeaturesList === "function" ? getPropertySiteFeaturesList() : [];
+  const accts = typeof getPropertyAccountsList === "function" ? getPropertyAccountsList() : [];
+  const wps = typeof getWbsPlanData === "function" ? (getWbsPlanData().plan?.work_packages || []) : [];
+  let placedMap = false;
+  try {
+    placedMap = typeof localStorage !== "undefined" && localStorage.getItem(MAP_PLACE_DONE_KEY) === "1";
+  } catch (e) {}
+
+  const items = [
+    {
+      id: "profile",
+      label: "Name & set your property address",
+      done: Boolean(prof && prof.name && prof.name !== "New Property"),
+      actionKey: "open_profile"
+    },
+    {
+      id: "buildings",
+      label: "Add your main house & outbuildings",
+      done: structs.length >= 1,
+      actionKey: "open_buildings"
+    },
+    {
+      id: "place_map",
+      label: "Place an item directly on the 3D map",
+      done: placedMap || sfs.some((x) => Number.isFinite(Number(x.xFt))),
+      actionKey: "place_shed"
+    },
+    {
+      id: "land",
+      label: "Add rooms, pastures, driveway, or well",
+      done: rooms.length > 0 || sfs.length > 0,
+      actionKey: "open_land"
+    },
+    {
+      id: "utilities",
+      label: "Record utility accounts or breaker panels",
+      done: accts.length > 0,
+      actionKey: "open_accounts"
+    },
+    {
+      id: "projects",
+      label: "Review or add a project plan",
+      done: wps.length > 4 || (typeof getState === "function" && (getState()?.scenarios?.length || 0) > 3),
+      actionKey: "open_plans"
+    }
+  ];
+  const doneCount = items.filter((i) => i.done).length;
+  return { doneCount, totalCount: items.length, pct: Math.round((doneCount / items.length) * 100), items };
+}
+
+function toggleSetupChecklistOpen() {
+  _onbChecklistExpanded = !_onbChecklistExpanded;
+  renderSetupChecklistUI();
+}
+
+function dismissSetupChecklistUI() {
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(CHECKLIST_HIDDEN_KEY, "1");
+  } catch (e) {}
+  renderSetupChecklistUI();
+}
+
+function runChecklistAction(actionKey) {
+  if (actionKey === "open_profile" && typeof openPropertyHubModal === "function") return openPropertyHubModal("profile");
+  if (actionKey === "open_buildings" && typeof openPropertyHubModal === "function") return openPropertyHubModal("site");
+  if (actionKey === "open_land" && typeof openPropertyHubModal === "function") return openPropertyHubModal("land");
+  if (actionKey === "open_accounts" && typeof openUtilitiesModal === "function") return openUtilitiesModal("accounts");
+  if (actionKey === "open_plans" && typeof openWbsPortfolioModal === "function") return openWbsPortfolioModal("packages");
+  if (actionKey === "place_shed") {
+    return startMapPlacementMode({
+      kind: "structure",
+      template: { ...STARTER_BUILDING_TEMPLATES.shed, id: "", code: "" }
+    });
+  }
+}
+
+function renderSetupChecklistUI() {
+  const wrap = document.getElementById("setup-checklist-wrap");
+  const pill = document.getElementById("setup-checklist-pill");
+  const card = document.getElementById("setup-checklist-card");
+  if (!wrap || !pill || !card) return;
+  let hidden = false;
+  try {
+    hidden = typeof localStorage !== "undefined" && localStorage.getItem(CHECKLIST_HIDDEN_KEY) === "1";
+  } catch (e) {}
+  if (hidden) {
+    wrap.style.display = "none";
+    return;
+  }
+  const prog = computeOnboardingProgress();
+  wrap.style.display = "flex";
+  pill.textContent = prog.doneCount === prog.totalCount
+    ? `✓ Setup Complete (${prog.doneCount}/${prog.totalCount})`
+    : `✨ Setup Progress: ${prog.doneCount} / ${prog.totalCount}`;
+  card.style.display = _onbChecklistExpanded ? "flex" : "none";
+  if (_onbChecklistExpanded) {
+    card.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <strong>Getting Started Checklist (${prog.pct}%)</strong>
+        <div style="display:flex; gap:6px;">
+          <button class="ot-chip" onclick="dismissSetupChecklistUI()">Hide</button>
+          <button class="close-btn" style="width:20px; height:20px;" onclick="toggleSetupChecklistOpen()">&times;</button>
+        </div>
+      </div>
+      ${prog.items.map((it) => `
+        <button class="ot-chip" style="justify-content:space-between; display:flex; width:100%; text-align:left; padding:6px 8px;" onclick="runChecklistAction('${it.actionKey}')">
+          <span>${it.done ? "✅" : "⬜"} ${_onbEsc(it.label)}</span>
+          <span style="color:var(--primary); font-weight:700;">&rarr;</span>
+        </button>`).join("")}`;
+  }
+}
+
+// ---------- D. Click-on-Land Visual Placement ("Place on Map") ----------
+const _mapPlaceRoot = _onbRoot();
+if (!_mapPlaceRoot.__pcMapPlacement) {
+  _mapPlaceRoot.__pcMapPlacement = {
+    active: false,
+    kind: "structure",
+    template: null,
+    hoverPt: null,
+    rotDeg: 0
+  };
+}
+
+function startMapPlacementMode(opts) {
+  const root = _onbRoot();
+  const st = root.__pcMapPlacement;
+  if (!st || !opts || !opts.template) return false;
+  if (typeof closePropertyHubModal === "function") closePropertyHubModal();
+  st.active = true;
+  st.kind = opts.kind === "siteFeature" ? "siteFeature" : "structure";
+  st.template = { ...opts.template };
+  st.rotDeg = Number(opts.template.rotDeg || 0) || 0;
+  st.hoverPt = null;
+
+  if (typeof glCanvas !== "undefined" && glCanvas && glCanvas.style) {
+    glCanvas.style.cursor = "crosshair";
+  }
+  const banner = document.getElementById("map-place-banner");
+  const titleEl = document.getElementById("map-place-title");
+  const subEl = document.getElementById("map-place-sub");
+  if (banner) banner.style.display = "flex";
+  if (titleEl) {
+    const label = st.template.name || (st.kind === "siteFeature" ? "Land Feature" : "Building");
+    titleEl.textContent = `Click on the 3D land to place: ${label}`;
+  }
+  if (subEl) {
+    subEl.textContent = `Angle: ${st.rotDeg}° · Move mouse to preview · Press R to rotate · Esc to cancel`;
+  }
+  if (typeof requestRender === "function") requestRender();
+  return true;
+}
+
+function rotateMapPlacement(deltaDeg = 15) {
+  const st = _onbRoot().__pcMapPlacement;
+  if (!st || !st.active) return 0;
+  st.rotDeg = ((Number(st.rotDeg || 0) + Number(deltaDeg || 15)) % 360 + 360) % 360;
+  const subEl = document.getElementById("map-place-sub");
+  if (subEl) {
+    const posStr = st.hoverPt ? `W=${st.hoverPt.xFt.toFixed(0)}' · N=${st.hoverPt.yFt.toFixed(0)}' · ` : "";
+    subEl.textContent = `${posStr}Angle: ${st.rotDeg}° · Click land to place · R to rotate`;
+  }
+  if (typeof requestRender === "function") requestRender();
+  return st.rotDeg;
+}
+
+function cancelMapPlacementMode() {
+  const st = _onbRoot().__pcMapPlacement;
+  if (!st) return;
+  st.active = false;
+  st.hoverPt = null;
+  if (typeof glCanvas !== "undefined" && glCanvas && glCanvas.style) {
+    glCanvas.style.cursor = (typeof state !== "undefined" && state && state.measureMode) ? "crosshair" : "grab";
+  }
+  const banner = document.getElementById("map-place-banner");
+  if (banner) banner.style.display = "none";
+  if (typeof requestRender === "function") requestRender();
+}
+
+function updateMapPlacementHover(worldPt, fineSnap = false) {
+  const st = _onbRoot().__pcMapPlacement;
+  if (!st || !st.active || !worldPt) return null;
+  const step = fineSnap ? 0.5 : 1.0;
+  const xFt = Math.round((-worldPt.x) / step) * step;
+  const yFt = Math.round((worldPt.y) / step) * step;
+  st.hoverPt = { xFt, yFt };
+  const subEl = document.getElementById("map-place-sub");
+  if (subEl) {
+    subEl.textContent = `W=${xFt.toFixed(0)}' · N=${yFt.toFixed(0)}' · Angle: ${st.rotDeg}° · Click to drop · R to rotate`;
+  }
+  if (typeof requestRender === "function") requestRender();
+  return st.hoverPt;
+}
+
+function commitMapPlacementAt(xFt, yFt) {
+  const root = _onbRoot();
+  const st = root.__pcMapPlacement;
+  if (!st || !st.active || !st.template) return null;
+  const snapX = Number(Number(xFt || 0).toFixed(1));
+  const snapY = Number(Number(yFt || 0).toFixed(1));
+  const tpl = st.template;
+  let savedRecord = null;
+
+  if (st.kind === "siteFeature") {
+    const list = typeof getPropertySiteFeaturesList === "function" ? [...getPropertySiteFeaturesList()] : [];
+    const id = tpl.id && String(tpl.id).trim() ? String(tpl.id).trim() : `SF-${Date.now().toString().slice(-4)}`;
+    savedRecord = {
+      id,
+      kind: tpl.kind || "Paddock / Fence",
+      name: tpl.name || "Placed Land Feature",
+      dimsOrQty: tpl.dimsOrQty || `${Number(tpl.widthFt || 20)}'×${Number(tpl.lengthFt || 20)}'`,
+      location: tpl.location || "Placed on Map",
+      xFt: snapX,
+      yFt: snapY,
+      widthFt: Number(tpl.widthFt || 20) || 20,
+      lengthFt: Number(tpl.lengthFt || 20) || 20,
+      radiusFt: Number(tpl.radiusFt || 0) || 0,
+      status: tpl.status || "Map Placed",
+      notes: tpl.notes || "Placed visually on 3D map"
+    };
+    const idx = list.findIndex((r) => r.id === id);
+    if (idx >= 0) list[idx] = savedRecord;
+    else list.push(savedRecord);
+    if (typeof savePropertySiteFeaturesList === "function") savePropertySiteFeaturesList(list, true);
+  } else {
+    const list = typeof getPropertyStructuresList === "function" ? [...getPropertyStructuresList()] : [];
+    const nextNum = list.length + 1;
+    const id = tpl.id && String(tpl.id).trim() ? String(tpl.id).trim() : `STR-${String(nextNum).padStart(2, "0")}`;
+    const w = Number(tpl.widthFt || 24) || 24;
+    const l = Number(tpl.lengthFt || 32) || 32;
+    const eave = Number(tpl.eaveFt || 10) || 10;
+    const ridge = Number(tpl.ridgeFt || eave + 5) || eave + 5;
+    savedRecord = {
+      id,
+      code: tpl.code || id,
+      name: tpl.name || `Building ${nextNum}`,
+      category: tpl.category || "Outbuildings",
+      xFt: snapX,
+      yFt: snapY,
+      zFt: 0,
+      widthFt: w,
+      lengthFt: l,
+      eaveFt: eave,
+      ridgeFt: ridge,
+      rotDeg: Number(st.rotDeg || 0) || 0,
+      roofType: tpl.roofType || "gable",
+      wallColor: tpl.wallColor || "#e2e8f0",
+      roofColor: tpl.roofColor || "#334155",
+      floorType: tpl.floorType || "slab",
+      hasBasement: !!tpl.hasBasement,
+      basementDepthFt: Number(tpl.basementDepthFt || 0) || 0,
+      notes: tpl.notes || "Placed visually on 3D map",
+      metaJson: JSON.stringify({
+        constructionType: tpl.constructionType || "Wood Frame",
+        grossSqFt: Math.round(w * l)
+      })
+    };
+    const idx = list.findIndex((s) => s.id === id);
+    if (idx >= 0) list[idx] = savedRecord;
+    else list.push(savedRecord);
+    if (typeof setPropertyStructuresList === "function") setPropertyStructuresList(list);
+    if (typeof root.__savePropertyStructureRemote === "function") root.__savePropertyStructureRemote(savedRecord);
+  }
+
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(MAP_PLACE_DONE_KEY, "1");
+  } catch (e) {}
+  cancelMapPlacementMode();
+  if (typeof syncParametricPropertyRegistries === "function" && typeof getActivePropertyProfile === "function" && typeof getPropertyStructuresList === "function") {
+    syncParametricPropertyRegistries(getActivePropertyProfile(), getPropertyStructuresList());
+  }
+  if (typeof populatePresetSelect === "function") populatePresetSelect();
+  if (typeof sceneDirty !== "undefined") sceneDirty = true;
+  if (typeof shadowDirty !== "undefined") shadowDirty = true;
+  if (typeof requestRender === "function") requestRender();
+  renderSetupChecklistUI();
+  if (typeof showDesktopToast === "function") {
+    showDesktopToast("Placed on Map", `${savedRecord.name} dropped at W=${snapX}', N=${snapY}' (${st.rotDeg}°)`, { hideFileActions: true });
+  }
+  return savedRecord;
+}
+
+function drawMapPlacementHUD(W, H, light) {
+  const st = _onbRoot().__pcMapPlacement;
+  if (!st || !st.active || !st.hoverPt || !st.template) return;
+  if (typeof ctx === "undefined" || !ctx || typeof projectPt2D !== "function") return;
+  const cx = st.hoverPt.xFt;
+  const cy = st.hoverPt.yFt;
+  const tpl = st.template;
+  const rad = ((Number(st.rotDeg || 0)) * Math.PI) / 180;
+  const radiusFt = Number(tpl.radiusFt || 0);
+
+  ctx.save();
+  ctx.fillStyle = "rgba(16, 185, 129, 0.25)";
+  ctx.strokeStyle = "#10b981";
+  ctx.lineWidth = 2.4;
+
+  if (radiusFt > 0) {
+    ctx.beginPath();
+    let started = false;
+    for (let i = 0; i <= 28; i++) {
+      const a = (i / 28) * Math.PI * 2;
+      const pt = projectPt2D(-(cx + Math.cos(a) * radiusFt), cy + Math.sin(a) * radiusFt, 0.35);
+      if (!pt) continue;
+      if (!started) { ctx.moveTo(pt.x, pt.y); started = true; }
+      else ctx.lineTo(pt.x, pt.y);
+    }
+    if (started) { ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  } else {
+    const hw = Math.max(4, Number(tpl.widthFt || 24)) * 0.5;
+    const hl = Math.max(4, Number(tpl.lengthFt || 24)) * 0.5;
+    const corners = [[-hw, -hl], [hw, -hl], [hw, hl], [-hw, hl]].map(([lx, ly]) => {
+      const wx = cx + lx * Math.cos(rad) - ly * Math.sin(rad);
+      const wy = cy + lx * Math.sin(rad) + ly * Math.cos(rad);
+      return projectPt2D(-wx, wy, 0.35);
+    }).filter(Boolean);
+    if (corners.length === 4) {
+      ctx.beginPath();
+      ctx.moveTo(corners[0].x, corners[0].y);
+      for (let i = 1; i < 4; i++) ctx.lineTo(corners[i].x, corners[i].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
+  const centerScreen = projectPt2D(-cx, cy, 2.0);
+  if (centerScreen) {
+    const lbl = `${tpl.name || "Item"} (${Number(tpl.widthFt || 20)}'×${Number(tpl.lengthFt || 20)}') · ${st.rotDeg}°`;
+    ctx.font = "700 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+    const tw = ctx.measureText(lbl).width + 14;
+    ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+    ctx.fillRect(centerScreen.x - tw * 0.5, centerScreen.y - 12, tw, 22);
+    ctx.fillStyle = "#34d399";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(lbl, centerScreen.x, centerScreen.y - 1);
+  }
+  ctx.restore();
+}
+
+if (typeof window !== "undefined") {
+  window.__pcOnboardingApi = {
+    CLIMATE_PRESETS,
+    LOT_SIZE_PRESETS,
+    STARTER_BUILDING_TEMPLATES,
+    getUxMode,
+    setUxMode,
+    toggleUxModeUI,
+    applyUxModeToDom,
+    shouldAutoOpenOnboarding,
+    openOnboardingWizard,
+    closeOnboardingWizard,
+    setOnboardingStep,
+    completeOnboardingWizard,
+    computeOnboardingProgress,
+    renderSetupChecklistUI,
+    toggleSetupChecklistOpen,
+    dismissSetupChecklistUI,
+    startMapPlacementMode,
+    rotateMapPlacement,
+    cancelMapPlacementMode,
+    updateMapPlacementHover,
+    commitMapPlacementAt,
+    drawMapPlacementHUD
+  };
+  if (typeof setTimeout === "function") {
+    setTimeout(() => {
+      try {
+        applyUxModeToDom(getUxMode());
+        renderSetupChecklistUI();
+        if (shouldAutoOpenOnboarding()) openOnboardingWizard(0);
+      } catch (e) {}
+    }, 120);
+  }
+}
