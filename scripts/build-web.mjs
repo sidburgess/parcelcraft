@@ -3,6 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const pkgJson = JSON.parse(fs.readFileSync(path.join(rootDir, "package.json"), "utf8"));
+const appVersion = String(pkgJson.version || "3.5.0");
 const srcDir = path.join(rootDir, "app-src");
 const distDir = path.join(rootDir, "dist");
 
@@ -47,7 +49,8 @@ const offlineVars = `<style>
 const themeBtn = `<button onclick="if(window.openDriveWorkspaceFolder){window.openDriveWorkspaceFolder();}" class="hdr-btn hide-md" title="Open Active Property Workspace Folder">Folder</button><button onclick="if(window.toggleDesktopTheme){window.toggleDesktopTheme();}else{document.documentElement.classList.toggle('light');sceneDirty=true;requestRender();}" class="hdr-btn hide-sm" title="Switch Light / Dark Theme">Theme</button>`;
 
 const outHtml = shell
-  .replace("__HEAD_EXTRA__", offlineVars)
+  .replace("__HEAD_EXTRA__", offlineVars + `<script>window.__PARCELCRAFT_BUILD_VERSION=${JSON.stringify(appVersion)};</script>`)
+  .replaceAll("__APP_VERSION__", appVersion)
   .replace("__THEME_BTN__", themeBtn)
   .replace("__SCRIPT_BODY__", () => fullJs);
 

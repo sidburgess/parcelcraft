@@ -699,6 +699,12 @@
     if (defDirEl) defDirEl.value = cfg.defaultPropertiesDir || "";
     if (rateEl) rateEl.value = String(cfg.defaultLaborRate !== undefined ? cfg.defaultLaborRate : 0);
     if (unitsEl) unitsEl.value = cfg.preferredUnits === "metric" ? "metric" : "imperial";
+    const verEl = document.getElementById("set-app-version");
+    const localVer = window.__PARCELCRAFT_BUILD_VERSION || "3.5.0";
+    if (verEl) verEl.textContent = `v${localVer}`;
+    if (hasTauri && verEl) {
+      invoke("get_app_version").then((v) => { if (v) verEl.textContent = `v${v}`; }).catch(() => {});
+    }
   }
 
   window.openDesktopSettingsModal = async function () {
@@ -1170,6 +1176,81 @@
     };
   }
 
+  function _setUpdateUiState(statusText, notesText, isAvailable, badgeClass = "ACTIVE") {
+    const stEl = document.getElementById("set-update-status");
+    const ntEl = document.getElementById("set-update-notes");
+    const instBtn = document.getElementById("btn-install-update");
+    if (stEl) {
+      stEl.textContent = statusText;
+      stEl.className = `equip-badge ${badgeClass}`;
+    }
+    if (ntEl && notesText) ntEl.textContent = notesText;
+    if (instBtn) instBtn.style.display = isAvailable ? "inline-flex" : "none";
+  }
+
+  window.dismissUpdateBanner = function () {
+    const b = document.getElementById("update-banner");
+    if (b) b.style.display = "none";
+  };
+
+  window.checkAppUpdateUI = async function (silent = false) {
+    const curVer = window.__PARCELCRAFT_BUILD_VERSION || "3.5.0";
+    if (!hasTauri) {
+      _setUpdateUiState(
+        `v${curVer} Web Preview`,
+        `Running ParcelCraft v${curVer} in browser mode. Use the installed Windows app for 1-click signed auto-updates.`,
+        false,
+        "MAINTENANCE"
+      );
+      return { currentVersion: curVer, available: false, browserMode: true };
+    }
+    if (!silent) _setUpdateUiState("Checking…", "Contacting release feed for signed updates…", false, "MAINTENANCE");
+    try {
+      const res = await invoke("check_app_update");
+      const verEl = document.getElementById("set-app-version");
+      if (verEl && res && res.currentVersion) verEl.textContent = `v${res.currentVersion}`;
+      if (res && res.available) {
+        _setUpdateUiState(`v${res.latestVersion} Ready`, res.notes || res.message || `ParcelCraft v${res.latestVersion} is ready to install.`, true, "ACTIVE");
+        const banner = document.getElementById("update-banner");
+        const bTxt = document.getElementById("upd-banner-text");
+        if (bTxt) bTxt.textContent = `ParcelCraft v${res.latestVersion} Available`;
+        if (banner) banner.style.display = "flex";
+        if (!silent) showDesktopToast("Update Available", `ParcelCraft v${res.latestVersion} ready to install`, { hideFileActions: true });
+      } else {
+        if (!silent) {
+          _setUpdateUiState("Up to Date", (res && res.message) || `ParcelCraft v${curVer} is current.`, false, "ACTIVE");
+        }
+      }
+      return res;
+    } catch (err) {
+      if (!silent) _setUpdateUiState("Offline / Pending", String(err || "Unable to reach release feed"), false, "MAINTENANCE");
+      return { currentVersion: curVer, available: false, error: String(err) };
+    }
+  };
+
+  window.installAppUpdateUI = async function () {
+    if (!hasTauri) return false;
+    _setUpdateUiState("Downloading…", "Downloading, verifying signature, and preparing in-place update…", false, "MAINTENANCE");
+    const chkBtn = document.getElementById("btn-check-update");
+    if (chkBtn) chkBtn.disabled = true;
+    try {
+      await invoke("install_app_update");
+      return true;
+    } catch (err) {
+      _setUpdateUiState("Update Failed", String(err || "Install failed"), false, "SAFETY");
+      showDesktopToast("Update Error", String(err || "Update failed"), { hideFileActions: true });
+      return false;
+    } finally {
+      if (chkBtn) chkBtn.disabled = false;
+    }
+  };
+
+  window.__pcUpdaterApi = {
+    checkAppUpdateUI: window.checkAppUpdateUI,
+    installAppUpdateUI: window.installAppUpdateUI,
+    dismissUpdateBanner: window.dismissUpdateBanner
+  };
+
   if (!hasTauri) return;
 
   // --------------------------------------------------------------------------
@@ -1473,6 +1554,12 @@
   setTimeout(() => {
     hydrateWorkspace(false);
   }, 200);
+
+  if (hasTauri) {
+    setTimeout(() => {
+      window.checkAppUpdateUI(true).catch(() => {});
+    }, 5000);
+  }
 
   setInterval(async () => {
     if (!hasTauri || document.visibilityState !== "visible") return;

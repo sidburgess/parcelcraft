@@ -1,6 +1,6 @@
 [package]
 name = "parcelcraft"
-version = "3.4.0"
+version = "3.5.0"
 description = "ParcelCraft — 3D Property & Project Studio"
 authors = ["ParcelCraft"]
 edition = "2021"
@@ -17,3 +17,5 @@ tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 rusqlite = { version = "0.44", features = ["bundled"] }
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"

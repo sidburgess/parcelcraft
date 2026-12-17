@@ -1462,6 +1462,20 @@ __HEAD_EXTRA__
           <button id="btn-backup-now" onclick="runWorkspaceBackupUI()" class="ot-chip" data-active="true">Snapshot SQLite DB Now</button>
         </div>
       </div>
+      <div class="equip-row" style="border-color:var(--primary);">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <label style="font-weight:700;">App Version &amp; Signed Auto-Updates</label>
+            <span id="set-app-version" class="gap-chip">v__APP_VERSION__</span>
+          </div>
+          <span id="set-update-status" class="equip-badge ACTIVE">Ready</span>
+        </div>
+        <div id="set-update-notes" style="font-size:11px; color:var(--muted-foreground); margin-bottom:6px;">Automatically checks signed releases on startup and applies updates in-place.</div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button id="btn-check-update" onclick="checkAppUpdateUI(false)" class="ot-chip" data-active="true">Check for Updates</button>
+          <button id="btn-install-update" onclick="installAppUpdateUI()" class="ot-chip" style="display:none; background:#10b981; border-color:#10b981; color:#ffffff;">Download, Install &amp; Restart</button>
+        </div>
+      </div>
     </div>
     <div style="padding:10px 14px; border-top:1px solid var(--border); display:flex; justify-content:flex-end; gap:8px; background:var(--card);">
       <button onclick="closeDesktopSettingsModal()" class="hdr-btn">Cancel</button>
@@ -1854,6 +1868,18 @@ __HEAD_EXTRA__
     </div>
     <div id="intake-form-body" class="equip-list" style="gap:10px;"></div>
     <div id="intake-recent-list" class="equip-list" style="border-top:1px solid var(--border); max-height:170px;"></div>
+  </div>
+</div>
+
+<div id="update-banner" class="map-place-banner" style="border-color:#38bdf8;">
+  <span style="font-size:16px;">🚀</span>
+  <div>
+    <strong id="upd-banner-text">ParcelCraft update ready</strong>
+    <div style="font-size:11px; color:#cbd5e1;">Signed release verified · Installs in-place and keeps all your data</div>
+  </div>
+  <div style="display:flex; gap:5px; margin-left:6px;">
+    <button onclick="installAppUpdateUI()" class="ot-chip" data-active="true" style="background:#10b981; border-color:#10b981;">Install &amp; Restart</button>
+    <button onclick="dismissUpdateBanner()" class="ot-chip">Later</button>
   </div>
 </div>
 

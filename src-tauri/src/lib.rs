@@ -1714,9 +1714,89 @@ fn save_property_history(items: Vec<Value>) -> Result<usize, String> {
     save_collection_records_db(&db, "property_history", &items, &["id", "title"])
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateCheckResult {
+    current_version: String,
+    available: bool,
+    latest_version: String,
+    notes: String,
+    pub_date: String,
+    message: String,
+}
+
+#[tauri::command]
+fn get_app_version(app: tauri::AppHandle) -> String {
+    app.package_info().version.to_string()
+}
+
+#[tauri::command]
+async fn check_app_update(app: tauri::AppHandle) -> Result<UpdateCheckResult, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let current_version = app.package_info().version.to_string();
+    let updater = match app.updater() {
+        Ok(u) => u,
+        Err(e) => {
+            return Ok(UpdateCheckResult {
+                current_version,
+                available: false,
+                latest_version: String::new(),
+                notes: String::new(),
+                pub_date: String::new(),
+                message: format!("Updater unavailable ({e})"),
+            });
+        }
+    };
+    match updater.check().await {
+        Ok(Some(update)) => Ok(UpdateCheckResult {
+            current_version,
+            available: true,
+            latest_version: update.version.clone(),
+            notes: update.body.clone().unwrap_or_default(),
+            pub_date: update.date.map(|d| d.to_string()).unwrap_or_default(),
+            message: format!("Update v{} is ready to install", update.version),
+        }),
+        Ok(None) => Ok(UpdateCheckResult {
+            current_version: current_version.clone(),
+            available: false,
+            latest_version: current_version,
+            notes: String::new(),
+            pub_date: String::new(),
+            message: "Up to date".to_string(),
+        }),
+        Err(e) => Ok(UpdateCheckResult {
+            current_version,
+            available: false,
+            latest_version: String::new(),
+            notes: String::new(),
+            pub_date: String::new(),
+            message: format!("No published update found ({e})"),
+        }),
+    }
+}
+
+#[tauri::command]
+#[allow(unreachable_code)]
+async fn install_app_update(app: tauri::AppHandle) -> Result<String, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let updater = app.updater().map_err(|e| format!("Updater init failed: {e}"))?;
+    let Some(update) = updater.check().await.map_err(|e| format!("Update check failed: {e}"))? else {
+        return Ok("Already up to date".to_string());
+    };
+    let ver = update.version.clone();
+    update
+        .download_and_install(|_, _| {}, || {})
+        .await
+        .map_err(|e| format!("Failed to download/verify update v{ver}: {e}"))?;
+    app.restart();
+    Ok(format!("Updated to v{ver}, restarting"))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .invoke_handler(tauri::generate_handler![
             get_workspace_status,
             list_registered_properties,
@@ -1792,7 +1872,10 @@ pub fn run() {
             load_property_expenses,
             save_property_expenses,
             load_property_history,
-            save_property_history
+            save_property_history,
+            get_app_version,
+            check_app_update,
+            install_app_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running ParcelCraft");
@@ -2151,5 +2234,21 @@ mod tests {
         let saved = get_kv_blob_db(&db, "wbs_plan", "default").unwrap().expect("wbs_plan stored");
         assert_eq!(saved["work_packages"][0]["project_code"], "WP-10-01");
         let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn update_check_result_serializes_cleanly() {
+        let res = UpdateCheckResult {
+            current_version: "3.5.0".to_string(),
+            available: true,
+            latest_version: "3.6.0".to_string(),
+            notes: "Performance improvements".to_string(),
+            pub_date: "2026-12-17T00:00:00Z".to_string(),
+            message: "Update v3.6.0 ready".to_string(),
+        };
+        let j = serde_json::to_value(&res).unwrap();
+        assert_eq!(j["currentVersion"], "3.5.0");
+        assert_eq!(j["available"], true);
+        assert_eq!(j["latestVersion"], "3.6.0");
     }
 }

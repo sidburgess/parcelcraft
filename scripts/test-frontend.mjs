@@ -957,4 +957,18 @@ check("44. Unified Photo, Receipt & Lab Report Intake Inbox routes records & clo
   assert.ok(wbsApi.getPropertyHistoryList().some((h) => /County Lab/.test(h.title)));
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 44 test groups passed.`);
+check("45. Tauri v2 signed auto-updater config, permissions & release workflow are wired cleanly", () => {
+  const conf = JSON.parse(fs.readFileSync(path.join(rootDir, "src-tauri", "tauri.conf.json"), "utf8"));
+  assert.equal(conf.bundle?.createUpdaterArtifacts, true);
+  assert.ok(String(conf.plugins?.updater?.pubkey || "").length > 40);
+  const ep = String(conf.plugins?.updater?.endpoints?.[0] || "");
+  assert.match(ep, /^https:\/\/github\.com\/[^/]+\/parcelcraft\/releases\/latest\/download\/latest\.json$/);
+
+  const cap = JSON.parse(fs.readFileSync(path.join(rootDir, "src-tauri", "capabilities", "default.json"), "utf8"));
+  assert.ok(cap.permissions.includes("updater:default"));
+  assert.ok(cap.permissions.includes("process:default"));
+  assert.ok(fs.existsSync(path.join(rootDir, ".github", "workflows", "release.yml")));
+  assert.ok(fs.existsSync(path.join(rootDir, "scripts", "build-latest-json.mjs")));
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 45 test groups passed.`);
