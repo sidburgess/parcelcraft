@@ -1691,6 +1691,7 @@ function renderLoop(now) {
 
   if (typeof drawBuildModeHUD === "function") drawBuildModeHUD(W, H, light);
   if (typeof drawMapPlacementHUD === "function") drawMapPlacementHUD(W, H, light);
+  if (typeof drawDirectEditHUD === "function") drawDirectEditHUD(W, H, light);
 
   ctx.restore();
   if (flying || walking || state.activeClash) requestRender();
@@ -8614,6 +8615,13 @@ glCanvas.addEventListener("mousedown", e => {
   if (e.button === 0 && !e.shiftKey) {
     const rect = glCanvas.getBoundingClientRect();
     const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+    if (window.__pcStructEdit && window.__pcStructEdit.active && typeof handleDirectEditMouseDown === "function") {
+      if (handleDirectEditMouseDown(sx, sy, e.shiftKey)) {
+        drag = { kind: "struct_edit" };
+        requestRender();
+        return;
+      }
+    }
     const vhHit = pickAt(sx, sy);
     if (vhHit && vhHit.vertexHandle && typeof SCEN_STATE !== "undefined" && !isBaselineScenarioActive()) {
       const vh = vhHit.vertexHandle;
@@ -8833,6 +8841,12 @@ window.addEventListener("mousemove", e => {
     return;
   }
 
+  if (drag && drag.kind === "struct_edit" && typeof handleDirectEditMouseMove === "function") {
+    const rect = glCanvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+    handleDirectEditMouseMove(sx, sy, e.shiftKey);
+    return;
+  }
   if (window.__pcMapPlacement && window.__pcMapPlacement.active && typeof updateMapPlacementHover === "function") {
     const rect = glCanvas.getBoundingClientRect();
     const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
@@ -8852,6 +8866,11 @@ window.addEventListener("mousemove", e => {
 window.addEventListener("mouseup", e => {
   flushDeferredInspectorSync();
   if (!drag) return;
+  if (drag.kind === "struct_edit") {
+    drag = null;
+    if (typeof handleDirectEditMouseUp === "function") handleDirectEditMouseUp();
+    return;
+  }
   if (drag.kind === "scen_vertex") {
     const didMove = drag.pushedUndo;
     drag = null;
@@ -8992,6 +9011,34 @@ window.addEventListener("keydown", e => {
   if (stModal && stModal.style.display === "flex") {
     if (e.key === "Escape" && typeof closeDesktopSettingsModal === "function") closeDesktopSettingsModal();
     return;
+  }
+  const satModal = document.getElementById("sat-cal-modal");
+  if (satModal && satModal.style.display === "flex") {
+    if (e.key === "Escape" && typeof closeSatCalibratorModal === "function") closeSatCalibratorModal();
+    return;
+  }
+  const fpModal = document.getElementById("floorplan-modal");
+  if (fpModal && fpModal.style.display === "flex") {
+    if (e.key === "Escape" && typeof closeFloorplanSketcherModal === "function") closeFloorplanSketcherModal();
+    return;
+  }
+  const inModal = document.getElementById("intake-modal");
+  if (inModal && inModal.style.display === "flex") {
+    if (e.key === "Escape" && typeof closeIntakeInboxModal === "function") closeIntakeInboxModal();
+    return;
+  }
+  if (!typing && window.__pcStructEdit && window.__pcStructEdit.active) {
+    if (e.key === "Escape" && typeof stopDirectEditStructure3D === "function") { stopDirectEditStructure3D(); return; }
+    if ((e.key === "r" || e.key === "R") && typeof rotateDirectStructureUI === "function") {
+      e.preventDefault();
+      rotateDirectStructureUI(e.shiftKey ? 90 : 15);
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && typeof undoDirectStructureTransform === "function") {
+      e.preventDefault();
+      undoDirectStructureTransform();
+      return;
+    }
   }
   const onbModal = document.getElementById("onboarding-modal");
   if (onbModal && onbModal.style.display === "flex") {

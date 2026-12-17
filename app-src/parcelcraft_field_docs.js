@@ -585,6 +585,7 @@ function renderEnhancedGapsPane() {
         </div>
         <div style="display:flex; gap:5px; flex-wrap:wrap;">
           <button onclick="openFieldDocsModal('gaps')" class="ot-chip" data-active="true">Field Docs Workbench</button>
+          <button onclick="if(typeof openIntakeInboxModal==='function')openIntakeInboxModal('photo')" class="ot-chip" data-active="true" title="Quickly log field photos, receipts, or lab tests">📥 Quick Intake</button>
           <button onclick="openFieldDocsModal('notes')" class="ot-chip">+ Log Note (${score.noteCount})</button>
           <button onclick="openFieldDocsModal('binder')" class="ot-chip">Dossier</button>
         </div>

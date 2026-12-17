@@ -13,6 +13,7 @@ const jsOrder = [
   "parcelcraft_planner_scenarios.js",
   "parcelcraft_guides_coach.js",
   "parcelcraft_onboarding_ux.js",
+  "parcelcraft_visual_studio.js",
   "parcelcraft_wbs_portfolio.js",
   "parcelcraft_utilities_studio.js",
   "parcelcraft_field_docs.js",

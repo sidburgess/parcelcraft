@@ -1,0 +1,1105 @@
+// ============================================================================
+// PART 1C: DIRECT 3D EDITING, SATELLITE CALIBRATOR, 2D FLOORPLAN & INTAKE INBOX
+// ============================================================================
+
+function _vsRoot() {
+  if (typeof window !== "undefined") return window;
+  if (typeof globalThis !== "undefined") return globalThis;
+  return {};
+}
+
+function _vsEsc(str) {
+  return String(str == null ? "" : str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+// ---------- A. Pro Tools Popover ----------
+function toggleProToolsMenu(force) {
+  const menu = document.getElementById("pro-tools-menu");
+  const btn = document.getElementById("btn-pro-tools");
+  if (!menu) return false;
+  const open = typeof force === "boolean" ? force : (menu.style.display !== "flex");
+  menu.style.display = open ? "flex" : "none";
+  if (btn) btn.setAttribute("data-active", open ? "true" : "false");
+  return open;
+}
+
+if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+  document.addEventListener("mousedown", (e) => {
+    const wrap = document.getElementById("pro-tools-wrap");
+    const menu = document.getElementById("pro-tools-menu");
+    if (!wrap || !menu || menu.style.display !== "flex") return;
+    if (wrap.contains && !wrap.contains(e.target)) {
+      toggleProToolsMenu(false);
+    }
+  });
+}
+
+// ---------- B. Direct 3D Structure Manipulation (Move / Resize / Rotate + Undo) ----------
+const _vsR = _vsRoot();
+if (!_vsR.__pcStructEdit) {
+  _vsR.__pcStructEdit = {
+    active: false,
+    structId: null,
+    dragMode: null, // "move" | "resize" | null
+    cornerIdx: -1,
+    startPt: null,
+    origStruct: null,
+    undoStack: []
+  };
+}
+
+function _getEditableStructById(id) {
+  if (!id || typeof getPropertyStructuresList !== "function") return null;
+  return getPropertyStructuresList().find((s) => String(s.id) === String(id)) || null;
+}
+
+function _saveEditableStructRecord(updated, syncScene = true) {
+  if (!updated || typeof getPropertyStructuresList !== "function" || typeof setPropertyStructuresList !== "function") return null;
+  const list = [...getPropertyStructuresList()];
+  const idx = list.findIndex((s) => String(s.id) === String(updated.id));
+  if (idx < 0) return null;
+  list[idx] = updated;
+  setPropertyStructuresList(list);
+  const root = _vsRoot();
+  if (typeof root.__savePropertyStructureRemote === "function") {
+    root.__savePropertyStructureRemote(updated);
+  }
+  if (syncScene) {
+    if (typeof syncParametricPropertyRegistries === "function" && typeof getActivePropertyProfile === "function") {
+      syncParametricPropertyRegistries(getActivePropertyProfile(), list);
+    }
+    if (typeof populatePresetSelect === "function") populatePresetSelect();
+    if (typeof sceneDirty !== "undefined") sceneDirty = true;
+    if (typeof shadowDirty !== "undefined") shadowDirty = true;
+    if (typeof requestRender === "function") requestRender();
+  }
+  _updateDirectEditBanner();
+  return updated;
+}
+
+function _updateDirectEditBanner() {
+  const st = _vsRoot().__pcStructEdit;
+  if (!st || !st.active) return;
+  const s = _getEditableStructById(st.structId);
+  const titleEl = document.getElementById("se-title");
+  const subEl = document.getElementById("se-sub");
+  if (!s) return;
+  if (titleEl) titleEl.textContent = `Editing ${s.name || s.id} in 3D`;
+  if (subEl) {
+    const sf = Math.round(Number(s.widthFt || 0) * Number(s.lengthFt || 0));
+    subEl.textContent = `Pos: W=${Number(s.xFt || 0).toFixed(1)}', N=${Number(s.yFt || 0).toFixed(1)}' · Size: ${Number(s.widthFt || 0).toFixed(1)}'×${Number(s.lengthFt || 0).toFixed(1)}' (${sf} sq ft) · Angle: ${Number(s.rotDeg || 0).toFixed(0)}° · Drag corners/center or R to rotate`;
+  }
+}
+
+function applyDirectStructureTransform(structId, patch, pushUndo = true) {
+  const cur = _getEditableStructById(structId);
+  if (!cur || !patch || typeof patch !== "object") return null;
+  const st = _vsRoot().__pcStructEdit;
+  if (pushUndo && st) {
+    st.undoStack.push(JSON.parse(JSON.stringify(cur)));
+    if (st.undoStack.length > 30) st.undoStack.shift();
+  }
+  const nextW = patch.widthFt !== undefined ? Math.max(6, Number(Number(patch.widthFt).toFixed(1))) : Number(cur.widthFt || 20);
+  const nextL = patch.lengthFt !== undefined ? Math.max(6, Number(Number(patch.lengthFt).toFixed(1))) : Number(cur.lengthFt || 20);
+  const nextX = patch.xFt !== undefined ? Number(Number(patch.xFt).toFixed(1)) : Number(cur.xFt || 0);
+  const nextY = patch.yFt !== undefined ? Number(Number(patch.yFt).toFixed(1)) : Number(cur.yFt || 0);
+  const nextRot = patch.rotDeg !== undefined ? (((Number(patch.rotDeg) % 360) + 360) % 360) : Number(cur.rotDeg || 0);
+
+  let nextMeta = {};
+  try { nextMeta = JSON.parse(cur.metaJson || "{}") || {}; } catch (e) {}
+  nextMeta.grossSqFt = Math.round(nextW * nextL);
+
+  const nextObj = {
+    ...cur,
+    xFt: nextX,
+    yFt: nextY,
+    widthFt: nextW,
+    lengthFt: nextL,
+    rotDeg: Number(nextRot.toFixed(1)),
+    metaJson: JSON.stringify(nextMeta)
+  };
+  return _saveEditableStructRecord(nextObj, true);
+}
+
+function undoDirectStructureTransform() {
+  const st = _vsRoot().__pcStructEdit;
+  if (!st || !st.undoStack.length) return false;
+  const prev = st.undoStack.pop();
+  if (!prev) return false;
+  _saveEditableStructRecord(prev, true);
+  if (typeof showDesktopToast === "function") {
+    showDesktopToast("Undid Edit", `Restored ${prev.name || prev.id} geometry`, { hideFileActions: true });
+  }
+  return true;
+}
+
+function startDirectEditStructure3D(structId) {
+  const s = _getEditableStructById(structId);
+  if (!s) return false;
+  if (typeof cancelMapPlacementMode === "function") cancelMapPlacementMode();
+  if (typeof closePropertyHubModal === "function") closePropertyHubModal();
+  const st = _vsRoot().__pcStructEdit;
+  st.active = true;
+  st.structId = s.id;
+  st.dragMode = null;
+  st.cornerIdx = -1;
+  st.startPt = null;
+  st.origStruct = null;
+
+  const banner = document.getElementById("struct-edit-banner");
+  if (banner) banner.style.display = "flex";
+  if (typeof selectItem === "function") selectItem(s.id, true);
+  _updateDirectEditBanner();
+  if (typeof requestRender === "function") requestRender();
+  return true;
+}
+
+function rotateDirectStructureUI(deltaDeg = 15) {
+  const st = _vsRoot().__pcStructEdit;
+  if (!st || !st.active || !st.structId) return 0;
+  const cur = _getEditableStructById(st.structId);
+  if (!cur) return 0;
+  const nextRot = (((Number(cur.rotDeg || 0) + Number(deltaDeg || 15)) % 360) + 360) % 360;
+  const res = applyDirectStructureTransform(st.structId, { rotDeg: nextRot }, true);
+  return res ? res.rotDeg : nextRot;
+}
+
+function stopDirectEditStructure3D() {
+  const st = _vsRoot().__pcStructEdit;
+  if (!st) return;
+  st.active = false;
+  st.dragMode = null;
+  st.origStruct = null;
+  const banner = document.getElementById("struct-edit-banner");
+  if (banner) banner.style.display = "none";
+  if (typeof glCanvas !== "undefined" && glCanvas && glCanvas.style) {
+    glCanvas.style.cursor = "grab";
+  }
+  if (typeof requestRender === "function") requestRender();
+}
+
+function getDirectEditHandles2D() {
+  const st = _vsRoot().__pcStructEdit;
+  if (!st || !st.active || !st.structId || typeof projectPt2D !== "function") return null;
+  const s = _getEditableStructById(st.structId);
+  if (!s) return null;
+  const cx = Number(s.xFt || 0);
+  const cy = Number(s.yFt || 0);
+  const hw = Math.max(4, Number(s.widthFt || 24)) * 0.5;
+  const hl = Math.max(4, Number(s.lengthFt || 24)) * 0.5;
+  const rad = ((Number(s.rotDeg || 0)) * Math.PI) / 180;
+  const rotPt = (lx, ly) => {
+    const wx = cx + lx * Math.cos(rad) - ly * Math.sin(rad);
+    const wy = cy + lx * Math.sin(rad) + ly * Math.cos(rad);
+    return { wx, wy, scr: projectPt2D(-wx, wy, 0.45) };
+  };
+  return {
+    struct: s,
+    center: { wx: cx, wy: cy, scr: projectPt2D(-cx, cy, Math.max(1.5, Number(s.eaveFt || 8) * 0.5)) },
+    corners: [rotPt(-hw, -hl), rotPt(hw, -hl), rotPt(hw, hl), rotPt(-hw, hl)]
+  };
+}
+
+function handleDirectEditMouseDown(sx, sy, shiftKey) {
+  const st = _vsRoot().__pcStructEdit;
+  if (!st || !st.active || !st.structId || typeof screenToGround !== "function") return false;
+  const handles = getDirectEditHandles2D();
+  if (!handles) return false;
+  for (let i = 0; i < handles.corners.length; i++) {
+    const c = handles.corners[i];
+    if (c.scr && Math.hypot(c.scr.x - sx, c.scr.y - sy) <= 14) {
+      const gpt = screenToGround(sx, sy);
+      if (!gpt) return false;
+      st.dragMode = "resize";
+      st.cornerIdx = i;
+      st.startPt = { w: -gpt.x, n: gpt.y };
+      st.origStruct = JSON.parse(JSON.stringify(handles.struct));
+      st.undoStack.push(JSON.parse(JSON.stringify(handles.struct)));
+      if (typeof glCanvas !== "undefined" && glCanvas) glCanvas.style.cursor = "nwse-resize";
+      return true;
+    }
+  }
+  if (handles.center.scr && Math.hypot(handles.center.scr.x - sx, handles.center.scr.y - sy) <= 18) {
+    const gpt = screenToGround(sx, sy);
+    if (!gpt) return false;
+    st.dragMode = "move";
+    st.startPt = { w: -gpt.x, n: gpt.y };
+    st.origStruct = JSON.parse(JSON.stringify(handles.struct));
+    st.undoStack.push(JSON.parse(JSON.stringify(handles.struct)));
+    if (typeof glCanvas !== "undefined" && glCanvas) glCanvas.style.cursor = "move";
+    return true;
+  }
+  return false;
+}
+
+function handleDirectEditMouseMove(sx, sy, shiftKey) {
+  const st = _vsRoot().__pcStructEdit;
+  if (!st || !st.active || !st.dragMode || !st.origStruct || typeof screenToGround !== "function") return false;
+  const gpt = screenToGround(sx, sy);
+  if (!gpt) return true;
+  const snap = shiftKey ? 0.5 : 1.0;
+  const curW = Math.round((-gpt.x) / snap) * snap;
+  const curN = Math.round((gpt.y) / snap) * snap;
+  const orig = st.origStruct;
+
+  if (st.dragMode === "move") {
+    const dw = curW - st.startPt.w;
+    const dn = curN - st.startPt.n;
+    applyDirectStructureTransform(orig.id, {
+      xFt: Number(orig.xFt || 0) + dw,
+      yFt: Number(orig.yFt || 0) + dn
+    }, false);
+  } else if (st.dragMode === "resize") {
+    const rad = ((Number(orig.rotDeg || 0)) * Math.PI) / 180;
+    const dx = curW - Number(orig.xFt || 0);
+    const dy = curN - Number(orig.yFt || 0);
+    const lx = dx * Math.cos(-rad) - dy * Math.sin(-rad);
+    const ly = dx * Math.sin(-rad) + dy * Math.cos(-rad);
+    applyDirectStructureTransform(orig.id, {
+      widthFt: Math.max(6, Math.round((Math.abs(lx) * 2) / snap) * snap),
+      lengthFt: Math.max(6, Math.round((Math.abs(ly) * 2) / snap) * snap)
+    }, false);
+  }
+  return true;
+}
+
+function handleDirectEditMouseUp() {
+  const st = _vsRoot().__pcStructEdit;
+  if (!st || !st.dragMode) return false;
+  st.dragMode = null;
+  st.cornerIdx = -1;
+  st.origStruct = null;
+  if (typeof glCanvas !== "undefined" && glCanvas && glCanvas.style) glCanvas.style.cursor = "grab";
+  return true;
+}
+
+function drawDirectEditHUD(W, H, light) {
+  const handles = getDirectEditHandles2D();
+  if (!handles || typeof ctx === "undefined" || !ctx) return;
+  const validCorners = handles.corners.map((c) => c.scr).filter(Boolean);
+  ctx.save();
+  if (validCorners.length === 4) {
+    ctx.strokeStyle = "#f59e0b";
+    ctx.lineWidth = 2.6;
+    ctx.fillStyle = "rgba(245, 158, 11, 0.14)";
+    ctx.beginPath();
+    ctx.moveTo(validCorners[0].x, validCorners[0].y);
+    for (let i = 1; i < 4; i++) ctx.lineTo(validCorners[i].x, validCorners[i].y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    validCorners.forEach((p) => {
+      ctx.fillStyle = "#38bdf8";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    });
+  }
+  if (handles.center.scr) {
+    const cp = handles.center.scr;
+    ctx.fillStyle = "#f59e0b";
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cp.x, cp.y, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ---------- C. Satellite / Drone Overlay 2-Point Scale Calibrator ----------
+let _satCalState = {
+  b64: "",
+  imgW: 1000,
+  imgH: 1000,
+  imgObj: null,
+  pts: [] // normalized [{ nx, ny }] on image
+};
+
+function computeCalibratedLotDimensions(imgW, imgH, p1, p2, knownDistFt) {
+  const w = Math.max(1, Number(imgW || 1));
+  const h = Math.max(1, Number(imgH || 1));
+  const distFt = Number(knownDistFt || 0);
+  if (!p1 || !p2 || !(distFt > 0)) return null;
+  const x1 = p1.x !== undefined ? Number(p1.x) : Number(p1.nx || 0) * w;
+  const y1 = p1.y !== undefined ? Number(p1.y) : Number(p1.ny || 0) * h;
+  const x2 = p2.x !== undefined ? Number(p2.x) : Number(p2.nx || 0) * w;
+  const y2 = p2.y !== undefined ? Number(p2.y) : Number(p2.ny || 0) * h;
+  const pxDist = Math.hypot(x2 - x1, y2 - y1);
+  if (!(pxDist > 0.5)) return null;
+  const ftPerPx = distFt / pxDist;
+  const lotWidthFt = Math.round(w * ftPerPx);
+  const lotDepthFt = Math.round(h * ftPerPx);
+  const acreage = Number(((lotWidthFt * lotDepthFt) / 43560).toFixed(2));
+  return {
+    pxDist: Number(pxDist.toFixed(2)),
+    ftPerPx: Number(ftPerPx.toFixed(4)),
+    lotWidthFt,
+    lotDepthFt,
+    acreage
+  };
+}
+
+function openSatCalibratorModal() {
+  const modal = document.getElementById("sat-cal-modal");
+  if (!modal) return;
+  const prof = typeof getActivePropertyProfile === "function" ? getActivePropertyProfile() : {};
+  const b64 = prof.aerialB64 || _vsRoot().GROUND_JPG_B64 || "";
+  _satCalState.b64 = b64;
+  _satCalState.pts = [];
+  _satCalState.imgObj = null;
+  if (b64 && typeof Image !== "undefined") {
+    const im = new Image();
+    im.onload = () => {
+      _satCalState.imgW = im.naturalWidth || 1000;
+      _satCalState.imgH = im.naturalHeight || 1000;
+      _satCalState.imgObj = im;
+      renderSatCalCanvas();
+    };
+    im.src = `data:image/jpeg;base64,${b64}`;
+  }
+  modal.style.display = "flex";
+  renderSatCalCanvas();
+}
+
+function closeSatCalibratorModal() {
+  const modal = document.getElementById("sat-cal-modal");
+  if (modal) modal.style.display = "none";
+}
+
+function resetSatCalPoints() {
+  _satCalState.pts = [];
+  renderSatCalCanvas();
+}
+
+function onSatCalFileSelected(inp) {
+  const file = inp && inp.files && inp.files[0];
+  if (!file || typeof FileReader === "undefined") return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const url = String(reader.result || "");
+    const b64 = url.includes(";base64,") ? url.split(";base64,")[1] : url;
+    _satCalState.b64 = b64;
+    _satCalState.pts = [];
+    if (typeof Image !== "undefined") {
+      const im = new Image();
+      im.onload = () => {
+        _satCalState.imgW = im.naturalWidth || 1000;
+        _satCalState.imgH = im.naturalHeight || 1000;
+        _satCalState.imgObj = im;
+        renderSatCalCanvas();
+      };
+      im.src = url;
+    } else {
+      renderSatCalCanvas();
+    }
+  };
+  reader.readAsDataURL(file);
+}
+
+function onSatCalCanvasClick(evt) {
+  const cv = document.getElementById("sat-cal-canvas");
+  if (!cv) return;
+  const rect = cv.getBoundingClientRect();
+  if (!(rect.width > 0 && rect.height > 0)) return;
+  const nx = Math.max(0, Math.min(1, (evt.clientX - rect.left) / rect.width));
+  const ny = Math.max(0, Math.min(1, (evt.clientY - rect.top) / rect.height));
+  if (_satCalState.pts.length >= 2) _satCalState.pts = [];
+  _satCalState.pts.push({ nx, ny });
+  renderSatCalCanvas();
+}
+
+function renderSatCalCanvas() {
+  const cv = document.getElementById("sat-cal-canvas");
+  const readout = document.getElementById("sat-cal-readout");
+  if (!cv) return;
+  if (!cv.__satBound) {
+    cv.__satBound = true;
+    cv.addEventListener("click", onSatCalCanvasClick);
+  }
+  const c2 = cv.getContext("2d");
+  if (!c2) return;
+  const W = cv.width, H = cv.height;
+  c2.clearRect(0, 0, W, H);
+  if (_satCalState.imgObj) {
+    c2.drawImage(_satCalState.imgObj, 0, 0, W, H);
+  } else {
+    c2.fillStyle = "#0f172a";
+    c2.fillRect(0, 0, W, H);
+    c2.strokeStyle = "#1e293b";
+    c2.lineWidth = 1;
+    for (let x = 0; x <= W; x += 38) { c2.beginPath(); c2.moveTo(x, 0); c2.lineTo(x, H); c2.stroke(); }
+    for (let y = 0; y <= H; y += 38) { c2.beginPath(); c2.moveTo(0, y); c2.lineTo(W, y); c2.stroke(); }
+    c2.fillStyle = "#94a3b8";
+    c2.font = "600 13px -apple-system, sans-serif";
+    c2.textAlign = "center";
+    c2.fillText("Upload a satellite/drone photo above or click 2 reference points on this parcel grid", W * 0.5, H * 0.5);
+  }
+
+  _satCalState.pts.forEach((p, idx) => {
+    const px = p.nx * W, py = p.ny * H;
+    c2.fillStyle = idx === 0 ? "#10b981" : "#f59e0b";
+    c2.strokeStyle = "#ffffff";
+    c2.lineWidth = 2;
+    c2.beginPath();
+    c2.arc(px, py, 6, 0, Math.PI * 2);
+    c2.fill();
+    c2.stroke();
+  });
+
+  if (_satCalState.pts.length === 2) {
+    const [p1, p2] = _satCalState.pts;
+    c2.strokeStyle = "#38bdf8";
+    c2.lineWidth = 2.5;
+    c2.beginPath();
+    c2.moveTo(p1.nx * W, p1.ny * H);
+    c2.lineTo(p2.nx * W, p2.ny * H);
+    c2.stroke();
+    const knownDist = Number(document.getElementById("sat-cal-dist")?.value || 100) || 100;
+    const calc = computeCalibratedLotDimensions(_satCalState.imgW, _satCalState.imgH, p1, p2, knownDist);
+    if (calc && readout) {
+      readout.innerHTML = `<strong style="color:#10b981;">Calibrated!</strong> Span = ${knownDist}' (${calc.pxDist} px, ${calc.ftPerPx} ft/px) &rarr; Lot Width <strong>${calc.lotWidthFt}'</strong> × Depth <strong>${calc.lotDepthFt}'</strong> (~<strong>${calc.acreage} acres</strong>)`;
+    }
+  } else if (readout) {
+    readout.textContent = _satCalState.pts.length === 1
+      ? "Point 1 set! Now click Point 2 at the opposite end of your known measurement."
+      : "Click Point 1 and Point 2 along a known distance (e.g., barn wall or driveway) to scale your lot automatically.";
+  }
+}
+
+function applySatCalibrationUI() {
+  if (_satCalState.pts.length !== 2) {
+    if (typeof showDesktopToast === "function") showDesktopToast("Pick 2 Points", "Click two reference points on the image first.", { hideFileActions: true });
+    return;
+  }
+  const knownDist = Number(document.getElementById("sat-cal-dist")?.value || 100) || 100;
+  const calc = computeCalibratedLotDimensions(_satCalState.imgW, _satCalState.imgH, _satCalState.pts[0], _satCalState.pts[1], knownDist);
+  if (!calc || typeof getActivePropertyProfile !== "function" || typeof setActivePropertyProfile !== "function") return;
+  const nextProf = {
+    ...getActivePropertyProfile(),
+    lotWidthFt: calc.lotWidthFt,
+    lotDepthFt: calc.lotDepthFt,
+    acreage: calc.acreage,
+    aerialB64: _satCalState.b64 || getActivePropertyProfile().aerialB64 || ""
+  };
+  setActivePropertyProfile(nextProf, true);
+  if (nextProf.aerialB64) {
+    _vsRoot().GROUND_JPG_B64 = nextProf.aerialB64;
+    if (typeof loadBaseOrthoTexture === "function") {
+      loadBaseOrthoTexture(nextProf.aerialB64, (t) => {
+        if (typeof groundGisTex !== "undefined") groundGisTex = t;
+        if (typeof requestRender === "function") requestRender();
+      });
+    }
+  }
+  if (typeof sceneDirty !== "undefined") sceneDirty = true;
+  if (typeof requestRender === "function") requestRender();
+  closeSatCalibratorModal();
+  if (typeof showDesktopToast === "function") {
+    showDesktopToast("Satellite Calibrated", `Lot scaled to ${calc.lotWidthFt}'×${calc.lotDepthFt}' (~${calc.acreage} ac)`, { hideFileActions: true });
+  }
+}
+
+// ---------- D. Interactive 2D Interior Floor Plan & Room Sketcher ----------
+let _fpState = {
+  structId: "",
+  level: "L1",
+  tool: "draw", // "draw" | "select" | "door" | "outlet" | "plumbing"
+  selectedRoomId: null,
+  dragStartFt: null,
+  dragCurFt: null
+};
+
+function createRoomFromCanvasRect(structId, level, name, rectFt) {
+  if (!rectFt || typeof getPropertyRoomsList !== "function" || typeof savePropertyRoomsList !== "function") return null;
+  const w = Math.max(4, Math.round(Number(rectFt.widthFt || rectFt.w || 10)));
+  const l = Math.max(4, Math.round(Number(rectFt.lengthFt || rectFt.l || 10)));
+  const xFt = Number(Number(rectFt.xFt || rectFt.x || 0).toFixed(1));
+  const yFt = Number(Number(rectFt.yFt || rectFt.y || 0).toFixed(1));
+  const list = [...getPropertyRoomsList()];
+  const room = {
+    id: `RM-${Date.now().toString().slice(-4)}-${list.length + 1}`,
+    structId: String(structId || "STR-01"),
+    level: String(level || "L1"),
+    name: String(name || `Room ${list.length + 1}`).trim(),
+    xFt,
+    yFt,
+    widthFt: w,
+    lengthFt: l,
+    ceilingFt: level === "B1" ? 7.5 : 8.5,
+    floorType: level === "B1" ? "Concrete" : "Standard",
+    fixtures: [],
+    notes: "Sketched in 2D Floor Plan"
+  };
+  list.push(room);
+  savePropertyRoomsList(list, true);
+  return room;
+}
+
+function moveRoomInFloorplan(roomId, dxFt, dyFt) {
+  if (!roomId || typeof getPropertyRoomsList !== "function" || typeof savePropertyRoomsList !== "function") return null;
+  const list = [...getPropertyRoomsList()];
+  const idx = list.findIndex((r) => r.id === roomId);
+  if (idx < 0) return null;
+  const cur = list[idx];
+  const next = {
+    ...cur,
+    xFt: Number((Number(cur.xFt || 0) + Number(dxFt || 0)).toFixed(1)),
+    yFt: Number((Number(cur.yFt || 0) + Number(dyFt || 0)).toFixed(1))
+  };
+  list[idx] = next;
+  savePropertyRoomsList(list, true);
+  return next;
+}
+
+function addFloorplanFixture(roomId, fixture) {
+  if (!roomId || !fixture || typeof getPropertyRoomsList !== "function" || typeof savePropertyRoomsList !== "function") return null;
+  const list = [...getPropertyRoomsList()];
+  const idx = list.findIndex((r) => r.id === roomId);
+  if (idx < 0) return null;
+  const cur = list[idx];
+  const fixtures = Array.isArray(cur.fixtures) ? [...cur.fixtures] : [];
+  const rec = {
+    id: `FX-${Date.now().toString().slice(-4)}`,
+    kind: String(fixture.kind || "door"),
+    label: String(fixture.label || fixture.kind || "Door"),
+    rx: Number(fixture.rx || 0),
+    ry: Number(fixture.ry || 0)
+  };
+  fixtures.push(rec);
+  const next = {
+    ...cur,
+    fixtures,
+    notes: `${fixtures.length} fixture(s): ${fixtures.map((f) => f.label).join(", ")}`
+  };
+  list[idx] = next;
+  savePropertyRoomsList(list, true);
+  return next;
+}
+
+function _getFpStructAndMetrics() {
+  const structs = typeof getPropertyStructuresList === "function" ? getPropertyStructuresList() : [];
+  if (!structs.length) return null;
+  const s = structs.find((x) => x.id === _fpState.structId) || structs[0];
+  _fpState.structId = s.id;
+  const sw = Math.max(12, Number(s.widthFt || 32));
+  const sl = Math.max(12, Number(s.lengthFt || 32));
+  const cv = document.getElementById("fp-sketch-canvas");
+  const W = cv ? cv.width : 630;
+  const H = cv ? cv.height : 440;
+  const pad = 34;
+  const scale = Math.min((W - pad * 2) / sw, (H - pad * 2) / sl);
+  const ox = (W - sw * scale) * 0.5;
+  const oy = (H - sl * scale) * 0.5;
+  return { s, sw, sl, scale, ox, oy, W, H };
+}
+
+function openFloorplanSketcherModal(structId) {
+  const modal = document.getElementById("floorplan-modal");
+  if (!modal) return;
+  const structs = typeof getPropertyStructuresList === "function" ? getPropertyStructuresList() : [];
+  if (!structs.length) return;
+  _fpState.structId = structId && structs.some((s) => s.id === structId) ? structId : structs[0].id;
+  _fpState.selectedRoomId = null;
+  const sel = document.getElementById("fp-struct-select");
+  if (sel) {
+    sel.innerHTML = structs.map((s) => `<option value="${_vsEsc(s.id)}" ${s.id === _fpState.structId ? "selected" : ""}>${_vsEsc(s.name)} (${s.widthFt}'×${s.lengthFt}')</option>`).join("");
+  }
+  const lvlSel = document.getElementById("fp-level-select");
+  if (lvlSel) lvlSel.value = _fpState.level;
+  modal.style.display = "flex";
+  _bindFpCanvasEvents();
+  setFloorplanTool(_fpState.tool);
+}
+
+function closeFloorplanSketcherModal() {
+  const modal = document.getElementById("floorplan-modal");
+  if (modal) modal.style.display = "none";
+}
+
+function onFpStructLevelChange() {
+  _fpState.structId = document.getElementById("fp-struct-select")?.value || _fpState.structId;
+  _fpState.level = document.getElementById("fp-level-select")?.value || _fpState.level;
+  _fpState.selectedRoomId = null;
+  renderFloorplanCanvas();
+}
+
+function setFloorplanTool(tool) {
+  _fpState.tool = tool || "draw";
+  ["draw", "select", "door", "outlet", "plumbing"].forEach((t) => {
+    document.getElementById(`fp-tool-${t}`)?.setAttribute("data-active", _fpState.tool === t ? "true" : "false");
+  });
+  renderFloorplanCanvas();
+}
+
+function _canvasToFloorFt(evt) {
+  const cv = document.getElementById("fp-sketch-canvas");
+  const m = _getFpStructAndMetrics();
+  if (!cv || !m) return null;
+  const rect = cv.getBoundingClientRect();
+  const px = ((evt.clientX - rect.left) / rect.width) * m.W;
+  const py = ((evt.clientY - rect.top) / rect.height) * m.H;
+  const fx = Math.max(-m.sw * 0.5, Math.min(m.sw * 0.5, Math.round(((px - m.ox) / m.scale) - m.sw * 0.5)));
+  const fy = Math.max(-m.sl * 0.5, Math.min(m.sl * 0.5, Math.round(((py - m.oy) / m.scale) - m.sl * 0.5)));
+  return { fx, fy };
+}
+
+function _findFpRoomAt(fx, fy) {
+  const rooms = (typeof getPropertyRoomsList === "function" ? getPropertyRoomsList() : [])
+    .filter((r) => r.structId === _fpState.structId && (r.level || "L1") === _fpState.level);
+  for (let i = rooms.length - 1; i >= 0; i--) {
+    const r = rooms[i];
+    const rx = Number(r.xFt || 0), ry = Number(r.yFt || 0);
+    const hw = Math.max(4, Number(r.widthFt || 10)) * 0.5;
+    const hl = Math.max(4, Number(r.lengthFt || 10)) * 0.5;
+    if (fx >= rx - hw && fx <= rx + hw && fy >= ry - hl && fy <= ry + hl) return r;
+  }
+  return null;
+}
+
+function _bindFpCanvasEvents() {
+  const cv = document.getElementById("fp-sketch-canvas");
+  if (!cv || cv.__fpBound) return;
+  cv.__fpBound = true;
+  cv.addEventListener("mousedown", (e) => {
+    const pt = _canvasToFloorFt(e);
+    if (!pt) return;
+    if (_fpState.tool === "draw") {
+      _fpState.dragStartFt = pt;
+      _fpState.dragCurFt = pt;
+    } else if (_fpState.tool === "select") {
+      const hit = _findFpRoomAt(pt.fx, pt.fy);
+      _fpState.selectedRoomId = hit ? hit.id : null;
+      _fpState.dragStartFt = hit ? pt : null;
+      renderFloorplanCanvas();
+    } else {
+      const hit = _findFpRoomAt(pt.fx, pt.fy);
+      if (hit) {
+        addFloorplanFixture(hit.id, { kind: _fpState.tool, label: _fpState.tool.toUpperCase(), rx: pt.fx - Number(hit.xFt || 0), ry: pt.fy - Number(hit.yFt || 0) });
+        _fpState.selectedRoomId = hit.id;
+        renderFloorplanCanvas();
+      }
+    }
+  });
+  cv.addEventListener("mousemove", (e) => {
+    if (!_fpState.dragStartFt) return;
+    const pt = _canvasToFloorFt(e);
+    if (!pt) return;
+    if (_fpState.tool === "draw") {
+      _fpState.dragCurFt = pt;
+      renderFloorplanCanvas();
+    } else if (_fpState.tool === "select" && _fpState.selectedRoomId) {
+      moveRoomInFloorplan(_fpState.selectedRoomId, pt.fx - _fpState.dragStartFt.fx, pt.fy - _fpState.dragStartFt.fy);
+      _fpState.dragStartFt = pt;
+      renderFloorplanCanvas();
+    }
+  });
+  cv.addEventListener("mouseup", () => {
+    if (_fpState.tool === "draw" && _fpState.dragStartFt && _fpState.dragCurFt) {
+      const x1 = _fpState.dragStartFt.fx, y1 = _fpState.dragStartFt.fy;
+      const x2 = _fpState.dragCurFt.fx, y2 = _fpState.dragCurFt.fy;
+      const w = Math.abs(x2 - x1), l = Math.abs(y2 - y1);
+      if (w >= 4 && l >= 4) {
+        const rm = createRoomFromCanvasRect(_fpState.structId, _fpState.level, "", {
+          xFt: (x1 + x2) * 0.5,
+          yFt: (y1 + y2) * 0.5,
+          widthFt: w,
+          lengthFt: l
+        });
+        if (rm) _fpState.selectedRoomId = rm.id;
+      }
+    }
+    _fpState.dragStartFt = null;
+    _fpState.dragCurFt = null;
+    renderFloorplanCanvas();
+  });
+}
+
+function updateSelectedFpRoomUI(btnEl) {
+  const wrap = document.getElementById("fp-room-inspector");
+  if (!wrap || !_fpState.selectedRoomId || typeof getPropertyRoomsList !== "function") return;
+  const list = [...getPropertyRoomsList()];
+  const idx = list.findIndex((r) => r.id === _fpState.selectedRoomId);
+  if (idx < 0) return;
+  const name = wrap.querySelector(".fp-r-name")?.value?.trim() || list[idx].name;
+  const w = Math.max(4, Number(wrap.querySelector(".fp-r-w")?.value || list[idx].widthFt));
+  const l = Math.max(4, Number(wrap.querySelector(".fp-r-l")?.value || list[idx].lengthFt));
+  list[idx] = { ...list[idx], name, widthFt: w, lengthFt: l };
+  savePropertyRoomsList(list, true);
+  renderFloorplanCanvas();
+}
+
+function deleteSelectedFpRoomUI(id) {
+  if (typeof getPropertyRoomsList !== "function" || typeof savePropertyRoomsList !== "function") return;
+  savePropertyRoomsList(getPropertyRoomsList().filter((r) => r.id !== id), true);
+  if (_fpState.selectedRoomId === id) _fpState.selectedRoomId = null;
+  renderFloorplanCanvas();
+}
+
+function syncFloorplanTo3dUI() {
+  if (typeof sceneDirty !== "undefined") sceneDirty = true;
+  if (typeof requestRender === "function") requestRender();
+  closeFloorplanSketcherModal();
+  if (typeof renderPropertyHubModal === "function" && document.getElementById("property-modal")?.style.display === "flex") {
+    renderPropertyHubModal();
+  }
+  if (typeof showDesktopToast === "function") {
+    showDesktopToast("2D Floor Plan Synced", "Rooms and fixtures updated in 3D view.", { hideFileActions: true });
+  }
+}
+
+function renderFloorplanCanvas() {
+  const cv = document.getElementById("fp-sketch-canvas");
+  const insp = document.getElementById("fp-room-inspector");
+  const m = _getFpStructAndMetrics();
+  if (!cv || !m) return;
+  const c2 = cv.getContext("2d");
+  if (!c2) return;
+  const { sw, sl, scale, ox, oy, W, H } = m;
+  c2.clearRect(0, 0, W, H);
+  c2.fillStyle = "#0b1120";
+  c2.fillRect(0, 0, W, H);
+
+  // Exterior shell + 2-ft grid
+  c2.strokeStyle = "#1e293b";
+  c2.lineWidth = 1;
+  for (let gx = 0; gx <= sw; gx += 4) {
+    const px = ox + gx * scale;
+    c2.beginPath(); c2.moveTo(px, oy); c2.lineTo(px, oy + sl * scale); c2.stroke();
+  }
+  for (let gy = 0; gy <= sl; gy += 4) {
+    const py = oy + gy * scale;
+    c2.beginPath(); c2.moveTo(ox, py); c2.lineTo(ox + sw * scale, py); c2.stroke();
+  }
+  c2.strokeStyle = "#94a3b8";
+  c2.lineWidth = 2.5;
+  c2.strokeRect(ox, oy, sw * scale, sl * scale);
+
+  const rooms = (typeof getPropertyRoomsList === "function" ? getPropertyRoomsList() : [])
+    .filter((r) => r.structId === _fpState.structId && (r.level || "L1") === _fpState.level);
+
+  rooms.forEach((r, idx) => {
+    const rx = Number(r.xFt || 0), ry = Number(r.yFt || 0);
+    const rw = Math.max(4, Number(r.widthFt || 10));
+    const rl = Math.max(4, Number(r.lengthFt || 10));
+    const x0 = ox + (rx + sw * 0.5 - rw * 0.5) * scale;
+    const y0 = oy + (ry + sl * 0.5 - rl * 0.5) * scale;
+    const sel = r.id === _fpState.selectedRoomId;
+    c2.fillStyle = sel ? "rgba(56, 189, 248, 0.25)" : "rgba(16, 185, 129, 0.16)";
+    c2.strokeStyle = sel ? "#38bdf8" : "#10b981";
+    c2.lineWidth = sel ? 2.4 : 1.6;
+    c2.fillRect(x0, y0, rw * scale, rl * scale);
+    c2.strokeRect(x0, y0, rw * scale, rl * scale);
+    c2.fillStyle = "#f8fafc";
+    c2.font = "700 11px -apple-system, sans-serif";
+    c2.textAlign = "center";
+    c2.fillText(`${r.name} (${rw}'×${rl}')`, x0 + rw * scale * 0.5, y0 + rl * scale * 0.5);
+
+    (Array.isArray(r.fixtures) ? r.fixtures : []).forEach((fx) => {
+      const fpx = ox + (rx + Number(fx.rx || 0) + sw * 0.5) * scale;
+      const fpy = oy + (ry + Number(fx.ry || 0) + sl * 0.5) * scale;
+      c2.fillStyle = fx.kind === "outlet" ? "#f59e0b" : (fx.kind === "plumbing" ? "#3b82f6" : "#ec4899");
+      c2.beginPath(); c2.arc(fpx, fpy, 4.5, 0, Math.PI * 2); c2.fill();
+    });
+  });
+
+  if (_fpState.tool === "draw" && _fpState.dragStartFt && _fpState.dragCurFt) {
+    const x1 = Math.min(_fpState.dragStartFt.fx, _fpState.dragCurFt.fx);
+    const y1 = Math.min(_fpState.dragStartFt.fy, _fpState.dragCurFt.fy);
+    const w = Math.abs(_fpState.dragCurFt.fx - _fpState.dragStartFt.fx);
+    const l = Math.abs(_fpState.dragCurFt.fy - _fpState.dragStartFt.fy);
+    c2.strokeStyle = "#f59e0b";
+    c2.setLineDash([5, 4]);
+    c2.strokeRect(ox + (x1 + sw * 0.5) * scale, oy + (y1 + sl * 0.5) * scale, w * scale, l * scale);
+    c2.setLineDash([]);
+  }
+
+  if (insp) {
+    const selRm = rooms.find((r) => r.id === _fpState.selectedRoomId) || rooms[0] || null;
+    if (selRm && !_fpState.selectedRoomId) _fpState.selectedRoomId = selRm.id;
+    insp.innerHTML = `
+      <div class="equip-row" style="border-color:var(--primary);">
+        <strong>${_vsEsc(_fpState.level)} Rooms (${rooms.length})</strong>
+        <div class="equip-meta">Drag on canvas in <strong>Draw Room</strong> mode to sketch walls; click a room with <strong>+ Door / Outlet / Plumbing</strong> to place fixtures.</div>
+      </div>
+      ${selRm ? `
+        <div class="equip-row">
+          <div style="font-weight:700; font-size:12px;">Selected: ${_vsEsc(selRm.name)}</div>
+          <label style="font-size:11px;">Room Name<input type="text" class="build-input fp-r-name" value="${_vsEsc(selRm.name)}" /></label>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+            <label style="font-size:11px;">Width (ft)<input type="number" class="build-input fp-r-w" value="${selRm.widthFt}" /></label>
+            <label style="font-size:11px;">Length (ft)<input type="number" class="build-input fp-r-l" value="${selRm.lengthFt}" /></label>
+          </div>
+          <div style="display:flex; gap:6px; margin-top:4px;">
+            <button class="ot-chip" data-active="true" onclick="updateSelectedFpRoomUI(this)">Update</button>
+            <button class="ot-chip" onclick="deleteSelectedFpRoomUI('${_vsEsc(selRm.id)}')">Delete</button>
+          </div>
+        </div>` : `<div class="equip-row"><div class="equip-meta">Drag across the floor grid to draw your first room.</div></div>`}
+      ${rooms.map((r) => `
+        <button class="ot-chip" style="justify-content:space-between; display:flex; width:100%;" data-active="${r.id === _fpState.selectedRoomId}" onclick="_fpState.selectedRoomId='${_vsEsc(r.id)}'; renderFloorplanCanvas();">
+          <span>${_vsEsc(r.name)}</span>
+          <span>${r.widthFt}'×${r.lengthFt}'</span>
+        </button>`).join("")}`;
+  }
+}
+
+// ---------- E. Unified Photo, Receipt & Document Intake Inbox ----------
+let _intakeTab = "photo";
+let _intakeAttachmentName = "";
+let _intakeRecent = [];
+
+function processIntakeSubmission(payload) {
+  if (!payload || !payload.kind) return { ok: false, reason: "missing_kind" };
+  const kind = String(payload.kind);
+  const date = String(payload.date || new Date().toISOString().slice(0, 10));
+  const structId = String(payload.structureId || "STR-01").trim();
+
+  if (kind === "photo") {
+    const text = String(payload.notes || payload.summary || "Field photo logged").trim();
+    const gapId = String(payload.gapId || "").trim();
+    let noteRec = null;
+    if (typeof getFieldNotesList === "function" && typeof saveFieldNotesList === "function") {
+      noteRec = {
+        id: `NOTE-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        createdAt: date,
+        category: String(payload.category || "Photo Observation"),
+        targetId: structId,
+        targetName: structId,
+        gapId,
+        text: payload.attachmentName ? `[${payload.attachmentName}] ${text}` : text
+      };
+      saveFieldNotesList([noteRec, ...getFieldNotesList()]);
+    }
+    if (gapId && payload.closeGap && typeof collectPropertyGapCatalog === "function" && typeof updateGapRecordState === "function") {
+      let match = collectPropertyGapCatalog().find((r) => r.gapId === gapId || r.id === gapId);
+      if (!match && typeof addCustomDataGap === "function") {
+        addCustomDataGap({ gapId, targetName: structId, group: "Intake", summary: text });
+        match = collectPropertyGapCatalog().find((r) => r.gapId === gapId || r.id === gapId);
+      }
+      if (match) {
+        updateGapRecordState(match.id, { status: "verified", verifiedValue: text, notes: text });
+      }
+    }
+    const entry = { kind, date, summary: `Photo note on ${structId}${gapId ? " (" + gapId + ")" : ""}: ${text}` };
+    _intakeRecent.unshift(entry);
+    return { ok: true, kind, summary: entry.summary, record: noteRec };
+  }
+
+  if (kind === "receipt") {
+    const vendor = String(payload.vendor || "Vendor").trim();
+    const amountUsd = Number(payload.amountUsd || 0) || 0;
+    const description = String(payload.description || "Property expense").trim();
+    let expList = null;
+    if (typeof addPropertyExpense === "function") {
+      expList = addPropertyExpense({
+        date,
+        vendor,
+        category: payload.category || "Capital Improvement",
+        basisType: payload.basisType || "CAPITAL_BASIS",
+        projectCode: payload.projectCode || "",
+        structureId: structId,
+        amountUsd,
+        description: payload.attachmentName ? `[${payload.attachmentName}] ${description}` : description
+      });
+    }
+    const entry = { kind, date, summary: `Logged $${amountUsd.toLocaleString()} receipt from ${vendor}: ${description}` };
+    _intakeRecent.unshift(entry);
+    return { ok: true, kind, summary: entry.summary, record: expList };
+  }
+
+  if (kind === "lab") {
+    const labName = String(payload.labName || "Testing Lab").trim();
+    const overallResult = String(payload.overallResult || "PASS").trim().toUpperCase();
+    const analyteSummary = String(payload.analyteSummary || "").trim();
+    let labRes = null;
+    if (typeof addOrUpdateLabTest === "function") {
+      labRes = addOrUpdateLabTest({
+        sampleType: payload.sampleType || "Well Water",
+        labName,
+        reportNumber: payload.reportNumber || "",
+        sampleDate: date,
+        overallResult,
+        analyteSummary,
+        recommendations: payload.recommendations || ""
+      });
+    }
+    if (payload.addTimeline && typeof addPropertyHistoryEvent === "function") {
+      addPropertyHistoryEvent({
+        eventDate: date,
+        eraType: "Lab Certification",
+        structureId: "PARCEL",
+        title: `${payload.sampleType || "Well Water"} Lab ${overallResult} (${labName})`,
+        details: analyteSummary
+      });
+    }
+    const entry = { kind, date, summary: `Lab ${overallResult} from ${labName}${payload.reportNumber ? " #" + payload.reportNumber : ""}` };
+    _intakeRecent.unshift(entry);
+    return { ok: true, kind, summary: entry.summary, record: labRes };
+  }
+
+  return { ok: false, reason: "unknown_kind" };
+}
+
+function openIntakeInboxModal(tab = "photo") {
+  const modal = document.getElementById("intake-modal");
+  if (!modal) return;
+  _intakeTab = ["photo", "receipt", "lab"].includes(tab) ? tab : "photo";
+  _intakeAttachmentName = "";
+  modal.style.display = "flex";
+  renderIntakeInboxModal();
+}
+
+function closeIntakeInboxModal() {
+  const modal = document.getElementById("intake-modal");
+  if (modal) modal.style.display = "none";
+}
+
+function setIntakeTab(tab) {
+  _intakeTab = ["photo", "receipt", "lab"].includes(tab) ? tab : "photo";
+  renderIntakeInboxModal();
+}
+
+function onIntakeFileSelected(inp) {
+  const f = inp && inp.files && inp.files[0];
+  if (f) {
+    _intakeAttachmentName = f.name;
+    renderIntakeInboxModal();
+  }
+}
+
+function submitIntakeInboxUI() {
+  const body = document.getElementById("intake-form-body");
+  if (!body) return;
+  const g = (cls) => String(body.querySelector(`.${cls}`)?.value || "").trim();
+  const payload = { kind: _intakeTab, attachmentName: _intakeAttachmentName };
+  if (_intakeTab === "photo") {
+    payload.structureId = g("in-struct") || "STR-01";
+    payload.gapId = g("in-gap");
+    payload.closeGap = !!body.querySelector(".in-close-gap")?.checked;
+    payload.notes = g("in-notes");
+  } else if (_intakeTab === "receipt") {
+    payload.date = g("in-date") || new Date().toISOString().slice(0, 10);
+    payload.vendor = g("in-vendor");
+    payload.amountUsd = parseFloat(g("in-amt") || "0") || 0;
+    payload.category = g("in-cat") || "Capital Improvement";
+    payload.basisType = g("in-basis") || "CAPITAL_BASIS";
+    payload.description = g("in-desc");
+  } else {
+    payload.sampleType = g("in-ltype") || "Well Water";
+    payload.labName = g("in-lab");
+    payload.reportNumber = g("in-rpt");
+    payload.date = g("in-ldate") || new Date().toISOString().slice(0, 10);
+    payload.overallResult = g("in-res") || "PASS";
+    payload.analyteSummary = g("in-analytes");
+    payload.addTimeline = !!body.querySelector(".in-timeline")?.checked;
+  }
+  const out = processIntakeSubmission(payload);
+  if (out.ok) {
+    _intakeAttachmentName = "";
+    renderIntakeInboxModal();
+    if (typeof renderEnhancedGapsPane === "function") renderEnhancedGapsPane();
+    if (typeof renderSetupChecklistUI === "function") renderSetupChecklistUI();
+    if (typeof showDesktopToast === "function") showDesktopToast("Intake Logged", out.summary, { hideFileActions: true });
+  }
+}
+
+function renderIntakeInboxModal() {
+  const body = document.getElementById("intake-form-body");
+  const recent = document.getElementById("intake-recent-list");
+  if (!body) return;
+  ["photo", "receipt", "lab"].forEach((t) => {
+    document.getElementById(`intake-tab-${t}`)?.setAttribute("data-active", _intakeTab === t ? "true" : "false");
+  });
+  const today = new Date().toISOString().slice(0, 10);
+  const attachBadge = _intakeAttachmentName ? `<span class="equip-badge ACTIVE">Attached: ${_vsEsc(_intakeAttachmentName)}</span>` : "";
+
+  if (_intakeTab === "photo") {
+    body.innerHTML = `
+      <div class="equip-row">
+        <div style="display:flex; justify-content:space-between; align-items:center;"><strong>Log Field Photo / Measurement Note</strong>${attachBadge}</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:6px;">
+          <label style="font-size:11px;">Building / Structure ID<input type="text" class="build-input in-struct" value="STR-01" /></label>
+          <label style="font-size:11px;">Close Open To-Do / GAP ID (optional)<input type="text" class="build-input in-gap" placeholder="e.g., GAP-014" /></label>
+          <label style="grid-column:span 2; font-size:11px;">Observation / Measurement Notes<textarea class="build-input in-notes" rows="3" placeholder="Describe what the photo shows, circuit label, dimensions, or condition..."></textarea></label>
+        </div>
+        <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; margin-top:6px;"><input type="checkbox" class="in-close-gap" checked /><span>Automatically mark matching GAP ID as Verified</span></label>
+        <div style="margin-top:8px;"><button class="hdr-btn" data-active="true" onclick="submitIntakeInboxUI()">Save Photo Observation</button></div>
+      </div>`;
+  } else if (_intakeTab === "receipt") {
+    body.innerHTML = `
+      <div class="equip-row">
+        <div style="display:flex; justify-content:space-between; align-items:center;"><strong>Log Invoice / Capital Basis Receipt</strong>${attachBadge}</div>
+        <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-top:6px;">
+          <label style="font-size:11px;">Date<input type="text" class="build-input in-date" value="${today}" /></label>
+          <label style="font-size:11px;">Vendor / Contractor *<input type="text" class="build-input in-vendor" placeholder="e.g., Ace Hardware" /></label>
+          <label style="font-size:11px;">Amount ($)<input type="number" step="0.01" class="build-input in-amt" placeholder="0.00" /></label>
+          <label style="font-size:11px;">Category<input type="text" class="build-input in-cat" value="Capital Improvement" /></label>
+          <label style="font-size:11px;">Tax Basis Type<select class="build-select in-basis"><option value="CAPITAL_BASIS">Capital Improvement</option><option value="REPAIR_OPEX">Repair / OpEx</option></select></label>
+          <label style="font-size:11px;">Scope Description *<input type="text" class="build-input in-desc" placeholder="What was purchased or repaired?" /></label>
+        </div>
+        <div style="margin-top:8px;"><button class="hdr-btn" data-active="true" onclick="submitIntakeInboxUI()">Save to Expenses Ledger</button></div>
+      </div>`;
+  } else {
+    body.innerHTML = `
+      <div class="equip-row">
+        <div style="display:flex; justify-content:space-between; align-items:center;"><strong>Log Water / Soil / Radon Lab Report</strong>${attachBadge}</div>
+        <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-top:6px;">
+          <label style="font-size:11px;">Sample Type<input type="text" class="build-input in-ltype" value="Well Water" /></label>
+          <label style="font-size:11px;">Lab / Agency *<input type="text" class="build-input in-lab" placeholder="County Environmental Lab" /></label>
+          <label style="font-size:11px;">Report #<input type="text" class="build-input in-rpt" placeholder="WL-2026-01" /></label>
+          <label style="font-size:11px;">Sample Date<input type="text" class="build-input in-ldate" value="${today}" /></label>
+          <label style="font-size:11px;">Result<select class="build-select in-res"><option value="PASS">PASS</option><option value="ACTION">ACTION</option><option value="FAIL">FAIL</option></select></label>
+          <label style="font-size:11px;">Analytes / Readings<input type="text" class="build-input in-analytes" placeholder="Coliform ND, Nitrate 0.5 mg/L..." /></label>
+        </div>
+        <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; margin-top:6px;"><input type="checkbox" class="in-timeline" checked /><span>Also add milestone to Property Timeline</span></label>
+        <div style="margin-top:8px;"><button class="hdr-btn" data-active="true" onclick="submitIntakeInboxUI()">Save Lab Report</button></div>
+      </div>`;
+  }
+
+  if (recent) {
+    recent.innerHTML = _intakeRecent.length
+      ? `<div style="font-weight:700; font-size:11px; color:var(--muted-foreground);">RECENT INTAKE THIS SESSION (${_intakeRecent.length})</div>` +
+        _intakeRecent.slice(0, 6).map((r) => `<div class="equip-row" style="padding:6px 8px;"><span class="gap-chip">${_vsEsc(r.kind.toUpperCase())}</span> ${_vsEsc(r.summary)}</div>`).join("")
+      : `<div class="equip-meta">Submitted photos, receipts, and lab tests appear directly inside Notes, Portfolio Ledger, and Utilities Lab Reports.</div>`;
+  }
+}
+
+if (typeof window !== "undefined") {
+  window.__pcVisualStudioApi = {
+    toggleProToolsMenu,
+    startDirectEditStructure3D,
+    stopDirectEditStructure3D,
+    applyDirectStructureTransform,
+    undoDirectStructureTransform,
+    rotateDirectStructureUI,
+    handleDirectEditMouseDown,
+    handleDirectEditMouseMove,
+    handleDirectEditMouseUp,
+    drawDirectEditHUD,
+    computeCalibratedLotDimensions,
+    openSatCalibratorModal,
+    closeSatCalibratorModal,
+    applySatCalibrationUI,
+    createRoomFromCanvasRect,
+    moveRoomInFloorplan,
+    addFloorplanFixture,
+    openFloorplanSketcherModal,
+    closeFloorplanSketcherModal,
+    setFloorplanTool,
+    renderFloorplanCanvas,
+    processIntakeSubmission,
+    openIntakeInboxModal,
+    closeIntakeInboxModal,
+    setIntakeTab
+  };
+}

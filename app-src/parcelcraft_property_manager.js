@@ -378,6 +378,8 @@ function _renderPropSwitchTab(body, prof) {
           <button class="ot-chip" data-active="true" onclick="submitOpenExistingProperty()">Open &amp; Import Folder</button>
           <button class="ot-chip" onclick="if(typeof window.importLegacyWorkspaceNow==='function'){window.importLegacyWorkspaceNow();}">Re-Scan Active Folder</button>
           <label class="ot-chip" style="cursor:pointer;" title="Import full property-seed.json (profile, buildings, rooms, land, equipment, accounts, lab tests, expenses &amp; timeline)">Import Property Seed (.json)<input data-prop-role="seed-file" type="file" accept=".json" style="display:none;" onchange="onPropertySeedFileSelected(this)" /></label>
+          <button class="ot-chip" data-active="true" onclick="exportFullPropertyBundleUI()" title="Export complete portable backup (.json) with all buildings, utilities, WBS plans, receipts, and scenarios">Export Property Bundle (.json)</button>
+          <button class="ot-chip" onclick="closePropertyHubModal(); if(typeof openIntakeInboxModal==='function')openIntakeInboxModal('photo');" title="Log field photos, receipts, or lab reports into your property">📥 Quick Intake</button>
         </div>
         <div style="font-weight:700; font-size:12px; margin-bottom:4px;">Registered Properties (${regList.length})</div>
         <div style="display:flex; flex-direction:column; gap:6px; max-height:220px; overflow-y:auto;">${cardsHtml}</div>
@@ -404,8 +406,10 @@ function _renderPropSiteTab(body, prof) {
             ${sm.constructionType ? `<span class="equip-badge ACTIVE" style="margin-left:4px;">${_pmEsc(sm.constructionType)}</span>` : ""}
             <span style="font-size:11px; color:var(--muted-foreground);"> &middot; ${s.widthFt}'x${s.lengthFt}' (${sm.grossSqFt ? sm.grossSqFt + " sq ft" : Math.round(s.widthFt * s.lengthFt) + " sf"}) · Eave ${s.eaveFt}' · Ridge ${s.ridgeFt}'</span>
           </div>
-          <div style="display:inline-flex; gap:5px;">
+          <div style="display:inline-flex; gap:5px; flex-wrap:wrap;">
             <button class="ot-chip" onclick="selectStructureForEdit('${_pmEsc(s.id)}')">Edit</button>
+            <button class="ot-chip" onclick="if(typeof startDirectEditStructure3D==='function') startDirectEditStructure3D('${_pmEsc(s.id)}');" title="Move, resize, or rotate this building directly on the 3D canvas">Edit in 3D</button>
+            <button class="ot-chip" onclick="closePropertyHubModal(); if(typeof openFloorplanSketcherModal==='function') openFloorplanSketcherModal('${_pmEsc(s.id)}');" title="Sketch rooms &amp; fixtures on a 2D floor plan">📐 2D Plan</button>
             <button class="ot-chip" onclick="closePropertyHubModal(); if(typeof selectItem==='function') selectItem('${_pmEsc(s.id)}', true);">Fly 3D</button>
             <button class="ot-chip" onclick="deletePropertyStructureUI('${_pmEsc(s.id)}')">Delete</button>
           </div>
@@ -476,8 +480,9 @@ function _renderPropSiteTab(body, prof) {
         <div class="equip-row" style="background:var(--muted);">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
             <strong>Parcel Aerial Ortho &amp; Buildings (${structs.length})</strong>
-            <div style="display:inline-flex; gap:6px;">
+            <div style="display:inline-flex; gap:6px; flex-wrap:wrap;">
               <label class="ot-chip" style="cursor:pointer;">Upload Aerial (.png/.jpg)<input type="file" accept="image/*" style="display:none;" onchange="onPropAerialFileSelected(this)" /></label>
+              <button class="ot-chip" onclick="closePropertyHubModal(); if(typeof openSatCalibratorModal==='function') openSatCalibratorModal();" title="Pick 2 points on a satellite/drone image to set exact real-world lot scale">🛰️ Calibrate Satellite</button>
               <button class="ot-chip" onclick="exportAllStructuresAndRebuild()">Sync 3D Scene</button>
             </div>
           </div>
@@ -595,8 +600,9 @@ function _renderPropLandTab(body, prof, structs) {
             <label>Finish<input data-prop-role="rm-floor" type="text" class="build-input" value="Hardwood / Concrete" /></label>
             <label style="grid-column:span 2;">Room Notes / MEP<input data-prop-role="rm-notes" type="text" class="build-input" placeholder="Floor drain, sub-panel, egress…" /></label>
           </div>
-          <div style="margin-top:8px;">
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
             <button class="ot-chip" data-active="true" onclick="submitAddPropertyRoomUI()">+ Add Room</button>
+            <button class="ot-chip" data-active="true" onclick="closePropertyHubModal(); if(typeof openFloorplanSketcherModal==='function') openFloorplanSketcherModal();" title="Draw rooms &amp; place doors/outlets on an interactive 2D grid">📐 Open 2D Floor Plan Sketcher</button>
           </div>
         </div>
         <div style="display:flex; flex-direction:column; gap:5px; max-height:240px; overflow-y:auto;">${roomsHtml}</div>
@@ -992,6 +998,16 @@ function applyPropertySeedBundle(seedObj, persistRemote = true) {
   if (seedObj.wbsPlan && Array.isArray(seedObj.wbsPlan.work_packages) && typeof saveWbsPlanData === "function") {
     saveWbsPlanData(seedObj.wbsPlan, persistRemote);
   }
+  if (Array.isArray(seedObj.panelsRows) && typeof saveEditablePanelsRows === "function") {
+    saveEditablePanelsRows(seedObj.panelsRows, persistRemote);
+  }
+  if (Array.isArray(seedObj.waterRows) && typeof saveEditableWaterRows === "function") {
+    saveEditableWaterRows(seedObj.waterRows, persistRemote);
+  }
+  if (Array.isArray(seedObj.scenarios) && typeof saveScenariosToStorage === "function" && typeof SCEN_STATE !== "undefined") {
+    SCEN_STATE.scenarios = seedObj.scenarios;
+    saveScenariosToStorage();
+  }
   try {
     if (typeof localStorage !== "undefined") localStorage.setItem("parcelcraft_onboarding_done_v1", "1");
   } catch (e) {}
@@ -1050,6 +1066,39 @@ function onPropertySeedFileSelected(inp) {
   reader.readAsText(file);
 }
 
+function buildFullPropertyExportBundle() {
+  const root = _pmRoot();
+  const prof = getActivePropertyProfile();
+  return {
+    schema_version: "2026-12-17-v3.4.0",
+    exported_at: new Date().toISOString(),
+    profile: prof,
+    structures: getPropertyStructuresList(),
+    rooms: getPropertyRoomsList(),
+    siteFeatures: getPropertySiteFeaturesList(),
+    equipment: Array.isArray(root.__activePropertyEquipment) ? root.__activePropertyEquipment : [],
+    customGaps: typeof getCustomGapsList === "function" ? getCustomGapsList() : [],
+    accounts: typeof getPropertyAccountsList === "function" ? getPropertyAccountsList() : [],
+    labTests: typeof getPropertyLabTestsList === "function" ? getPropertyLabTestsList() : [],
+    expenses: typeof getPropertyExpensesList === "function" ? getPropertyExpensesList() : [],
+    history: typeof getPropertyHistoryList === "function" ? getPropertyHistoryList() : [],
+    wbsPlan: typeof getWbsPlanData === "function" ? getWbsPlanData().plan : null,
+    panelsRows: typeof getEditablePanelsRows === "function" ? getEditablePanelsRows() : [],
+    waterRows: typeof getEditableWaterRows === "function" ? getEditableWaterRows() : [],
+    scenarios: typeof getState === "function" ? (getState()?.scenarios || []) : []
+  };
+}
+
+function exportFullPropertyBundleUI() {
+  const bundle = buildFullPropertyExportBundle();
+  const slug = getActivePropertySlug();
+  const today = new Date().toISOString().slice(0, 10);
+  if (typeof triggerTextDownload === "function") {
+    triggerTextDownload(`${slug}_Full_Property_Bundle_${today}.json`, JSON.stringify(bundle, null, 2), "application/json", "PropertyBundle");
+  }
+  return bundle;
+}
+
 if (typeof window !== "undefined") {
   window.__pcPropertyApi = {
     DEFAULT_PROPERTY_PROFILE,
@@ -1069,7 +1118,9 @@ if (typeof window !== "undefined") {
     closePropertyHubModal,
     setPropertyHubTab,
     renderPropertyHubModal,
-    applyPropertySeedBundle
+    applyPropertySeedBundle,
+    buildFullPropertyExportBundle,
+    exportFullPropertyBundleUI
   };
   window.__parcelCraftPropertyApi = window.__pcPropertyApi;
   if (typeof window.__TAURI__ === "undefined" && typeof setTimeout === "function") {

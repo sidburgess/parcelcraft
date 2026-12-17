@@ -549,6 +549,14 @@ __HEAD_EXTRA__
     border: 1px solid #10b981; background: rgba(15, 23, 42, 0.94); color: #f8fafc;
     box-shadow: 0 10px 26px rgba(0,0,0,0.4); font-size: 12px;
   }
+  .pro-tools-wrap { position: relative; display: inline-flex; align-items: center; }
+  .pro-tools-menu {
+    display: none; position: absolute; top: calc(100% + 6px); right: 0; z-index: 48;
+    width: 310px; padding: 10px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--card); color: var(--foreground); box-shadow: 0 12px 30px rgba(0,0,0,0.4);
+    flex-direction: column; gap: 8px; font-size: 12px;
+  }
+  .pro-tools-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
 </style>
 </head>
 <body>
@@ -584,34 +592,43 @@ __HEAD_EXTRA__
         <button id="cam-plan" onclick="setNavMode('plan')" class="seg-btn hide-md">Plan</button>
       </div>
 
-      <span class="bar-sep hide-md pro-only"></span>
-
-      <select id="elev-select" class="elev-select pro-only" onchange="setElevationView(this.value)" title="Switch between 3D view, top-down map, and side architectural views">
-        <option value="3d">3D Persp</option>
-        <option value="plan">Site Plan (Top)</option>
-        <option value="east">East Elev</option>
-        <option value="south">South Elev</option>
-        <option value="west">West Elev (Rear)</option>
-        <option value="north">North Elev</option>
-        <option value="secEW">E–W Cross-Sec</option>
-        <option value="secNS">N–S Cross-Sec</option>
-      </select>
-
-      <select id="gis-lens-select" class="elev-select pro-only" onchange="setGisLens(this.value)" title="Show elevation contours, soil maps, or utility easements over your land (O)">
-        <option value="off">Overlay: Off</option>
-        <option value="topo">GIS: LiDAR Contours</option>
-        <option value="soil">GIS: USDA Soils</option>
-        <option value="legal">GIS: Mineral &amp; ROW</option>
-        <option value="climate">GIS: Wind, Snow &amp; PV</option>
-      </select>
-
-      <span class="bar-sep hide-md pro-only"></span>
-
       <button id="btn-mep-xray" onclick="toggleMepXray()" class="hdr-btn" title="See through walls and floors to inspect pipes, wiring, and ducts (Shortcut: U)">⚡ MEP</button>
 
-      <button id="btn-storey-toggle" onclick="toggleStoreyPole()" class="hdr-btn pro-only" data-active="false" title="Show or hide the floor-level cut &amp; height ruler panel (Shortcut: L)">⊕ Datum</button>
-
-      <button id="btn-build-top" onclick="openBuildStudio()" class="hdr-btn pro-only" title="Plan renovations, additions, framing, plumbing, or wiring (Shortcut: B)">Build</button>
+      <div id="pro-tools-wrap" class="pro-only pro-tools-wrap">
+        <button id="btn-pro-tools" onclick="toggleProToolsMenu()" class="hdr-btn" title="Advanced CAD Views, GIS Overlays, Benchmark Ruler, Equipment &amp; Tape Tools">Pro Tools ▾</button>
+        <div id="pro-tools-menu" class="pro-tools-menu">
+          <div style="font-weight:700; font-size:11px; color:var(--muted-foreground);">PRO ENGINEERING &amp; CAD TOOLS</div>
+          <label style="font-size:11px;">Architectural View / Section
+            <select id="elev-select" class="elev-select" style="width:100%; margin-top:3px;" onchange="setElevationView(this.value)" title="Switch between 3D view, top-down map, and side architectural views">
+              <option value="3d">3D Persp</option>
+              <option value="plan">Site Plan (Top)</option>
+              <option value="east">East Elev</option>
+              <option value="south">South Elev</option>
+              <option value="west">West Elev (Rear)</option>
+              <option value="north">North Elev</option>
+              <option value="secEW">E–W Cross-Sec</option>
+              <option value="secNS">N–S Cross-Sec</option>
+            </select>
+          </label>
+          <label style="font-size:11px;">GIS / Site Overlay
+            <select id="gis-lens-select" class="elev-select" style="width:100%; margin-top:3px;" onchange="setGisLens(this.value)" title="Show elevation contours, soil maps, or utility easements over your land (O)">
+              <option value="off">Overlay: Off</option>
+              <option value="topo">GIS: LiDAR Contours</option>
+              <option value="soil">GIS: USDA Soils</option>
+              <option value="legal">GIS: Mineral &amp; ROW</option>
+              <option value="climate">GIS: Wind, Snow &amp; PV</option>
+            </select>
+          </label>
+          <div class="pro-tools-row">
+            <button id="btn-storey-toggle" onclick="toggleStoreyPole()" class="hdr-btn" data-active="false" title="Show or hide the floor-level cut &amp; height ruler panel (Shortcut: L)">⊕ Datum</button>
+            <button id="btn-build-top" onclick="openBuildStudio(); toggleProToolsMenu(false)" class="hdr-btn" title="Plan renovations, additions, framing, plumbing, or wiring (Shortcut: B)">Build</button>
+            <button id="btn-equip-register" onclick="openEquipmentRegister(); toggleProToolsMenu(false)" class="hdr-btn" title="Browse furnaces, electrical panels, wells, tanks, and safety notes">Equip</button>
+            <button id="btn-measure" onclick="toggleMeasure(); toggleProToolsMenu(false)" class="hdr-btn" title="Measure distances across your yard or buildings (Shortcut: M)">Tape</button>
+            <button id="btn-capture-snap" onclick="captureViewportSnapshotPng(); toggleProToolsMenu(false)" class="hdr-btn" title="Save an image snapshot of your current 3D view (Shortcut: C)">Snap</button>
+            <button id="btn-open-guides" onclick="openGuidesModal(); toggleProToolsMenu(false)" class="hdr-btn" title="Step-by-step interactive tutorials and keyboard shortcuts (?)" style="border-color:var(--primary);">? Guides</button>
+          </div>
+        </div>
+      </div>
 
       <button id="compass-btn" onclick="snapNorthUp()" class="hdr-btn hide-md" title="Point camera straight North (Shortcut: N)">
         <svg id="compass-needle" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
@@ -621,11 +638,7 @@ __HEAD_EXTRA__
         <span>N</span>
       </button>
 
-      <button id="btn-equip-register" onclick="openEquipmentRegister()" class="hdr-btn pro-only" title="Browse furnaces, electrical panels, wells, tanks, and safety notes">Equip</button>
-      <button id="btn-capture-snap" onclick="captureViewportSnapshotPng()" class="hdr-btn hide-md pro-only" title="Save an image snapshot of your current 3D view (Shortcut: C)">Snap</button>
-      <button id="btn-measure" onclick="toggleMeasure()" class="hdr-btn hide-md pro-only" title="Measure distances across your yard or buildings (Shortcut: M)">Tape</button>
       <button id="btn-inspector-toggle" onclick="toggleInspector()" class="hdr-btn" title="Show or hide details for whatever you clicked in 3D (Shortcut: ])">Info</button>
-      <button id="btn-open-guides" onclick="openGuidesModal()" class="hdr-btn pro-only" title="Step-by-step interactive tutorials and keyboard shortcuts (?)" style="border-color:var(--primary);">? Guides</button>
       <button id="btn-ux-mode" onclick="toggleUxModeUI()" class="hdr-btn" title="Switch between clean Simple Mode (plain English) and Pro / Engineering Mode" style="border-color:#10b981; color:#10b981; font-weight:700;">Simple</button>
       __THEME_BTN__
     </div>
@@ -1749,6 +1762,98 @@ __HEAD_EXTRA__
     </div>
     <div id="onb-body" class="equip-list" style="gap:12px;"></div>
     <div id="onb-footer" style="padding:10px 14px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; background:var(--card);"></div>
+  </div>
+</div>
+
+<!-- Direct 3D Building Move/Resize/Rotate Banner -->
+<div id="struct-edit-banner" class="map-place-banner" style="border-color:#f59e0b;">
+  <span style="font-size:16px;">✥</span>
+  <div>
+    <strong id="se-title">Editing Building in 3D</strong>
+    <div id="se-sub" style="font-size:11px; color:#fde68a;">Drag center dot to move · Drag corners to resize · Press R to rotate</div>
+  </div>
+  <div style="display:flex; gap:5px; margin-left:6px;">
+    <button id="btn-se-rot" onclick="rotateDirectStructureUI(15)" class="ot-chip" data-active="true">↻ 15° (R)</button>
+    <button id="btn-se-undo" onclick="undoDirectStructureTransform()" class="ot-chip">↩ Undo</button>
+    <button onclick="stopDirectEditStructure3D()" class="ot-chip">Done (Esc)</button>
+  </div>
+</div>
+
+<!-- Satellite / Drone Overlay 2-Point Scale Calibrator Modal -->
+<div id="sat-cal-modal" class="cmd-backdrop" onclick="if(event.target===this)closeSatCalibratorModal()">
+  <div class="equip-box" style="width:860px; max-height:90vh;">
+    <div class="equip-hdr">
+      <div style="font-size:14px; font-weight:700;">Satellite / Drone Image Overlay &amp; 2-Point Scale Calibrator</div>
+      <button class="close-btn" onclick="closeSatCalibratorModal()" title="Close Calibrator (Esc)">&times;</button>
+    </div>
+    <div class="equip-tools" style="justify-content:space-between; flex-wrap:wrap;">
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <label class="ot-chip" style="cursor:pointer;" data-active="true">Choose Satellite / Drone Photo<input type="file" accept="image/*" style="display:none;" onchange="onSatCalFileSelected(this)" /></label>
+        <label style="font-size:11.5px;">Known Span (ft): <input id="sat-cal-dist" type="number" step="1" min="5" value="100" class="build-input" style="width:82px;" oninput="renderSatCalCanvas()" /></label>
+        <label style="font-size:11.5px;">Opacity: <input id="sat-cal-opacity" type="range" min="20" max="100" value="85" style="width:90px; accent-color:var(--primary);" /></label>
+      </div>
+      <button class="ot-chip" onclick="resetSatCalPoints()">Reset Points</button>
+    </div>
+    <div style="padding:10px 14px; display:flex; flex-direction:column; gap:8px; background:var(--background); overflow:auto;">
+      <div id="sat-cal-readout" class="equip-meta">Upload or use existing parcel image, then click 2 points along a known distance (e.g., barn wall or driveway) to scale your lot automatically.</div>
+      <canvas id="sat-cal-canvas" width="760" height="420" style="width:100%; max-height:420px; border:1px solid var(--border); border-radius:8px; background:#0f172a; cursor:crosshair;"></canvas>
+    </div>
+    <div style="padding:10px 14px; border-top:1px solid var(--border); display:flex; justify-content:flex-end; gap:8px; background:var(--card);">
+      <button class="ot-chip" onclick="closeSatCalibratorModal()">Cancel</button>
+      <button id="btn-sat-apply" class="hdr-btn" data-active="true" onclick="applySatCalibrationUI()">Apply Scale &amp; Overlay to 3D</button>
+    </div>
+  </div>
+</div>
+
+<!-- 2D Interior Floor Plan & Room Sketcher Modal -->
+<div id="floorplan-modal" class="cmd-backdrop" onclick="if(event.target===this)closeFloorplanSketcherModal()">
+  <div class="equip-box" style="width:960px; max-height:90vh;">
+    <div class="equip-hdr">
+      <div style="font-size:14px; font-weight:700;">Interactive 2D Interior Floor Plan &amp; Room Sketcher</div>
+      <button class="close-btn" onclick="closeFloorplanSketcherModal()" title="Close Sketcher (Esc)">&times;</button>
+    </div>
+    <div class="equip-tools" style="justify-content:space-between; flex-wrap:wrap; gap:6px;">
+      <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+        <select id="fp-struct-select" class="build-select" style="width:185px;" onchange="onFpStructLevelChange()"></select>
+        <select id="fp-level-select" class="build-select" style="width:110px;" onchange="onFpStructLevelChange()">
+          <option value="L1">Main Floor (L1)</option>
+          <option value="B1">Basement (B1)</option>
+          <option value="GARAGE">Garage</option>
+        </select>
+        <div id="fp-tool-bar" class="seg-bar">
+          <button id="fp-tool-draw" class="seg-btn" data-active="true" onclick="setFloorplanTool('draw')">Draw Room</button>
+          <button id="fp-tool-select" class="seg-btn" onclick="setFloorplanTool('select')">Move / Edit</button>
+          <button id="fp-tool-door" class="seg-btn" onclick="setFloorplanTool('door')">+ Door</button>
+          <button id="fp-tool-outlet" class="seg-btn" onclick="setFloorplanTool('outlet')">+ Outlet</button>
+          <button id="fp-tool-plumbing" class="seg-btn" onclick="setFloorplanTool('plumbing')">+ Plumbing</button>
+        </div>
+      </div>
+      <button class="hdr-btn" data-active="true" onclick="syncFloorplanTo3dUI()">Save &amp; Sync to 3D</button>
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 270px; gap:10px; padding:10px 14px; background:var(--background); overflow:auto;">
+      <canvas id="fp-sketch-canvas" width="630" height="440" style="width:100%; border:1px solid var(--border); border-radius:8px; background:#0b1120; cursor:crosshair;"></canvas>
+      <div id="fp-room-inspector" class="equip-list" style="padding:0; max-height:440px;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Unified Photo, Receipt & Lab Report Quick Intake Inbox -->
+<div id="intake-modal" class="cmd-backdrop" onclick="if(event.target===this)closeIntakeInboxModal()">
+  <div class="equip-box" style="width:760px; max-height:88vh;">
+    <div class="equip-hdr">
+      <div style="font-size:14px; font-weight:700;">Quick Photo, Receipt &amp; Lab Report Intake Inbox</div>
+      <button class="close-btn" onclick="closeIntakeInboxModal()" title="Close Intake Inbox (Esc)">&times;</button>
+    </div>
+    <div class="equip-tools" style="justify-content:space-between;">
+      <div id="intake-type-tabs" class="seg-bar">
+        <button id="intake-tab-photo" class="seg-btn" data-active="true" onclick="setIntakeTab('photo')">📸 Field Photo &amp; Check</button>
+        <button id="intake-tab-receipt" class="seg-btn" onclick="setIntakeTab('receipt')">🧾 Receipt / Expense</button>
+        <button id="intake-tab-lab" class="seg-btn" onclick="setIntakeTab('lab')">🧪 Water / Soil Lab</button>
+      </div>
+      <label class="ot-chip" style="cursor:pointer;">Attach File / Image<input id="intake-file-drop" type="file" style="display:none;" onchange="onIntakeFileSelected(this)" /></label>
+    </div>
+    <div id="intake-form-body" class="equip-list" style="gap:10px;"></div>
+    <div id="intake-recent-list" class="equip-list" style="border-top:1px solid var(--border); max-height:170px;"></div>
   </div>
 </div>
 

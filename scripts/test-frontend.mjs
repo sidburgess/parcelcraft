@@ -11,6 +11,7 @@ const paramWorldPath = path.join(rootDir, "app-src", "parcelcraft_parametric_wor
 const srcPath = path.join(rootDir, "app-src", "parcelcraft_planner_scenarios.js");
 const guidesPath = path.join(rootDir, "app-src", "parcelcraft_guides_coach.js");
 const onbPath = path.join(rootDir, "app-src", "parcelcraft_onboarding_ux.js");
+const visPath = path.join(rootDir, "app-src", "parcelcraft_visual_studio.js");
 const wbsPath = path.join(rootDir, "app-src", "parcelcraft_wbs_portfolio.js");
 const utilPath = path.join(rootDir, "app-src", "parcelcraft_utilities_studio.js");
 const fieldDocsPath = path.join(rootDir, "app-src", "parcelcraft_field_docs.js");
@@ -22,6 +23,7 @@ const paramWorldCode = fs.readFileSync(paramWorldPath, "utf8");
 const srcCode = fs.readFileSync(srcPath, "utf8");
 const guidesCode = fs.readFileSync(guidesPath, "utf8");
 const onbCode = fs.readFileSync(onbPath, "utf8");
+const visCode = fs.readFileSync(visPath, "utf8");
 const wbsCode = fs.readFileSync(wbsPath, "utf8");
 const utilCode = fs.readFileSync(utilPath, "utf8");
 const fieldDocsCode = fs.readFileSync(fieldDocsPath, "utf8");
@@ -91,6 +93,7 @@ function makeSandbox() {
   vm.runInContext(srcCode, sandbox, { filename: "parcelcraft_planner_scenarios.js" });
   vm.runInContext(guidesCode, sandbox, { filename: "parcelcraft_guides_coach.js" });
   vm.runInContext(onbCode, sandbox, { filename: "parcelcraft_onboarding_ux.js" });
+  vm.runInContext(visCode, sandbox, { filename: "parcelcraft_visual_studio.js" });
   vm.runInContext(wbsCode, sandbox, { filename: "parcelcraft_wbs_portfolio.js" });
   vm.runInContext(utilCode, sandbox, { filename: "parcelcraft_utilities_studio.js" });
   vm.runInContext(fieldDocsCode, sandbox, { filename: "parcelcraft_field_docs.js" });
@@ -102,6 +105,7 @@ function makeSandbox() {
     api: winObj.__pcScenarioApi,
     guidesApi: winObj.__pcGuidesApi,
     onbApi: winObj.__pcOnboardingApi,
+    visApi: winObj.__pcVisualStudioApi,
     wbsApi: winObj.__pcWbsApi,
     utilApi: winObj.__pcUtilitiesApi,
     fieldDocsApi: winObj.__pcFieldDocsApi,
@@ -117,7 +121,7 @@ function check(name, fn) {
   console.log(`  PASS: ${name}`);
 }
 
-const { sandbox, propApi, api, guidesApi, onbApi, wbsApi, utilApi, fieldDocsApi, engCadApi } = makeSandbox();
+const { sandbox, propApi, api, guidesApi, onbApi, visApi, wbsApi, utilApi, fieldDocsApi, engCadApi } = makeSandbox();
 
 check("1. Default scenarios load with locked As-Built first + 2 unlocked starter projects", () => {
   const st = api.getState();
@@ -872,4 +876,85 @@ check("40. applyPropertySeedBundle ingests wbsPlan alongside property registries
   assert.equal(wbsApi.getWbsPlanData().plan.work_packages[0].project_code, "WP-50-01");
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 40 test groups passed.`);
+check("41. Direct 3D structure transform + Undo & Full Property Bundle export round-trip", () => {
+  const edited = visApi.applyDirectStructureTransform("STR-01", { xFt: 215, yFt: 240, widthFt: 44, lengthFt: 34, rotDeg: 15 }, true);
+  assert.equal(edited.xFt, 215);
+  assert.equal(edited.widthFt, 44);
+  assert.equal(edited.rotDeg, 15);
+  assert.equal(visApi.undoDirectStructureTransform(), true);
+  const restored = propApi.getPropertyStructuresList().find((s) => s.id === "STR-01");
+  assert.equal(restored.xFt, 180);
+  assert.equal(restored.widthFt, 40);
+
+  const bundle = propApi.buildFullPropertyExportBundle();
+  assert.equal(bundle.profile.name, "Maple Meadow");
+  assert.equal(bundle.structures.length, 1);
+  assert.equal(bundle.wbsPlan.work_packages.length, 1);
+});
+
+check("42. Satellite 2-Point Scale Calibrator computes accurate lot dimensions & acreage", () => {
+  const calc = visApi.computeCalibratedLotDimensions(2000, 1500, { x: 200, y: 300 }, { x: 700, y: 300 }, 250);
+  assert.equal(calc.pxDist, 500);
+  assert.equal(calc.ftPerPx, 0.5);
+  assert.equal(calc.lotWidthFt, 1000);
+  assert.equal(calc.lotDepthFt, 750);
+  assert.equal(calc.acreage, 17.22);
+  assert.equal(visApi.computeCalibratedLotDimensions(1000, 1000, { x: 10, y: 10 }, { x: 10, y: 10 }, 50), null);
+});
+
+check("43. 2D Interior Floor Plan Sketcher creates, moves & fixtures rooms", () => {
+  const before = propApi.getPropertyRoomsList().length;
+  const rm = visApi.createRoomFromCanvasRect("STR-01", "L1", "Sunroom Sketch", { xFt: 6, yFt: -4, widthFt: 14, lengthFt: 12 });
+  assert.equal(rm.name, "Sunroom Sketch");
+  assert.equal(rm.widthFt, 14);
+  assert.equal(propApi.getPropertyRoomsList().length, before + 1);
+
+  const moved = visApi.moveRoomInFloorplan(rm.id, 3, 2);
+  assert.equal(moved.xFt, 9);
+  assert.equal(moved.yFt, -2);
+
+  const withFx = visApi.addFloorplanFixture(rm.id, { kind: "door", label: "Entry Door", rx: 2, ry: -5 });
+  assert.equal(withFx.fixtures.length, 1);
+  assert.match(withFx.notes, /Entry Door/);
+});
+
+check("44. Unified Photo, Receipt & Lab Report Intake Inbox routes records & closes gaps", () => {
+  const gapRes = visApi.processIntakeSubmission({
+    kind: "photo",
+    structureId: "STR-01",
+    gapId: "GAP-777",
+    closeGap: true,
+    attachmentName: "panel_photo.jpg",
+    notes: "200A main panel label photographed"
+  });
+  assert.equal(gapRes.ok, true);
+  assert.ok(fieldDocsApi.getFieldNotesList().some((n) => n.gapId === "GAP-777"));
+  assert.ok(fieldDocsApi.getGapStateList().some((g) => g.gapId === "GAP-777" && g.status === "verified"));
+
+  const recRes = visApi.processIntakeSubmission({
+    kind: "receipt",
+    date: "2026-12-10",
+    vendor: "Country Supply Co.",
+    category: "Plumbing",
+    basisType: "CAPITAL_BASIS",
+    amountUsd: 485,
+    description: "Brass manifold & shutoff valves"
+  });
+  assert.equal(recRes.ok, true);
+  assert.ok(wbsApi.getPropertyExpensesList().some((e) => e.vendor === "Country Supply Co." && e.amountUsd === 485));
+
+  const labRes = visApi.processIntakeSubmission({
+    kind: "lab",
+    sampleType: "Well Water",
+    labName: "County Lab",
+    reportNumber: "LAB-88",
+    overallResult: "PASS",
+    analyteSummary: "Nitrate 0.3 mg/L",
+    addTimeline: true
+  });
+  assert.equal(labRes.ok, true);
+  assert.ok(utilApi.getPropertyLabTestsList().some((l) => l.reportNumber === "LAB-88"));
+  assert.ok(wbsApi.getPropertyHistoryList().some((h) => /County Lab/.test(h.title)));
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 44 test groups passed.`);
