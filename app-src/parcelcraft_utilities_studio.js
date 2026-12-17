@@ -883,8 +883,8 @@ function renderUtilitiesModal() {
       <div class="equip-row" style="border-color:${barColor};">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
           <div>
-            <strong style="font-size:14px;">NEC Article 220.82 Optional Service Load Calculation</strong>
-            <div class="equip-meta">Evaluates main service utilization including 100% of first 10kVA + 40% remainder + HVAC + EV/Shop loads.</div>
+            <strong style="font-size:14px;">Electrical Panel Capacity Check (NEC 220.82)</strong>
+            <div class="equip-meta">Checks whether your main breaker has enough room for existing loads plus new heaters, shop tools, or EV chargers.</div>
           </div>
           <span id="nec-status-badge" class="equip-badge ${calc.status === "OVERLOAD" ? "SAFETY" : (calc.status === "TIGHT" ? "MAINTENANCE" : "ACTIVE")}">${calc.status} · ${calc.utilizationPct}%</span>
         </div>
@@ -1013,7 +1013,7 @@ function renderUtilitiesModal() {
     <div class="equip-row" style="border-color:${wData.shallowFreezeRiskCount > 0 ? "#ef4444" : "#10b981"};">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
         <div>
-          <strong style="font-size:14px;">Buried Water Runs &amp; Fall Winterization Console</strong>
+          <strong style="font-size:14px;">Outdoor Water Lines &amp; Winter Shutoff</strong>
           <div id="water-summary-stat" class="equip-meta">${wData.winterizedCount} Winterized · ${wData.activeUnwinterizedCount} Active/Open · ${wData.isolatedCount} Isolated · <strong style="color:${wData.shallowFreezeRiskCount > 0 ? "#f87171" : "#10b981"};">${wData.shallowFreezeRiskCount} Shallow Freeze Risk (≤3.0')</strong></div>
         </div>
         <div style="display:flex; gap:5px; flex-wrap:wrap;">

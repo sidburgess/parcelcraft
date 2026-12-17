@@ -592,24 +592,24 @@ function renderEnhancedGapsPane() {
     scoreBox.innerHTML = `
       <div class="insp-card" style="padding:8px 9px; margin-bottom:8px;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
-          <strong style="font-size:12px;">Property Docs Burndown</strong>
+          <strong style="font-size:13px;">Property Checklist Progress</strong>
           <span class="equip-badge ${score.pct >= 80 ? 'ACTIVE' : 'MAINTENANCE'}">${score.pct}% (${score.closedCount}/${score.totalGaps})</span>
         </div>
         <div style="height:6px; border-radius:4px; background:var(--muted); overflow:hidden; margin-bottom:6px;">
           <div style="height:100%; width:${score.pct}%; background:var(--primary); transition:width .2s;"></div>
         </div>
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:11px; color:var(--muted-foreground); margin-bottom:6px;">
-          <span>${score.openCount} Open · ${score.inProgressCount} Partial · ${score.noteCount} Notes</span>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:12px; color:var(--muted-foreground); margin-bottom:6px;">
+          <span>${score.openCount} To Do · ${score.inProgressCount} In Progress · ${score.noteCount} Notes</span>
           <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;">
             <input type="checkbox" ${_gapsPaneOpenOnly ? "checked" : ""} onchange="toggleGapsPaneOpenOnly(this.checked)" />
-            <span>Open only</span>
+            <span>To-Do only</span>
           </label>
         </div>
         <div style="display:flex; gap:5px; flex-wrap:wrap;">
-          <button onclick="openFieldDocsModal('gaps')" class="ot-chip" data-active="true">Field Docs Workbench</button>
-          <button onclick="if(typeof openIntakeInboxModal==='function')openIntakeInboxModal('photo')" class="ot-chip" data-active="true" title="Quickly log field photos, receipts, or lab tests">📥 Quick Intake</button>
-          <button onclick="openFieldDocsModal('notes')" class="ot-chip">+ Log Note (${score.noteCount})</button>
-          <button onclick="openFieldDocsModal('binder')" class="ot-chip">Dossier</button>
+          <button onclick="openFieldDocsModal('gaps')" class="ot-chip" data-active="true">Open Checklist</button>
+          <button onclick="if(typeof openIntakeInboxModal==='function')openIntakeInboxModal('photo')" class="ot-chip" data-active="true" title="Quickly add photos, receipts, or water tests">📥 Quick Add</button>
+          <button onclick="openFieldDocsModal('notes')" class="ot-chip">+ Add Note (${score.noteCount})</button>
+          <button onclick="openFieldDocsModal('binder')" class="ot-chip">Print Report</button>
         </div>
       </div>
     `;
@@ -630,27 +630,31 @@ function renderEnhancedGapsPane() {
   filteredItems.sort((a, b) => (a.id === activeId ? -1 : b.id === activeId ? 1 : 0));
 
   if (filteredItems.length === 0) {
-    listBox.innerHTML = `<div class="insp-card"><div class="insp-prose">All tracked field gaps in this filter are verified! Open the <strong>Field Docs Workbench</strong> to log extra measurements or export the Master Property Dossier.</div></div>`;
+    listBox.innerHTML = `<div class="insp-card"><div class="insp-prose">Everything in this view is verified! Open <strong>Checklist &amp; Notes</strong> to add extra measurements or print your Property Report.</div></div>`;
     return;
   }
 
+  const isSimpleGaps = typeof getUxMode !== "function" || getUxMode() === "simple";
   listBox.innerHTML = filteredItems.map((it) => {
     const rows = gapLookup.get(it.id) || [];
     const openRows = rows.filter((r) => r.status === "open" || r.status === "in_progress");
     const doneRows = rows.filter((r) => r.status === "verified" || r.status === "na");
     const firstOpen = openRows[0] || rows[0];
-    const badgeCol = openRows.length === 0 ? "background:#10b981; color:#fff;" : "";
+    const badgeCol = openRows.length === 0 ? "background:#047857; color:#ffffff;" : "";
+    const statusChipTxt = openRows.length === 0
+      ? "VERIFIED"
+      : (isSimpleGaps ? `${openRows.length} TO CHECK` : `${_fdEsc(firstOpen.gapId)}${openRows.length > 1 ? " +" + (openRows.length - 1) : ""}`);
     return `
       <div class="insp-card" style="cursor:pointer; ${it.id === activeId ? 'border-color:var(--primary);' : ''}" onclick="selectItem('${_fdEsc(it.id)}', true)">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:3px;">
-          <strong style="font-size:12px;">${_fdEsc(it.name)}</strong>
-          <span class="gap-chip" style="${badgeCol}">${openRows.length === 0 ? "VERIFIED" : _fdEsc(firstOpen.gapId)}${openRows.length > 1 ? " +" + (openRows.length - 1) : ""}</span>
+          <strong style="font-size:13px;">${_fdEsc(it.name)}</strong>
+          <span class="gap-chip" style="${badgeCol}">${statusChipTxt}</span>
         </div>
         <div class="insp-prose" style="margin-bottom:5px;">${_fdEsc(it.gapsSummary)}</div>
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;" onclick="event.stopPropagation()">
-          <span style="font-size:10px; color:var(--muted-foreground);">${doneRows.length}/${rows.length} closed</span>
+          <span style="font-size:12px; color:var(--muted-foreground);">${doneRows.length} of ${rows.length} checked</span>
           <div style="display:inline-flex; gap:4px;">
-            <button class="ot-chip" onclick="openFieldDocsForTarget('${_fdEsc(it.id)}', 'gaps')">Verify Gaps</button>
+            <button class="ot-chip" onclick="openFieldDocsForTarget('${_fdEsc(it.id)}', 'gaps')">Verify</button>
             <button class="ot-chip" onclick="openFieldDocsForTarget('${_fdEsc(it.id)}', 'notes')">+ Note</button>
           </div>
         </div>

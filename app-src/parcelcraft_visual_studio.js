@@ -1119,8 +1119,8 @@ function _updatePathDrawBanner() {
   }
   if (subEl) {
     const len = computePolylineLengthFt(st.pts);
-    const depthTxt = st.depthFt > 0 ? ` · ${st.depthFt}' buried` : (st.widthFt > 2 ? ` · ${st.widthFt}' wide` : "");
-    subEl.textContent = `${st.pts.length} pt${st.pts.length === 1 ? "" : "s"} · ${len} LF${depthTxt} · Click points on yard · Double-click or Enter to Finish · Esc to Cancel`;
+    const depthTxt = st.depthFt > 0 ? ` · ${st.depthFt} ft deep` : (st.widthFt > 2 ? ` · ${st.widthFt} ft wide` : "");
+    subEl.textContent = `${st.pts.length} point${st.pts.length === 1 ? "" : "s"} · ${len} ft${depthTxt} · Click points on your yard · Double-click or Enter to Finish · Esc to Cancel`;
   }
 }
 
@@ -1233,9 +1233,9 @@ function finishPathDrawMode() {
   const cy = sumN / pts.length;
   const spanW = Math.max(1, maxW - minW);
   const spanN = Math.max(1, maxN - minN);
-  const dimsParts = [`${totalFt} LF`];
-  if (st.depthFt > 0) dimsParts.push(`@ ${st.depthFt}' depth`);
-  else if (st.widthFt > 2) dimsParts.push(`${st.widthFt}' wide`);
+  const dimsParts = [`${totalFt} ft`];
+  if (st.depthFt > 0) dimsParts.push(`${st.depthFt} ft deep`);
+  else if (st.widthFt > 2) dimsParts.push(`${st.widthFt} ft wide`);
 
   const feat = {
     id: `SF-PATH-${Date.now().toString(36).toUpperCase()}`,
@@ -1313,7 +1313,7 @@ function drawPathDrawHUD(W, H, light) {
   const tailScr = tailPt ? projectPt2D(-tailPt[0], tailPt[1], 0.6) : null;
   if (tailScr && allPts.length >= 2) {
     const totalFt = computePolylineLengthFt(allPts);
-    const lbl = `${preset.label}: ${totalFt} LF (${st.pts.length} pts)`;
+    const lbl = `${preset.label}: ${totalFt} ft (${st.pts.length} points)`;
     ctx.font = "700 11px ui-monospace, SFMono-Regular, Consolas, monospace";
     const lw = ctx.measureText(lbl).width + 14;
     ctx.fillStyle = "rgba(15, 23, 42, 0.92)";

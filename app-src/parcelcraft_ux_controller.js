@@ -1225,6 +1225,17 @@ function drawArchitecturalDatumHUD(W, H, light) {
   ctx.restore();
 }
 
+function formatStatusCoordText(wFt, nFt, zFt, extraTag = "") {
+  const isSimple = typeof getUxMode !== "function" || getUxMode() === "simple";
+  if (isSimple) {
+    const zLbl = Math.abs(Number(zFt || 0)) < 0.2
+      ? "Ground"
+      : (Number(zFt) < 0 ? `${Math.abs(Number(zFt)).toFixed(1)} ft deep` : `${Number(zFt).toFixed(1)} ft high`);
+    return `${Math.round(Number(wFt || 0))} ft W, ${Math.round(Number(nFt || 0))} ft N · ${zLbl}`;
+  }
+  return `W = ${Number(wFt || 0).toFixed(1)}' · N = ${Number(nFt || 0).toFixed(1)}' · EL. ${fmtArchFtIn(zFt)}${extraTag ? " (" + extraTag + ")" : ""}`;
+}
+
 function renderLoop(now) {
   rafPending = false;
   const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTs) / 1000));
@@ -1253,8 +1264,17 @@ function renderLoop(now) {
   if (needle) needle.style.transform = `rotate(${(cam.headingRad * 180 / Math.PI).toFixed(1)}deg)`;
   const scaleEl = document.getElementById("scale-readout");
   if (scaleEl) {
+    const isSimple = typeof getUxMode !== "function" || getUxMode() === "simple";
     if (state.navMode === "walk") {
-      scaleEl.textContent = `Eye EL. ${fmtArchFtIn(state.eye.z)} · Hdg ${(((cam.headingRad*180/Math.PI)%360+360)%360).toFixed(0)}°`;
+      scaleEl.textContent = isSimple
+        ? `Walk View · Eye Height ${Number(state.eye.z || 5.5).toFixed(1)} ft`
+        : `Eye EL. ${fmtArchFtIn(state.eye.z)} · Hdg ${(((cam.headingRad*180/Math.PI)%360+360)%360).toFixed(0)}°`;
+    } else if (isSimple) {
+      const modeLbl = state.photoreal ? "Realistic" : "3D View";
+      const cutLbl = state.cutZ >= 29.0
+        ? (state.stripSheathing ? "Roof Framing" : "Full Exterior")
+        : (state.cutZ <= 0.5 ? "Ground Level" : "Inside Cutaway");
+      scaleEl.textContent = `${modeLbl} · ${cutLbl} · ${Math.round(state.dist)} ft view`;
     } else {
       const expTag = state.explodeAmt > 0.005 ? ` · Exploded ${Math.round(state.explodeAmt * 100)}%` : "";
       const cutTag = state.cutZ >= 29.0 ? (state.stripSheathing ? "Attic B.O.T." : "Full T.O.R.") : `Cut EL. ${fmtArchFtIn(state.cutZ)}`;
@@ -3158,11 +3178,15 @@ function syncInspector() {
       </div>`;
   }
   if (state.inspectorTab === "specs") {
-    const elevCard = it.elevations ? `<div class="insp-card"><div class="insp-label">Architectural Elevations (BM 0'-0")</div><div class="insp-val" style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace;">${it.elevations}</div></div>` : "";
+    const isSimple = typeof getUxMode !== "function" || getUxMode() === "simple";
+    const hLbl = isSimple ? "Building Heights" : "Architectural Elevations (BM 0'-0\")";
+    const dLbl = isSimple ? "Size &amp; Footprint" : "Dimensions &amp; Survey Coordinates";
+    const nLbl = isSimple ? "Notes &amp; Details" : "Overview &amp; Layout";
+    const elevCard = it.elevations ? `<div class="insp-card"><div class="insp-label">${hLbl}</div><div class="insp-val" style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace;">${it.elevations}</div></div>` : "";
     const drivePhotosBtn = (typeof window.openPhotoVaultForSelection === "function" && window.__desktopWorkspaceStatus && window.__desktopWorkspaceStatus.exists)
-      ? `<div class="insp-card" style="padding:8px 10px;"><button onclick="openPhotoVaultForSelection(state.selectedId, null)" class="hdr-btn" style="width:100%; justify-content:center;">Browse Drive Reference Photos (${window.__desktopWorkspaceStatus.totalPhotoCount || window.__desktopWorkspaceStatus.photoCount || 0})</button></div>`
+      ? `<div class="insp-card" style="padding:8px 10px;"><button onclick="openPhotoVaultForSelection(state.selectedId, null)" class="hdr-btn" style="width:100%; justify-content:center;">Browse Property Photos (${window.__desktopWorkspaceStatus.totalPhotoCount || window.__desktopWorkspaceStatus.photoCount || 0})</button></div>`
       : "";
-    body.innerHTML = `${activeSelCardHtml}${quickActHtml}${elevCard}<div class="insp-card"><div class="insp-label">Dimensions &amp; Survey Coordinates</div><div class="insp-val">${it.dims}</div></div><div class="insp-card"><div class="insp-label">Overview &amp; Layout</div><div class="insp-prose">${it.notes}</div></div>${drivePhotosBtn}`;
+    body.innerHTML = `${activeSelCardHtml}${quickActHtml}${elevCard}<div class="insp-card"><div class="insp-label">${dLbl}</div><div class="insp-val">${it.dims}</div></div><div class="insp-card"><div class="insp-label">${nLbl}</div><div class="insp-prose">${it.notes}</div></div>${drivePhotosBtn}`;
   } else if (state.inspectorTab === "asm") {
     const asm = computeStandardAssemblyBOM(state.selectedId);
     if (!asm) {
@@ -6215,7 +6239,7 @@ function populateScenarioSelect() {
   const sel = document.getElementById("scenario-select");
   if (!sel || typeof SCEN_STATE === "undefined") return;
   sel.innerHTML = SCEN_STATE.scenarios.map(s =>
-    `<option value="${escHtml(s.id)}" ${s.id === SCEN_STATE.activeId ? "selected" : ""}>${escHtml(s.id === AS_BUILT_SCENARIO_ID ? "Baseline: As-Built" : s.name)}</option>`
+    `<option value="${escHtml(s.id)}" ${s.id === SCEN_STATE.activeId ? "selected" : ""}>${escHtml(s.id === AS_BUILT_SCENARIO_ID ? "Existing Property" : s.name)}</option>`
   ).join("");
   sel.value = SCEN_STATE.activeId;
 }
@@ -8718,7 +8742,7 @@ function runDeferredHoverPick() {
     if (cc) {
       const gw = -gp.x, gn = gp.y;
       const navd = (typeof LIDAR_DEM !== "undefined" ? (LIDAR_DEM.bmNavd88 + sampleLidarDZ(gw, gn)).toFixed(1) + "' ASL" : "");
-      cc.textContent = `W = ${gw.toFixed(1)}' · N = ${gn.toFixed(1)}' · EL. ${fmtArchFtIn(gp.z)}${navd ? " (" + navd + ")" : ""}`;
+      cc.textContent = formatStatusCoordText(gw, gn, gp.z, navd);
     }
     if (state.measureMode) { state.measureHover = gp; updateMeasureBanner(); requestRender(); }
   }
@@ -8757,7 +8781,7 @@ function runDeferredHoverPick() {
   if (hPart && !state.measureMode) {
     if (hit.pt) {
       const cc = document.getElementById("cursor-coords");
-      if (cc) cc.textContent = `W = ${(-hit.pt.x).toFixed(2)}' · N = ${hit.pt.y.toFixed(2)}' · EL. ${fmtArchFtIn(hit.pt.z)}`;
+      if (cc) cc.textContent = formatStatusCoordText(-hit.pt.x, hit.pt.y, hit.pt.z);
     }
     tooltip.textContent = `${hPart.name} — Click to inspect · Dbl-click to zoom`;
     tooltip.style.left = (lastHoverClientX + 12) + "px"; tooltip.style.top = (lastHoverClientY + 12) + "px";
@@ -8765,7 +8789,7 @@ function runDeferredHoverPick() {
   } else if (hid && ITEMS[hid] && !state.measureMode) {
     if (hit.pt) {
       const cc = document.getElementById("cursor-coords");
-      if (cc) cc.textContent = `W = ${(-hit.pt.x).toFixed(1)}' · N = ${hit.pt.y.toFixed(1)}' · EL. ${fmtArchFtIn(hit.pt.z)}`;
+      if (cc) cc.textContent = formatStatusCoordText(-hit.pt.x, hit.pt.y, hit.pt.z);
     }
     tooltip.textContent = ITEMS[hid].name;
     tooltip.style.left = (lastHoverClientX + 12) + "px"; tooltip.style.top = (lastHoverClientY + 12) + "px";

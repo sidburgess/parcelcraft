@@ -1041,7 +1041,7 @@ check("48. Draw Paths on 3D Land measures LF, undoes vertices & saves polyline t
   const savedFeat = visApi.finishPathDrawMode();
   assert.ok(savedFeat && savedFeat.id.startsWith("SF-PATH-"));
   assert.equal(savedFeat.points.length, 3);
-  assert.match(savedFeat.dimsOrQty, /70 LF/);
+  assert.match(savedFeat.dimsOrQty, /70 ft/);
   assert.equal(savedFeat.depthFt, 4);
   assert.equal(propApi.getPropertySiteFeaturesList().length, beforeCount + 1);
 
@@ -1115,7 +1115,7 @@ check("51. Clickable 3D site features register in ITEMS and rebuildScene creates
   const itemWater = sandbox.window.ITEMS["SF-CLICK-WATER"];
   assert.ok(itemFence && itemFence.isSiteFeature === true);
   assert.equal(itemFence.name, "East Pasture Fence");
-  assert.ok(itemWater && /Buried @ -4\.0' depth/.test(itemWater.elevations));
+  assert.ok(itemWater && /Buried 4\.0 ft underground/.test(itemWater.elevations));
 
   const mb = sandbox.rebuildScene(true);
   const catParts = [...mb.catMap.values()];
@@ -1158,4 +1158,47 @@ check("53. Homeowner Binder Dossier includes Sections 7 & 8 and SQLite bridge wi
   assert.match(bridgeSrc, /load_maintenance_tasks/);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 53 test groups passed.`);
+check("54. Plain-English UI & zero raw filename/acronym jargon in primary labels", () => {
+  propApi.setPropertyStructuresList([
+    { id: "STR-PLAIN-1", name: "Main House", category: "Residence", xFt: 100, yFt: 100, widthFt: 40, lengthFt: 30, eaveFt: 9, ridgeFt: 16, rotDeg: 0, hasBasement: true, basementDepthFt: 8 }
+  ]);
+  const it = sandbox.window.ITEMS["STR-PLAIN-1"];
+  assert.equal(it.confidence, "Saved Building");
+  assert.doesNotMatch(it.elevations, /FIN\.GR|T\.O\.R\.|B1/);
+  assert.match(it.elevations, /Walls: 9 ft tall/);
+  assert.match(it.dims, /40 ft wide × 30 ft deep/);
+
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  ["Bookmarks.json", "CostBook.json", "DataGapsState.json", "NEC 220 Load Calc", "WBS Zones", "GC Audit Log", "PARAMETRIC DB"].forEach((jargon) => {
+    assert.equal(html.includes(jargon), false, `Found raw technical jargon "${jargon}" in shell_template.html`);
+  });
+});
+
+check("55. WCAG AA accessibility focus rings, ARIA dialogs & Large Text scale toggle", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  assert.match(html, /:focus-visible/);
+  assert.match(html, /html\.text-large/);
+  assert.match(html, /font-size:\s*14px/);
+  ["dashboard-modal", "property-modal", "wbs-modal", "utilities-modal", "settings-modal"].forEach((mid) => {
+    const rx = new RegExp(`id="${mid}"[^>]*role="dialog"[^>]*aria-modal="true"`);
+    assert.match(html, rx, `Missing role="dialog" aria-modal="true" on #${mid}`);
+  });
+  assert.equal(onbApi.getTextScale(), "standard");
+  assert.equal(onbApi.setTextScaleUI("large"), "large");
+  assert.equal(onbApi.getTextScale(), "large");
+  assert.equal(onbApi.setTextScaleUI("standard"), "standard");
+});
+
+check("56. High-contrast CSS tokens & plain-English dashboard/path units", () => {
+  const buildSrc = fs.readFileSync(path.join(rootDir, "scripts", "build-web.mjs"), "utf8");
+  assert.match(buildSrc, /#cbd5e1/);
+  assert.match(buildSrc, /#334155/);
+  const dashSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_dashboard.js"), "utf8");
+  assert.match(dashSrc, /Yearly Running Cost/);
+  assert.match(dashSrc, /Tracked Improvements/);
+  assert.doesNotMatch(dashSrc, /Routine OpEx/);
+  const visSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_visual_studio.js"), "utf8");
+  assert.doesNotMatch(visSrc, /LF/);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 56 test groups passed.`);

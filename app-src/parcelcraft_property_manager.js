@@ -274,8 +274,9 @@ function syncPropertyHeaderBranding() {
   const p = getActivePropertyProfile();
   const pill = document.getElementById("brand-property-btn");
   if (pill) {
-    pill.textContent = p.code || "PARCELCRAFT";
-    pill.title = `${getActivePropertyDisplayTitle()} — Click to Switch, Create or Edit Property DB`;
+    const rawName = String(p.name || p.code || "ParcelCraft").trim();
+    pill.textContent = rawName.length > 20 ? rawName.slice(0, 18) + "…" : rawName;
+    pill.title = `${getActivePropertyDisplayTitle()} — Click to switch or edit your property`;
   }
   if (typeof document !== "undefined" && document.title) {
     document.title = `ParcelCraft — ${p.name || "3D Property & Project Studio"}`;
@@ -359,13 +360,13 @@ function _renderPropSwitchTab(body, prof) {
         <div style="font-weight:700; font-size:12px; margin-bottom:6px;">+ Start New Property Workspace</div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
           <input data-prop-role="new-name" type="text" class="build-input" placeholder="Property Name (e.g., Oak Creek Ranch)" />
-          <input data-prop-role="new-code" type="text" class="build-input" placeholder="Short Code (e.g., OAK-01)" />
+          <input data-prop-role="new-code" type="text" class="build-input" placeholder="Short Label (optional)" />
           <input data-prop-role="new-addr" type="text" class="build-input" style="grid-column:span 2;" placeholder="Street Address, City, State" />
-          <input data-prop-role="new-ws" type="text" class="build-input" style="grid-column:span 2;" placeholder="Desktop Save Folder (optional in web mode)" />
-          <label style="font-size:11px;">Lot Width (ft)<input data-prop-role="new-w" type="number" class="build-input" value="240" /></label>
-          <label style="font-size:11px;">Lot Depth (ft)<input data-prop-role="new-d" type="number" class="build-input" value="240" /></label>
-          <label style="font-size:11px;">Snow Load (psf)<input data-prop-role="new-snow" type="number" class="build-input" value="35" /></label>
-          <label style="font-size:11px;">Frost Depth (in)<input data-prop-role="new-frost" type="number" class="build-input" value="36" /></label>
+          <input data-prop-role="new-ws" type="text" class="build-input" style="grid-column:span 2;" placeholder="Save Folder on Your Computer (optional)" />
+          <label style="font-size:12px;">Lot Width (ft)<input data-prop-role="new-w" type="number" class="build-input" value="240" /></label>
+          <label style="font-size:12px;">Lot Depth (ft)<input data-prop-role="new-d" type="number" class="build-input" value="240" /></label>
+          <label style="font-size:12px;">Snow Load (lbs/sq ft)<input data-prop-role="new-snow" type="number" class="build-input" value="35" /></label>
+          <label style="font-size:12px;">Frost Depth (inches)<input data-prop-role="new-frost" type="number" class="build-input" value="36" /></label>
         </div>
         <label style="display:flex; align-items:center; gap:6px; font-size:11px; margin:8px 0;">
           <input data-prop-role="new-starter" type="checkbox" checked />
@@ -384,13 +385,13 @@ function _renderPropSwitchTab(body, prof) {
         <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
           <button type="button" class="ot-chip" data-active="true" onclick="browseAndOpenPropertyFolderUI()">📁 Browse Folder…</button>
           <button type="button" class="ot-chip" onclick="submitOpenExistingProperty()">Open Path</button>
-          <button type="button" class="ot-chip" onclick="triggerPropertySeedFilePicker(this)" title="Import full property-seed.json (profile, buildings, rooms, land, equipment, accounts, lab tests, expenses &amp; timeline)">Import Property File (.json)</button>
+          <button type="button" class="ot-chip" onclick="triggerPropertySeedFilePicker(this)" title="Import a saved property file (.json)">Import Property File</button>
           <input data-prop-role="seed-file" type="file" accept=".json" style="display:none;" onchange="onPropertySeedFileSelected(this)" />
-          <button type="button" class="ot-chip" onclick="exportFullPropertyBundleUI()" title="Export complete portable backup (.json) with all buildings, utilities, WBS plans, receipts, and scenarios">Export Backup (.json)</button>
+          <button type="button" class="ot-chip" onclick="exportFullPropertyBundleUI()" title="Save a complete backup file (.json) of your property">Save Backup File</button>
           <button type="button" class="ot-chip" onclick="if(typeof window.importLegacyWorkspaceNow==='function'){window.importLegacyWorkspaceNow();}">Re-Scan</button>
-          <button type="button" class="ot-chip" onclick="closePropertyHubModal(); if(typeof openIntakeInboxModal==='function')openIntakeInboxModal('photo');" title="Log field photos, receipts, or lab reports into your property">📥 Quick Intake</button>
+          <button type="button" class="ot-chip" onclick="closePropertyHubModal(); if(typeof openIntakeInboxModal==='function')openIntakeInboxModal('photo');" title="Log field photos, receipts, or water tests">📥 Quick Add</button>
         </div>
-        <div style="font-weight:700; font-size:12px; margin-bottom:4px;">Registered Properties (${regList.length})</div>
+        <div style="font-weight:700; font-size:12px; margin-bottom:4px;">Saved Properties (${regList.length})</div>
         <div style="display:flex; flex-direction:column; gap:6px; max-height:220px; overflow-y:auto;">${cardsHtml}</div>
       </div>
     </div>
@@ -413,7 +414,7 @@ function _renderPropSiteTab(body, prof) {
             <strong>${_pmEsc(s.name)}</strong>
             <span class="gap-chip" style="margin-left:6px;">${_pmEsc(s.category || "Building")}</span>
             ${sm.constructionType ? `<span class="equip-badge ACTIVE" style="margin-left:4px;">${_pmEsc(sm.constructionType)}</span>` : ""}
-            <span style="font-size:11px; color:var(--muted-foreground);"> &middot; ${s.widthFt}'x${s.lengthFt}' (${sm.grossSqFt ? sm.grossSqFt + " sq ft" : Math.round(s.widthFt * s.lengthFt) + " sf"}) · Eave ${s.eaveFt}' · Ridge ${s.ridgeFt}'</span>
+            <span style="font-size:12px; color:var(--muted-foreground);"> &middot; ${s.widthFt}' × ${s.lengthFt}' (${sm.grossSqFt ? sm.grossSqFt + " sq ft" : Math.round(s.widthFt * s.lengthFt) + " sq ft"}) · Wall ${s.eaveFt}' · Peak ${s.ridgeFt}'</span>
           </div>
           <div style="display:inline-flex; gap:5px; flex-wrap:wrap;">
             <button class="ot-chip" onclick="selectStructureForEdit('${_pmEsc(s.id)}')">Edit</button>
@@ -431,13 +432,19 @@ function _renderPropSiteTab(body, prof) {
   if (editObj && editObj.metaJson) {
     try { editMeta = JSON.parse(editObj.metaJson) || {}; } catch (e) {}
   }
-  const constOpts = ["IRC Light-Frame", "NFBA Post-Frame", "CMU / Masonry", "Paved Court / Pad", "Skid / Shelter", "Elevated / Stilted"]
-    .map((v) => `<option value="${v}" ${editMeta.constructionType === v ? "selected" : ""}>${v}</option>`).join("");
+  const constOpts = [
+    ["Wood Frame", "IRC Light-Frame"],
+    ["Pole Barn / Post-Frame", "NFBA Post-Frame"],
+    ["Concrete / Masonry", "CMU / Masonry"],
+    ["Paved Court / Pad", "Paved Court / Pad"],
+    ["Shed / Shelter", "Skid / Shelter"],
+    ["Elevated / Stilted", "Elevated / Stilted"]
+  ].map(([lbl, v]) => `<option value="${v}" ${(editMeta.constructionType === v || editMeta.constructionType === lbl) ? "selected" : ""}>${lbl}</option>`).join("");
 
   body.innerHTML = `
     <div style="display:grid; grid-template-columns:390px 1fr; gap:10px;">
       <div class="insp-card" style="margin:0; padding:10px; max-height:430px; overflow-y:auto;">
-        <div style="font-weight:700; font-size:12px; margin-bottom:6px;">${editObj ? "Edit 3D Structure" : "+ Add Parametric 3D Structure"}</div>
+        <div style="font-weight:700; font-size:13px; margin-bottom:6px;">${editObj ? "Edit Building" : "+ Add Building"}</div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:11px;">
           <label style="grid-column:span 2;">Building Name<input data-prop-role="st-name" type="text" class="build-input" value="${_pmEsc(editObj ? editObj.name : "")}" placeholder="e.g., Timber Shop / Barn" /></label>
           <label>Category<select data-prop-role="st-cat" class="build-select">
@@ -470,8 +477,8 @@ function _renderPropSiteTab(body, prof) {
           <label style="grid-column:span 2;">Notes / Utilities / Water &amp; Power<input data-prop-role="st-notes" type="text" class="build-input" value="${_pmEsc(editObj ? editObj.notes : "")}" /></label>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
-          <button class="ot-chip" data-active="true" onclick="submitPropertyStructureUI()">${editObj ? "Update 3D Structure" : "+ Add by Numbers"}</button>
-          <button class="ot-chip" data-active="true" style="border-color:#10b981; background:#10b981;" onclick="startPlaceStructureFromFormUI()">📍 Place on Map</button>
+          <button class="ot-chip" data-active="true" onclick="submitPropertyStructureUI()">${editObj ? "Update Building" : "+ Add by Dimensions"}</button>
+          <button class="ot-chip" data-active="true" style="border-color:#10b981; background:#10b981; color:#0f172a;" onclick="startPlaceStructureFromFormUI()">📍 Place on Map</button>
           ${editObj ? `<button class="ot-chip" onclick="_editingStructId=null; renderPropertyHubModal();">Cancel</button>` : ""}
         </div>
         <div style="margin-top:8px; padding-top:8px; border-top:1px solid var(--border);">
@@ -563,20 +570,26 @@ function _renderPropLandTab(body, prof, structs) {
     .map((k) => `<option value="${k}">${k}</option>`)
     .join("");
 
+  const floorNameMap = { L1: "Main Floor", L2: "Upper Floor", B1: "Basement", ATTIC: "Attic", GARAGE: "Garage / Bay" };
   const roomsHtml = rooms.length === 0
-    ? `<div class="equip-meta">No rooms recorded yet. Add interior rooms/zones above.</div>`
-    : rooms.map((r) => `
+    ? `<div class="equip-meta">No rooms recorded yet. Add rooms or interior spaces above.</div>`
+    : rooms.map((r) => {
+      const bldgMatch = (structs || []).find((st) => st.id === r.structId);
+      const bldgLabel = bldgMatch ? bldgMatch.name : (r.structId || "Main Residence");
+      const floorLbl = floorNameMap[r.level] || r.level || "Main Floor";
+      return `
       <div class="equip-row" style="padding:7px 9px;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
           <div>
-            <span class="gap-chip">${_pmEsc(r.structId || "STR-01")} · ${_pmEsc(r.level || "L1")}</span>
+            <span class="gap-chip">${_pmEsc(bldgLabel)} · ${_pmEsc(floorLbl)}</span>
             <strong>${_pmEsc(r.name)}</strong>
-            <span class="equip-meta"> · ${Number(r.widthFt || 0)}' &times; ${Number(r.lengthFt || 0)}' · Clg ${Number(r.ceilingFt || 8)}' · ${_pmEsc(r.floorType || "Finished")}</span>
+            <span class="equip-meta"> · ${Number(r.widthFt || 0)} ft &times; ${Number(r.lengthFt || 0)} ft · Ceiling ${Number(r.ceilingFt || 8)} ft · ${_pmEsc(r.floorType || "Finished")}</span>
           </div>
           <button class="ot-chip" onclick="deletePropertyRoomUI('${_pmEsc(r.id)}')">Delete</button>
         </div>
         ${r.notes ? `<div class="equip-meta">${_pmEsc(r.notes)}</div>` : ""}
-      </div>`).join("");
+      </div>`;
+    }).join("");
 
   const featHtml = features.length === 0
     ? `<div class="equip-meta">No site features recorded yet. Add paddocks, fences, driveways, wells, forestry blocks, or GIS zones above.</div>`

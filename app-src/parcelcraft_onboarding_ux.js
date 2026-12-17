@@ -3,6 +3,7 @@
 // ============================================================================
 
 const UX_MODE_STORAGE_KEY = "parcelcraft_ux_mode_v1";
+const TEXT_SCALE_STORAGE_KEY = "parcelcraft_text_scale_v1";
 const ONBOARDING_DONE_KEY = "parcelcraft_onboarding_done_v1";
 const CHECKLIST_HIDDEN_KEY = "parcelcraft_checklist_hidden_v1";
 const MAP_PLACE_DONE_KEY = "parcelcraft_map_place_done_v1";
@@ -173,12 +174,12 @@ function applyUxModeToDom(mode) {
 
   const railLabels = {
     "tab-btn-dashboard": isSimple ? "Home" : "Dashboard",
-    "tab-btn-property": isSimple ? "My Land" : "Property",
-    "tab-btn-explorer": isSimple ? "Explorer" : "Objects",
-    "tab-btn-planner": isSimple ? "Build" : "Projects",
-    "tab-btn-portfolio": isSimple ? "Plans" : "Portfolio",
-    "tab-btn-utilities": isSimple ? "Systems" : "Utilities",
-    "tab-btn-gaps": isSimple ? "To-Dos" : "Gaps",
+    "tab-btn-property": isSimple ? "Property" : "Property",
+    "tab-btn-explorer": isSimple ? "Items" : "Objects",
+    "tab-btn-planner": isSimple ? "Renovate" : "Projects",
+    "tab-btn-portfolio": isSimple ? "Projects" : "Portfolio",
+    "tab-btn-utilities": isSimple ? "Utilities" : "Utilities",
+    "tab-btn-gaps": isSimple ? "Checklist" : "Gaps",
     "tab-btn-guides": isSimple ? "Help" : "Guides"
   };
   Object.entries(railLabels).forEach(([id, txt]) => {
@@ -187,21 +188,72 @@ function applyUxModeToDom(mode) {
   });
 
   const topLabels = {
+    "btn-tree-top": isSimple ? "Items" : "Objects",
     "lens-bim": isSimple ? "3D View" : "BIM",
     "lens-photo": isSimple ? "Realistic" : "Photoreal",
-    "btn-mep-xray": isSimple ? "Wiring & Pipes" : "⚡ MEP",
+    "btn-mep-xray": isSimple ? "Pipes & Wires" : "⚡ MEP",
     "btn-inspector-toggle": isSimple ? "Details" : "Info"
   };
   Object.entries(topLabels).forEach(([id, txt]) => {
+    const el = document.getElementById(id);
+    if (el) {
+      const span = el.querySelector?.("span");
+      if (span) span.textContent = txt;
+      else el.textContent = txt;
+    }
+  });
+
+  const inspLabels = {
+    "itab-specs": isSimple ? "Details" : "Specs",
+    "itab-asm": isSimple ? "Materials" : "Assembly",
+    "itab-mep": isSimple ? "Utilities" : "MEP",
+    "itab-gaps": isSimple ? "Checklist" : "Gaps"
+  };
+  Object.entries(inspLabels).forEach(([id, txt]) => {
     const el = document.getElementById(id);
     if (el) el.textContent = txt;
   });
 
   const regLbl = document.getElementById("prop-registry-label");
   if (regLbl) {
-    regLbl.textContent = isSimple ? "My Property Workspace" : "SQLite Registry + Portable Database";
+    regLbl.textContent = isSimple ? "Saved on this computer" : "SQLite Registry + Portable Database";
   }
   return cleanMode;
+}
+
+function getTextScale() {
+  const root = _onbRoot();
+  if (root.__parcelCraftTextScale === "large" || root.__parcelCraftTextScale === "standard") {
+    return root.__parcelCraftTextScale;
+  }
+  try {
+    const saved = typeof localStorage !== "undefined" ? localStorage.getItem(TEXT_SCALE_STORAGE_KEY) : null;
+    if (saved === "large" || saved === "standard") {
+      root.__parcelCraftTextScale = saved;
+      return saved;
+    }
+  } catch (e) {}
+  return "standard";
+}
+
+function applyTextScaleToDom(scale) {
+  const clean = scale === "large" ? "large" : "standard";
+  if (typeof document !== "undefined") {
+    document.documentElement?.classList?.toggle("text-large", clean === "large");
+    const sel = document.getElementById("set-text-scale");
+    if (sel) sel.value = clean;
+  }
+  return clean;
+}
+
+function setTextScaleUI(scale) {
+  const clean = scale === "large" ? "large" : "standard";
+  _onbRoot().__parcelCraftTextScale = clean;
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(TEXT_SCALE_STORAGE_KEY, clean);
+  } catch (e) {}
+  applyTextScaleToDom(clean);
+  return clean;
 }
 
 function setUxMode(mode) {
@@ -914,6 +966,9 @@ if (typeof window !== "undefined") {
     setUxMode,
     toggleUxModeUI,
     applyUxModeToDom,
+    getTextScale,
+    applyTextScaleToDom,
+    setTextScaleUI,
     shouldAutoOpenOnboarding,
     openOnboardingWizard,
     closeOnboardingWizard,
@@ -934,6 +989,7 @@ if (typeof window !== "undefined") {
     setTimeout(() => {
       try {
         applyUxModeToDom(getUxMode());
+        applyTextScaleToDom(getTextScale());
         renderSetupChecklistUI();
         if (shouldAutoOpenOnboarding()) openOnboardingWizard(0);
       } catch (e) {}

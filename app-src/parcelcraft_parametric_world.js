@@ -75,18 +75,18 @@ function syncParametricPropertyRegistries(profileInput, structuresInput) {
   const nextItems = {};
   nextItems["site_ground"] = {
     id: "site_ground",
-    group: "Site & Land",
-    name: `${prof.name || "Property"} Parcel (${lotW}' x ${lotD}')`,
+    group: "Land & Property",
+    name: `${prof.name || "Property"} (${lotW} ft × ${lotD} ft)`,
     status: "verified",
-    confidence: "PARAMETRIC DB",
+    confidence: "Saved Property",
     focus: { w: -halfW, n: halfD, z: 2, dist: Math.max(120, Math.max(lotW, lotD) * 1.15) },
-    elevations: prof.datumLabel || "FIN. GR. EL. 0'-0\" = Site Benchmark",
-    dims: `${lotW}' W x ${lotD}' D (~${Number(prof.acreage || 0.92).toFixed(2)} acres)`,
-    materials: "Site grading envelope, survey perimeter markers, design climate baseline",
-    mep: [prof.utilityElectric, prof.utilityFuel, prof.utilityWater].filter(Boolean).join(" · ") || "Configure utilities in Property Hub",
+    elevations: "Ground level (0 ft)",
+    dims: `${lotW} ft wide × ${lotD} ft deep (${Number(prof.acreage || 0.92).toFixed(2)} acres)`,
+    materials: "Property boundary, yard terrain, and local weather settings",
+    mep: [prof.utilityElectric, prof.utilityFuel, prof.utilityWater].filter(Boolean).join(" · ") || "Add utility details under Property Details",
     gapIds: [],
-    gapsSummary: prof.safetyNotes || "Add field measurements or utility specs via Field Docs.",
-    sources: "ParcelCraft SQLite Property DB",
+    gapsSummary: prof.safetyNotes || "Add measurements or utility notes under Checklist & Notes.",
+    sources: "Saved in ParcelCraft",
     notes: prof.address || ""
   };
 
@@ -152,18 +152,18 @@ function syncParametricPropertyRegistries(profileInput, structuresInput) {
 
     nextItems[id] = {
       id,
-      group: s.category || "Structures",
-      name: `${s.name} (${w}'x${l}')`,
+      group: s.category || "Buildings",
+      name: `${s.name} (${w}' × ${l}')`,
       status: "verified",
-      confidence: "PARAMETRIC DB",
+      confidence: "Saved Building",
       focus: { w: wCoord, n: y, z: eave * 0.45, dist: Math.max(38, diag * 1.65) },
-      elevations: `FIN.GR 0'-0" · Eave ${fmtArchFtIn(eave)} · Ridge ${fmtArchFtIn(ridge)}${bsmt > 0 ? ` · B1 -${bsmt}'-0"` : ""}`,
-      dims: `${w}'-0" W x ${l}'-0" L (${Math.round(w * l)} sq ft footprint) · Rot ${Number(s.rotDeg || 0)}°`,
-      materials: `${s.roofType || "Gable"} roof (${s.roofColor || "#334155"}) · Walls (${s.wallColor || "#e2e8f0"}) · ${s.hasBasement ? "Full Basement" : (s.floorType || "Slab-on-Grade")}`,
-      mep: s.notes || "Select any Scenario element or MEP system to model additions.",
+      elevations: `Walls: ${eave} ft tall · Peak: ${ridge} ft${bsmt > 0 ? ` · Basement: ${bsmt} ft deep` : ""}`,
+      dims: `${w} ft wide × ${l} ft deep (${Math.round(w * l).toLocaleString()} sq ft)${Number(s.rotDeg || 0) ? ` · Turned ${Number(s.rotDeg)}°` : ""}`,
+      materials: `${s.roofType || "Gable"} roof · ${s.hasBasement ? "Full Basement" : (s.floorType || "Concrete Slab")}`,
+      mep: s.notes || "Open Renovate or Utilities to plan changes.",
       gapIds: [],
-      gapsSummary: "Parametric structure stored in ParcelCraft SQLite DB.",
-      sources: "ParcelCraft Structures Table",
+      gapsSummary: "Saved building in your property.",
+      sources: "Saved in ParcelCraft",
       notes: s.notes || ""
     };
 
@@ -208,18 +208,18 @@ function syncParametricPropertyRegistries(profileInput, structuresInput) {
     nextItems[f.id] = {
       id: f.id,
       isSiteFeature: true,
-      group: f.kind || "Site & Land",
+      group: f.kind || "Yard & Land",
       name: f.name || f.id,
       status: "verified",
-      confidence: f.status || "SITE FEATURE",
+      confidence: "Yard Feature",
       focus: { w: -fx, n: fy, z: 2, dist: 95 },
-      elevations: depth > 0 ? `Buried @ -${depth.toFixed(1)}' depth` : "Surface EL. 0'-0\"",
-      dims: f.dimsOrQty || ((f.widthFt && f.lengthFt) ? `${f.widthFt}' x ${f.lengthFt}'` : "Site Feature"),
-      materials: f.kind || "Site Feature",
-      mep: f.notes || "Drawn or logged site infrastructure.",
+      elevations: depth > 0 ? `Buried ${depth.toFixed(1)} ft underground` : "Ground level",
+      dims: f.dimsOrQty || ((f.widthFt && f.lengthFt) ? `${f.widthFt} ft × ${f.lengthFt} ft` : "Yard Feature"),
+      materials: f.kind || "Yard Feature",
+      mep: f.notes || "Drawn or saved on your yard.",
       gapIds: [],
       gapsSummary: "",
-      sources: "ParcelCraft Site Features Table",
+      sources: "Saved in ParcelCraft",
       notes: f.notes || f.location || ""
     };
   });

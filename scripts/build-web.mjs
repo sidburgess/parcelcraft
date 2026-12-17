@@ -39,11 +39,11 @@ if (missingIds.length > 0) {
 const offlineVars = `<style>
   :root {
     --background: #0b1120; --foreground: #f8fafc; --card: #111827;
-    --border: #334155; --muted-foreground: #94a3b8; --primary: #2563eb; --primary-foreground: #ffffff;
+    --border: #334155; --muted-foreground: #cbd5e1; --primary: #2563eb; --primary-foreground: #ffffff;
   }
   html.light {
     --background: #f1f5f9; --foreground: #0f172a; --card: #ffffff;
-    --border: #cbd5e1; --muted-foreground: #475569; --primary: #2563eb; --primary-foreground: #ffffff;
+    --border: #cbd5e1; --muted-foreground: #334155; --primary: #2563eb; --primary-foreground: #ffffff;
   }
 </style>`;
 

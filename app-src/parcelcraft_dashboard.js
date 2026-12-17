@@ -321,7 +321,7 @@ function buildCpaCapitalBasisCsv() {
   });
 
   lines.push(["SUMMARY", "CAPITAL_BASIS_TOTAL", "IRS Basis Adjustment", "", "", "", "Total Capitalized Improvements", capTotal.toFixed(2), prof.code || "", prof.name || ""].map(escCsv).join(","));
-  lines.push(["SUMMARY", "REPAIR_OPEX_TOTAL", "Operating & Maintenance", "", "", "", "Total Repairs & Routine OpEx", repTotal.toFixed(2), prof.code || "", prof.name || ""].map(escCsv).join(","));
+  lines.push(["SUMMARY", "REPAIR_OPEX_TOTAL", "Operating & Maintenance", "", "", "", "Total Repairs & Maintenance", repTotal.toFixed(2), prof.code || "", prof.name || ""].map(escCsv).join(","));
   return lines.join("\r\n");
 }
 
@@ -385,8 +385,9 @@ function renderDashboardModal() {
   const badge = document.getElementById("dash-prop-badge");
   if (!body) return;
   const s = computeHomeownerDashboardSummary();
+  const isSimple = typeof getUxMode !== "function" || getUxMode() === "simple";
   if (badge) {
-    badge.textContent = `${s.profile.code || "PROP"} · ${s.profile.name || "Property"} (${s.structureCount} Bldgs · ${s.totalSqFt.toLocaleString()} sq ft)`;
+    badge.textContent = `${s.profile.name || "My Property"} (${s.structureCount} ${s.structureCount === 1 ? "Building" : "Buildings"} · ${s.totalSqFt.toLocaleString()} sq ft)`;
   }
 
   const fmtUsd = (n) => {
@@ -422,58 +423,58 @@ function renderDashboardModal() {
       <div class="equip-row" style="padding:7px 9px;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
           <div>
-            <span class="gap-chip">${_dashEsc(r.wp.project_code)}</span>
+            ${!isSimple ? `<span class="gap-chip">${_dashEsc(r.wp.project_code)}</span> ` : ""}
             <strong>${_dashEsc(r.wp.project_title)}</strong>
           </div>
           <div style="display:flex; align-items:center; gap:5px;">
             <span class="equip-badge ACTIVE">${fmtUsd(r.mid)} · ${r.diyHrs || 0}h DIY</span>
-            <button class="ot-chip" onclick="closeDashboardModal(); if(typeof launch3DScenarioFromWp==='function') launch3DScenarioFromWp('${_dashEsc(r.wp.project_code)}');">3D Plan</button>
+            <button class="ot-chip" onclick="closeDashboardModal(); if(typeof launch3DScenarioFromWp==='function') launch3DScenarioFromWp('${_dashEsc(r.wp.project_code)}');">View Plan</button>
           </div>
         </div>
         <div class="equip-meta">${_dashEsc(r.wp.building_name || "")} · ${_dashEsc(r.wp.season_window || "")}</div>
       </div>`).join("")
-    : `<div class="equip-row"><div class="equip-meta">No ready work packages queued right now. Open Portfolio to plan or adjust prerequisites.</div></div>`;
+    : `<div class="equip-row"><div class="equip-meta">No ready projects queued right now. Open Projects to add or update steps.</div></div>`;
 
   body.innerHTML = `
     <div style="display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:8px;">
       <div class="insp-card" style="margin:0; padding:8px 10px;">
-        <div class="equip-meta">Buildings &amp; Footprint</div>
-        <div style="font-size:16px; font-weight:800;">${s.structureCount} Bldgs · ${s.totalSqFt.toLocaleString()} sf</div>
-        <div class="equip-meta">${s.roomCount} rooms · ${s.siteFeatureCount} site features</div>
+        <div class="equip-meta">Buildings &amp; Size</div>
+        <div style="font-size:16px; font-weight:800;">${s.structureCount} ${s.structureCount === 1 ? "Bldg" : "Bldgs"} · ${s.totalSqFt.toLocaleString()} sq ft</div>
+        <div class="equip-meta">${s.roomCount} rooms · ${s.siteFeatureCount} yard features</div>
       </div>
       <div class="insp-card" style="margin:0; padding:8px 10px;">
-        <div class="equip-meta">Net Annual Carry</div>
+        <div class="equip-meta">Yearly Running Cost</div>
         <div style="font-size:16px; font-weight:800; color:${s.netAnnualCarryEst > 0 ? "#f59e0b" : "#10b981"};">${fmtUsd(s.netAnnualCarryEst)}/yr</div>
-        <div class="equip-meta">Util + Tax - Lease/Royalty</div>
+        <div class="equip-meta">Utilities + Taxes &minus; Income</div>
       </div>
       <div class="insp-card" style="margin:0; padding:8px 10px;">
-        <div class="equip-meta">Capital Basis Logged</div>
+        <div class="equip-meta">Tracked Improvements</div>
         <div style="font-size:16px; font-weight:800; color:#38bdf8;">${fmtUsd(s.capitalBasisTotalUsd)}</div>
-        <div class="equip-meta">${s.expenseCount} receipts · ${fmtUsd(s.repairOpexTotalUsd)} OpEx</div>
+        <div class="equip-meta">${s.expenseCount} receipts · ${fmtUsd(s.repairOpexTotalUsd)} repairs</div>
       </div>
       <div class="insp-card" style="margin:0; padding:8px 10px; border-color:${mAlerts > 0 ? "#f59e0b" : "var(--border)"};">
-        <div class="equip-meta">Maintenance Alerts</div>
+        <div class="equip-meta">Maintenance Due</div>
         <div style="font-size:16px; font-weight:800; color:${s.maintenance.overdueCount > 0 ? "#ef4444" : (s.maintenance.dueSoonCount > 0 ? "#f59e0b" : "#10b981")};">${mAlerts} Due / Overdue</div>
         <div class="equip-meta">${s.maintenance.tasks.length} tracked schedules</div>
       </div>
       <div class="insp-card" style="margin:0; padding:8px 10px;">
-        <div class="equip-meta">Ready Work Packages</div>
-        <div style="font-size:16px; font-weight:800;">${s.readyWorkPackages.length} / ${s.totalWps}</div>
-        <div class="equip-meta">Unblocked &amp; ready to build</div>
+        <div class="equip-meta">Projects Ready</div>
+        <div style="font-size:16px; font-weight:800;">${s.readyWorkPackages.length} of ${s.totalWps}</div>
+        <div class="equip-meta">Ready to start</div>
       </div>
     </div>
 
     <div class="equip-row" style="flex-direction:row; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; border-color:#10b981;">
-      <strong style="font-size:12px;">Quick Property Actions</strong>
+      <strong style="font-size:13px;">Quick Actions</strong>
       <div style="display:flex; gap:5px; flex-wrap:wrap;">
         <button class="ot-chip" data-active="true" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('driveway')">🛣️ Draw Driveway</button>
         <button class="ot-chip" data-active="true" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('fence')">🚧 Draw Fence</button>
         <button class="ot-chip" data-active="true" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('water')">💧 Draw Water Line</button>
         <button class="ot-chip" onclick="closeDashboardModal(); if(typeof openFloorplanSketcherModal==='function') openFloorplanSketcherModal();">📐 2D Floor Plan</button>
-        <button class="ot-chip" onclick="closeDashboardModal(); if(typeof openIntakeInboxModal==='function') openIntakeInboxModal('receipt');">🧾 Log Receipt</button>
-        <button class="ot-chip" data-active="true" onclick="exportCpaCapitalBasisCsv()">📥 Export CPA CSV</button>
-        <button class="ot-chip" data-active="true" onclick="if(typeof exportPropertyDossierHtml==='function') exportPropertyDossierHtml()">📄 Print Homeowner Binder</button>
-        <button class="ot-chip" onclick="if(typeof exportFullPropertyBundleUI==='function') exportFullPropertyBundleUI()">📦 Full Backup JSON</button>
+        <button class="ot-chip" onclick="closeDashboardModal(); if(typeof openIntakeInboxModal==='function') openIntakeInboxModal('receipt');">🧾 Add Receipt</button>
+        <button class="ot-chip" data-active="true" onclick="exportCpaCapitalBasisCsv()">📥 Export Tax CSV</button>
+        <button class="ot-chip" data-active="true" onclick="if(typeof exportPropertyDossierHtml==='function') exportPropertyDossierHtml()">📄 Print Property Report</button>
+        <button class="ot-chip" onclick="if(typeof exportFullPropertyBundleUI==='function') exportFullPropertyBundleUI()">📦 Save Backup</button>
       </div>
     </div>
 
@@ -496,23 +497,23 @@ function renderDashboardModal() {
       <div style="display:flex; flex-direction:column; gap:8px;">
         <div class="equip-row" style="border-color:#38bdf8;">
           <div style="display:flex; justify-content:space-between; align-items:center;">
-            <strong>Annual Cash Flow &amp; CPA Tax Basis Summary</strong>
-            <button class="ot-chip" data-active="true" onclick="exportCpaCapitalBasisCsv()">CPA Basis CSV</button>
+            <strong>Annual Cash Flow &amp; Tax Basis Summary</strong>
+            <button class="ot-chip" data-active="true" onclick="exportCpaCapitalBasisCsv()">Export Tax CSV</button>
           </div>
-          <div style="display:grid; grid-template-columns:1fr auto; gap:4px 10px; font-size:12px; margin-top:4px;">
-            <span>Utility Accounts (Annualized):</span><strong>${fmtUsd(s.annualUtilityEst)}</strong>
-            <span>Annual Property Tax Est:</span><strong>${fmtUsd(s.annualPropertyTaxEst)}</strong>
-            <span>Royalty / Lease Offset (Annual):</span><strong style="color:#10b981;">-${fmtUsd(s.annualRoyaltyIncomeEst)}</strong>
-            <span style="border-top:1px solid var(--border); padding-top:3px;"><strong>Net Annual Carry:</strong></span><strong style="border-top:1px solid var(--border); padding-top:3px;">${fmtUsd(s.netAnnualCarryEst)}</strong>
-            <span>Capital Improvements (Basis +):</span><strong style="color:#38bdf8;">${fmtUsd(s.capitalBasisTotalUsd)}</strong>
-            <span>Repairs &amp; Routine OpEx:</span><strong>${fmtUsd(s.repairOpexTotalUsd)}</strong>
+          <div style="display:grid; grid-template-columns:1fr auto; gap:4px 10px; font-size:13px; margin-top:4px;">
+            <span>Annual Utilities:</span><strong>${fmtUsd(s.annualUtilityEst)}</strong>
+            <span>Annual Property Tax:</span><strong>${fmtUsd(s.annualPropertyTaxEst)}</strong>
+            <span>Lease / Royalty Income:</span><strong style="color:#10b981;">-${fmtUsd(s.annualRoyaltyIncomeEst)}</strong>
+            <span style="border-top:1px solid var(--border); padding-top:3px;"><strong>Estimated Net Yearly Cost:</strong></span><strong style="border-top:1px solid var(--border); padding-top:3px;">${fmtUsd(s.netAnnualCarryEst)}</strong>
+            <span>Capital Improvements (Tax Basis):</span><strong style="color:#38bdf8;">${fmtUsd(s.capitalBasisTotalUsd)}</strong>
+            <span>Repairs &amp; Maintenance:</span><strong>${fmtUsd(s.repairOpexTotalUsd)}</strong>
           </div>
         </div>
 
         <div class="equip-row">
           <div style="display:flex; justify-content:space-between; align-items:center;">
-            <strong>Top Ready Work Packages (${s.readyWorkPackages.length})</strong>
-            <button class="ot-chip" onclick="closeDashboardModal(); if(typeof openWbsPortfolioModal==='function') openWbsPortfolioModal();">Open Portfolio</button>
+            <strong>Projects Ready to Start (${s.readyWorkPackages.length})</strong>
+            <button class="ot-chip" onclick="closeDashboardModal(); if(typeof openWbsPortfolioModal==='function') openWbsPortfolioModal();">Open Projects</button>
           </div>
           <div style="display:flex; flex-direction:column; gap:5px; max-height:195px; overflow-y:auto; margin-top:4px;">${readyRows}</div>
         </div>
