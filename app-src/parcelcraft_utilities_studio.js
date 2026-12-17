@@ -6,6 +6,8 @@
 
 const PANEL_EDITS_STORAGE_KEY = "parcelcraft_panel_edits_v1";
 const WATER_STATE_STORAGE_KEY = "parcelcraft_water_state_v1";
+const ACCOUNTS_STORAGE_KEY = "parcelcraft_accounts_v1";
+const LAB_TESTS_STORAGE_KEY = "parcelcraft_lab_tests_v1";
 
 function _utilPropSlug() {
   return (typeof getActivePropertySlug === "function") ? getActivePropertySlug() : "Parcel";
@@ -32,7 +34,7 @@ const FALLBACK_WATER_ROWS = [
   { run_id: "W-YD-2", network_color: "Red", zone: "Seasonal Yard", from_node: "South Garden", to_node: "West Paddock Trough", pipe_material_est: "Black Poly", diameter_est: "3/4 in", depth_ft_est: "2.5", outlet_type: "Trough Float Valve", fall_2026_winterized: "No", winterized_date: "", confidence: "SAMPLE", notes: "Drain & air blowout prior to frost" }
 ];
 
-let _utilActiveTab = "panels"; // "panels" | "nec" | "water"
+let _utilActiveTab = "panels"; // "panels" | "nec" | "water" | "accounts"
 let _utilSelectedPanel = "PNL-MAIN-100";
 let _utilWaterFilter = "ALL";
 let _utilNecOpts = {
@@ -139,6 +141,111 @@ function saveEditablePanelsRows(rows, persistRemote = true) {
     root.__persistPanelsRows(clean);
   }
   return clean;
+}
+
+function getPropertyAccountsList() {
+  const root = getUtilRoot();
+  if (Array.isArray(root.__propertyAccounts)) return root.__propertyAccounts;
+  try {
+    const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(ACCOUNTS_STORAGE_KEY) || "null") : null;
+    if (Array.isArray(saved)) {
+      root.__propertyAccounts = saved;
+      return saved;
+    }
+  } catch (e) {}
+  return [];
+}
+
+function savePropertyAccountsList(list, persistRemote = true) {
+  const root = getUtilRoot();
+  const clean = Array.isArray(list) ? list.filter(Boolean) : [];
+  root.__propertyAccounts = clean;
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(clean));
+  } catch (e) {}
+  if (persistRemote && typeof root.__persistPropertyAccounts === "function") {
+    root.__persistPropertyAccounts(clean);
+  }
+  return clean;
+}
+
+function addOrUpdatePropertyAccount(input) {
+  if (!input || (!String(input.provider || "").trim() && !String(input.serviceType || "").trim())) return null;
+  const list = [...getPropertyAccountsList()];
+  const id = String(input.id || ("ACCT-" + Date.now())).trim();
+  const rec = {
+    id,
+    serviceType: String(input.serviceType || "Utility").trim(),
+    provider: String(input.provider || "Provider").trim(),
+    accountNumber: String(input.accountNumber || "").trim(),
+    meterOrId: String(input.meterOrId || "").trim(),
+    planOrRate: String(input.planOrRate || "").trim(),
+    monthlyEstUsd: Number(input.monthlyEstUsd || 0) || 0,
+    contact: String(input.contact || "").trim(),
+    status: String(input.status || "ACTIVE").trim(),
+    notes: String(input.notes || "").trim()
+  };
+  const idx = list.findIndex(x => x.id === id);
+  if (idx >= 0) list[idx] = Object.assign({}, list[idx], rec);
+  else list.push(rec);
+  return savePropertyAccountsList(list);
+}
+
+function deletePropertyAccount(id) {
+  const list = getPropertyAccountsList().filter(x => x.id !== id);
+  return savePropertyAccountsList(list);
+}
+
+function getPropertyLabTestsList() {
+  const root = getUtilRoot();
+  if (Array.isArray(root.__propertyLabTests)) return root.__propertyLabTests;
+  try {
+    const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(LAB_TESTS_STORAGE_KEY) || "null") : null;
+    if (Array.isArray(saved)) {
+      root.__propertyLabTests = saved;
+      return saved;
+    }
+  } catch (e) {}
+  return [];
+}
+
+function savePropertyLabTestsList(list, persistRemote = true) {
+  const root = getUtilRoot();
+  const clean = Array.isArray(list) ? list.filter(Boolean) : [];
+  root.__propertyLabTests = clean;
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(LAB_TESTS_STORAGE_KEY, JSON.stringify(clean));
+  } catch (e) {}
+  if (persistRemote && typeof root.__persistPropertyLabTests === "function") {
+    root.__persistPropertyLabTests(clean);
+  }
+  return clean;
+}
+
+function addOrUpdateLabTest(input) {
+  if (!input || (!String(input.labName || "").trim() && !String(input.reportNumber || "").trim() && !String(input.analyteSummary || "").trim())) return null;
+  const list = [...getPropertyLabTestsList()];
+  const id = String(input.id || ("LAB-" + Date.now())).trim();
+  const rec = {
+    id,
+    sampleType: String(input.sampleType || "Well Water").trim(),
+    labName: String(input.labName || "Testing Lab").trim(),
+    reportNumber: String(input.reportNumber || "").trim(),
+    sampleDate: String(input.sampleDate || new Date().toISOString().slice(0, 10)).trim(),
+    overallResult: String(input.overallResult || "PASS").trim().toUpperCase(),
+    analyteSummary: String(input.analyteSummary || "").trim(),
+    recommendations: String(input.recommendations || "").trim(),
+    sourceDoc: String(input.sourceDoc || "").trim()
+  };
+  const idx = list.findIndex(x => x.id === id);
+  if (idx >= 0) list[idx] = Object.assign({}, list[idx], rec);
+  else list.push(rec);
+  return savePropertyLabTestsList(list);
+}
+
+function deleteLabTest(id) {
+  const list = getPropertyLabTestsList().filter(x => x.id !== id);
+  return savePropertyLabTestsList(list);
 }
 
 function addOrUpdatePanelHeader(panelInput) {
@@ -533,8 +640,12 @@ function closeUtilitiesModal() {
 }
 
 function setUtilitiesTab(tab) {
-  _utilActiveTab = ["panels", "nec", "water"].includes(tab) ? tab : "panels";
+  _utilActiveTab = ["panels", "nec", "water", "accounts"].includes(tab) ? tab : "panels";
   renderUtilitiesModal();
+}
+
+function getUtilitiesTab() {
+  return _utilActiveTab;
 }
 
 function selectUtilPanelUI(panelId) {
@@ -625,20 +736,70 @@ function exportWaterWinterCsvUI() {
   }
 }
 
+function saveNewAccountUI(btnEl) {
+  const wrap = btnEl ? btnEl.closest(".util-acct-form") : null;
+  if (!wrap) return;
+  const provider = (wrap.querySelector(".ua-prov")?.value || "").trim();
+  const serviceType = (wrap.querySelector(".ua-svc")?.value || "").trim();
+  if (!provider && !serviceType) return;
+  addOrUpdatePropertyAccount({
+    serviceType: serviceType || "Utility",
+    provider: provider || "Utility Provider",
+    accountNumber: wrap.querySelector(".ua-acct")?.value || "",
+    meterOrId: wrap.querySelector(".ua-meter")?.value || "",
+    planOrRate: wrap.querySelector(".ua-rate")?.value || "",
+    monthlyEstUsd: parseFloat(wrap.querySelector(".ua-mo")?.value || "0") || 0,
+    contact: wrap.querySelector(".ua-contact")?.value || "",
+    notes: wrap.querySelector(".ua-notes")?.value || ""
+  });
+  renderUtilitiesModal();
+}
+
+function deleteAccountUI(id) {
+  deletePropertyAccount(id);
+  renderUtilitiesModal();
+}
+
+function saveNewLabTestUI(btnEl) {
+  const wrap = btnEl ? btnEl.closest(".util-lab-form") : null;
+  if (!wrap) return;
+  const labName = (wrap.querySelector(".ul-lab")?.value || "").trim();
+  const reportNumber = (wrap.querySelector(".ul-rpt")?.value || "").trim();
+  const analyteSummary = (wrap.querySelector(".ul-sum")?.value || "").trim();
+  if (!labName && !reportNumber && !analyteSummary) return;
+  addOrUpdateLabTest({
+    sampleType: wrap.querySelector(".ul-type")?.value || "Well Water",
+    labName: labName || "Lab",
+    reportNumber,
+    sampleDate: wrap.querySelector(".ul-date")?.value || new Date().toISOString().slice(0, 10),
+    overallResult: wrap.querySelector(".ul-res")?.value || "PASS",
+    analyteSummary,
+    recommendations: wrap.querySelector(".ul-rec")?.value || ""
+  });
+  renderUtilitiesModal();
+}
+
+function deleteLabTestUI(id) {
+  deleteLabTest(id);
+  renderUtilitiesModal();
+}
+
 function renderUtilitiesModal() {
   const badgeEl = document.getElementById("util-source-badge");
   const body = document.getElementById("util-body");
   if (!body) return;
 
-  ["panels", "nec", "water"].forEach(t => {
+  ["panels", "nec", "water", "accounts"].forEach(t => {
     document.getElementById(`util-tab-${t}`)?.setAttribute("data-active", _utilActiveTab === t ? "true" : "false");
   });
 
   const rawPanels = getRawPanelsData();
   const rawWater = getRawWaterData();
-  const isLive = rawPanels.isLive || rawWater.isLive;
+  const accountsList = getPropertyAccountsList();
+  const labsList = getPropertyLabTestsList();
+  const isLive = rawPanels.isLive || rawWater.isLive || accountsList.length > 0 || labsList.length > 0;
   if (badgeEl) {
-    badgeEl.textContent = isLive ? "Drive CSV Live" : "Preview Dataset";
+    badgeEl.textContent = isLive ? "Property DB Live" : "Preview Dataset";
     badgeEl.className = `equip-badge ${isLive ? "ACTIVE" : "MAINTENANCE"}`;
   }
 
@@ -764,6 +925,81 @@ function renderUtilitiesModal() {
     return;
   }
 
+  if (_utilActiveTab === "accounts") {
+    const monthlyTotal = accountsList.reduce((s, a) => s + (Number(a.monthlyEstUsd) || 0), 0);
+    body.innerHTML = `
+      <div class="equip-row" style="border-color:var(--primary);">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <div>
+            <strong style="font-size:14px;">Utility Accounts, Fuel Vendors &amp; Telecom Registry</strong>
+            <div class="equip-meta">${accountsList.length} Accounts / Providers · ${labsList.length} Lab Test Reports · Est. Monthly Recurring Utility Cost: <strong style="color:#38bdf8;">\$${monthlyTotal.toLocaleString()}/mo</strong></div>
+          </div>
+        </div>
+      </div>
+      ${accountsList.map(a => `
+        <div class="equip-row">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <span class="equip-badge ${a.status === "ACTIVE" ? "ACTIVE" : "MAINTENANCE"}">${escUtil(a.serviceType)}</span>
+              <strong>${escUtil(a.provider)}</strong>
+              ${a.accountNumber ? `<span class="gap-chip">Acct: ${escUtil(a.accountNumber)}</span>` : ""}
+              ${a.meterOrId ? `<span class="gap-chip">${escUtil(a.meterOrId)}</span>` : ""}
+            </div>
+            <div style="display:flex; align-items:center; gap:6px;">
+              ${a.monthlyEstUsd ? `<span class="gap-chip" style="color:#38bdf8;">\$${Number(a.monthlyEstUsd).toLocaleString()}/mo</span>` : ""}
+              <button class="ot-chip" onclick="deleteAccountUI('${escUtil(a.id)}')" title="Delete account">&times;</button>
+            </div>
+          </div>
+          <div class="equip-meta">${[a.planOrRate, a.contact, a.notes].filter(Boolean).map(escUtil).join(" · ")}</div>
+        </div>`).join("") || `<div class="equip-row"><div class="equip-meta">No utility accounts or fuel vendors recorded yet. Import a property seed or add one below.</div></div>`}
+      <div class="equip-row util-acct-form">
+        <div style="font-weight:700; margin-bottom:4px;">+ Add Utility Account / Vendor / Telecom</div>
+        <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+          <input type="text" class="build-input ua-svc" style="width:110px;" placeholder="Electric / Propane / Fiber" />
+          <input type="text" class="build-input ua-prov" style="width:165px;" placeholder="Provider / Vendor *" />
+          <input type="text" class="build-input ua-acct" style="width:125px;" placeholder="Account / Owner ID" />
+          <input type="text" class="build-input ua-meter" style="width:110px;" placeholder="Meter / Tank ID" />
+          <input type="text" class="build-input ua-rate" style="width:130px;" placeholder="Plan / Rate / Cap" />
+          <input type="number" step="1" class="build-input ua-mo" style="width:88px;" placeholder="$/mo" />
+          <input type="text" class="build-input ua-contact" style="width:130px;" placeholder="Phone / Portal" />
+          <input type="text" class="build-input ua-notes" style="flex:1; min-width:140px;" placeholder="Service notes" />
+          <button class="ot-chip" data-active="true" onclick="saveNewAccountUI(this)">+ Add Account</button>
+        </div>
+      </div>
+      <div class="equip-row" style="border-color:#10b981; margin-top:4px;">
+        <strong style="font-size:13px;">Water, Soil &amp; Environmental Lab Test Reports (${labsList.length})</strong>
+      </div>
+      ${labsList.map(l => `
+        <div class="equip-row">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <span class="equip-badge ${l.overallResult === "PASS" ? "ACTIVE" : "SAFETY"}">${escUtil(l.overallResult)}</span>
+              <span class="gap-chip">${escUtil(l.sampleType)}</span>
+              <strong>${escUtil(l.labName)}</strong>
+              ${l.reportNumber ? `<span class="gap-chip">#${escUtil(l.reportNumber)}</span>` : ""}
+              <span class="equip-meta">${escUtil(l.sampleDate)}</span>
+            </div>
+            <button class="ot-chip" onclick="deleteLabTestUI('${escUtil(l.id)}')" title="Delete lab report">&times;</button>
+          </div>
+          ${l.analyteSummary ? `<div style="font-size:12px;">${escUtil(l.analyteSummary)}</div>` : ""}
+          ${l.recommendations ? `<div class="equip-meta">Notes / Treatment: ${escUtil(l.recommendations)}</div>` : ""}
+        </div>`).join("") || `<div class="equip-row"><div class="equip-meta">No lab test reports logged yet.</div></div>`}
+      <div class="equip-row util-lab-form">
+        <div style="font-weight:700; margin-bottom:4px;">+ Add Water / Soil Lab Test Report</div>
+        <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+          <input type="text" class="build-input ul-type" style="width:110px;" value="Well Water" placeholder="Sample Type" />
+          <input type="text" class="build-input ul-lab" style="width:155px;" placeholder="Lab / Agency *" />
+          <input type="text" class="build-input ul-rpt" style="width:120px;" placeholder="Report #" />
+          <input type="text" class="build-input ul-date" style="width:105px;" placeholder="YYYY-MM-DD" />
+          <select class="build-select ul-res" style="width:88px;"><option value="PASS">PASS</option><option value="ACTION">ACTION</option><option value="FAIL">FAIL</option></select>
+          <input type="text" class="build-input ul-sum" style="flex:1; min-width:180px;" placeholder="Analytes (Coliform, NO3, Hardness, Fe...)" />
+          <input type="text" class="build-input ul-rec" style="width:180px;" placeholder="Recommendations" />
+          <button class="ot-chip" data-active="true" onclick="saveNewLabTestUI(this)">+ Add Lab Test</button>
+        </div>
+      </div>`;
+    return;
+  }
+
   const wData = getMergedWaterRuns(rawWater.rows);
   const filteredRuns = wData.runs.filter(r => {
     if (_utilWaterFilter === "BLUE") return /blue/i.test(r.networkColor);
@@ -837,11 +1073,21 @@ if (typeof window !== "undefined") {
     saveEditableWaterRows,
     addOrUpdateWaterRun,
     deleteWaterRunById,
+    getPropertyAccountsList,
+    savePropertyAccountsList,
+    addOrUpdatePropertyAccount,
+    deletePropertyAccount,
+    getPropertyLabTestsList,
+    savePropertyLabTestsList,
+    addOrUpdateLabTest,
+    deleteLabTest,
     getMergedPanelCircuits,
     computeNec220LoadCalc,
     estimateActiveScenarioAddedVa,
     getMergedWaterRuns,
     buildPrintablePanelDirectoryHtml,
+    setUtilitiesTab,
+    getUtilitiesTab,
     openUtilitiesModal,
     closeUtilitiesModal
   };

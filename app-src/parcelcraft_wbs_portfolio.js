@@ -5,6 +5,8 @@
 // ============================================================================
 
 const WBS_STATE_STORAGE_KEY = "parcelcraft_wbs_state_v1";
+const EXPENSES_STORAGE_KEY = "parcelcraft_expenses_v1";
+const HISTORY_STORAGE_KEY = "parcelcraft_history_v1";
 
 function _wbsPropSlug() {
   return (typeof getActivePropertySlug === "function") ? getActivePropertySlug() : "Parcel";
@@ -118,7 +120,7 @@ const FALLBACK_WBS_PLAN = {
 };
 
 const WBS_PLAN_STORAGE_KEY = "parcelcraft_wbs_plan_v1";
-let _wbsActiveTab = "packages"; // "packages" | "cashflow" | "zones" | "audits"
+let _wbsActiveTab = "packages"; // "packages" | "cashflow" | "zones" | "audits" | "ledger"
 let _wbsShowAddForm = false;
 let _wbsEditingCode = null;
 let _wbsFilters = { structure: "ALL", tier: "ALL", readiness: "ALL", season: "ALL", zone: "ALL", query: "" };
@@ -157,6 +159,154 @@ function saveWbsPlanData(nextPlan, persistRemote = true) {
     root.__persistWbsPlan(clean);
   }
   return clean;
+}
+
+function getPropertyExpensesList() {
+  const root = getWbsRoot();
+  if (Array.isArray(root.__propertyExpenses)) return root.__propertyExpenses;
+  try {
+    const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(EXPENSES_STORAGE_KEY) || "null") : null;
+    if (Array.isArray(saved)) {
+      root.__propertyExpenses = saved;
+      return saved;
+    }
+  } catch (e) {}
+  return [];
+}
+
+function savePropertyExpensesList(list, persistRemote = true) {
+  const root = getWbsRoot();
+  const clean = Array.isArray(list) ? list.filter(Boolean) : [];
+  root.__propertyExpenses = clean;
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(EXPENSES_STORAGE_KEY, JSON.stringify(clean));
+  } catch (e) {}
+  if (persistRemote && typeof root.__persistPropertyExpenses === "function") {
+    root.__persistPropertyExpenses(clean);
+  }
+  return clean;
+}
+
+function addPropertyExpense(input) {
+  if (!input || (!String(input.description || "").trim() && !String(input.vendor || "").trim())) return null;
+  const list = [...getPropertyExpensesList()];
+  const id = String(input.id || ("EXP-" + Date.now())).trim();
+  const rec = {
+    id,
+    date: String(input.date || new Date().toISOString().slice(0, 10)).trim(),
+    vendor: String(input.vendor || "Vendor").trim(),
+    category: String(input.category || "Capital Improvement").trim(),
+    basisType: String(input.basisType || "CAPITAL_BASIS").trim(),
+    projectCode: String(input.projectCode || "").trim(),
+    structureId: String(input.structureId || "STR-01").trim(),
+    amountUsd: Number(input.amountUsd || 0) || 0,
+    description: String(input.description || "").trim()
+  };
+  const idx = list.findIndex(x => x.id === id);
+  if (idx >= 0) list[idx] = Object.assign({}, list[idx], rec);
+  else list.push(rec);
+  return savePropertyExpensesList(list);
+}
+
+function deletePropertyExpense(id) {
+  const list = getPropertyExpensesList().filter(x => x.id !== id);
+  return savePropertyExpensesList(list);
+}
+
+function getPropertyHistoryList() {
+  const root = getWbsRoot();
+  if (Array.isArray(root.__propertyHistory)) return root.__propertyHistory;
+  try {
+    const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(HISTORY_STORAGE_KEY) || "null") : null;
+    if (Array.isArray(saved)) {
+      root.__propertyHistory = saved;
+      return saved;
+    }
+  } catch (e) {}
+  return [];
+}
+
+function savePropertyHistoryList(list, persistRemote = true) {
+  const root = getWbsRoot();
+  const clean = Array.isArray(list) ? list.filter(Boolean) : [];
+  root.__propertyHistory = clean;
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(clean));
+  } catch (e) {}
+  if (persistRemote && typeof root.__persistPropertyHistory === "function") {
+    root.__persistPropertyHistory(clean);
+  }
+  return clean;
+}
+
+function addPropertyHistoryEvent(input) {
+  if (!input || !String(input.title || "").trim()) return null;
+  const list = [...getPropertyHistoryList()];
+  const id = String(input.id || ("HIS-" + Date.now())).trim();
+  const rec = {
+    id,
+    eventDate: String(input.eventDate || new Date().toISOString().slice(0, 10)).trim(),
+    eraType: String(input.eraType || "Acquisition / Milestone").trim(),
+    structureId: String(input.structureId || "PARCEL").trim(),
+    title: String(input.title || "").trim(),
+    details: String(input.details || "").trim(),
+    sourceDoc: String(input.sourceDoc || "").trim()
+  };
+  const idx = list.findIndex(x => x.id === id);
+  if (idx >= 0) list[idx] = Object.assign({}, list[idx], rec);
+  else list.push(rec);
+  list.sort((a, b) => String(b.eventDate || "").localeCompare(String(a.eventDate || "")));
+  return savePropertyHistoryList(list);
+}
+
+function deletePropertyHistoryEvent(id) {
+  const list = getPropertyHistoryList().filter(x => x.id !== id);
+  return savePropertyHistoryList(list);
+}
+
+function saveNewExpenseUI(btnEl) {
+  const wrap = btnEl ? btnEl.closest(".wbs-exp-form") : null;
+  if (!wrap) return;
+  const description = (wrap.querySelector(".we-desc")?.value || "").trim();
+  const vendor = (wrap.querySelector(".we-vend")?.value || "").trim();
+  if (!description && !vendor) return;
+  addPropertyExpense({
+    date: wrap.querySelector(".we-date")?.value || new Date().toISOString().slice(0, 10),
+    vendor: vendor || "Vendor",
+    category: wrap.querySelector(".we-cat")?.value || "Capital Improvement",
+    basisType: wrap.querySelector(".we-basis")?.value || "CAPITAL_BASIS",
+    projectCode: wrap.querySelector(".we-wp")?.value || "",
+    structureId: wrap.querySelector(".we-bldg")?.value || "STR-01",
+    amountUsd: parseFloat(wrap.querySelector(".we-amt")?.value || "0") || 0,
+    description
+  });
+  renderWbsPortfolioModal();
+}
+
+function deleteExpenseUI(id) {
+  deletePropertyExpense(id);
+  renderWbsPortfolioModal();
+}
+
+function saveNewHistoryUI(btnEl) {
+  const wrap = btnEl ? btnEl.closest(".wbs-hist-form") : null;
+  if (!wrap) return;
+  const title = (wrap.querySelector(".wh-title")?.value || "").trim();
+  if (!title) return;
+  addPropertyHistoryEvent({
+    eventDate: wrap.querySelector(".wh-date")?.value || new Date().toISOString().slice(0, 10),
+    eraType: wrap.querySelector(".wh-era")?.value || "Construction",
+    structureId: wrap.querySelector(".wh-bldg")?.value || "PARCEL",
+    title,
+    details: wrap.querySelector(".wh-det")?.value || "",
+    sourceDoc: wrap.querySelector(".wh-src")?.value || ""
+  });
+  renderWbsPortfolioModal();
+}
+
+function deleteHistoryUI(id) {
+  deletePropertyHistoryEvent(id);
+  renderWbsPortfolioModal();
 }
 
 function addOrUpdateWbsWorkPackage(wpInput) {
@@ -561,8 +711,12 @@ function closeWbsPortfolioModal() {
 }
 
 function setWbsPortfolioTab(tab) {
-  _wbsActiveTab = ["packages", "cashflow", "zones", "audits"].includes(tab) ? tab : "packages";
+  _wbsActiveTab = ["packages", "cashflow", "zones", "audits", "ledger"].includes(tab) ? tab : "packages";
   renderWbsPortfolioModal();
+}
+
+function getWbsPortfolioTab() {
+  return _wbsActiveTab;
 }
 
 function onWbsFilterChange() {
@@ -661,7 +815,7 @@ function renderWbsPortfolioModal() {
   const body = document.getElementById("wbs-body");
   if (!body || !kpiBar) return;
 
-  ["packages", "cashflow", "zones", "audits"].forEach(t => {
+  ["packages", "cashflow", "zones", "audits", "ledger"].forEach(t => {
     document.getElementById(`wbs-tab-${t}`)?.setAttribute("data-active", _wbsActiveTab === t ? "true" : "false");
   });
 
@@ -854,6 +1008,85 @@ function renderWbsPortfolioModal() {
     return;
   }
 
+  if (_wbsActiveTab === "ledger") {
+    const expenses = getPropertyExpensesList();
+    const history = getPropertyHistoryList();
+    const capBasisSum = expenses.filter(e => e.basisType === "CAPITAL_BASIS").reduce((s, e) => s + (Number(e.amountUsd) || 0), 0);
+    const repairSum = expenses.filter(e => e.basisType !== "CAPITAL_BASIS").reduce((s, e) => s + (Number(e.amountUsd) || 0), 0);
+    body.innerHTML = `
+      <div class="equip-row" style="border-color:var(--primary);">
+        <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; width:100%;">
+          <div class="insp-card" style="margin:0;"><div class="insp-label">Capital Improvement Basis ($)</div><div class="insp-val" style="color:#10b981;">\$${capBasisSum.toLocaleString(undefined, { maximumFractionDigits: 2 })}</div></div>
+          <div class="insp-card" style="margin:0;"><div class="insp-label">Operating / Repair Expense ($)</div><div class="insp-val" style="color:#f59e0b;">\$${repairSum.toLocaleString(undefined, { maximumFractionDigits: 2 })}</div></div>
+          <div class="insp-card" style="margin:0;"><div class="insp-label">Ledger &amp; Timeline Records</div><div class="insp-val">${expenses.length} Receipts · ${history.length} Events</div></div>
+        </div>
+      </div>
+      <div class="equip-row" style="border-color:#38bdf8;">
+        <strong style="font-size:13px;">Property Expenses, Receipts &amp; Capital Basis Ledger (${expenses.length})</strong>
+      </div>
+      ${expenses.map(e => `
+        <div class="equip-row">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <span class="equip-badge ${e.basisType === "CAPITAL_BASIS" ? "ACTIVE" : "MAINTENANCE"}">${e.basisType === "CAPITAL_BASIS" ? "CAPITAL BASIS" : "REPAIR / OPEX"}</span>
+              <span class="gap-chip">${escWbs(e.date)}</span>
+              <strong>${escWbs(e.vendor)}</strong>
+              ${e.projectCode ? `<span class="gap-chip">${escWbs(e.projectCode)}</span>` : ""}
+              ${e.structureId ? `<span class="gap-chip">${escWbs(e.structureId)}</span>` : ""}
+            </div>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <strong style="color:#38bdf8;">\$${Number(e.amountUsd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+              <button class="ot-chip" onclick="deleteExpenseUI('${escWbs(e.id)}')" title="Delete expense">&times;</button>
+            </div>
+          </div>
+          <div class="equip-meta">${escWbs(e.category)} · ${escWbs(e.description)}</div>
+        </div>`).join("") || `<div class="equip-row"><div class="equip-meta">No expense or capital basis receipts logged yet.</div></div>`}
+      <div class="equip-row wbs-exp-form">
+        <div style="font-weight:700; margin-bottom:4px;">+ Add Expense / Capital Basis Receipt</div>
+        <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+          <input type="text" class="build-input we-date" style="width:105px;" placeholder="YYYY-MM-DD" />
+          <input type="text" class="build-input we-vend" style="width:140px;" placeholder="Vendor *" />
+          <input type="text" class="build-input we-cat" style="width:125px;" value="Capital Improvement" placeholder="Category" />
+          <select class="build-select we-basis" style="width:125px;"><option value="CAPITAL_BASIS">Capital Basis</option><option value="REPAIR_OPEX">Repair / OpEx</option></select>
+          <input type="text" class="build-input we-wp" style="width:92px;" placeholder="WP-01-01" />
+          <input type="text" class="build-input we-bldg" style="width:82px;" value="STR-01" placeholder="Bldg ID" />
+          <input type="number" step="0.01" class="build-input we-amt" style="width:95px;" placeholder="Amount $" />
+          <input type="text" class="build-input we-desc" style="flex:1; min-width:160px;" placeholder="Scope / receipt description *" />
+          <button class="ot-chip" data-active="true" onclick="saveNewExpenseUI(this)">+ Add Receipt</button>
+        </div>
+      </div>
+      <div class="equip-row" style="border-color:#10b981; margin-top:4px;">
+        <strong style="font-size:13px;">Chronological Property &amp; Deed History Timeline (${history.length})</strong>
+      </div>
+      ${history.map(h => `
+        <div class="equip-row">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <span class="gap-chip">${escWbs(h.eventDate)}</span>
+              <span class="equip-badge ACTIVE">${escWbs(h.eraType)}</span>
+              ${h.structureId ? `<span class="gap-chip">${escWbs(h.structureId)}</span>` : ""}
+              <strong>${escWbs(h.title)}</strong>
+            </div>
+            <button class="ot-chip" onclick="deleteHistoryUI('${escWbs(h.id)}')" title="Delete timeline event">&times;</button>
+          </div>
+          ${h.details ? `<div style="font-size:12px;">${escWbs(h.details)}</div>` : ""}
+          ${h.sourceDoc ? `<div class="equip-meta">Source: ${escWbs(h.sourceDoc)}</div>` : ""}
+        </div>`).join("") || `<div class="equip-row"><div class="equip-meta">No chronological property events logged yet.</div></div>`}
+      <div class="equip-row wbs-hist-form">
+        <div style="font-weight:700; margin-bottom:4px;">+ Add Timeline Event (Construction Phase, Deed Transfer, Permit)</div>
+        <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+          <input type="text" class="build-input wh-date" style="width:105px;" placeholder="YYYY or YYYY-MM-DD" />
+          <input type="text" class="build-input wh-era" style="width:130px;" value="Construction Phase" placeholder="Event Type" />
+          <input type="text" class="build-input wh-bldg" style="width:88px;" value="PARCEL" placeholder="Scope ID" />
+          <input type="text" class="build-input wh-title" style="width:190px;" placeholder="Headline / Milestone *" />
+          <input type="text" class="build-input wh-det" style="flex:1; min-width:160px;" placeholder="Details (phases, code notes, grantor/grantee...)" />
+          <input type="text" class="build-input wh-src" style="width:130px;" placeholder="Source ref" />
+          <button class="ot-chip" data-active="true" onclick="saveNewHistoryUI(this)">+ Add Event</button>
+        </div>
+      </div>`;
+    return;
+  }
+
   const audits = Array.isArray(plan.adversarial_gc_audit_log) ? plan.adversarial_gc_audit_log : [];
   body.innerHTML = audits.map(a => `
     <div class="equip-row">
@@ -932,6 +1165,14 @@ if (typeof window !== "undefined") {
     saveWbsPlanData,
     addOrUpdateWbsWorkPackage,
     deleteWbsWorkPackage,
+    getPropertyExpensesList,
+    savePropertyExpensesList,
+    addPropertyExpense,
+    deletePropertyExpense,
+    getPropertyHistoryList,
+    savePropertyHistoryList,
+    addPropertyHistoryEvent,
+    deletePropertyHistoryEvent,
     getWbsState,
     setWbsState,
     parseWpCodeList,
@@ -940,6 +1181,8 @@ if (typeof window !== "undefined") {
     filterWbsWorkPackages,
     mapWbsToTargetId,
     launch3DScenarioFromWp,
+    setWbsPortfolioTab,
+    getWbsPortfolioTab,
     openWbsPortfolioModal,
     closeWbsPortfolioModal
   };

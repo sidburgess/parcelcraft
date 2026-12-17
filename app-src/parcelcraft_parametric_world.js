@@ -343,8 +343,35 @@ function rebuildScene(catalogPass = false) {
       return [-wx, wy, z];
     };
 
-    // Foundation / Slab
-    if (s.hasBasement) {
+    let sMeta = {};
+    try { sMeta = JSON.parse(s.metaJson || "{}") || {}; } catch (e) {}
+    const cType = String(sMeta.constructionType || "").toLowerCase();
+    const isPad = cType.includes("court") || cType.includes("pad");
+    const isStilt = cType.includes("stilted") || cType.includes("elevated");
+
+    // Foundation / Slab / Court / Stilts
+    if (isPad) {
+      mb.addRotBoxPartWN(
+        { partId: `${id}::PAD`, parentId: id, cat: "FOUND", name: `${s.name} Paved Surface`, dims: `${w}'x${l}'` },
+        x, y, w, l, 0.0, 0.25, deg, roofHex, 1.0, 0.6, MAT.CONCRETE
+      );
+      if (hudSink) {
+        hudSink.push({ id, text: s.name, sub: `${w}'x${l}' Paved`, x: -x, y, z: 2.5, kind: "bldg" });
+      }
+      curPickBoxes.push({ id, minX: -x - w * 0.5, maxX: -x + w * 0.5, minY: y - l * 0.5, maxY: y + l * 0.5, minZ: 0, maxZ: Math.max(2, eave) });
+      return;
+    }
+
+    const hw = w * 0.5;
+    const hl = l * 0.5;
+    const baseZ = isStilt ? eave * 0.52 : 0.45;
+    if (isStilt) {
+      [[-hw + 0.5, -hl + 0.5], [hw - 0.5, -hl + 0.5], [hw - 0.5, hl - 0.5], [-hw + 0.5, hl - 0.5]].forEach(([sx, sy]) => {
+        const sp = xf(sx, sy, 0);
+        mb.addRotBoxWN(-sp[0], sp[1], 0.5, 0.5, 0.0, baseZ, deg, "#92400e", 1.0, 0.6, null, 2, MAT.FLAT);
+      });
+      mb.addRotBoxPartWN({ partId: `${id}::DECK`, parentId: id, cat: "FOUND", name: `${s.name} Elevated Deck`, dims: `${w}'x${l}'` }, x, y, w, l, baseZ - 0.4, baseZ, deg, "#b45309", 1.0, 0.5, MAT.FLAT);
+    } else if (s.hasBasement) {
       const bd = Math.max(4, Number(s.basementDepthFt || 8));
       mb.addRotBoxPartWN(
         { partId: `${id}::BSMT`, parentId: id, cat: "FOUND", name: `${s.name} Basement Shell`, dims: `${w}'x${l}'x${bd}'` },
@@ -359,10 +386,8 @@ function rebuildScene(catalogPass = false) {
 
     // Perimeter Exterior Walls
     const wThk = 0.5;
-    const wallZ0 = 0.45 + expLift * 0.35;
+    const wallZ0 = baseZ + expLift * 0.35;
     const wallZ1 = eave + expLift * 0.35;
-    const hw = w * 0.5;
-    const hl = l * 0.5;
 
     if (state.barnMode !== "none") {
       const wAlpha = state.barnMode === "xray" ? 0.45 : 1.0;
@@ -448,6 +473,82 @@ function rebuildScene(catalogPass = false) {
       });
     }
   });
+
+  // Spatial Site Features (Paddocks, Fences, Drives, Forestry, Wells, Septic, Tanks & GIS Rings)
+  const siteFeats = Array.isArray(root.__activePropertySiteFeatures) ? root.__activePropertySiteFeatures : [];
+  siteFeats.forEach((f) => {
+    const fx = Number(f.xFt || 0);
+    const fy = Number(f.yFt || 0);
+    const fw = Number(f.widthFt || 0);
+    const fl = Number(f.lengthFt || 0);
+    const fr = Number(f.radiusFt || 0);
+    if (!fx && !fy && !fw && !fl && !fr) return;
+    const kind = String(f.kind || "").toLowerCase();
+    if (fr > 0 || kind.includes("legal") || kind.includes("soil")) {
+      const segs = 36, r = fr > 0 ? fr : Math.max(20, fw * 0.5 || 40);
+      const col = hexToRgba("#f59e0b", 0.9);
+      for (let i = 0; i < segs; i++) {
+        const a0 = (i / segs) * Math.PI * 2, a1 = ((i + 1) / segs) * Math.PI * 2;
+        mb.addLine([-(fx + r * Math.cos(a0)), fy + r * Math.sin(a0), 0.3], [-(fx + r * Math.cos(a1)), fy + r * Math.sin(a1), 0.3], col);
+      }
+      if (hudSink) hudSink.push({ id: f.id, text: f.name, sub: f.dimsOrQty || "", x: -fx, y: fy, z: 3.0, kind: "gis" });
+    } else if (kind.includes("paddock") || kind.includes("fence")) {
+      const hw = (fw || 80) * 0.5, hl = (fl || 80) * 0.5;
+      const fc = hexToRgba("#eab308", 0.9);
+      const pts = [[fx - hw, fy - hl], [fx + hw, fy - hl], [fx + hw, fy + hl], [fx - hw, fy + hl]];
+      for (let i = 0; i < 4; i++) {
+        const p0 = pts[i], p1 = pts[(i + 1) % 4];
+        mb.addLine([-p0[0], p0[1], 3.8], [-p1[0], p1[1], 3.8], fc);
+        mb.addLine([-p0[0], p0[1], 1.8], [-p1[0], p1[1], 1.8], fc);
+        mb.addRotBoxWN(-p0[0], p0[1], 0.4, 0.4, 0, 4.2, 0, "#92400e", 1.0, 0.5, null, 2, MAT.FLAT);
+      }
+      if (hudSink) hudSink.push({ id: f.id, text: f.name, sub: f.dimsOrQty || "Paddock", x: -fx, y: fy, z: 4.5, kind: "fence" });
+    } else if (kind.includes("driveway") || kind.includes("culvert")) {
+      mb.addRotBoxWN(fx, fy, Math.max(8, fw || 14), Math.max(12, fl || 40), 0.0, 0.14, 0, "#94a3b8", 1.0, 0.5, null, 2, MAT.FLAT);
+      if (hudSink) hudSink.push({ id: f.id, text: f.name, sub: f.dimsOrQty || "", x: -fx, y: fy, z: 1.5, kind: "civil" });
+    } else if (kind.includes("forestry") || kind.includes("tree")) {
+      const hw = (fw || 60) * 0.5, hl = (fl || 60) * 0.5;
+      mb.addRotBoxWN(fx, fy, fw || 60, fl || 60, 0.0, 0.2, 0, "#065f46", 0.35, 0.5, null, 2, MAT.FLAT);
+      [[-0.28, -0.28], [0.28, -0.28], [0, 0], [-0.28, 0.28], [0.28, 0.28]].forEach(([ox, oy]) => {
+        mb.addRotBoxWN(fx + ox * fw, fy + oy * fl, 4.5, 4.5, 4.0, 26.0, 0, "#047857", 0.9, 0.6, null, 2, MAT.FLAT);
+      });
+      if (hudSink) hudSink.push({ id: f.id, text: f.name, sub: f.dimsOrQty || "", x: -fx, y: fy, z: 28.0, kind: "tree" });
+    } else if (kind.includes("well") || kind.includes("septic") || kind.includes("tank")) {
+      const mCol = /septic/i.test(f.name) ? "#10b981" : (/lp|propane|fuel/i.test(f.name) ? "#f97316" : "#38bdf8");
+      mb.addRotBoxWN(fx, fy, Math.max(3, fw || 4), Math.max(3, fl || 4), 0.0, 2.5, 0, mCol, 1.0, 0.7, null, 2, MAT.FLAT);
+      if (hudSink) hudSink.push({ id: f.id, text: f.name, sub: f.dimsOrQty || "", x: -fx, y: fy, z: 4.0, kind: "util" });
+    }
+  });
+
+  // Interior Room Callout Labels when plan cut / low cut active
+  const roomsList = Array.isArray(root.__activePropertyRooms) ? root.__activePropertyRooms : [];
+  if (hudSink && roomsList.length > 0 && ((state.cutZ || 32) <= 12 || state.archLevel === "L1" || state.archLevel === "B1")) {
+    const roomsByStruct = new Map();
+    roomsList.forEach((rm) => {
+      const sid = rm.structId || "STR-01";
+      if (!roomsByStruct.has(sid)) roomsByStruct.set(sid, []);
+      roomsByStruct.get(sid).push(rm);
+    });
+    roomsByStruct.forEach((list, sid) => {
+      const st = structs.find((s) => s.id === sid) || structs[0];
+      if (!st) return;
+      const cols = Math.ceil(Math.sqrt(list.length));
+      list.forEach((rm, idx) => {
+        const col = idx % cols, row = Math.floor(idx / cols);
+        const ox = ((col + 0.5) / cols - 0.5) * (Number(st.widthFt || 32) * 0.7);
+        const oy = ((row + 0.5) / Math.ceil(list.length / cols) - 0.5) * (Number(st.lengthFt || 32) * 0.7);
+        hudSink.push({
+          id: rm.id,
+          text: rm.name,
+          sub: `${rm.level || "L1"} · ${rm.widthFt}'x${rm.lengthFt}'`,
+          x: -(Number(st.xFt || 0) + ox),
+          y: Number(st.yFt || 0) + oy,
+          z: rm.level === "B1" ? -4.0 : 5.0,
+          kind: "room"
+        });
+      });
+    });
+  }
 
   // Scenario Proposed Additions Overlay
   _emitParametricScenarioElements(mb, hudSink);

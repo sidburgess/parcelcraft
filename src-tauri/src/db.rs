@@ -84,6 +84,30 @@ pub struct PropertyProfile {
     #[serde(default)]
     pub access_driveway_notes: String,
     #[serde(default)]
+    pub owners: String,
+    #[serde(default)]
+    pub acquired_date: String,
+    #[serde(default)]
+    pub prior_owners: String,
+    #[serde(default)]
+    pub plss_legal: String,
+    #[serde(default)]
+    pub mineral_rights_fraction: String,
+    #[serde(default)]
+    pub royalty_operator: String,
+    #[serde(default)]
+    pub royalty_owner_id: String,
+    #[serde(default)]
+    pub royalty_interest: String,
+    #[serde(default)]
+    pub royalty_monthly_est: f64,
+    #[serde(default)]
+    pub property_tax_est: f64,
+    #[serde(default)]
+    pub insurance_carrier: String,
+    #[serde(default)]
+    pub telecom_providers: String,
+    #[serde(default)]
     pub updated_at: u64,
 }
 
@@ -110,6 +134,30 @@ struct PropertyProfileExtra {
     fuel_specs: String,
     #[serde(default)]
     access_driveway_notes: String,
+    #[serde(default)]
+    owners: String,
+    #[serde(default)]
+    acquired_date: String,
+    #[serde(default)]
+    prior_owners: String,
+    #[serde(default)]
+    plss_legal: String,
+    #[serde(default)]
+    mineral_rights_fraction: String,
+    #[serde(default)]
+    royalty_operator: String,
+    #[serde(default)]
+    royalty_owner_id: String,
+    #[serde(default)]
+    royalty_interest: String,
+    #[serde(default)]
+    royalty_monthly_est: f64,
+    #[serde(default)]
+    property_tax_est: f64,
+    #[serde(default)]
+    insurance_carrier: String,
+    #[serde(default)]
+    telecom_providers: String,
 }
 
 fn default_profile_code() -> String { "PROP-01".to_string() }
@@ -158,6 +206,18 @@ impl Default for PropertyProfile {
             septic_specs: String::new(),
             fuel_specs: String::new(),
             access_driveway_notes: String::new(),
+            owners: String::new(),
+            acquired_date: String::new(),
+            prior_owners: String::new(),
+            plss_legal: String::new(),
+            mineral_rights_fraction: String::new(),
+            royalty_operator: String::new(),
+            royalty_owner_id: String::new(),
+            royalty_interest: String::new(),
+            royalty_monthly_est: 0.0,
+            property_tax_est: 0.0,
+            insurance_carrier: String::new(),
+            telecom_providers: String::new(),
             updated_at: 0,
         }
     }
@@ -610,6 +670,18 @@ pub fn get_profile_db(db_path: &Path) -> Result<PropertyProfile, String> {
                     septic_specs: extra.septic_specs,
                     fuel_specs: extra.fuel_specs,
                     access_driveway_notes: extra.access_driveway_notes,
+                    owners: extra.owners,
+                    acquired_date: extra.acquired_date,
+                    prior_owners: extra.prior_owners,
+                    plss_legal: extra.plss_legal,
+                    mineral_rights_fraction: extra.mineral_rights_fraction,
+                    royalty_operator: extra.royalty_operator,
+                    royalty_owner_id: extra.royalty_owner_id,
+                    royalty_interest: extra.royalty_interest,
+                    royalty_monthly_est: extra.royalty_monthly_est,
+                    property_tax_est: extra.property_tax_est,
+                    insurance_carrier: extra.insurance_carrier,
+                    telecom_providers: extra.telecom_providers,
                     updated_at: r.get::<_, i64>(22)? as u64,
                 })
             },
@@ -645,6 +717,18 @@ pub fn save_profile_db(db_path: &Path, profile: &PropertyProfile) -> Result<Prop
         septic_specs: clean.septic_specs.clone(),
         fuel_specs: clean.fuel_specs.clone(),
         access_driveway_notes: clean.access_driveway_notes.clone(),
+        owners: clean.owners.clone(),
+        acquired_date: clean.acquired_date.clone(),
+        prior_owners: clean.prior_owners.clone(),
+        plss_legal: clean.plss_legal.clone(),
+        mineral_rights_fraction: clean.mineral_rights_fraction.clone(),
+        royalty_operator: clean.royalty_operator.clone(),
+        royalty_owner_id: clean.royalty_owner_id.clone(),
+        royalty_interest: clean.royalty_interest.clone(),
+        royalty_monthly_est: clean.royalty_monthly_est,
+        property_tax_est: clean.property_tax_est,
+        insurance_carrier: clean.insurance_carrier.clone(),
+        telecom_providers: clean.telecom_providers.clone(),
     };
     let extra_json = serde_json::to_string(&extra).unwrap_or_else(|_| "{}".to_string());
 

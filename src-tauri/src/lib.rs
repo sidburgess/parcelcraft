@@ -999,6 +999,10 @@ pub fn import_legacy_folder_into_db(root: &Path, db_path: &Path) -> Result<Legac
                     ("site_features", "siteFeatures", &["id", "name"][..]),
                     ("equipment", "equipment", &["code", "name"][..]),
                     ("custom_gaps", "customGaps", &["id", "gapId"][..]),
+                    ("utility_accounts", "accounts", &["id", "provider"][..]),
+                    ("lab_tests", "labTests", &["id", "testType"][..]),
+                    ("expenses_ledger", "expenses", &["id", "description"][..]),
+                    ("property_history", "history", &["id", "title"][..]),
                 ] {
                     if load_collection_records_db(db_path, ns).unwrap_or_default().is_empty() {
                         let arr_opt = seed_val.get(key).or_else(|| seed_val.get(ns)).and_then(|x| x.as_array());
@@ -1654,6 +1658,54 @@ fn save_property_custom_gaps(items: Vec<Value>) -> Result<usize, String> {
     save_collection_records_db(&db, "custom_gaps", &items, &["id", "gapId"])
 }
 
+#[tauri::command]
+fn load_property_accounts() -> Result<Vec<Value>, String> {
+    let Some((_, _, db)) = resolve_active_property_context() else { return Ok(Vec::new()); };
+    load_collection_records_db(&db, "utility_accounts")
+}
+
+#[tauri::command]
+fn save_property_accounts(items: Vec<Value>) -> Result<usize, String> {
+    let (_, db) = resolve_active_workspace_and_db()?;
+    save_collection_records_db(&db, "utility_accounts", &items, &["id", "provider"])
+}
+
+#[tauri::command]
+fn load_property_lab_tests() -> Result<Vec<Value>, String> {
+    let Some((_, _, db)) = resolve_active_property_context() else { return Ok(Vec::new()); };
+    load_collection_records_db(&db, "lab_tests")
+}
+
+#[tauri::command]
+fn save_property_lab_tests(items: Vec<Value>) -> Result<usize, String> {
+    let (_, db) = resolve_active_workspace_and_db()?;
+    save_collection_records_db(&db, "lab_tests", &items, &["id", "testType"])
+}
+
+#[tauri::command]
+fn load_property_expenses() -> Result<Vec<Value>, String> {
+    let Some((_, _, db)) = resolve_active_property_context() else { return Ok(Vec::new()); };
+    load_collection_records_db(&db, "expenses_ledger")
+}
+
+#[tauri::command]
+fn save_property_expenses(items: Vec<Value>) -> Result<usize, String> {
+    let (_, db) = resolve_active_workspace_and_db()?;
+    save_collection_records_db(&db, "expenses_ledger", &items, &["id", "description"])
+}
+
+#[tauri::command]
+fn load_property_history() -> Result<Vec<Value>, String> {
+    let Some((_, _, db)) = resolve_active_property_context() else { return Ok(Vec::new()); };
+    load_collection_records_db(&db, "property_history")
+}
+
+#[tauri::command]
+fn save_property_history(items: Vec<Value>) -> Result<usize, String> {
+    let (_, db) = resolve_active_workspace_and_db()?;
+    save_collection_records_db(&db, "property_history", &items, &["id", "title"])
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -1724,7 +1776,15 @@ pub fn run() {
             load_property_site_features,
             save_property_site_features,
             load_property_custom_gaps,
-            save_property_custom_gaps
+            save_property_custom_gaps,
+            load_property_accounts,
+            save_property_accounts,
+            load_property_lab_tests,
+            save_property_lab_tests,
+            load_property_expenses,
+            save_property_expenses,
+            load_property_history,
+            save_property_history
         ])
         .run(tauri::generate_context!())
         .expect("error while running ParcelCraft");
@@ -1999,6 +2059,64 @@ mod tests {
         assert_eq!(load_collection_records_db(&db, "site_features").unwrap().len(), 1);
         assert_eq!(load_collection_records_db(&db, "equipment").unwrap().len(), 1);
         assert_eq!(load_collection_records_db(&db, "custom_gaps").unwrap().len(), 1);
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn extended_ownership_royalty_telecom_profile_round_trip() {
+        let tmp = std::env::temp_dir().join(format!("pc_own_prof_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+        let db = resolve_property_db_path(&tmp);
+
+        let mut prof = PropertyProfile::default();
+        prof.name = "Pine Ranch".to_string();
+        prof.owners = "Owner One & Owner Two".to_string();
+        prof.acquired_date = "2026-05-05".to_string();
+        prof.prior_owners = "Prior Estate".to_string();
+        prof.plss_legal = "Sec 8 T29N R6W".to_string();
+        prof.mineral_rights_fraction = "1/2".to_string();
+        prof.royalty_operator = "Energy Co".to_string();
+        prof.royalty_owner_id = "#35771".to_string();
+        prof.royalty_interest = "0.0003776".to_string();
+        prof.royalty_monthly_est = 43.0;
+        prof.property_tax_est = 2850.0;
+        prof.insurance_carrier = "Farm Mutual".to_string();
+        prof.telecom_providers = "Starlink + Fiber".to_string();
+        save_profile_db(&db, &prof).unwrap();
+
+        let got = get_profile_db(&db).unwrap();
+        assert_eq!(got.owners, "Owner One & Owner Two");
+        assert_eq!(got.plss_legal, "Sec 8 T29N R6W");
+        assert_eq!(got.royalty_monthly_est, 43.0);
+        assert_eq!(got.telecom_providers, "Starlink + Fiber");
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn seed_importer_loads_accounts_labs_expenses_and_history() {
+        let tmp = std::env::temp_dir().join(format!("pc_ext_seed_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let plans = tmp.join("07 - 3D Model & Plans");
+        fs::create_dir_all(&plans).unwrap();
+        fs::write(
+            plans.join("property-seed.json"),
+            r#"{
+              "accounts": [{ "id": "ACC-1", "provider": "Regional Electric", "accountNumber": "1001" }],
+              "labTests": [{ "id": "LAB-1", "testType": "Well Water", "status": "PASS" }],
+              "expenses": [{ "id": "EXP-1", "description": "Burner upgrade", "amountUsd": 650, "category": "Capital Improvement" }],
+              "history": [{ "id": "HIST-1", "year": "1960", "title": "Original core built" }]
+            }"#,
+        )
+        .unwrap();
+
+        let db = resolve_property_db_path(&tmp);
+        let res = import_legacy_folder_into_db(&tmp, &db).unwrap();
+        assert_eq!(res.collections_imported, 4);
+        assert_eq!(load_collection_records_db(&db, "utility_accounts").unwrap().len(), 1);
+        assert_eq!(load_collection_records_db(&db, "lab_tests").unwrap().len(), 1);
+        assert_eq!(load_collection_records_db(&db, "expenses_ledger").unwrap().len(), 1);
+        assert_eq!(load_collection_records_db(&db, "property_history").unwrap().len(), 1);
         let _ = fs::remove_dir_all(&tmp);
     }
 }

@@ -444,7 +444,18 @@ function buildPropertyMasterDossierHtml(opts) {
     : `Design baseline: ${Number(prof.climateSnowPsf || 35)} psf ground snow / ${Number(prof.climateFrostIn || 36)}" frost depth. Review electrical panels and winterize shallow seasonal lines before freezing weather.`;
 
   const cfg = (root.__desktopAppSettings && typeof root.__desktopAppSettings === "object") ? root.__desktopAppSettings : {};
-  const ownerContact = [cfg.ownerName, cfg.ownerEmail, cfg.ownerPhone].filter(Boolean).join(" · ");
+  const ownerContact = [prof.owners || cfg.ownerName, cfg.ownerEmail, cfg.ownerPhone].filter(Boolean).join(" · ");
+  const acqLegal = [
+    prof.acquiredDate ? `Acquired ${prof.acquiredDate}${prof.priorOwners ? " from " + prof.priorOwners : ""}` : (prof.priorOwners ? `Prior Owners: ${prof.priorOwners}` : ""),
+    prof.plssLegal ? `PLSS: ${prof.plssLegal}` : "",
+    prof.propertyTaxEst ? `Tax: ${prof.propertyTaxEst}` : "",
+    prof.insuranceCarrier ? `Ins: ${prof.insuranceCarrier}` : ""
+  ].filter(Boolean).join(" · ");
+  const mineralTelecom = [
+    prof.mineralRightsFraction ? `Minerals: ${prof.mineralRightsFraction}` : "",
+    prof.royaltyOperator ? `Operator: ${prof.royaltyOperator}${prof.royaltyOwnerId ? " (#" + prof.royaltyOwnerId + ")" : ""}${prof.royaltyInterest ? " RI " + prof.royaltyInterest : ""}${prof.royaltyMonthlyEst ? " ~" + prof.royaltyMonthlyEst : ""}` : "",
+    prof.telecomProviders ? `Telecom: ${prof.telecomProviders}` : ""
+  ].filter(Boolean).join(" · ");
   const soilsLegal = [
     prof.soilPrimary ? `Soils: ${prof.soilPrimary}${prof.soilSecondary ? " / " + prof.soilSecondary : ""}` : "",
     prof.legalSetbacks ? `Setbacks: ${prof.legalSetbacks}` : "",
@@ -452,6 +463,31 @@ function buildPropertyMasterDossierHtml(opts) {
     prof.septicSpecs ? `Septic: ${prof.septicSpecs}` : "",
     prof.fuelSpecs ? `Fuel: ${prof.fuelSpecs}` : ""
   ].filter(Boolean).join(" · ");
+
+  const accounts = typeof getPropertyAccountsList === "function" ? getPropertyAccountsList() : (Array.isArray(root.__propertyAccounts) ? root.__propertyAccounts : []);
+  const labs = typeof getPropertyLabTestsList === "function" ? getPropertyLabTestsList() : (Array.isArray(root.__propertyLabTests) ? root.__propertyLabTests : []);
+  const expenses = typeof getPropertyExpensesList === "function" ? getPropertyExpensesList() : (Array.isArray(root.__propertyExpenses) ? root.__propertyExpenses : []);
+  const history = typeof getPropertyHistoryList === "function" ? getPropertyHistoryList() : (Array.isArray(root.__propertyHistory) ? root.__propertyHistory : []);
+
+  const accountsHtml = accounts.length ? `
+  <h2>4. Utility Accounts, Fuel Vendors &amp; Telecom (${accounts.length})</h2>
+  <table>
+    <thead><tr><th>Service</th><th>Provider</th><th>Account / Meter ID</th><th>Plan / Rate</th><th>Est. $/mo</th><th>Notes</th></tr></thead>
+    <tbody>${accounts.map(a => `<tr><td><strong>${_fdEsc(a.serviceType)}</strong></td><td>${_fdEsc(a.provider)}</td><td>${_fdEsc([a.accountNumber, a.meterOrId].filter(Boolean).join(" / ") || "-")}</td><td>${_fdEsc(a.planOrRate || "-")}</td><td>${a.monthlyEstUsd ? "$" + Number(a.monthlyEstUsd).toLocaleString() : "-"}</td><td>${_fdEsc([a.contact, a.notes].filter(Boolean).join(" · ") || "-")}</td></tr>`).join("")}</tbody>
+  </table>` : "";
+
+  const labsHtml = labs.length ? `
+  <h2>5. Water, Soil &amp; Environmental Lab Test Reports (${labs.length})</h2>
+  <table>
+    <thead><tr><th>Date</th><th>Type</th><th>Lab / Report #</th><th>Result</th><th>Analytes &amp; Treatment</th></tr></thead>
+    <tbody>${labs.map(l => `<tr><td>${_fdEsc(l.sampleDate)}</td><td>${_fdEsc(l.sampleType)}</td><td><strong>${_fdEsc(l.labName)}</strong> ${_fdEsc(l.reportNumber ? "#" + l.reportNumber : "")}</td><td><strong>${_fdEsc(l.overallResult)}</strong></td><td>${_fdEsc([l.analyteSummary, l.recommendations].filter(Boolean).join(" · "))}</td></tr>`).join("")}</tbody>
+  </table>` : "";
+
+  const capTotal = expenses.filter(e => e.basisType === "CAPITAL_BASIS").reduce((s, e) => s + (Number(e.amountUsd) || 0), 0);
+  const ledgerHistHtml = (expenses.length || history.length) ? `
+  <h2>6. Capital Basis Ledger (${expenses.length}, Cap Basis $${Math.round(capTotal).toLocaleString()}) &amp; Property Timeline (${history.length})</h2>
+  ${expenses.length ? `<table><thead><tr><th>Date</th><th>Vendor</th><th>Type / WP</th><th>Amount</th><th>Description</th></tr></thead><tbody>${expenses.map(e => `<tr><td>${_fdEsc(e.date)}</td><td><strong>${_fdEsc(e.vendor)}</strong></td><td>${_fdEsc(e.basisType)} ${e.projectCode ? "(" + _fdEsc(e.projectCode) + ")" : ""}</td><td>$${Number(e.amountUsd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td><td>${_fdEsc(e.description)}</td></tr>`).join("")}</tbody></table>` : ""}
+  ${history.length ? `<table><thead><tr><th>Date</th><th>Era / Type</th><th>Scope</th><th>Event &amp; Notes</th></tr></thead><tbody>${history.map(h => `<tr><td><strong>${_fdEsc(h.eventDate)}</strong></td><td>${_fdEsc(h.eraType)}</td><td>${_fdEsc(h.structureId)}</td><td><strong>${_fdEsc(h.title)}</strong>${h.details ? " — " + _fdEsc(h.details) : ""}</td></tr>`).join("")}</tbody></table>` : ""}` : "";
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -476,6 +512,8 @@ function buildPropertyMasterDossierHtml(opts) {
   <h1>${_fdEsc(prof.code || "PROP")} Master Property Dossier &mdash; ${_fdEsc(prof.name || "Property")}</h1>
   <p><strong>Location:</strong> ${_fdEsc(prof.address || prof.municipality || "Unassigned")} ${prof.parcelId ? `(Parcel ID <code>${_fdEsc(prof.parcelId)}</code>, ` : "("}${Number(prof.acreage || 0).toFixed(2)} Acres)<br />
   ${ownerContact ? `<strong>Owner:</strong> ${_fdEsc(ownerContact)}<br />` : ""}
+  ${acqLegal ? `<strong>Acquisition &amp; Legal:</strong> ${_fdEsc(acqLegal)}<br />` : ""}
+  ${mineralTelecom ? `<strong>Minerals, Royalties &amp; Telecom:</strong> ${_fdEsc(mineralTelecom)}<br />` : ""}
   <strong>Datum:</strong> <code>${_fdEsc(prof.datumLabel || "FIN. GR. EL. 0'-0\"")}</code> &middot; <strong>Climate:</strong> ${Number(prof.climateSnowPsf || 35)} psf snow / ${Number(prof.climateFrostIn || 36)}" frost &middot; <strong>Generated:</strong> ${_fdEsc(generatedAt)}</p>
 
   <div class="kpi-row">
@@ -511,6 +549,9 @@ function buildPropertyMasterDossierHtml(opts) {
     <thead><tr><th>Date</th><th>Category</th><th>Building / Zone</th><th>GAP ID</th><th>Observation / Measurement</th></tr></thead>
     <tbody>${noteRowsHtml}</tbody>
   </table>
+  ${accountsHtml}
+  ${labsHtml}
+  ${ledgerHistHtml}
 </body>
 </html>`;
 }

@@ -1082,6 +1082,14 @@
       invoke("save_workspace_panels_rows", { rows: rows || [] }).catch(() => 0);
     window.__persistWaterRows = (rows) =>
       invoke("save_workspace_water_rows", { rows: rows || [] }).catch(() => 0);
+    window.__persistPropertyAccounts = (items) =>
+      invoke("save_property_accounts", { items: items || [] }).catch(() => 0);
+    window.__persistPropertyLabTests = (items) =>
+      invoke("save_property_lab_tests", { items: items || [] }).catch(() => 0);
+    window.__persistPropertyExpenses = (items) =>
+      invoke("save_property_expenses", { items: items || [] }).catch(() => 0);
+    window.__persistPropertyHistory = (items) =>
+      invoke("save_property_history", { items: items || [] }).catch(() => 0);
 
     window.__persistPropertyProfile = async (profile) => {
       try {
@@ -1260,6 +1268,10 @@
         window.__activePropertyRooms = [];
         window.__activePropertySiteFeatures = [];
         window.__customDataGaps = [];
+        window.__propertyAccounts = [];
+        window.__propertyLabTests = [];
+        window.__propertyExpenses = [];
+        window.__propertyHistory = [];
         window.__parcelCraftActiveRichPack = null;
         if (typeof SCEN_STATE !== "undefined") {
           SCEN_STATE.scenarios = createDefaultScenarios();
@@ -1281,6 +1293,10 @@
       const rooms = await invoke("load_property_rooms").catch(() => []);
       const siteFeatures = await invoke("load_property_site_features").catch(() => []);
       const customGaps = await invoke("load_property_custom_gaps").catch(() => []);
+      const accounts = await invoke("load_property_accounts").catch(() => []);
+      const labTests = await invoke("load_property_lab_tests").catch(() => []);
+      const expenses = await invoke("load_property_expenses").catch(() => []);
+      const history = await invoke("load_property_history").catch(() => []);
       if (Array.isArray(structs)) {
         window.__activePropertyStructures = structs;
       }
@@ -1295,6 +1311,18 @@
       }
       if (Array.isArray(customGaps)) {
         window.__customDataGaps = customGaps;
+      }
+      if (Array.isArray(accounts)) {
+        window.__propertyAccounts = accounts;
+      }
+      if (Array.isArray(labTests)) {
+        window.__propertyLabTests = labTests;
+      }
+      if (Array.isArray(expenses)) {
+        window.__propertyExpenses = expenses;
+      }
+      if (Array.isArray(history)) {
+        window.__propertyHistory = history;
       }
 
       // Check optional external Property Rich Pack (geometry + photo lenses + equipment)

@@ -666,4 +666,127 @@ check("32. Custom Data Gap Add/Delete CRUD merges into catalog & Dossier renders
   assert.equal(fieldDocsApi.collectPropertyGapCatalog().some((g) => g.gapId === "GAP-901"), false);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 32 test groups passed.`);
+check("33. Ownership/Royalty/Telecom Profile & applyPropertySeedBundle full bundle ingestion", () => {
+  const ok = propApi.applyPropertySeedBundle({
+    profile: {
+      code: "PARCEL-99",
+      name: "Oak Ridge Homestead",
+      owners: "Jordan Taylor & Morgan Taylor",
+      acquiredDate: "2024-06-15",
+      priorOwners: "Pat & Chris Miller",
+      plssLegal: "Sec 12, T14N R3W, Maple County",
+      mineralRightsFraction: "50% Reserved",
+      royaltyOperator: "Northern Gas Partners",
+      royaltyOwnerId: "88412",
+      royaltyInterest: "0.001250",
+      royaltyMonthlyEst: "$85/mo",
+      propertyTaxEst: "$3,400/yr",
+      insuranceCarrier: "Heartland Farm Mutual",
+      telecomProviders: "Starlink + Metro Fiber",
+      soilPrimary: "Glacial Till Loam"
+    },
+    structures: [
+      { id: "STR-A", name: "Main Residence", category: "Residence", xFt: 100, yFt: 200, widthFt: 40, lengthFt: 30, eaveFt: 9, ridgeFt: 16, metaJson: JSON.stringify({ constructionType: "Wood Frame", yearBuilt: "1972", grossSqFt: 2200 }) },
+      { id: "STR-B", name: "Playhouse", category: "Outbuildings", xFt: 260, yFt: 220, widthFt: 8, lengthFt: 10, eaveFt: 10, ridgeFt: 13, metaJson: JSON.stringify({ constructionType: "Elevated / Stilted" }) },
+      { id: "STR-C", name: "Sport Pad", category: "Outbuildings", xFt: 180, yFt: 320, widthFt: 42, lengthFt: 60, eaveFt: 0.25, ridgeFt: 10, metaJson: JSON.stringify({ constructionType: "Paved Court / Pad" }) }
+    ],
+    rooms: [{ id: "RM-01", structId: "STR-A", level: "L1", name: "Kitchen", widthFt: 14, lengthFt: 16 }],
+    siteFeatures: [{ id: "SF-01", kind: "Soil / Legal / GIS", name: "Well Buffer", xFt: 400, yFt: 500, radiusFt: 200, dimsOrQty: "200 ft" }],
+    accounts: [{ id: "AC-1", serviceType: "Electric", provider: "Northern Energy Co-op", accountNumber: "100200", monthlyEstUsd: 140 }],
+    labTests: [{ id: "LB-1", sampleType: "Well Water", labName: "County Environmental Lab", reportNumber: "WL-2026-01", sampleDate: "2026-03-10", overallResult: "PASS", analyteSummary: "Nitrate 0.4 mg/L" }],
+    expenses: [{ id: "EX-1", date: "2026-04-01", vendor: "Valley Builders", category: "Roof", basisType: "CAPITAL_BASIS", amountUsd: 12500, description: "Standing seam roof" }],
+    history: [{ id: "HI-1", eventDate: "1972", eraType: "Construction", structureId: "STR-A", title: "Original frame house built" }]
+  }, false);
+
+  assert.equal(ok, true);
+  assert.equal(propApi.getPropertyStructuresList().length, 3);
+  assert.equal(propApi.getPropertyRoomsList().length, 1);
+  assert.equal(propApi.getPropertySiteFeaturesList().length, 1);
+  assert.equal(utilApi.getPropertyAccountsList().length, 1);
+  assert.equal(utilApi.getPropertyLabTestsList().length, 1);
+  assert.equal(wbsApi.getPropertyExpensesList().length, 1);
+  assert.equal(wbsApi.getPropertyHistoryList().length, 1);
+  assert.equal(propApi.getActivePropertyProfile().owners, "Jordan Taylor & Morgan Taylor");
+  assert.equal(propApi.getActivePropertyProfile().royaltyOperator, "Northern Gas Partners");
+  assert.equal(propApi.getActivePropertyProfile().telecomProviders, "Starlink + Metro Fiber");
+});
+
+check("34. Utilities Accounts/Vendors, Lab Tests CRUD & Accounts tab switch round-trip", () => {
+  utilApi.setUtilitiesTab("accounts");
+  assert.equal(utilApi.getUtilitiesTab(), "accounts");
+
+  const ac = utilApi.addOrUpdatePropertyAccount({
+    id: "AC-LP-9",
+    serviceType: "Propane",
+    provider: "Lakeside Propane Co.",
+    accountNumber: "LP-550",
+    monthlyEstUsd: 95
+  });
+  assert.ok(ac.some((a) => a.id === "AC-LP-9" && a.monthlyEstUsd === 95));
+  utilApi.deletePropertyAccount("AC-LP-9");
+  assert.equal(utilApi.getPropertyAccountsList().some((a) => a.id === "AC-LP-9"), false);
+
+  const lb = utilApi.addOrUpdateLabTest({
+    id: "LB-SOIL-2",
+    sampleType: "Soil Test",
+    labName: "Ag Extension Lab",
+    reportNumber: "SL-99",
+    overallResult: "ACTION",
+    analyteSummary: "pH 5.6; lime recommended"
+  });
+  assert.ok(lb.some((l) => l.id === "LB-SOIL-2" && l.overallResult === "ACTION"));
+  utilApi.deleteLabTest("LB-SOIL-2");
+  assert.equal(utilApi.getPropertyLabTestsList().some((l) => l.id === "LB-SOIL-2"), false);
+});
+
+check("35. Portfolio Capital Basis Expenses, History CRUD & Ledger tab switch round-trip", () => {
+  wbsApi.setWbsPortfolioTab("ledger");
+  assert.equal(wbsApi.getWbsPortfolioTab(), "ledger");
+
+  const ex = wbsApi.addPropertyExpense({
+    id: "EX-SOLAR-2",
+    date: "2026-05-10",
+    vendor: "Midwest Solar LLC",
+    category: "Electrical",
+    basisType: "CAPITAL_BASIS",
+    projectCode: "WP-02-01",
+    structureId: "STR-A",
+    amountUsd: 4200,
+    description: "200A service panel upgrade"
+  });
+  assert.ok(ex.some((e) => e.id === "EX-SOLAR-2" && e.amountUsd === 4200));
+  wbsApi.deletePropertyExpense("EX-SOLAR-2");
+  assert.equal(wbsApi.getPropertyExpensesList().some((e) => e.id === "EX-SOLAR-2"), false);
+
+  const hi = wbsApi.addPropertyHistoryEvent({
+    id: "HI-DEED-2",
+    eventDate: "2024-06-15",
+    eraType: "Deed Transfer",
+    structureId: "PARCEL",
+    title: "Warranty Deed Recorded",
+    details: "Acquired parcel w/ 50% mineral rights"
+  });
+  assert.ok(hi.some((h) => h.id === "HI-DEED-2"));
+  wbsApi.deletePropertyHistoryEvent("HI-DEED-2");
+  assert.equal(wbsApi.getPropertyHistoryList().some((h) => h.id === "HI-DEED-2"), false);
+});
+
+check("36. Master Dossier renders Ownership/Royalty/Telecom + Accounts/Labs/Ledger/History Sections", () => {
+  const html = fieldDocsApi.buildPropertyMasterDossierHtml();
+  assert.match(html, /Jordan Taylor &amp; Morgan Taylor/);
+  assert.match(html, /2024-06-15/);
+  assert.match(html, /Northern Gas Partners/);
+  assert.match(html, /Starlink \+ Metro Fiber/);
+  assert.match(html, /4\. Utility Accounts, Fuel Vendors/);
+  assert.match(html, /Northern Energy Co-op/);
+  assert.match(html, /5\. Water, Soil &amp; Environmental Lab Test Reports/);
+  assert.match(html, /WL-2026-01/);
+  assert.match(html, /6\. Capital Basis Ledger/);
+  assert.match(html, /Standing seam roof/);
+  assert.match(html, /Original frame house built/);
+  const sf = propApi.getPropertySiteFeaturesList();
+  assert.equal(sf[0].xFt, 400);
+  assert.equal(sf[0].radiusFt, 200);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 36 test groups passed.`);
