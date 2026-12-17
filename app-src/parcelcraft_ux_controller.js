@@ -3134,16 +3134,39 @@ function syncInspector() {
   const buildProposedEditorHtml = () => (typeof buildSelectedProposedCardHtml === "function" ? buildSelectedProposedCardHtml() : "");
   const activeSelCardHtml = (state.activeClash ? buildActiveClashCardHtml() : "") + buildProposedEditorHtml() + (state.selectedPart ? buildSelectedPartCardHtml() : (state.selectedGroupNode ? buildSelectedGroupCardHtml() : ""));
   const body = document.getElementById("inspector-body");
+  const isEditableStruct = typeof getPropertyStructuresList === "function" && getPropertyStructuresList().some((st) => String(st.id) === String(state.selectedId));
+  let quickActHtml = "";
+  if (isEditableStruct) {
+    quickActHtml = `
+      <div class="insp-card" style="padding:8px 10px; border-color:var(--primary);">
+        <div class="insp-label" style="margin-bottom:5px;">1-Click Building Actions</div>
+        <div class="seg-grid c2" style="gap:5px;">
+          <button onclick="if(typeof startDirectEditStructure3D==='function') startDirectEditStructure3D(state.selectedId)" title="Drag center to move, corners to resize, R to rotate in 3D">✥ Move / Resize</button>
+          <button onclick="if(typeof openFloorplanSketcherModal==='function') openFloorplanSketcherModal(state.selectedId)" title="Sketch interior rooms, doors, outlets &amp; plumbing on 2D grid">📐 2D Floor Plan</button>
+          <button onclick="if(typeof openIntakeInboxModal==='function') openIntakeInboxModal('photo')" title="Attach photo or field observation for this building">📸 Log Photo</button>
+          <button onclick="if(typeof openWbsPortfolioModal==='function') openWbsPortfolioModal()" title="View planned renovations &amp; work packages">📋 Projects</button>
+        </div>
+      </div>`;
+  } else if (it.isSiteFeature) {
+    quickActHtml = `
+      <div class="insp-card" style="padding:8px 10px; border-color:#10b981;">
+        <div class="insp-label" style="margin-bottom:5px;">Site Feature Actions</div>
+        <div class="seg-grid c2" style="gap:5px;">
+          <button onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('fence')">✏️ Draw Another</button>
+          <button onclick="if(typeof deletePropertySiteFeatureUI==='function'){deletePropertySiteFeatureUI(state.selectedId); selectItem('site_ground', false);}">🗑️ Delete Feature</button>
+        </div>
+      </div>`;
+  }
   if (state.inspectorTab === "specs") {
     const elevCard = it.elevations ? `<div class="insp-card"><div class="insp-label">Architectural Elevations (BM 0'-0")</div><div class="insp-val" style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace;">${it.elevations}</div></div>` : "";
     const drivePhotosBtn = (typeof window.openPhotoVaultForSelection === "function" && window.__desktopWorkspaceStatus && window.__desktopWorkspaceStatus.exists)
       ? `<div class="insp-card" style="padding:8px 10px;"><button onclick="openPhotoVaultForSelection(state.selectedId, null)" class="hdr-btn" style="width:100%; justify-content:center;">Browse Drive Reference Photos (${window.__desktopWorkspaceStatus.totalPhotoCount || window.__desktopWorkspaceStatus.photoCount || 0})</button></div>`
       : "";
-    body.innerHTML = `${activeSelCardHtml}${elevCard}<div class="insp-card"><div class="insp-label">Dimensions &amp; Survey Coordinates</div><div class="insp-val">${it.dims}</div></div><div class="insp-card"><div class="insp-label">Overview &amp; Layout</div><div class="insp-prose">${it.notes}</div></div>${drivePhotosBtn}`;
+    body.innerHTML = `${activeSelCardHtml}${quickActHtml}${elevCard}<div class="insp-card"><div class="insp-label">Dimensions &amp; Survey Coordinates</div><div class="insp-val">${it.dims}</div></div><div class="insp-card"><div class="insp-label">Overview &amp; Layout</div><div class="insp-prose">${it.notes}</div></div>${drivePhotosBtn}`;
   } else if (state.inspectorTab === "asm") {
     const asm = computeStandardAssemblyBOM(state.selectedId);
     if (!asm) {
-      body.innerHTML = `${activeSelCardHtml}<div class="insp-card"><div class="insp-label">Civil / Infrastructure Element</div><div class="insp-prose">Select any building (<strong>STR-01 House / Garage</strong>, <strong>Buildings 1–7</strong>, <strong>Shelter</strong>, or <strong>Playhouse</strong>) to inspect its published IRC/NFBA material stack-up, 36&quot; panel takeoff, and fastener schedule—or browse all individual civil, fencing, utility, and forestry elements in the <strong>Objects</strong> tree.</div></div>`;
+      body.innerHTML = `${activeSelCardHtml}<div class="insp-card"><div class="insp-label">Civil / Infrastructure Element</div><div class="insp-prose">Select any building on your property to inspect its material stack-up, framing/sheathing takeoff, and fastener schedule—or browse all individual civil, fencing, utility, and forestry elements in the <strong>Objects</strong> tree.</div></div>`;
     } else {
       const pct = Math.round((state.explodeAmt || 0) * 100);
       let partCardHtml = activeSelCardHtml;

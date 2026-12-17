@@ -472,6 +472,7 @@ function renderDashboardModal() {
         <button class="ot-chip" onclick="closeDashboardModal(); if(typeof openFloorplanSketcherModal==='function') openFloorplanSketcherModal();">📐 2D Floor Plan</button>
         <button class="ot-chip" onclick="closeDashboardModal(); if(typeof openIntakeInboxModal==='function') openIntakeInboxModal('receipt');">🧾 Log Receipt</button>
         <button class="ot-chip" data-active="true" onclick="exportCpaCapitalBasisCsv()">📥 Export CPA CSV</button>
+        <button class="ot-chip" data-active="true" onclick="if(typeof exportPropertyDossierHtml==='function') exportPropertyDossierHtml()">📄 Print Homeowner Binder</button>
         <button class="ot-chip" onclick="if(typeof exportFullPropertyBundleUI==='function') exportFullPropertyBundleUI()">📦 Full Backup JSON</button>
       </div>
     </div>
@@ -520,6 +521,42 @@ function renderDashboardModal() {
   `;
 }
 
+function setQuickViewPresetUI(mode) {
+  const clean = ["exterior", "inside", "underground"].includes(mode) ? mode : "exterior";
+  ["exterior", "inside", "underground"].forEach((k) => {
+    if (typeof document !== "undefined") {
+      document.getElementById(`qcut-${k}`)?.setAttribute("data-active", clean === k ? "true" : "false");
+    }
+  });
+  if (typeof state !== "undefined" && state) {
+    if (clean === "exterior") {
+      state.barnMode = "solid";
+      if (state.layers) {
+        state.layers.xrayGround = false;
+        state.layers.mepXray = false;
+      }
+      if (typeof setArchLevel === "function") setArchLevel("FULL", true);
+    } else if (clean === "inside") {
+      state.barnMode = "xray";
+      if (state.layers) {
+        state.layers.xrayGround = false;
+      }
+      if (typeof setArchLevel === "function") setArchLevel("L1", true);
+    } else {
+      state.barnMode = "xray";
+      if (state.layers) {
+        state.layers.xrayGround = true;
+        state.layers.mepXray = true;
+      }
+      if (typeof setArchLevel === "function") setArchLevel("FULL", true);
+    }
+  }
+  if (typeof sceneDirty !== "undefined") sceneDirty = true;
+  if (typeof shadowDirty !== "undefined") shadowDirty = true;
+  if (typeof requestRender === "function") requestRender();
+  return clean;
+}
+
 if (typeof window !== "undefined") {
   window.__pcDashboardApi = {
     DEFAULT_MAINTENANCE_TASKS,
@@ -534,6 +571,7 @@ if (typeof window !== "undefined") {
     exportCpaCapitalBasisCsv,
     openDashboardModal,
     closeDashboardModal,
-    renderDashboardModal
+    renderDashboardModal,
+    setQuickViewPresetUI
   };
 }

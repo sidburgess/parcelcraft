@@ -488,6 +488,26 @@ function buildPropertyMasterDossierHtml(opts) {
   <h2>6. Capital Basis Ledger (${expenses.length}, Cap Basis $${Math.round(capTotal).toLocaleString()}) &amp; Property Timeline (${history.length})</h2>
   ${expenses.length ? `<table><thead><tr><th>Date</th><th>Vendor</th><th>Type / WP</th><th>Amount</th><th>Description</th></tr></thead><tbody>${expenses.map(e => `<tr><td>${_fdEsc(e.date)}</td><td><strong>${_fdEsc(e.vendor)}</strong></td><td>${_fdEsc(e.basisType)} ${e.projectCode ? "(" + _fdEsc(e.projectCode) + ")" : ""}</td><td>$${Number(e.amountUsd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td><td>${_fdEsc(e.description)}</td></tr>`).join("")}</tbody></table>` : ""}
   ${history.length ? `<table><thead><tr><th>Date</th><th>Era / Type</th><th>Scope</th><th>Event &amp; Notes</th></tr></thead><tbody>${history.map(h => `<tr><td><strong>${_fdEsc(h.eventDate)}</strong></td><td>${_fdEsc(h.eraType)}</td><td>${_fdEsc(h.structureId)}</td><td><strong>${_fdEsc(h.title)}</strong>${h.details ? " — " + _fdEsc(h.details) : ""}</td></tr>`).join("")}</tbody></table>` : ""}` : "";
+
+  const mTasks = (typeof getMaintenanceTasksList === "function" ? getMaintenanceTasksList() : []) || [];
+  const maintHtml = mTasks.length ? `
+  <h2>7. Recurring Maintenance Schedule &amp; Safety Reminders (${mTasks.length})</h2>
+  <table>
+    <thead><tr><th>Task</th><th>Category</th><th>Status</th><th>Last Done</th><th>Next Due</th><th>Notes</th></tr></thead>
+    <tbody>${mTasks.map((t) => {
+      const st = typeof computeMaintenanceStatus === "function" ? computeMaintenanceStatus(t) : { status: "SCHEDULED", nextDueDate: t.nextDueDate || "-" };
+      return `<tr><td><strong>${_fdEsc(t.title)}</strong></td><td>${_fdEsc(t.category)}</td><td>${_fdEsc(st.status)}</td><td>${_fdEsc(t.lastDoneDate || "-")}</td><td>${_fdEsc(st.nextDueDate)}</td><td>${_fdEsc(t.notes || t.seasonHint || "-")}</td></tr>`;
+    }).join("")}</tbody>
+  </table>` : "";
+
+  const siteInfra = ((typeof getPropertySiteFeaturesList === "function" ? getPropertySiteFeaturesList() : []) || []).filter((f) => !/photo lens/i.test(String(f.kind || "")));
+  const siteInfraHtml = siteInfra.length ? `
+  <h2>8. Site Infrastructure, Fences, Driveways &amp; Buried Utilities (${siteInfra.length})</h2>
+  <table>
+    <thead><tr><th>Type</th><th>Feature Name</th><th>Dimensions / Depth</th><th>Status</th><th>Notes</th></tr></thead>
+    <tbody>${siteInfra.map((f) => `<tr><td>${_fdEsc(f.kind)}</td><td><strong>${_fdEsc(f.name)}</strong></td><td>${_fdEsc(f.dimsOrQty || "-")}</td><td>${_fdEsc(f.status || "-")}</td><td>${_fdEsc(f.notes || f.location || "-")}</td></tr>`).join("")}</tbody>
+  </table>` : "";
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -552,6 +572,8 @@ function buildPropertyMasterDossierHtml(opts) {
   ${accountsHtml}
   ${labsHtml}
   ${ledgerHistHtml}
+  ${maintHtml}
+  ${siteInfraHtml}
 </body>
 </html>`;
 }

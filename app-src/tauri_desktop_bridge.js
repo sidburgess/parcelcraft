@@ -1097,6 +1097,8 @@
       invoke("save_property_expenses", { items: items || [] }).catch(() => 0);
     window.__persistPropertyHistory = (items) =>
       invoke("save_property_history", { items: items || [] }).catch(() => 0);
+    window.__persistMaintenanceTasks = (items) =>
+      invoke("save_maintenance_tasks", { items: items || [] }).catch(() => 0);
 
     window.__persistPropertyProfile = async (profile) => {
       try {
@@ -1392,6 +1394,7 @@
       const labTests = await invoke("load_property_lab_tests").catch(() => []);
       const expenses = await invoke("load_property_expenses").catch(() => []);
       const history = await invoke("load_property_history").catch(() => []);
+      const maintTasks = await invoke("load_maintenance_tasks").catch(() => []);
       if (Array.isArray(structs)) {
         window.__activePropertyStructures = structs;
       }
@@ -1418,6 +1421,9 @@
       }
       if (Array.isArray(history)) {
         window.__propertyHistory = history;
+      }
+      if (Array.isArray(maintTasks) && maintTasks.length > 0 && typeof saveMaintenanceTasksList === "function") {
+        saveMaintenanceTasksList(maintTasks, false);
       }
 
       // Check optional external Property Rich Pack (geometry + photo lenses + equipment)

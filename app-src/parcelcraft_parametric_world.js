@@ -194,6 +194,36 @@ function syncParametricPropertyRegistries(profileInput, structuresInput) {
     });
   });
 
+  const siteFeatsReg = Array.isArray(root.__activePropertySiteFeatures) ? root.__activePropertySiteFeatures : [];
+  siteFeatsReg.forEach((f) => {
+    if (!f || !f.id) return;
+    const pts = Array.isArray(f.points) && f.points.length >= 2 ? f.points : null;
+    let fx = Number(f.xFt || 0);
+    let fy = Number(f.yFt || 0);
+    if (pts) {
+      fx = pts.reduce((a, p) => a + Number(p[0] || 0), 0) / pts.length;
+      fy = pts.reduce((a, p) => a + Number(p[1] || 0), 0) / pts.length;
+    }
+    const depth = Number(f.depthFt || 0);
+    nextItems[f.id] = {
+      id: f.id,
+      isSiteFeature: true,
+      group: f.kind || "Site & Land",
+      name: f.name || f.id,
+      status: "verified",
+      confidence: f.status || "SITE FEATURE",
+      focus: { w: -fx, n: fy, z: 2, dist: 95 },
+      elevations: depth > 0 ? `Buried @ -${depth.toFixed(1)}' depth` : "Surface EL. 0'-0\"",
+      dims: f.dimsOrQty || ((f.widthFt && f.lengthFt) ? `${f.widthFt}' x ${f.lengthFt}'` : "Site Feature"),
+      materials: f.kind || "Site Feature",
+      mep: f.notes || "Drawn or logged site infrastructure.",
+      gapIds: [],
+      gapsSummary: "",
+      sources: "ParcelCraft Site Features Table",
+      notes: f.notes || f.location || ""
+    };
+  });
+
   if (typeof ITEMS !== "undefined") { ITEMS = nextItems; }
   if (typeof STRUCT_BOUNDS !== "undefined") { STRUCT_BOUNDS = nextBounds; }
   if (typeof STRUCT_DATUMS !== "undefined") { STRUCT_DATUMS = nextDatums; }
@@ -666,6 +696,21 @@ function rebuildScene(catalogPass = false) {
             mx, my, segLen, ribW, 0.0, 0.16, segDeg, "#94a3b8", 1.0, 0.5, MAT.CONCRETE
           );
         }
+      }
+      let minW = Infinity, maxW = -Infinity, minN = Infinity, maxN = -Infinity;
+      pts.forEach(([pw, pn]) => {
+        if (pw < minW) minW = pw;
+        if (pw > maxW) maxW = pw;
+        if (pn < minN) minN = pn;
+        if (pn > maxN) maxN = pn;
+      });
+      if (Number.isFinite(minW) && f.id) {
+        curPickBoxes.push({
+          id: f.id,
+          minX: -maxW - 3, maxX: -minW + 3,
+          minY: minN - 3, maxY: maxN + 3,
+          minZ: -(Math.abs(Number(f.depthFt || 0)) + 1), maxZ: 4.5
+        });
       }
       if (hudSink) {
         const mid = pts[Math.floor(pts.length * 0.5)];

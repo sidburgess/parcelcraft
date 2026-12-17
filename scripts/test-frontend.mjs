@@ -1106,4 +1106,56 @@ check("50. CPA Capital Basis CSV export & full bundle round-trip include mainten
   assert.equal(dashApi.getMaintenanceTasksList().some((t) => t.id === "MNT-CUSTOM-1"), true);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 50 test groups passed.`);
+check("51. Clickable 3D site features register in ITEMS and rebuildScene creates pickBoxes", () => {
+  propApi.savePropertySiteFeaturesList([
+    { id: "SF-CLICK-FENCE", kind: "Paddock / Fence", name: "East Pasture Fence", dimsOrQty: "80 LF", points: [[20, 20], [100, 20]] },
+    { id: "SF-CLICK-WATER", kind: "Buried Utility - Water", name: "Well Trunk", dimsOrQty: "60 LF @ 4' depth", depthFt: 4, points: [[30, 30], [30, 90]] }
+  ], false);
+  const itemFence = sandbox.window.ITEMS["SF-CLICK-FENCE"];
+  const itemWater = sandbox.window.ITEMS["SF-CLICK-WATER"];
+  assert.ok(itemFence && itemFence.isSiteFeature === true);
+  assert.equal(itemFence.name, "East Pasture Fence");
+  assert.ok(itemWater && /Buried @ -4\.0' depth/.test(itemWater.elevations));
+
+  const mb = sandbox.rebuildScene(true);
+  const catParts = [...mb.catMap.values()];
+  assert.ok(catParts.some((p) => p.partId === "SF::SF-CLICK-WATER"));
+});
+
+check("52. 1-Click Quick Cutaway View Presets switch Exterior, Inside & Underground states", () => {
+  assert.equal(dashApi.setQuickViewPresetUI("inside"), "inside");
+  assert.equal(sandbox.state.barnMode, "xray");
+  assert.equal(sandbox.state.layers.xrayGround, false);
+
+  assert.equal(dashApi.setQuickViewPresetUI("underground"), "underground");
+  assert.equal(sandbox.state.barnMode, "xray");
+  assert.equal(sandbox.state.layers.xrayGround, true);
+  assert.equal(sandbox.state.layers.mepXray, true);
+
+  assert.equal(dashApi.setQuickViewPresetUI("exterior"), "exterior");
+  assert.equal(sandbox.state.barnMode, "solid");
+  assert.equal(sandbox.state.layers.xrayGround, false);
+  assert.equal(sandbox.state.layers.mepXray, false);
+});
+
+check("53. Homeowner Binder Dossier includes Sections 7 & 8 and SQLite bridge wires maintenanceTasks", () => {
+  dashApi.addMaintenanceTask({
+    id: "MNT-BINDER-1",
+    title: "Fall Spigot Winterization",
+    category: "Water & Plumbing",
+    intervalMonths: 12,
+    lastDoneDate: "2026-10-10",
+    nextDueDate: "2027-10-10"
+  });
+  const html = fieldDocsApi.buildPropertyMasterDossierHtml();
+  assert.match(html, /7\. Recurring Maintenance Schedule/);
+  assert.match(html, /Fall Spigot Winterization/);
+  assert.match(html, /8\. Site Infrastructure, Fences, Driveways &amp; Buried Utilities/);
+  assert.match(html, /East Pasture Fence/);
+
+  const bridgeSrc = fs.readFileSync(path.join(rootDir, "app-src", "tauri_desktop_bridge.js"), "utf8");
+  assert.match(bridgeSrc, /save_maintenance_tasks/);
+  assert.match(bridgeSrc, /load_maintenance_tasks/);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 53 test groups passed.`);

@@ -238,6 +238,9 @@ function savePropertySiteFeaturesList(list, persistRemote = true) {
   if (persistRemote && typeof root.__persistPropertySiteFeatures === "function") {
     root.__persistPropertySiteFeatures(clean);
   }
+  if (typeof syncParametricPropertyRegistries === "function") {
+    syncParametricPropertyRegistries(getActivePropertyProfile(), getPropertyStructuresList());
+  }
   return clean;
 }
 

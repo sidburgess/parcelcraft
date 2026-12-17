@@ -1003,6 +1003,7 @@ pub fn import_legacy_folder_into_db(root: &Path, db_path: &Path) -> Result<Legac
                     ("lab_tests", "labTests", &["id", "testType"][..]),
                     ("expenses_ledger", "expenses", &["id", "description"][..]),
                     ("property_history", "history", &["id", "title"][..]),
+                    ("maintenance_tasks", "maintenanceTasks", &["id", "title"][..]),
                 ] {
                     if load_collection_records_db(db_path, ns).unwrap_or_default().is_empty() {
                         let arr_opt = seed_val.get(key).or_else(|| seed_val.get(ns)).and_then(|x| x.as_array());
@@ -1783,6 +1784,18 @@ fn save_property_history(items: Vec<Value>) -> Result<usize, String> {
     save_collection_records_db(&db, "property_history", &items, &["id", "title"])
 }
 
+#[tauri::command]
+fn load_maintenance_tasks() -> Result<Vec<Value>, String> {
+    let Some((_, _, db)) = resolve_active_property_context() else { return Ok(Vec::new()); };
+    load_collection_records_db(&db, "maintenance_tasks")
+}
+
+#[tauri::command]
+fn save_maintenance_tasks(items: Vec<Value>) -> Result<usize, String> {
+    let (_, db) = resolve_active_workspace_and_db()?;
+    save_collection_records_db(&db, "maintenance_tasks", &items, &["id", "title"])
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct UpdateCheckResult {
@@ -1945,6 +1958,8 @@ pub fn run() {
             save_property_expenses,
             load_property_history,
             save_property_history,
+            load_maintenance_tasks,
+            save_maintenance_tasks,
             get_app_version,
             check_app_update,
             install_app_update
@@ -2305,6 +2320,31 @@ mod tests {
         assert_eq!(res.collections_imported, 1);
         let saved = get_kv_blob_db(&db, "wbs_plan", "default").unwrap().expect("wbs_plan stored");
         assert_eq!(saved["work_packages"][0]["project_code"], "WP-10-01");
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn seed_importer_ingests_maintenance_tasks() {
+        let tmp = std::env::temp_dir().join(format!("pc_mnt_seed_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let plans = tmp.join("07 - 3D Model & Plans");
+        fs::create_dir_all(&plans).unwrap();
+        fs::write(
+            plans.join("property-seed.json"),
+            r#"{
+              "maintenanceTasks": [
+                { "id": "MNT-1", "title": "Winterize Yard Hydrants", "intervalMonths": 12 }
+              ]
+            }"#,
+        )
+        .unwrap();
+
+        let db = resolve_property_db_path(&tmp);
+        let res = import_legacy_folder_into_db(&tmp, &db).unwrap();
+        assert_eq!(res.collections_imported, 1);
+        let tasks = load_collection_records_db(&db, "maintenance_tasks").unwrap();
+        assert_eq!(tasks.len(), 1);
+        assert_eq!(tasks[0]["id"], "MNT-1");
         let _ = fs::remove_dir_all(&tmp);
     }
 

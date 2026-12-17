@@ -1,6 +1,6 @@
 [package]
 name = "parcelcraft"
-version = "3.7.0"
+version = "3.8.0"
 description = "ParcelCraft — 3D Property & Project Studio"
 authors = ["ParcelCraft"]
 edition = "2021"
