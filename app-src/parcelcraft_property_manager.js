@@ -428,7 +428,7 @@ function _renderPropSiteTab(body, prof) {
             <button class="ot-chip" onclick="selectStructureForEdit('${_pmEsc(s.id)}')">Edit</button>
             <button class="ot-chip" onclick="if(typeof startDirectEditStructure3D==='function') startDirectEditStructure3D('${_pmEsc(s.id)}');" title="Move, resize, or rotate this building directly on the 3D canvas">Edit in 3D</button>
             <button class="ot-chip" onclick="closePropertyHubModal(); if(typeof openFloorplanSketcherModal==='function') openFloorplanSketcherModal('${_pmEsc(s.id)}');" title="Sketch rooms &amp; fixtures on a 2D floor plan">📐 2D Plan</button>
-            <button class="ot-chip" onclick="closePropertyHubModal(); if(typeof selectItem==='function') selectItem('${_pmEsc(s.id)}', true);">Fly 3D</button>
+            <button class="ot-chip" onclick="if(typeof focusItemIn3DWorkspace==='function') focusItemIn3DWorkspace('${_pmEsc(s.id)}', { inspectorTab: 'specs' }); else { closePropertyHubModal(); if(typeof selectItem==='function') selectItem('${_pmEsc(s.id)}', true); }">Show in 3D</button>
             <button class="ot-chip" onclick="deletePropertyStructureUI('${_pmEsc(s.id)}')">Delete</button>
           </div>
         </div>

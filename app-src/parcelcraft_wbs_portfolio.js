@@ -646,6 +646,10 @@ function flyToWbsTarget(projectCode) {
   const wp = (plan.work_packages || []).find(w => w.project_code === projectCode);
   if (!wp) return;
   const targetId = mapWbsToTargetId(wp);
+  if (typeof focusItemIn3DWorkspace === "function") {
+    focusItemIn3DWorkspace(targetId, { inspectorTab: "specs", label: wp.project_title });
+    return;
+  }
   closeWbsPortfolioModal();
   if (typeof selectItem === "function") selectItem(targetId, true);
 }

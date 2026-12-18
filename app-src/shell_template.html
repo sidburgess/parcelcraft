@@ -1402,16 +1402,16 @@ __HEAD_EXTRA__
 <div id="scenario-compare-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="Compare Project Plans" onclick="if(event.target===this)closeScenarioCompareModal()">
   <div class="equip-box">
     <div class="equip-hdr">
-      <div style="font-size:14px; font-weight:700;">Scenario Comparison &amp; Material Takeoff</div>
+      <div class="ws-title">Compare Project Plans</div>
       <div style="display:flex; align-items:center; gap:6px;">
-        <button id="btn-cmp-export" onclick="exportScenarioComparisonCsv()" class="ot-chip" style="height:26px;">Export Compare CSV</button>
+        <button id="btn-cmp-export" onclick="exportScenarioComparisonCsv()" class="btn-secondary">Export CSV</button>
         <button class="close-btn" onclick="closeScenarioCompareModal()" title="Close Comparison">&times;</button>
       </div>
     </div>
     <div class="equip-tools">
-      <span style="font-weight:700;">Scenario A:</span>
+      <span style="font-weight:700;">Plan A:</span>
       <select id="cmp-scen-a" class="build-select" style="width:220px;" onchange="renderScenarioCompareBody()"></select>
-      <span style="font-weight:700;">vs Scenario B:</span>
+      <span style="font-weight:700;">vs Plan B:</span>
       <select id="cmp-scen-b" class="build-select" style="width:220px;" onchange="renderScenarioCompareBody()"></select>
     </div>
     <div id="cmp-body" class="equip-list"></div>
@@ -1438,7 +1438,7 @@ __HEAD_EXTRA__
         <button class="ot-chip" onclick="stepPhotoLightbox(1)">Next &rarr;</button>
       </div>
       <div style="display:flex; flex-wrap:wrap; gap:6px;">
-        <button id="btn-pv-lb-pin" class="ot-chip" onclick="pinActiveLightboxPhotoTo3DView()" title="Pin this photo to the current 3D camera viewpoint (saved in Drive PhotoPins.json)">Pin to 3D View</button>
+        <button id="btn-pv-lb-pin" class="ot-chip" onclick="pinActiveLightboxPhotoTo3DView()" title="Pin this photo to the current 3D camera viewpoint">Pin to 3D View</button>
         <button id="btn-pv-lb-fly" class="ot-chip" style="display:none;" onclick="flyToActiveLightboxPin()" title="Fly 3D camera to this photo's saved viewpoint">Fly to Pin</button>
         <button id="btn-pv-lb-overlay" class="ot-chip" data-active="true" onclick="applyLightboxPhotoAs3dOverlay()">Overlay on 3D</button>
         <button id="btn-pv-lb-open" class="ot-chip" onclick="openActiveLightboxPhoto()">Open in Photos</button>
@@ -1452,11 +1452,11 @@ __HEAD_EXTRA__
 <div id="roadmap-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="Project Roadmap" onclick="if(event.target===this)closeRoadmapModal()">
   <div class="equip-box" style="width:880px;">
     <div class="equip-hdr">
-      <div style="font-size:14px; font-weight:700;">Master Property Project Roadmap</div>
+      <div class="ws-title">Project Roadmap &amp; Combined Budget</div>
       <div style="display:flex; align-items:center; gap:6px;">
-        <button id="btn-roadmap-shop" onclick="openShoppingListModal('roadmap')" class="ot-chip" style="height:26px;" title="Generate combined hardware store shopping list for all checked Roadmap scenarios">Order List</button>
-        <button id="btn-roadmap-csv" onclick="exportRoadmapCsv()" class="ot-chip" style="height:26px;">Export Roadmap CSV</button>
-        <button id="btn-roadmap-md" onclick="exportRoadmapBriefMd()" class="ot-chip" style="height:26px;">Export Roadmap MD</button>
+        <button id="btn-roadmap-shop" onclick="openShoppingListModal('roadmap')" class="btn-secondary" title="Build combined shopping list for checked plans">Shopping List</button>
+        <button id="btn-roadmap-csv" onclick="exportRoadmapCsv()" class="btn-secondary">Export CSV</button>
+        <button id="btn-roadmap-md" onclick="exportRoadmapBriefMd()" class="btn-secondary">Export Summary</button>
         <button class="close-btn" onclick="closeRoadmapModal()" title="Close Roadmap (Esc)">&times;</button>
       </div>
     </div>
@@ -1567,8 +1567,8 @@ __HEAD_EXTRA__
       </div>
     </div>
     <div style="padding:10px 14px; border-top:1px solid var(--border); display:flex; justify-content:flex-end; gap:8px; background:var(--card);">
-      <button onclick="closeDesktopSettingsModal()" class="hdr-btn">Cancel</button>
-      <button id="btn-save-settings" onclick="saveDesktopSettingsUI()" class="hdr-btn" data-active="true">Save Settings</button>
+      <button onclick="closeDesktopSettingsModal()" class="btn-secondary">Cancel</button>
+      <button id="btn-save-settings" onclick="saveDesktopSettingsUI()" class="btn-primary">Save Settings</button>
     </div>
   </div>
 </div>
@@ -1592,10 +1592,10 @@ __HEAD_EXTRA__
 <div id="preflight-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="Project Checks" onclick="if(event.target===this)closePreflightQaModal()">
   <div class="equip-box" style="width:820px;">
     <div class="equip-hdr">
-      <div style="font-size:14px; font-weight:700;">Scenario Pre-Flight Code &amp; Clash QA</div>
+      <div class="ws-title">Safety &amp; Fit Checks</div>
       <div style="display:flex; align-items:center; gap:6px;">
-        <button id="btn-qa-export" onclick="exportPreflightQaCsv()" class="ot-chip" style="height:26px;">Export QA CSV</button>
-        <button class="close-btn" onclick="closePreflightQaModal()" title="Close Pre-Flight QA (Esc)">&times;</button>
+        <button id="btn-qa-export" onclick="exportPreflightQaCsv()" class="btn-secondary">Export CSV</button>
+        <button class="close-btn" onclick="closePreflightQaModal()" title="Close Safety Checks (Esc)">&times;</button>
       </div>
     </div>
     <div id="qa-summary-bar" class="equip-tools"></div>
@@ -1607,26 +1607,26 @@ __HEAD_EXTRA__
 <div id="shopping-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="Material Shopping List" onclick="if(event.target===this)closeShoppingListModal()">
   <div class="equip-box" style="width:880px;">
     <div class="equip-hdr">
-      <div style="font-size:14px; font-weight:700;">Hardware Store Order List &amp; Purchase Tracker</div>
+      <div class="ws-title">Hardware Store Shopping List</div>
       <div style="display:flex; align-items:center; gap:6px;">
-        <button id="btn-shop-export" onclick="exportShoppingListCsv()" class="ot-chip" style="height:26px;">Export Order CSV</button>
-        <button class="close-btn" onclick="closeShoppingListModal()" title="Close Order List (Esc)">&times;</button>
+        <button id="btn-shop-export" onclick="exportShoppingListCsv()" class="btn-secondary">Export CSV</button>
+        <button class="close-btn" onclick="closeShoppingListModal()" title="Close Shopping List (Esc)">&times;</button>
       </div>
     </div>
     <div class="equip-tools">
       <span style="font-weight:700;">Scope:</span>
       <select id="shop-scope-select" class="build-select" style="width:185px;" onchange="onShoppingScopeChange(this.value)">
-        <option value="active">Active Scenario Only</option>
-        <option value="roadmap">Roadmap Selected Projects</option>
+        <option value="active">Active Plan Only</option>
+        <option value="roadmap">Selected Roadmap Plans</option>
       </select>
-      <span style="font-weight:700;">Waste %:</span>
+      <span style="font-weight:700;">Extra Waste %:</span>
       <select id="shop-waste-select" class="build-select" style="width:76px;" onchange="renderShoppingListModal()">
         <option value="0">0%</option>
         <option value="10" selected>10%</option>
         <option value="15">15%</option>
       </select>
-      <span id="shop-progress-stat" class="gap-chip">0 SKUs</span>
-      <button onclick="clearShoppingChecksUI()" class="ot-chip" title="Uncheck all purchased items">Clear Checks</button>
+      <span id="shop-progress-stat" class="gap-chip">0 items</span>
+      <button onclick="clearShoppingChecksUI()" class="btn-secondary" title="Uncheck all purchased items">Clear Checks</button>
     </div>
     <div id="shopping-body" class="equip-list"></div>
   </div>
@@ -1636,9 +1636,9 @@ __HEAD_EXTRA__
 <div id="checklist-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="Inspection Checklist" onclick="if(event.target===this)closeInspectionChecklistModal()">
   <div class="equip-box" style="width:820px;">
     <div class="equip-hdr">
-      <div style="font-size:14px; font-weight:700;">Trade Rough-In &amp; Permit Inspection Checklist</div>
+      <div class="ws-title">Permits &amp; Inspection Checklist</div>
       <div style="display:flex; align-items:center; gap:6px;">
-        <button id="btn-chk-export" onclick="exportInspectionChecklistCsv()" class="ot-chip" style="height:26px;">Export Checklist CSV</button>
+        <button id="btn-chk-export" onclick="exportInspectionChecklistCsv()" class="btn-secondary">Export CSV</button>
         <button class="close-btn" onclick="closeInspectionChecklistModal()" title="Close Checklist (Esc)">&times;</button>
       </div>
     </div>

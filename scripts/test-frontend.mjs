@@ -1362,4 +1362,44 @@ check("65. Plain-English 3D Layers/Renovate drawer & Right Inspector labels", ()
   assert.match(uxSrc, /Items to Double-Check/);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 65 test groups passed.`);
+check("66. Cross-workspace focusItemIn3DWorkspace switches to 3D, resolves fallback IDs & wires all pages", () => {
+  wsApi.setActiveWorkspace("projects");
+  assert.equal(wsApi.getActiveWorkspace(), "projects");
+
+  const res = wsApi.focusItemIn3DWorkspace("STR-RES-1", { inspectorTab: "mep" });
+  assert.equal(res.workspace, "3d");
+  assert.equal(res.inspectorTab, "mep");
+  assert.ok(res.resolvedId, "Expected resolvedId for fallback structure");
+  assert.equal(wsApi.getActiveWorkspace(), "3d");
+  assert.equal(sandbox.document.body.classList.contains("ws-not-3d"), false);
+
+  const wbsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_wbs_portfolio.js"), "utf8");
+  const utilSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_utilities_studio.js"), "utf8");
+  const fdocSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_field_docs.js"), "utf8");
+  const propSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_property_manager.js"), "utf8");
+  assert.match(wbsSrc, /focusItemIn3DWorkspace/);
+  assert.match(utilSrc, /focusItemIn3DWorkspace/);
+  assert.match(fdocSrc, /focusItemIn3DWorkspace/);
+  assert.match(propSrc, /focusItemIn3DWorkspace/);
+  assert.doesNotMatch(propSrc, />Fly 3D</);
+});
+
+check("67. Plain-English Help Guides reflect v4.x 5-workspace shell without legacy jargon", () => {
+  const gSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_guides_coach.js"), "utf8");
+  assert.equal(gSrc.includes("SQLite parcelcraft.db"), false, "Found legacy SQLite parcelcraft.db in guides");
+  assert.equal(gSrc.includes("Work-Package Plan"), false, "Found legacy Work-Package Plan in guides");
+  assert.equal(gSrc.includes("Google Drive Photo Vault"), false, "Found legacy Drive Photo Vault in guides");
+  assert.equal(gSrc.includes("+ Open in 3D Studio"), false, "Found legacy + Open in 3D Studio in guides");
+  assert.match(gSrc, /Open Projects Workspace/);
+  assert.match(gSrc, /Open Property Library/);
+});
+
+check("68. Remaining pop-up tool dialogs use .ws-title and .btn-primary/.btn-secondary hierarchy", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  ["Compare Project Plans", "Project Roadmap &amp; Combined Budget", "Safety &amp; Fit Checks", "Hardware Store Shopping List", "Permits &amp; Inspection Checklist"].forEach((title) => {
+    assert.match(html, new RegExp(`<div class="ws-title">${title}</div>`), `Expected .ws-title for "${title}"`);
+  });
+  assert.match(html, /id="btn-save-settings"[^>]*class="btn-primary"/);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 68 test groups passed.`);

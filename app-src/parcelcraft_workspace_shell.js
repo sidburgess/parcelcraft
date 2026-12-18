@@ -142,11 +142,84 @@
     setLeftTab(currentTab ? currentTab : "explorer");
   }
 
+  function resolve3dTargetId(targetId) {
+    const items = (typeof ITEMS !== "undefined" && ITEMS) ? ITEMS : (globalThis.ITEMS || (typeof window !== "undefined" && window.ITEMS) || {});
+    if (targetId && items[targetId]) return targetId;
+    const structs = typeof getPropertyStructuresList === "function" ? (getPropertyStructuresList() || []) : [];
+    const want = String(targetId || "").toLowerCase();
+    if (want) {
+      const byStructId = structs.find((s) => s && String(s.id || "").toLowerCase() === want);
+      if (byStructId && items[byStructId.id]) return byStructId.id;
+      const isGar = /gar|shop|barn|outbldg/i.test(want);
+      const isRes = /res|house|main|home|basement|kitchen|bath/i.test(want);
+      if (isGar) {
+        const g = structs.find((s) => s && /gar|shop|barn/i.test(`${s.name || ""} ${s.category || ""}`));
+        if (g && items[g.id]) return g.id;
+      }
+      if (isRes) {
+        const r = structs.find((s) => s && /res|house|main|home/i.test(`${s.name || ""} ${s.category || ""}`));
+        if (r && items[r.id]) return r.id;
+      }
+      const byName = Object.keys(items).find((k) => {
+        const it = items[k];
+        return it && String(it.name || "").toLowerCase().includes(want);
+      });
+      if (byName) return byName;
+    }
+    const firstStruct = structs.find((s) => s && s.id && items[s.id]);
+    if (firstStruct) return firstStruct.id;
+    const keys = Object.keys(items);
+    return keys.length ? keys[0] : (targetId || null);
+  }
+
+  function focusItemIn3DWorkspace(targetId, opts) {
+    const options = opts || {};
+    setActiveWorkspace("3d");
+
+    if (options.enableGroundXray && typeof toggleLayer === "function") {
+      toggleLayer("xrayGround", true);
+      if (typeof document !== "undefined") {
+        const chk = document.getElementById("chk-xray-ground");
+        if (chk) chk.checked = true;
+      }
+    }
+    if (options.enableXray && typeof toggleLayer === "function") {
+      toggleLayer("mepXray", true);
+      if (typeof document !== "undefined") {
+        const chk = document.getElementById("chk-mep-xray");
+        if (chk) chk.checked = true;
+      }
+    }
+
+    const resolvedId = resolve3dTargetId(targetId);
+    const items = (typeof ITEMS !== "undefined" && ITEMS) ? ITEMS : (globalThis.ITEMS || (typeof window !== "undefined" && window.ITEMS) || {});
+
+    if (resolvedId && typeof selectItem === "function") {
+      selectItem(resolvedId, !options.camera);
+    }
+    if (options.camera && typeof startFlight === "function") {
+      startFlight(options.camera, 420);
+    }
+    if (options.openInspector !== false && typeof toggleInspector === "function") {
+      toggleInspector(true);
+    }
+    const inspTab = options.inspectorTab || "specs";
+    if (typeof setInspectorTab === "function") {
+      setInspectorTab(inspTab);
+    }
+    const displayLabel = options.label || (resolvedId && items[resolvedId] && items[resolvedId].name) || resolvedId || "Property View";
+    if (typeof showDesktopToast === "function") {
+      showDesktopToast("Focused in 3D View", displayLabel, { hideFileActions: true });
+    }
+    return { workspace: "3d", resolvedId, inspectorTab: inspTab };
+  }
+
   const workspaceApi = {
     WORKSPACES,
     getActiveWorkspace,
     setActiveWorkspace,
-    toggle3dPanelDrawer
+    toggle3dPanelDrawer,
+    focusItemIn3DWorkspace
   };
 
   if (typeof globalThis !== "undefined") {
@@ -154,6 +227,7 @@
     globalThis.getActiveWorkspace = getActiveWorkspace;
     globalThis.setActiveWorkspace = setActiveWorkspace;
     globalThis.toggle3dPanelDrawer = toggle3dPanelDrawer;
+    globalThis.focusItemIn3DWorkspace = focusItemIn3DWorkspace;
     globalThis.__pcWorkspaceApi = workspaceApi;
   }
   if (typeof window !== "undefined") {
@@ -161,6 +235,7 @@
     window.getActiveWorkspace = getActiveWorkspace;
     window.setActiveWorkspace = setActiveWorkspace;
     window.toggle3dPanelDrawer = toggle3dPanelDrawer;
+    window.focusItemIn3DWorkspace = focusItemIn3DWorkspace;
     window.__pcWorkspaceApi = workspaceApi;
   }
 

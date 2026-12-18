@@ -686,6 +686,10 @@ function saveCustomPanelCircuitUI() {
 }
 
 function flyToUtilBuildingUI(buildingId, enableXray) {
+  if (typeof focusItemIn3DWorkspace === "function") {
+    focusItemIn3DWorkspace(buildingId || "STR-01", { inspectorTab: "mep", enableGroundXray: !!enableXray });
+    return;
+  }
   closeUtilitiesModal();
   if (enableXray && typeof state !== "undefined" && state.layers && !state.layers.xrayGround) {
     if (typeof toggleLayer === "function") toggleLayer("xrayGround", true);

@@ -1005,6 +1005,10 @@ function onFdocPromptTargetChange(val) {
 }
 
 function flyToGapZone(itemId) {
+  if (typeof focusItemIn3DWorkspace === "function") {
+    focusItemIn3DWorkspace(itemId, { inspectorTab: "gaps" });
+    return;
+  }
   closeFieldDocsModal();
   if (typeof selectItem === "function") selectItem(itemId, true);
 }
@@ -1084,6 +1088,10 @@ function deleteFieldNoteRecord(noteId) {
 function flyToFieldNoteCamera(noteId) {
   const note = getFieldNotesList().find((n) => n.id === noteId);
   if (!note) return;
+  if (typeof focusItemIn3DWorkspace === "function") {
+    focusItemIn3DWorkspace(note.targetId, { inspectorTab: "gaps", camera: note.camera || null, label: note.targetName || note.targetId });
+    return;
+  }
   closeFieldDocsModal();
   if (note.targetId && typeof selectItem === "function") {
     selectItem(note.targetId, !note.camera);

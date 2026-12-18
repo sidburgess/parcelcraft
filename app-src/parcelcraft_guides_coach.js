@@ -21,46 +21,46 @@ const STUDIO_GUIDES = [
     icon: "🧭",
     short: "Start Here: Tour",
     title: "Start Here: 5-Step ParcelCraft Tour",
-    subtitle: "Learn how to set up your property, inspect existing conditions, look inside walls, plan projects safely, and export contractor deliverables.",
+    subtitle: "Learn how to set up your property, look inside walls, plan projects safely, and export contractor shopping lists and plans.",
     steps: [
       {
         id: "tour_1",
-        title: "Navigate Structures & Saved Views",
-        detail: "Drag in the 3D viewport to orbit around your parcel. Hold Shift+Drag to pan, scroll to zoom, and use the top Jump dropdown (or Views ★ on the left rail) to fly smoothly between buildings and saved camera views.",
-        tip: "Click any wall, switch, pipe, or roof directly in 3D to inspect specs in the right Info drawer.",
+        title: "Move Around Your Property & Saved Views",
+        detail: "Drag in 3D View to rotate around your yard. Hold Shift+Drag to pan, scroll to zoom, and use the bottom Dock (Exterior / Inside / Underground) or Panels -> Views to jump cleanly between angles.",
+        tip: "Click any building, room, switch, or pipe directly in 3D to see details on the right.",
         actionLabel: "Open Saved Views ★",
         actionKey: "open_bookmarks"
       },
       {
         id: "tour_2",
-        title: "See Inside Walls, Attic & Basement",
-        detail: "Click ⚡ MEP in the top bar (or press U) to make finished walls translucent and reveal wires, outlets, plumbing runs, and ducts. Use the right-edge Datum Pole to slice down to L1 4' Floor Plan, B1 Basement, or scrub Explode (X).",
-        tip: "Double-click any internal wire, switch, or pipe while inspecting to fly right up to it.",
-        actionLabel: "Cut L1 4' Plan + MEP X-Ray",
+        title: "See Inside Walls, Attic & Underground",
+        detail: "Click Inside or Underground on the bottom 3D dock (or press U for See-Through Walls) to view interior rooms, wires, outlets, pipes, and buried utilities. Drag Pull Layers Apart (X) in Panels -> Layers to separate walls and roof.",
+        tip: "Double-click any internal wire, switch, or pipe while inspecting to zoom right to it.",
+        actionLabel: "See Inside Rooms Now",
         actionKey: "cut_l1"
       },
       {
         id: "tour_3",
-        title: "Keep As-Built Locked — Plan Safely in Scenarios",
-        detail: "As-Built Baseline is strictly read-only so verified existing conditions never get corrupted. Switch to any project in the top scenario menu (or Clone one in Projects) to model walls, panels, fixtures, and demolition markers freely.",
-        tip: "Switch View Mode from Proposed to Diff anytime inside Projects to highlight additions and demolished parts.",
-        actionLabel: "Open Projects Studio",
+        title: "Protect Existing Buildings — Plan Safely in Projects",
+        detail: "Your existing property baseline stays read-only so real measurements are never overwritten. Open Panels -> Renovate or Projects on the left sidebar to copy or start a project plan for additions, outlets, plumbing, or walls.",
+        tip: "Switch View Mode to Compare Differences in Panels -> Renovate to highlight new and removed items.",
+        actionLabel: "Open Renovation Panel",
         actionKey: "open_planner"
       },
       {
         id: "tour_4",
-        title: "Connect Workspace Photos, Manuals & Data Gaps",
-        detail: "Open Photos (H) to browse photos in your active property workspace folder, pin any photo to a 3D camera viewpoint, or open Gaps to track remaining field measurements across buildings.",
-        tip: "In Photo Preview, click 'Overlay on 3D' to superimpose a field photo semi-transparently over the live 3D view.",
-        actionLabel: "Open Workspace Photo Vault",
+        title: "Manage Property Photos, Manuals & Checklist",
+        detail: "Open Panels -> Photos (H) to browse property photos and pin them to 3D angles, or click Library on the left sidebar to verify remaining property details and add room notes.",
+        tip: "In Photo Preview, click 'Overlay on 3D' to compare a real photo directly against the 3D view.",
+        actionLabel: "Open Photos Panel",
         actionKey: "open_photos"
       },
       {
         id: "tour_5",
-        title: "Export Order Lists, Checklists & 3-Sheet Plans",
-        detail: "Every planned scenario aggregates materials with waste factors into a Store Order List, generates code inspection steps, and exports a printable 3-Sheet Architectural Drawing Package to your workspace Exports folder.",
-        tip: "Need an instant backup? Open Settings on the bottom-left rail and click 'Backup Property DB Snapshot'.",
-        actionLabel: "Open Hardware Order List",
+        title: "Export Shopping Lists, Checklists & Backups",
+        detail: "Every project plan builds a Hardware Store Shopping List with waste allowance, a permit inspection checklist, and printable drawings — all saved locally to your property folder.",
+        tip: "Open Settings on the bottom-left sidebar anytime to create an instant property backup.",
+        actionLabel: "Open Shopping List",
         actionKey: "open_shop"
       }
     ]
@@ -70,30 +70,30 @@ const STUDIO_GUIDES = [
     icon: "📸",
     short: "Document a Room",
     title: "How to Document a Room or Outbuilding",
-    subtitle: "Capture field reality, trace assembly layers, link Google Drive photos to 3D angles, and close open verification gaps.",
+    subtitle: "Check off missing details, link property photos to 3D rooms, and verify measurements cleanly.",
     steps: [
       {
         id: "doc_1",
-        title: "Isolate & Cut to the Target Room",
-        detail: "Pick the building or room from the top Jump dropdown, cut the storey pole to L1 (4') or B1 (-8'), and toggle Scope -> Bldg on the right-edge Storey Pole so other roofs stay uncut while your target building is sliced.",
-        tip: "Click any surface or equipment item inside the room to see [VERIFIED] vs [PREDICTED] tags in the right Inspector.",
-        actionLabel: "Inspect Field Data Gaps",
+        title: "Focus on the Room in 3D",
+        detail: "Use the top Jump selector or click Inside on the bottom dock to slice roofs away and inspect rooms inside any building.",
+        tip: "Click any wall, switch, or pipe inside a room to see whether it is Confirmed or Estimated on the right.",
+        actionLabel: "Open Property Library",
         actionKey: "open_gaps"
       },
       {
         id: "doc_2",
-        title: "Audit Provenance in Object Tree -> Verify",
-        detail: "Open Objects ([) and switch the top lens pill to Verify (or press V to tint the 3D model by photo-evidence confidence). This instantly highlights which rooms still rely on phase deductions vs verified measurements.",
-        tip: "You can right-side Search (/) any GAP-ID (like GAP-027 or GAP-036) to jump straight to that room.",
-        actionLabel: "Open Object Verify Lens",
+        title: "Check Evidence Levels in Panels -> Items",
+        detail: "Click Panels -> Items -> Photos/Verify to see which rooms still need real measurements or photos.",
+        tip: "Use Search (/) anytime to jump straight to any room, breaker panel, or project.",
+        actionLabel: "Open Photo Coverage Lens",
         actionKey: "open_tree_verify"
       },
       {
         id: "doc_3",
-        title: "Filter Drive Photos & Pin Angles in 3D",
-        detail: "Press H for Drive Photo Vault, enable 'Match Active' to filter photos matching the selected building/room, click any photo to open the lightbox, and click 'Pin to 3D View' to anchor a clickable green camera pin in the 3D world.",
-        tip: "New photos dropped into your Google Drive folders are auto-detected within 10 seconds when Auto-Watch is on.",
-        actionLabel: "Open Photo Vault (Match Active)",
+        title: "Filter Property Photos & Pin 3D Angles",
+        detail: "Press H for Photos, enable 'Match Active' to show photos for the selected building or room, click any photo, and click 'Pin to 3D View' to place a clickable camera pin.",
+        tip: "Any photos added to your property folder appear automatically on rescan.",
+        actionLabel: "Open Photos Panel (Match Active)",
         actionKey: "open_photos"
       }
     ]
@@ -101,23 +101,23 @@ const STUDIO_GUIDES = [
   {
     id: "xray_explode",
     icon: "⚡",
-    short: "X-Ray & Explode",
-    title: "See Inside Walls, Framing & MEP Systems",
-    subtitle: "Inspect hidden wires, plumbing trunks, HVAC ducts, fasteners, and automated clash checks without altering geometry.",
+    short: "See Inside Walls",
+    title: "See Inside Walls, Framing & Utilities",
+    subtitle: "Inspect hidden wires, plumbing lines, vents, and construction layers without changing your saved property.",
     steps: [
       {
         id: "xray_1",
-        title: "Toggle MEP Wall & Ceiling X-Ray (U)",
-        detail: "Press U (or click ⚡ MEP) to turn finished siding, gypsum, and roof decking translucent while keeping studs, breaker panels, switches, PEX lines, PVC drains, and ducts crisp and clickable.",
-        tip: "In Build Modes, enabling 'MEP X-Ray' automatically activates X-Ray whenever you pick Electrical, Plumbing, or HVAC tools.",
-        actionLabel: "Toggle MEP X-Ray Now",
+        title: "See Through Walls & Roofs (U)",
+        detail: "Press U (or switch to Pro Mode and click See-Through Walls) to make siding, drywall, and roofing semi-transparent while keeping studs, breaker panels, switches, pipes, and vents solid and clickable.",
+        tip: "While planning electrical, plumbing, or HVAC additions, Wall See-Through turns on automatically.",
+        actionLabel: "Toggle Wall See-Through Now",
         actionKey: "toggle_mep"
       },
       {
         id: "xray_2",
-        title: "Scrub Explode (X) & Pivot Object Tree",
-        detail: "Press X (or drag the Explode slider on the Storey Pole) to pull roof panels, siding sheets, trusses, studs, and screws apart along engineering axes. Open Objects -> Systems to trace end-to-end runs from meter to receptacle.",
-        tip: "Switch Object Tree -> Clashes to list any existing modeled conduits or switches intersecting openings for targeted verification.",
+        title: "Pull Layers Apart (X) & Browse Utilities",
+        detail: "Press X (or drag Pull Layers Apart in Panels -> Layers) to separate roofs, siding, trusses, and framing. Switch Panels -> Items -> Systems to follow wiring and water lines end to end.",
+        tip: "Use Checks in Panels -> Items to catch switches or wires passing through doorways or windows.",
         actionLabel: "Open Object Tree -> Systems",
         actionKey: "open_tree_systems"
       }
@@ -225,32 +225,32 @@ const STUDIO_GUIDES = [
   {
     id: "portfolio",
     icon: "📊",
-    short: "Work Portfolio",
-    title: "Manage Your Master Property Work-Package Portfolio",
-    subtitle: "Track dependency readiness gates, switch Option A/B/C quotes, simulate monthly self-funding cash flow, and open any work package in 3D.",
+    short: "Projects & Budget",
+    title: "Manage Home Projects, Budgets & Savings",
+    subtitle: "Track project readiness, compare contractor vs DIY options, simulate monthly savings timelines, and launch any project in 3D.",
     steps: [
       {
         id: "port_1",
-        title: "Check Upstream Readiness & Unlock Sequences",
-        detail: "Open Portfolio from the left rail to view your Work-Package Plan. Each WP calculates READY vs BLOCKED automatically from upstream prerequisites — marking a prerequisite 'Done' unlocks downstream projects.",
-        tip: "Click any 'Blocked By' or 'Unlocks' WP badge chip to jump straight to that dependency package.",
-        actionLabel: "Open Master Portfolio",
+        title: "Track Readiness & Step Order",
+        detail: "Open Projects on the left sidebar to see all planned improvements. Each project updates Ready vs Waiting automatically — marking an earlier step Done unlocks the projects after it.",
+        tip: "Click any Waiting On or Enables Next button inside a card to jump right to the linked project.",
+        actionLabel: "Open Projects Workspace",
         actionKey: "open_portfolio"
       },
       {
         id: "port_2",
-        title: "Compare Multi-Option Scopes & Monthly Runway",
-        detail: "Switch Option A/B/C dropdowns on multi-option packages, log actual paid spend, and drag the Monthly Budget slider in Cash Flow & Tiers to recalculate funding runway and Capital Basis vs Operating Repair totals.",
-        tip: "All Option choices, statuses, actuals, and monthly budget persist in SQLite parcelcraft.db.",
-        actionLabel: "Open Master Portfolio",
+        title: "Compare Options & Monthly Savings Timeline",
+        detail: "Pick DIY vs Contractor options on any card, enter Paid $ amounts, and drag the monthly budget slider in Budget & Timeline to recalculate time to save and improvement vs repair totals.",
+        tip: "All choices, statuses, receipts, and budget settings save automatically in your property database.",
+        actionLabel: "Open Projects Workspace",
         actionKey: "open_portfolio"
       },
       {
         id: "port_3",
-        title: "Launch Any Work Package Directly in 3D Studio",
-        detail: "Click '+ Open in 3D Studio' on any Work Package card to fly the 3D camera directly to its target building or room and launch a linked renovation scenario.",
-        tip: "Export the full portfolio table to CSV or Cash-Flow brief to Markdown into your workspace Exports folder.",
-        actionLabel: "Open Master Portfolio",
+        title: "Open Any Project Directly in 3D",
+        detail: "Click 'Show in 3D' to zoom straight to that building or room, or click 'Plan in 3D' to open its renovation plan in the 3D builder.",
+        tip: "Export projects to CSV or print a Summary anytime from the Projects header.",
+        actionLabel: "Open Projects Workspace",
         actionKey: "open_portfolio"
       }
     ]
@@ -258,32 +258,32 @@ const STUDIO_GUIDES = [
   {
     id: "utilities",
     icon: "⚡",
-    short: "Panels & Water",
-    title: "Audit Electrical Panels, NEC Load & Winterize Water",
-    subtitle: "Inspect live 2-column breaker boards, simulate NEC Article 220.82 service capacity for EV/shop loads, and track line blowouts.",
+    short: "Utilities & Water",
+    title: "Check Breaker Panels, Power Capacity & Water Lines",
+    subtitle: "View breaker boards, test main panel room for EVs or shop tools, and track outdoor water line winterizing.",
     steps: [
       {
         id: "util_1",
-        title: "Inspect Breaker Directories & Panel Hazards",
-        detail: "Open Utilities on the left rail to switch across your property's main and sub-panels. Log newly traced breakers or print a formatted panel door card.",
-        tip: "Saving any traced breaker circuit writes directly to SQLite without modifying source CSV files.",
-        actionLabel: "Open Electrical Panels",
+        title: "Browse Breaker Panels & Circuits",
+        detail: "Open Utilities on the left sidebar to view every main and sub-panel side by side, log traced breakers, or print a panel directory card for the breaker box door.",
+        tip: "Click 'Show in 3D' on any panel to highlight that building and open its utilities list.",
+        actionLabel: "Open Breaker Panels",
         actionKey: "open_util_panels"
       },
       {
         id: "util_2",
-        title: "Simulate NEC 220.82 Service Utilization",
-        detail: "Switch to NEC 220 Load Calc to compare 100A legacy vs 200A upgraded service capacity with optional 50A EV/welder chargers and your active 3D scenario's electrical additions automatically included.",
-        tip: "Keep demand utilization below 85% before adding high-draw detached shop loads.",
-        actionLabel: "Open NEC 220 Calculator",
+        title: "Check Home Power Capacity",
+        detail: "Open Power Capacity to compare 100A vs 200A main service with optional 50A EV chargers or shop tools, including any loads added in your active 3D project plan.",
+        tip: "Keep estimated utilization under 85% before adding large continuous loads.",
+        actionLabel: "Check Power Capacity",
         actionKey: "open_util_nec"
       },
       {
         id: "util_3",
-        title: "Track Fall Blowout & Shallow Freeze Risk",
-        detail: "Open Water & Winterization to filter shallow seasonal lines (<=3.0' depth), check off air blowouts with date stamp, and jump directly into 3D Underground Water X-Ray.",
-        tip: "Shallow seasonal yard lines require air blowout prior to hard winter freezes.",
-        actionLabel: "Open Water Winterization",
+        title: "Track Winter Water Shutoffs & Freeze Risk",
+        detail: "Open Water & Winterizing to filter seasonal lines, mark drains/blowouts with dates, and click 'Show Pipe in 3D' to see buried lines underground.",
+        tip: "Always drain or blow out shallow outdoor lines before the first hard freeze.",
+        actionLabel: "Open Water & Winterizing",
         actionKey: "open_util_water"
       }
     ]
@@ -291,32 +291,32 @@ const STUDIO_GUIDES = [
   {
     id: "field_docs",
     icon: "📋",
-    short: "Field Capture",
-    title: "Track Data Gaps, Log Field Notes & Export Property Dossier",
-    subtitle: "Burn down unverified property specs, generate tailored AI phone prompts while walking the property, and print a contractor-ready Master Binder.",
+    short: "Property Library",
+    title: "Property Checklist, Notes & Printable Report",
+    subtitle: "Check off missing property details, copy phone photo prompts, log notes, and export a printable property binder.",
     steps: [
       {
         id: "fdoc_1",
-        title: "Verify Room & Building Data Gaps",
-        detail: "Open Field Gaps on the left rail to see your live Documentation Scorecard, then open the Field Docs Workbench to mark GAP-IDs Verified and record exact measured values or breaker readings.",
-        tip: "All gap verifications isolate cleanly inside SQLite and never overwrite your read-only baseline.",
-        actionLabel: "Open Data Gaps Workbench",
+        title: "Check Off Missing Building & Room Details",
+        detail: "Open Library on the left sidebar to see your completion progress, add measurements to any item, and mark items Verified as you confirm them.",
+        tip: "All updates save automatically to your property folder.",
+        actionLabel: "Open Property Library",
         actionKey: "open_field_docs"
       },
       {
         id: "fdoc_2",
-        title: "Log Measurements & Copy AI Phone Prompts",
-        detail: "Use Field Notes & Prompts to pin timestamped measurements and current 3D camera viewpoints into SQLite and append-only Field_Capture_Log.md, or copy a building-specific prompt for mobile capture.",
-        tip: "When clicking a logged note later, 'Fly Camera' returns straight to the exact angle where you recorded it.",
-        actionLabel: "Open Field Notes & Prompts",
+        title: "Save Notes & Copy Phone Walkthrough Prompts",
+        detail: "Switch to Notes & Photo List to record measurements with a 3D camera angle, or copy the phone walkthrough prompt while taking photos on-site.",
+        tip: "Clicking 'Show in 3D' on a saved note jumps right back to that room or saved angle.",
+        actionLabel: "Open Notes & Photo List",
         actionKey: "open_field_notes"
       },
       {
         id: "fdoc_3",
-        title: "Export Printable Master Property Dossier",
-        detail: "Switch to Master Property Binder to export a formatted HTML report compiling Parcel info, Datum schedule, Safety advisories, Gap status, and logged field observations.",
-        tip: "Opens directly in any browser for clean Print-to-PDF handoffs with contractors, inspectors, or insurers.",
-        actionLabel: "Open Master Property Binder",
+        title: "Print Your Property Summary Binder",
+        detail: "Switch to Printable Report to open a formatted HTML property binder covering buildings, equipment, utilities, projects, maintenance, and notes.",
+        tip: "Great for contractors, insurance renewals, or selling your home.",
+        actionLabel: "Open Printable Report",
         actionKey: "open_field_binder"
       }
     ]
@@ -326,29 +326,29 @@ const STUDIO_GUIDES = [
     icon: "📐",
     short: "CAD, Calc & Bids",
     title: "2D CAD DXF/SVG, Engineering Calculators, Gantt & Quotes",
-    subtitle: "Export true-scale AutoCAD R12 DXF/SVG plans, size rafters for local snow loads & frost footings, view topological Gantt schedules, and compare vendor quotes.",
+    subtitle: "Export true-scale CAD DXF/SVG plans, size rafters for local snow loads & frost footings, view Gantt schedules, and compare vendor quotes.",
     steps: [
       {
         id: "eng_1",
         title: "Export 2D DXF & Vector SVG Architectural Plans",
-        detail: "Open CAD/Eng on the left rail to preview your active scenario as a scaled 2D plan with dimension callouts and North arrow, then download .DXF (layered by A-FRAM, E-ELEC, P-PLUM, M-HVAC) or .SVG to your workspace.",
-        tip: "Load any starter scenario before opening CAD/Eng to generate trade-layered plans immediately.",
+        detail: "Switch to Pro Mode and open Panels -> CAD/Eng to preview your active plan in 2D with dimensions and export layered .DXF or .SVG.",
+        tip: "Select any project plan before opening CAD/Eng to generate trade-layered drawings immediately.",
         actionLabel: "Open 2D CAD Exporter",
         actionKey: "open_eng_cad"
       },
       {
         id: "eng_2",
         title: "Check Local Snow Load, Frost Concrete & Well/LP Sizing",
-        detail: "Switch to Calculators to validate #2 SPF rafter clear spans using your property's configured snow load, estimate concrete yards & 80-lb bags with frost compliance, and calculate LP tank days & well pump TDH.",
-        tip: "Configure your property's local snow load & frost depth inside Site/Prop -> Property Profile.",
+        detail: "Switch to Calculators to validate rafter spans for your local snow load, estimate concrete with frost footing depth, and check propane/well sizing.",
+        tip: "Update local snow load & frost depth anytime inside Properties -> Profile & Climate.",
         actionLabel: "Open Engineering Calculators",
         actionKey: "open_eng_calc"
       },
       {
         id: "eng_3",
-        title: "Review Topological Gantt & Compare Contractor Quotes",
-        detail: "Use Gantt Schedule to sequence work packages respecting upstream dependencies and your configured frost-free window, then log contractor bids in Contractor Bids against WBS midpoint estimates.",
-        tip: "All quotes save cleanly into SQLite parcelcraft.db.",
+        title: "Review Schedule & Compare Contractor Quotes",
+        detail: "Use Gantt Schedule to sequence projects by prerequisites and warm-ground seasons, then record bids in Contractor Bids against project estimates.",
+        tip: "All contractor bids save automatically in your property database.",
         actionLabel: "Open Gantt Scheduler",
         actionKey: "open_eng_gantt"
       },
