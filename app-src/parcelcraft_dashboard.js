@@ -253,9 +253,10 @@ function computeHomeownerDashboardSummary(refDateStr = _isoToday()) {
     const wMetrics = computeWbsPortfolioMetrics(plan, getWbsState());
     totalWps = wMetrics.totalCount || 0;
     remainingBudgetMid = wMetrics.remainingMid || 0;
-    readyWorkPackages = (wMetrics.rows || [])
-      .filter((r) => r.readiness === "READY" && r.status !== "Done")
-      .sort((a, b) => (a.wp.execution_order_rank || 999) - (b.wp.execution_order_rank || 999))
+    const wRows = Array.isArray(wMetrics.rows) ? wMetrics.rows : Object.values(wMetrics.byCode || {});
+    readyWorkPackages = wRows
+      .filter((r) => r && r.readiness === "READY" && r.status !== "Done")
+      .sort((a, b) => (a.wp?.execution_order_rank || 999) - (b.wp?.execution_order_rank || 999))
       .slice(0, 6);
   }
 
@@ -436,18 +437,38 @@ function renderDashboardModal() {
           </div>
           <div style="display:flex; align-items:center; gap:5px;">
             <span class="equip-badge ACTIVE">${fmtUsd(r.mid)} · ${r.diyHrs || 0}h DIY</span>
-            <button class="ot-chip" onclick="closeDashboardModal(); if(typeof launch3DScenarioFromWp==='function') launch3DScenarioFromWp('${_dashEsc(r.wp.project_code)}');">View Plan</button>
+            <button class="ot-chip" onclick="if(typeof flyToWbsTarget==='function') flyToWbsTarget('${_dashEsc(r.wp.project_code)}');">Show in 3D</button>
+            <button class="ot-chip" data-active="true" onclick="if(typeof launch3DScenarioFromWp==='function') launch3DScenarioFromWp('${_dashEsc(r.wp.project_code)}');">Plan in 3D</button>
           </div>
         </div>
         <div class="equip-meta">${_dashEsc(r.wp.building_name || "")} · ${_dashEsc(r.wp.season_window || "")}</div>
       </div>`).join("")
     : `<div class="equip-row"><div class="equip-meta">No ready projects queued right now. Open Projects to add or update steps.</div></div>`;
 
+  const onbProg = typeof computeOnboardingProgress === "function" ? computeOnboardingProgress() : null;
+  const setupBannerHtml = (onbProg && onbProg.doneCount < onbProg.totalCount) ? `
+    <div class="equip-row" style="border-color:var(--primary); gap:6px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <strong>Getting Started (${onbProg.doneCount} of ${onbProg.totalCount} steps done)</strong>
+          <span class="equip-meta">${onbProg.pct}% complete</span>
+        </div>
+        <div style="display:flex; gap:5px; flex-wrap:wrap; align-items:center;">
+          ${onbProg.items.filter((it) => !it.done).slice(0, 3).map((it) => `<button class="ot-chip" onclick="runChecklistAction('${_dashEsc(it.actionKey)}')">${_dashEsc(it.label)} &rarr;</button>`).join("")}
+          <button class="btn-secondary" onclick="if(typeof openOnboardingWizard==='function') openOnboardingWizard(0);">Run Setup Wizard</button>
+        </div>
+      </div>
+      <div style="height:6px; border-radius:999px; background:var(--card); border:1px solid var(--border); overflow:hidden;">
+        <div style="height:100%; width:${onbProg.pct}%; background:#10b981;"></div>
+      </div>
+    </div>` : "";
+
   body.innerHTML = `
+    ${setupBannerHtml}
     <div style="display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:8px;">
       <div class="insp-card" style="margin:0; padding:8px 10px;">
         <div class="equip-meta">Buildings &amp; Size</div>
-        <div style="font-size:16px; font-weight:800;">${s.structureCount} ${s.structureCount === 1 ? "Bldg" : "Bldgs"} · ${s.totalSqFt.toLocaleString()} sq ft</div>
+        <div style="font-size:16px; font-weight:800;">${s.structureCount} ${s.structureCount === 1 ? "Building" : "Buildings"} · ${s.totalSqFt.toLocaleString()} sq ft</div>
         <div class="equip-meta">${s.roomCount} rooms · ${s.siteFeatureCount} yard features</div>
       </div>
       <div class="insp-card" style="margin:0; padding:8px 10px;">
@@ -463,7 +484,7 @@ function renderDashboardModal() {
       <div class="insp-card" style="margin:0; padding:8px 10px; border-color:${mAlerts > 0 ? "#f59e0b" : "var(--border)"};">
         <div class="equip-meta">Maintenance Due</div>
         <div style="font-size:16px; font-weight:800; color:${s.maintenance.overdueCount > 0 ? "#ef4444" : (s.maintenance.dueSoonCount > 0 ? "#f59e0b" : "#10b981")};">${mAlerts} Due / Overdue</div>
-        <div class="equip-meta">${s.maintenance.tasks.length} tracked schedules</div>
+        <div class="equip-meta">${s.maintenance.tasks.length} scheduled reminders</div>
       </div>
       <div class="insp-card" style="margin:0; padding:8px 10px;">
         <div class="equip-meta">Projects Ready</div>
@@ -474,46 +495,53 @@ function renderDashboardModal() {
 
     <div class="equip-row" style="flex-direction:row; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; border-color:#10b981;">
       <strong style="font-size:13px;">Quick Actions</strong>
-      <div style="display:flex; gap:5px; flex-wrap:wrap;">
-        <button class="ot-chip" data-active="true" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('driveway')">🛣️ Draw Driveway</button>
-        <button class="ot-chip" data-active="true" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('fence')">🚧 Draw Fence</button>
-        <button class="ot-chip" data-active="true" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('water')">💧 Draw Water Line</button>
-        <button class="ot-chip" onclick="closeDashboardModal(); if(typeof openFloorplanSketcherModal==='function') openFloorplanSketcherModal();">📐 2D Floor Plan</button>
-        <button class="ot-chip" onclick="closeDashboardModal(); if(typeof openIntakeInboxModal==='function') openIntakeInboxModal('receipt');">🧾 Add Receipt</button>
-        <button class="ot-chip" data-active="true" onclick="exportCpaCapitalBasisCsv()">📥 Export Tax CSV</button>
-        <button class="ot-chip" data-active="true" onclick="if(typeof exportPropertyDossierHtml==='function') exportPropertyDossierHtml()">📄 Print Property Report</button>
-        <button class="ot-chip" onclick="if(typeof exportFullPropertyBundleUI==='function') exportFullPropertyBundleUI()">📦 Save Backup</button>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <button class="btn-secondary" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('driveway')">🛣️ Draw Driveway</button>
+        <button class="btn-secondary" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('fence')">🚧 Draw Fence</button>
+        <button class="btn-secondary" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('water')">💧 Draw Water Line</button>
+        <button class="btn-secondary" onclick="closeDashboardModal(); if(typeof openFloorplanSketcherModal==='function') openFloorplanSketcherModal();">📐 2D Floor Plan</button>
+        <button class="btn-secondary" onclick="closeDashboardModal(); if(typeof openIntakeInboxModal==='function') openIntakeInboxModal('receipt');">🧾 Add Receipt</button>
+        <button class="btn-secondary" onclick="exportCpaCapitalBasisCsv()">📥 Export Tax CSV</button>
+        <button class="btn-secondary" onclick="if(typeof exportPropertyDossierHtml==='function') exportPropertyDossierHtml()">📄 Print Property Report</button>
+        <button class="btn-secondary" onclick="if(typeof exportFullPropertyBundleUI==='function') exportFullPropertyBundleUI()">📦 Save Backup</button>
       </div>
     </div>
 
     <div style="display:grid; grid-template-columns:1.25fr 1fr; gap:10px;">
       <div style="display:flex; flex-direction:column; gap:8px;">
         <div class="equip-row" style="border-color:var(--primary);">
-          <strong>Recurring Maintenance Calendar &amp; Safety Reminders (${s.maintenance.tasks.length})</strong>
+          <strong>Maintenance &amp; Seasonal Reminders (${s.maintenance.tasks.length})</strong>
           <div style="display:flex; flex-direction:column; gap:5px; max-height:275px; overflow-y:auto; margin-top:4px;">${taskRows}</div>
-          <div style="display:flex; flex-wrap:wrap; gap:5px; align-items:center; margin-top:6px; padding-top:6px; border-top:1px solid var(--border);">
-            <input type="text" class="build-input dash-mnt-title" style="flex:1; min-width:150px;" placeholder="New reminder (e.g., Chimney Sweep) *" />
-            <input type="text" class="build-input dash-mnt-cat" style="width:105px;" value="Mechanical" placeholder="Category" />
-            <input type="number" min="1" class="build-input dash-mnt-int" style="width:62px;" value="12" title="Interval in months" />
-            <input type="text" class="build-input dash-mnt-due" style="width:98px;" placeholder="YYYY-MM-DD" />
-            <input type="text" class="build-input dash-mnt-notes" style="width:130px;" placeholder="Notes" />
-            <button class="ot-chip" data-active="true" onclick="addMaintenanceTaskUI()">+ Add</button>
-          </div>
         </div>
+        <details class="pc-form-card dash-mnt-form">
+          <summary class="pc-form-summary"><span>+ Add Maintenance Reminder</span><span class="ws-sub">Click to open form</span></summary>
+          <div class="pc-form-body">
+            <div class="pc-form-grid">
+              <label class="pc-field" style="grid-column:span 2;">Task Name *<input type="text" class="build-input dash-mnt-title" placeholder="e.g., Chimney Sweep or Furnace Filter *" /></label>
+              <label class="pc-field">Category<input type="text" class="build-input dash-mnt-cat" value="Mechanical" placeholder="Category" /></label>
+              <label class="pc-field">Repeat Every (Months)<input type="number" min="1" class="build-input dash-mnt-int" value="12" title="Interval in months" /></label>
+              <label class="pc-field">Next Due Date<input type="text" class="build-input dash-mnt-due" placeholder="YYYY-MM-DD" /></label>
+              <label class="pc-field">Notes<input type="text" class="build-input dash-mnt-notes" placeholder="Filter size, phone #, etc." /></label>
+            </div>
+            <div class="pc-form-actions">
+              <button class="btn-primary" onclick="addMaintenanceTaskUI()">+ Save Reminder</button>
+            </div>
+          </div>
+        </details>
       </div>
 
       <div style="display:flex; flex-direction:column; gap:8px;">
         <div class="equip-row" style="border-color:#38bdf8;">
           <div style="display:flex; justify-content:space-between; align-items:center;">
-            <strong>Annual Cash Flow &amp; Tax Basis Summary</strong>
-            <button class="ot-chip" data-active="true" onclick="exportCpaCapitalBasisCsv()">Export Tax CSV</button>
+            <strong>Yearly Costs &amp; Tax Summary</strong>
+            <button class="btn-secondary" onclick="exportCpaCapitalBasisCsv()">Export Tax CSV</button>
           </div>
           <div style="display:grid; grid-template-columns:1fr auto; gap:4px 10px; font-size:13px; margin-top:4px;">
-            <span>Annual Utilities:</span><strong>${fmtUsd(s.annualUtilityEst)}</strong>
-            <span>Annual Property Tax:</span><strong>${fmtUsd(s.annualPropertyTaxEst)}</strong>
-            <span>Lease / Royalty Income:</span><strong style="color:#10b981;">-${fmtUsd(s.annualRoyaltyIncomeEst)}</strong>
+            <span>Yearly Utilities:</span><strong>${fmtUsd(s.annualUtilityEst)}</strong>
+            <span>Yearly Property Tax:</span><strong>${fmtUsd(s.annualPropertyTaxEst)}</strong>
+            <span>Lease / Other Income:</span><strong style="color:#10b981;">-${fmtUsd(s.annualRoyaltyIncomeEst)}</strong>
             <span style="border-top:1px solid var(--border); padding-top:3px;"><strong>Estimated Net Yearly Cost:</strong></span><strong style="border-top:1px solid var(--border); padding-top:3px;">${fmtUsd(s.netAnnualCarryEst)}</strong>
-            <span>Capital Improvements (Tax Basis):</span><strong style="color:#38bdf8;">${fmtUsd(s.capitalBasisTotalUsd)}</strong>
+            <span>Home Improvements (Tax Basis):</span><strong style="color:#38bdf8;">${fmtUsd(s.capitalBasisTotalUsd)}</strong>
             <span>Repairs &amp; Maintenance:</span><strong>${fmtUsd(s.repairOpexTotalUsd)}</strong>
           </div>
         </div>
@@ -521,7 +549,7 @@ function renderDashboardModal() {
         <div class="equip-row">
           <div style="display:flex; justify-content:space-between; align-items:center;">
             <strong>Projects Ready to Start (${s.readyWorkPackages.length})</strong>
-            <button class="ot-chip" onclick="closeDashboardModal(); if(typeof openWbsPortfolioModal==='function') openWbsPortfolioModal();">Open Projects</button>
+            <button class="btn-secondary" onclick="if(typeof openWbsPortfolioModal==='function') openWbsPortfolioModal();">All Projects</button>
           </div>
           <div style="display:flex; flex-direction:column; gap:5px; max-height:195px; overflow-y:auto; margin-top:4px;">${readyRows}</div>
         </div>

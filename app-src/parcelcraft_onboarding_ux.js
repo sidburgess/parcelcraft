@@ -499,6 +499,9 @@ function completeOnboardingWizard(overrideDraft = null) {
   if (typeof requestRender === "function") requestRender();
 
   closeOnboardingWizard(true);
+  if (typeof getActiveWorkspace === "function" && getActiveWorkspace() === "home" && typeof renderDashboardModal === "function") {
+    renderDashboardModal();
+  }
   if (typeof showDesktopToast === "function") {
     showDesktopToast("Property Ready", `${propName} created with ${createdStructs.length} starter building(s).`, { hideFileActions: true });
   }
@@ -511,7 +514,7 @@ function renderOnboardingWizard() {
   const footEl = document.getElementById("onb-footer");
   if (!stepsEl || !bodyEl || !footEl) return;
 
-  const titles = ["1. Welcome", "2. Land & Climate", "3. Buildings", "4. Ready"];
+  const titles = ["1. Welcome", "2. Land & Weather", "3. Buildings", "4. Ready"];
   stepsEl.innerHTML = titles.map((t, idx) =>
     `<span class="onb-step-pill" data-active="${_onbStep === idx}" data-done="${_onbStep > idx}">${t}</span>`
   ).join("");
@@ -519,18 +522,18 @@ function renderOnboardingWizard() {
   if (_onbStep === 0) {
     bodyEl.innerHTML = `
       <div style="font-size:13px; color:var(--muted-foreground);">
-        Build an interactive 3D map of your home, outbuildings, land, utilities, and projects—no CAD background required.
+        Build a clear 3D map of your home, outbuildings, land, utilities, and projects — in under a minute.
       </div>
       <div class="onb-grid">
         <button class="onb-card" data-selected="true" onclick="setOnboardingStep(1)">
           <span style="font-size:22px;">🏡</span>
           <strong>Set Up My Property</strong>
-          <span style="font-size:11.5px; color:var(--muted-foreground);">Enter your address, acreage, and starter buildings in 60 seconds.</span>
+          <span style="font-size:11.5px; color:var(--muted-foreground);">Enter your property name, land size, and starter buildings in 60 seconds.</span>
         </button>
         <button type="button" class="onb-card" onclick="triggerOnbSeedButtonUI(this)">
           <span style="font-size:22px;">📂</span>
           <strong>Import Property File (.json)</strong>
-          <span style="font-size:11.5px; color:var(--muted-foreground);">Load a saved ParcelCraft backup or property seed bundle.</span>
+          <span style="font-size:11.5px; color:var(--muted-foreground);">Loads immediately after selecting your saved .json file — no extra step.</span>
         </button>
         <input type="file" accept=".json" style="display:none;" class="onb-seed-file" onchange="triggerOnbSeedUploadUI(this)" />
         <button class="onb-card" onclick="exploreSamplePropertyUI()">
@@ -540,8 +543,8 @@ function renderOnboardingWizard() {
         </button>
       </div>`;
     footEl.innerHTML = `
-      <button class="ot-chip" onclick="closeOnboardingWizard(true)">Skip &amp; Explore Empty Grid</button>
-      <button class="hdr-btn" data-active="true" onclick="setOnboardingStep(1)">Start Guided Setup &rarr;</button>`;
+      <button class="btn-secondary" onclick="closeOnboardingWizard(true)">Skip for Now</button>
+      <button class="btn-primary" onclick="setOnboardingStep(1)">Start Guided Setup &rarr;</button>`;
     return;
   }
 
@@ -558,50 +561,57 @@ function renderOnboardingWizard() {
       </button>`).join("");
     bodyEl.innerHTML = `
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-        <label style="font-size:11.5px; font-weight:600;">Property Nickname
-          <input type="text" class="build-input onb-in-name" value="${_onbEsc(_onbDraft.name)}" placeholder="e.g., Oak Ridge Homestead" style="margin-top:4px;" />
+        <label class="pc-field">Property Name
+          <input type="text" class="build-input onb-in-name" value="${_onbEsc(_onbDraft.name)}" placeholder="e.g., Oak Ridge Homestead" />
         </label>
-        <label style="font-size:11.5px; font-weight:600;">Owner Name(s) <span style="font-weight:400; color:var(--muted-foreground);">(optional)</span>
-          <input type="text" class="build-input onb-in-owners" value="${_onbEsc(_onbDraft.owners)}" placeholder="e.g., Alex &amp; Sam Rivera" style="margin-top:4px;" />
+        <label class="pc-field">Owner Name(s) <span style="font-weight:400;">(optional)</span>
+          <input type="text" class="build-input onb-in-owners" value="${_onbEsc(_onbDraft.owners)}" placeholder="e.g., Alex &amp; Sam Rivera" />
         </label>
-        <label style="grid-column:span 2; font-size:11.5px; font-weight:600;">Street Address / Location <span style="font-weight:400; color:var(--muted-foreground);">(optional)</span>
-          <input type="text" class="build-input onb-in-addr" value="${_onbEsc(_onbDraft.address)}" placeholder="e.g., 420 Country Rd, Springfield" style="margin-top:4px;" />
+        <label class="pc-field" style="grid-column:span 2;">Street Address or Location <span style="font-weight:400;">(optional)</span>
+          <input type="text" class="build-input onb-in-addr" value="${_onbEsc(_onbDraft.address)}" placeholder="e.g., 420 Country Rd, Springfield" />
         </label>
       </div>
       <div>
-        <div style="font-size:12px; font-weight:700; margin-bottom:6px;">Approximate Lot Size</div>
+        <div style="font-size:12px; font-weight:700; margin-bottom:6px;">How big is your land?</div>
         <div class="onb-grid-2" style="grid-template-columns:repeat(4,1fr);">${lotCards}</div>
       </div>
       <div>
-        <div style="font-size:12px; font-weight:700; margin-bottom:6px;">Local Winter Climate (Sets Snow &amp; Frost Defaults)</div>
+        <div style="font-size:12px; font-weight:700; margin-bottom:6px;">What are your winters like?</div>
         <div class="onb-grid">${climCards}</div>
       </div>`;
     footEl.innerHTML = `
-      <button class="ot-chip" onclick="setOnboardingStep(0)">&larr; Back</button>
-      <button class="hdr-btn" data-active="true" onclick="setOnboardingStep(2)">Next: Pick Buildings &rarr;</button>`;
+      <button class="btn-secondary" onclick="setOnboardingStep(0)">&larr; Back</button>
+      <button class="btn-primary" onclick="setOnboardingStep(2)">Next: Pick Buildings &rarr;</button>`;
     return;
   }
 
   if (_onbStep === 2) {
+    const plainTypeMap = {
+      "IRC Light-Frame": "Wood Frame",
+      "NFBA Post-Frame": "Pole Barn / Post-Frame",
+      "Skid / Shelter": "Shed / Shelter",
+      "CMU / Masonry": "Masonry / Concrete"
+    };
     const bCards = Object.values(STARTER_BUILDING_TEMPLATES).map((b) => {
       const sel = _onbDraft.buildings.includes(b.key);
+      const niceType = plainTypeMap[b.constructionType] || b.constructionType;
       return `
         <button type="button" class="onb-card" data-selected="${sel}" onclick="toggleOnbBuildingTemplateUI('${b.key}')">
           <div style="display:flex; width:100%; justify-content:space-between; align-items:center;">
             <strong>${_onbEsc(b.name)}</strong>
             <span class="gap-chip">${sel ? "✓ Included" : "Click to add"}</span>
           </div>
-          <span style="font-size:11.5px; color:var(--muted-foreground);">${b.widthFt}' × ${b.lengthFt}' · ${_onbEsc(b.constructionType)}</span>
+          <span style="font-size:11.5px; color:var(--muted-foreground);">${b.widthFt}' × ${b.lengthFt}' · ${_onbEsc(niceType)}</span>
         </button>`;
     }).join("");
     bodyEl.innerHTML = `
       <div style="font-size:13px; color:var(--muted-foreground);">
-        Choose any starter buildings to drop onto your map automatically. You can resize, move, or add custom ones anytime using <strong>Click on Map</strong>.
+        Choose any starter buildings to place on your 3D map. You can resize, move, or add more anytime inside <strong>Properties</strong>.
       </div>
       <div class="onb-grid-2">${bCards}</div>`;
     footEl.innerHTML = `
-      <button class="ot-chip" onclick="setOnboardingStep(1)">&larr; Back</button>
-      <button class="hdr-btn" data-active="true" onclick="setOnboardingStep(3)">Next: Review &rarr;</button>`;
+      <button class="btn-secondary" onclick="setOnboardingStep(1)">&larr; Back</button>
+      <button class="btn-primary" onclick="setOnboardingStep(3)">Next: Review &rarr;</button>`;
     return;
   }
 
@@ -612,24 +622,24 @@ function renderOnboardingWizard() {
     .join(", ");
   bodyEl.innerHTML = `
     <div class="equip-row" style="border-color:#10b981;">
-      <strong style="font-size:14px;">Ready to build your interactive property!</strong>
-      <div style="font-size:12px; margin-top:4px;">
+      <strong style="font-size:14px;">Ready to create your interactive property!</strong>
+      <div style="font-size:12.5px; margin-top:4px; line-height:1.5;">
         <strong>Name:</strong> ${_onbEsc(_onbDraft.name || "My Homestead")}<br/>
-        <strong>Lot &amp; Climate:</strong> ${_onbEsc(lot.label)} (${lot.widthFt}' × ${lot.depthFt}') · ${_onbEsc(clim.label)}<br/>
+        <strong>Lot &amp; Weather:</strong> ${_onbEsc(lot.label)} (${lot.widthFt}' × ${lot.depthFt}') · ${_onbEsc(clim.label)}<br/>
         <strong>Starter Buildings:</strong> ${_onbEsc(bNames)}
       </div>
     </div>
     <div class="equip-row">
       <strong style="font-size:12.5px;">Quick Navigation Tips</strong>
-      <div style="font-size:12px; color:var(--muted-foreground); line-height:1.5;">
-        &bull; <strong>Left-drag</strong> to orbit around your property · <strong>Scroll</strong> to zoom · <strong>Shift + drag</strong> to slide sideways.<br/>
-        &bull; Click <strong>My Land</strong> (top left) anytime to place new barns, sheds, driveways, fences, wells, or rooms directly on the 3D map.<br/>
-        &bull; Prefer full CAD/engineering terminology? Click <strong>Simple</strong> in the top-right corner to toggle <strong>Pro Mode</strong>.
+      <div style="font-size:12px; color:var(--muted-foreground); line-height:1.55;">
+        &bull; Use the left sidebar to switch between <strong>Home</strong>, <strong>3D View</strong>, <strong>Projects</strong>, <strong>Utilities</strong>, <strong>Library</strong>, and <strong>Properties</strong>.<br/>
+        &bull; Use the bottom <strong>3D Dock</strong> to switch <strong>Exterior</strong>, <strong>Inside</strong>, or <strong>Underground</strong>, and click <strong>Panels</strong> in the top bar for Items, Renovate, Layers, and Photos.<br/>
+        &bull; Prefer engineering terms &amp; CAD tools? Click <strong>Simple</strong> in the top-right corner to toggle <strong>Pro Mode</strong>.
       </div>
     </div>`;
   footEl.innerHTML = `
-    <button class="ot-chip" onclick="setOnboardingStep(2)">&larr; Back</button>
-    <button id="btn-onb-launch" class="hdr-btn" data-active="true" onclick="completeOnboardingWizard()">Create &amp; Launch 3D View</button>`;
+    <button class="btn-secondary" onclick="setOnboardingStep(2)">&larr; Back</button>
+    <button id="btn-onb-launch" class="btn-primary" onclick="completeOnboardingWizard()">Create &amp; Open 3D View</button>`;
 }
 
 // ---------- C. Getting Started Checklist ----------

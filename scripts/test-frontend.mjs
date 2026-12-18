@@ -1402,4 +1402,27 @@ check("68. Remaining pop-up tool dialogs use .ws-title and .btn-primary/.btn-sec
   assert.match(html, /id="btn-save-settings"[^>]*class="btn-primary"/);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 68 test groups passed.`);
+check("69. Welcome Setup Wizard uses .btn-primary/.btn-secondary, v4.x navigation tips & plain-English buildings", () => {
+  const onbSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_onboarding_ux.js"), "utf8");
+  assert.match(onbSrc, /Start Guided Setup/);
+  assert.match(onbSrc, /Loads immediately after selecting your saved \.json file/);
+  assert.match(onbSrc, /Create &amp; Open 3D View/);
+  assert.match(onbSrc, /class="btn-primary"/);
+  assert.match(onbSrc, /class="btn-secondary"/);
+  assert.equal(onbSrc.includes("Click <strong>My Land</strong> (top left)"), false, "Found legacy My Land tip in wizard");
+
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  assert.match(html, /Welcome to ParcelCraft &mdash; Set Up Your Property/);
+});
+
+check("70. Home Dashboard renders Setup Progress strip, collapsible maintenance form & plain-English cost summary", () => {
+  const dashSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_dashboard.js"), "utf8");
+  assert.match(dashSrc, /<details class="pc-form-card dash-mnt-form">/);
+  assert.match(dashSrc, /Maintenance &amp; Seasonal Reminders/);
+  assert.match(dashSrc, /Yearly Costs &amp; Tax Summary/);
+  assert.match(dashSrc, /computeOnboardingProgress/);
+  assert.match(dashSrc, /Show in 3D/);
+  assert.doesNotMatch(dashSrc, /Bldgs/);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 70 test groups passed.`);
