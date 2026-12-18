@@ -514,33 +514,45 @@ function buildPropertyMasterDossierHtml(opts) {
 <meta charset="utf-8" />
 <title>${_fdEsc(prof.code || "PROP")} Master Property Dossier — ${_fdEsc(prof.name || "ParcelCraft")}</title>
 <style>
-  body { font-family: "Segoe UI", Arial, sans-serif; color: #0f172a; margin: 28px 36px; line-height: 1.45; }
-  h1, h2 { color: #0f172a; border-bottom: 2px solid #cbd5e1; padding-bottom: 4px; margin-top: 22px; }
+  @page { size: letter; margin: 0.6in; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", Arial, sans-serif; color: #0f172a; margin: 28px 36px; line-height: 1.45; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  h1, h2 { color: #0f172a; border-bottom: 2px solid #cbd5e1; padding-bottom: 4px; margin-top: 22px; break-after: avoid; page-break-after: avoid; }
+  .print-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; border-bottom: 2px solid #0369a1; padding-bottom: 10px; margin-bottom: 12px; }
+  .print-btn { padding: 7px 14px; border-radius: 6px; border: 1px solid #0369a1; background: #0369a1; color: #ffffff; font-weight: 700; cursor: pointer; font-size: 13px; }
   .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 14px 0; }
-  .kpi { border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; background: #f8fafc; }
+  .kpi { border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; background: #f8fafc; break-inside: avoid; page-break-inside: avoid; }
   .kpi-lbl { font-size: 11px; text-transform: uppercase; color: #475569; font-weight: 700; }
   .kpi-val { font-size: 20px; font-weight: 800; color: #0369a1; }
   table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12px; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; page-break-inside: avoid; }
   th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; vertical-align: top; }
   th { background: #f1f5f9; font-weight: 700; }
-  .warn { border-left: 4px solid #dc2626; background: #fef2f2; padding: 10px 12px; border-radius: 6px; margin: 12px 0; font-size: 13px; }
-  @media print { body { margin: 12px; } .no-print { display: none; } }
+  .warn { border-left: 4px solid #dc2626; background: #fef2f2; padding: 10px 12px; border-radius: 6px; margin: 12px 0; font-size: 13px; break-inside: avoid; page-break-inside: avoid; }
+  .print-footer { margin-top: 28px; padding-top: 10px; border-top: 1px solid #cbd5e1; font-size: 11.5px; color: #475569; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  @media print { body { margin: 0; } .no-print { display: none !important; } }
 </style>
 </head>
 <body>
-  <div class="no-print" style="float:right;"><button onclick="window.print()">Print / Save PDF</button></div>
-  <h1>${_fdEsc(prof.code || "PROP")} Master Property Dossier &mdash; ${_fdEsc(prof.name || "Property")}</h1>
+  <div class="print-header">
+    <div>
+      <h1 style="margin:0; border:none; padding:0;">${_fdEsc(prof.code || "PROP")} Master Property Dossier &mdash; ${_fdEsc(prof.name || "Property")}</h1>
+      <div style="font-size:12px; color:#475569; margin-top:3px;">Generated: ${_fdEsc(generatedAt)}</div>
+    </div>
+    <button class="print-btn no-print" onclick="window.print()">Print / Save as PDF</button>
+  </div>
   <p><strong>Location:</strong> ${_fdEsc(prof.address || prof.municipality || "Unassigned")} ${prof.parcelId ? `(Parcel ID <code>${_fdEsc(prof.parcelId)}</code>, ` : "("}${Number(prof.acreage || 0).toFixed(2)} Acres)<br />
   ${ownerContact ? `<strong>Owner:</strong> ${_fdEsc(ownerContact)}<br />` : ""}
   ${acqLegal ? `<strong>Acquisition &amp; Legal:</strong> ${_fdEsc(acqLegal)}<br />` : ""}
   ${mineralTelecom ? `<strong>Minerals, Royalties &amp; Telecom:</strong> ${_fdEsc(mineralTelecom)}<br />` : ""}
-  <strong>Datum:</strong> <code>${_fdEsc(prof.datumLabel || "FIN. GR. EL. 0'-0\"")}</code> &middot; <strong>Climate:</strong> ${Number(prof.climateSnowPsf || 35)} psf snow / ${Number(prof.climateFrostIn || 36)}" frost &middot; <strong>Generated:</strong> ${_fdEsc(generatedAt)}</p>
+  <strong>Datum:</strong> <code>${_fdEsc(prof.datumLabel || "FIN. GR. EL. 0'-0\"")}</code> &middot; <strong>Climate:</strong> ${Number(prof.climateSnowPsf || 35)} psf snow / ${Number(prof.climateFrostIn || 36)}" frost</p>
 
   <div class="kpi-row">
     <div class="kpi"><div class="kpi-lbl">Documentation Verified</div><div class="kpi-val">${score.pct}%</div></div>
     <div class="kpi"><div class="kpi-lbl">Closed / Total Gaps</div><div class="kpi-val">${score.closedCount} / ${score.totalGaps}</div></div>
     <div class="kpi"><div class="kpi-lbl">Field Notes Logged</div><div class="kpi-val">${score.noteCount}</div></div>
-    <div class="kpi"><div class="kpi-lbl">Portfolio Work Packages</div><div class="kpi-val">${wbsCount} WPs</div></div>
+    <div class="kpi"><div class="kpi-lbl">Tracked Projects</div><div class="kpi-val">${wbsCount}</div></div>
   </div>
 
   <div class="warn">
@@ -574,6 +586,10 @@ function buildPropertyMasterDossierHtml(opts) {
   ${ledgerHistHtml}
   ${maintHtml}
   ${siteInfraHtml}
+  <div class="print-footer">
+    <span>Generated by ParcelCraft &mdash; Stored locally on your computer</span>
+    <span>${_fdEsc(prof.name || "Property")} &middot; ${_fdEsc(generatedAt)}</span>
+  </div>
 </body>
 </html>`;
 }

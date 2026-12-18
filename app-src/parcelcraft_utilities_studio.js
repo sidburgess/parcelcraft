@@ -606,12 +606,34 @@ function buildPrintablePanelDirectoryHtml(panelInfo) {
       <td>${r ? `${esc(r.slot)} · ${esc(r.amps)}A${r.poles === "2" ? " 2P" : ""}` : ""}</td>
     </tr>`;
   }
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(p.panelId)} Directory</title>
-<style>body{font-family:Segoe UI,sans-serif;padding:24px;color:#0f172a;}table{width:100%;border-collapse:collapse;margin-top:12px;}th,td{border:1px solid #334155;padding:6px 8px;font-size:12px;}th{background:#e2e8f0;}</style>
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(p.panelId)} Directory</title>
+<style>
+  @page { size: letter; margin: 0.5in; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", Arial, sans-serif; padding: 20px; color: #0f172a; line-height: 1.4; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .panel-card { border: 2px solid #0f172a; border-radius: 8px; padding: 16px; }
+  .panel-hdr { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; border-bottom: 2px solid #334155; padding-bottom: 8px; margin-bottom: 10px; }
+  .print-btn { padding: 6px 12px; border-radius: 6px; border: 1px solid #0369a1; background: #0369a1; color: #ffffff; font-weight: 700; cursor: pointer; font-size: 12px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; page-break-inside: avoid; }
+  th, td { border: 1px solid #334155; padding: 6px 8px; font-size: 12px; text-align: left; }
+  th { background: #e2e8f0; font-weight: 700; }
+  .panel-foot { margin-top: 10px; font-size: 11px; color: #475569; font-weight: 600; }
+  @media print { body { padding: 0; } .no-print { display: none !important; } }
+</style>
 </head><body>
-<h2>${esc(p.panelId)} — Electrical Panel Door Directory (${esc(_utilPropTitle())})</h2>
-<div>Meter: <strong>${esc(p.meterId)}</strong> · Main: <strong>${esc(p.mainAmps)}</strong> · Location: ${esc(p.location)}</div>
-<table><thead><tr><th>Left Ckt</th><th>Load Description</th><th>Load Description</th><th>Right Ckt</th></tr></thead><tbody>${rowsHtml}</tbody></table>
+  <div class="panel-card">
+    <div class="panel-hdr">
+      <div>
+        <h2 style="margin:0;">${esc(p.panelId)} — Breaker Panel Door Card (${esc(_utilPropTitle())})</h2>
+        <div style="font-size:12.5px; margin-top:4px;">Meter: <strong>${esc(p.meterId)}</strong> · Main Breaker: <strong>${esc(p.mainAmps)}</strong> · Location: ${esc(p.location)}</div>
+      </div>
+      <button class="print-btn no-print" onclick="window.print()">Print Panel Door Card</button>
+    </div>
+    <table><thead><tr><th>Left Breaker</th><th>Circuit / Room</th><th>Circuit / Room</th><th>Right Breaker</th></tr></thead><tbody>${rowsHtml}</tbody></table>
+    <div class="panel-foot">Safety Reminder: Turn off the main breaker and test circuits before servicing.</div>
+  </div>
 </body></html>`;
 }
 
