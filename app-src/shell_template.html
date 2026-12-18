@@ -572,6 +572,26 @@ __HEAD_EXTRA__
   .btn-secondary:hover { border-color: var(--primary); }
   .btn-danger { background: #dc2626; color: #ffffff; border-color: #dc2626; }
 
+  .pc-form-card {
+    border: 1px solid var(--border, #334155); border-radius: 9px;
+    background: var(--background, #0b1120); overflow: hidden;
+  }
+  .pc-form-summary {
+    padding: 9px 12px; font-weight: 700; font-size: 12.5px; cursor: pointer;
+    list-style: none; display: flex; align-items: center; justify-content: space-between;
+    color: var(--foreground); user-select: none;
+  }
+  .pc-form-summary::-webkit-details-marker { display: none; }
+  .pc-form-summary:hover { background: var(--card); }
+  .pc-form-card[open] .pc-form-summary { background: var(--card); border-bottom: 1px solid var(--border); }
+  .pc-form-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+  .pc-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
+  .pc-field {
+    display: flex; flex-direction: column; gap: 3px; font-size: 11.5px;
+    color: var(--muted-foreground); font-weight: 600;
+  }
+  .pc-form-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+
   .viewport-dock {
     position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
     width: max-content; max-width: calc(100% - 24px); z-index: 21;
@@ -878,30 +898,30 @@ __HEAD_EXTRA__
           </div>
 
           <div class="ctrl-sec">
-            <div class="ctrl-title"><span>Outbuildings &amp; Assembly</span><span class="kbd-tag">X</span></div>
+            <div class="ctrl-title"><span>Buildings &amp; Cutaway</span><span class="kbd-tag">X</span></div>
             <div class="seg-grid c3" style="margin-bottom:6px;">
-              <button id="bm-solid" onclick="setBarnMode('solid')" data-active="true">Textured</button>
-              <button id="bm-xray" onclick="setBarnMode('xray')">X-Ray</button>
+              <button id="bm-solid" onclick="setBarnMode('solid')" data-active="true">Solid</button>
+              <button id="bm-xray" onclick="setBarnMode('xray')">See-Through</button>
               <button id="bm-none" onclick="setBarnMode('none')">Framing</button>
             </div>
             <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; margin-bottom:2px;">
-              <span style="color:var(--muted-foreground);">Explode Selected Structure</span>
+              <span style="color:var(--muted-foreground);">Pull Layers Apart</span>
               <span id="layer-explode-val" style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-weight:700;">0%</span>
             </div>
             <input id="layer-explode-slider" type="range" min="0" max="100" step="1" value="0" oninput="setExplodeSlider(this.value)" style="width:100%; accent-color:var(--primary);" />
           </div>
 
           <div class="ctrl-sec">
-            <div class="ctrl-title"><span>Trees &amp; Pine Stand</span><span class="kbd-tag">T</span></div>
+            <div class="ctrl-title"><span>Trees &amp; Woods</span><span class="kbd-tag">T</span></div>
             <div class="seg-grid c3">
               <button id="tr-solid" onclick="setTreeMode('solid')" data-active="true">Solid</button>
-              <button id="tr-ghost" onclick="setTreeMode('ghost')">Ghost</button>
+              <button id="tr-ghost" onclick="setTreeMode('ghost')">Faded</button>
               <button id="tr-off" onclick="setTreeMode('off')">Hide</button>
             </div>
           </div>
 
           <div class="ctrl-sec">
-            <div class="ctrl-title"><span>Survey Grid (BIM)</span><span class="kbd-tag">G</span></div>
+            <div class="ctrl-title"><span>Ground Grid</span><span class="kbd-tag">G</span></div>
             <div class="seg-grid c4">
               <button id="gr-10" onclick="setGridMode('10')">10'</button>
               <button id="gr-50" onclick="setGridMode('50')" data-active="true">50'</button>
@@ -913,14 +933,14 @@ __HEAD_EXTRA__
           <div class="ctrl-sec">
             <div class="ctrl-title"><span>Floating Labels</span></div>
             <div class="seg-grid c4">
-              <button id="lb-smart" onclick="setLabelMode('smart')" data-active="true">Smart</button>
-              <button id="lb-sel" onclick="setLabelMode('sel')">Active</button>
+              <button id="lb-smart" onclick="setLabelMode('smart')" data-active="true">Auto</button>
+              <button id="lb-sel" onclick="setLabelMode('sel')">Selected</button>
               <button id="lb-all" onclick="setLabelMode('all')">All</button>
               <button id="lb-off" onclick="setLabelMode('off')">Off</button>
             </div>
           </div>
 
-          <div class="ctrl-sec">
+          <div class="ctrl-sec pro-only">
             <div class="ctrl-title"><span>GIS &amp; Engineering Overlays</span><span class="kbd-tag">O</span></div>
             <div class="seg-grid c2" style="margin-bottom:6px;">
               <button id="gis-btn-off" onclick="setGisLens('off')" data-active="true">Off</button>
@@ -931,30 +951,30 @@ __HEAD_EXTRA__
             <div class="seg-grid c2" style="margin-bottom:6px;">
               <button id="gis-btn-climate" onclick="setGisLens('climate')" style="grid-column: span 2;">Wind, Snow &amp; Solar PV</button>
             </div>
-            <label class="chk-line"><span>3D LiDAR Terrain Relief</span><input id="chk-terrain-3d" type="checkbox" onchange="toggleTerrain3D(this.checked)" /></label>
+            <label class="chk-line"><span>3D Terrain Hills</span><input id="chk-terrain-3d" type="checkbox" onchange="toggleTerrain3D(this.checked)" /></label>
           </div>
 
           <div class="ctrl-sec">
-            <div class="ctrl-title"><span>Ortho Aerial Base</span><span id="sat-opacity-val">92%</span></div>
+            <div class="ctrl-title"><span>Satellite Map Photo</span><span id="sat-opacity-val">92%</span></div>
             <div class="seg-grid c2" style="margin-bottom:6px;">
-              <button id="ab-clean" onclick="setAerialBase('clean')" data-active="true" title="Crisp unmarked satellite ortho">Clean Ortho</button>
-              <button id="ab-gis" onclick="setAerialBase('gis')" title="County GIS parcel map w/ boundary lines">County GIS</button>
+              <button id="ab-clean" onclick="setAerialBase('clean')" data-active="true" title="Clean satellite photo">Satellite</button>
+              <button id="ab-gis" onclick="setAerialBase('gis')" title="Property map lines">Parcel Map</button>
             </div>
             <input id="sat-opacity" type="range" min="15" max="100" value="92" oninput="setSatOpacity(this.value)" style="width:100%; accent-color:var(--primary); margin-bottom:6px;" />
-            <label class="chk-line"><span>Show Ortho Aerial Photo</span><input id="chk-sat" type="checkbox" checked onchange="toggleLayer('satGround', this.checked)" /></label>
-            <label class="chk-line"><span><strong>Underground &amp; Aquifer X-Ray</strong></span><input id="chk-xray-ground" type="checkbox" onchange="toggleLayer('xrayGround', this.checked)" /></label>
+            <label class="chk-line"><span>Show Satellite Photo</span><input id="chk-sat" type="checkbox" checked onchange="toggleLayer('satGround', this.checked)" /></label>
+            <label class="chk-line"><span><strong>See Underground Pipes &amp; Basement</strong></span><input id="chk-xray-ground" type="checkbox" onchange="toggleLayer('xrayGround', this.checked)" /></label>
           </div>
 
           <div class="ctrl-sec">
-            <div class="ctrl-title"><span>Systems &amp; Site Layers</span><span class="kbd-tag">U</span></div>
-            <label class="chk-line"><span><strong>Building MEP (Wires, Switches, Vents)</strong></span><input id="chk-int-mep" type="checkbox" checked onchange="toggleLayer('interiorMep', this.checked)" /></label>
-            <label class="chk-line"><span><strong>⚡ MEP Wall &amp; Ceiling X-Ray (U)</strong></span><input id="chk-mep-xray" type="checkbox" onchange="toggleLayer('mepXray', this.checked)" /></label>
-            <label class="chk-line"><span>Interior Fixtures &amp; Built-Ins</span><input id="chk-furn" type="checkbox" checked onchange="toggleLayer('furniture', this.checked)" /></label>
-            <label class="chk-line"><span>Rotational Paddock Fences</span><input id="chk-fences" type="checkbox" checked onchange="toggleLayer('fences', this.checked)" /></label>
-            <label class="chk-line"><span>Water: Blue (Buildings)</span><input id="chk-wblue" type="checkbox" checked onchange="toggleLayer('waterBlue', this.checked)" /></label>
-            <label class="chk-line"><span>Water: Red (Pasture Runs)</span><input id="chk-wred" type="checkbox" checked onchange="toggleLayer('waterRed', this.checked)" /></label>
-            <label class="chk-line"><span>Well, Septic &amp; LP Tanks</span><input id="chk-septic" type="checkbox" checked onchange="toggleLayer('septicLp', this.checked)" /></label>
-            <label class="chk-line"><span>Electrical Poles &amp; Drops</span><input id="chk-elec" type="checkbox" checked onchange="toggleLayer('electrical', this.checked)" /></label>
+            <div class="ctrl-title"><span>Utilities &amp; Yard Layers</span><span class="kbd-tag">U</span></div>
+            <label class="chk-line"><span><strong>Inside Pipes, Wiring &amp; Vents</strong></span><input id="chk-int-mep" type="checkbox" checked onchange="toggleLayer('interiorMep', this.checked)" /></label>
+            <label class="chk-line"><span><strong>⚡ See Through Walls (U)</strong></span><input id="chk-mep-xray" type="checkbox" onchange="toggleLayer('mepXray', this.checked)" /></label>
+            <label class="chk-line"><span>Rooms &amp; Fixtures</span><input id="chk-furn" type="checkbox" checked onchange="toggleLayer('furniture', this.checked)" /></label>
+            <label class="chk-line"><span>Fences &amp; Gates</span><input id="chk-fences" type="checkbox" checked onchange="toggleLayer('fences', this.checked)" /></label>
+            <label class="chk-line"><span>Year-Round Water Lines</span><input id="chk-wblue" type="checkbox" checked onchange="toggleLayer('waterBlue', this.checked)" /></label>
+            <label class="chk-line"><span>Seasonal Water Lines</span><input id="chk-wred" type="checkbox" checked onchange="toggleLayer('waterRed', this.checked)" /></label>
+            <label class="chk-line"><span>Well, Septic &amp; Propane</span><input id="chk-septic" type="checkbox" checked onchange="toggleLayer('septicLp', this.checked)" /></label>
+            <label class="chk-line"><span>Power Poles &amp; Lines</span><input id="chk-elec" type="checkbox" checked onchange="toggleLayer('electrical', this.checked)" /></label>
           </div>
         </div>
 
@@ -992,37 +1012,37 @@ __HEAD_EXTRA__
           </div>
 
           <div id="planner-sub-scenarios">
-            <div class="panel-sec-hdr" style="margin-top:0;">Scenario Actions</div>
+            <div class="panel-sec-hdr" style="margin-top:0;">Project Plan Actions</div>
             <div class="studio-row-flex">
-              <button id="btn-scen-new" onclick="promptNewScenario()" class="ot-chip" data-active="true">+ New Scenario</button>
-              <button id="btn-scen-clone" onclick="cloneActiveScenarioUI()" class="ot-chip">Clone</button>
-              <button id="btn-scen-merge" onclick="mergeIntoActiveScenarioUI()" class="ot-chip">Merge</button>
-              <button id="btn-scen-import" onclick="triggerScenarioImport()" class="ot-chip">Import JSON</button>
+              <button id="btn-scen-new" onclick="promptNewScenario()" class="ot-chip" data-active="true">+ New Plan</button>
+              <button id="btn-scen-clone" onclick="cloneActiveScenarioUI()" class="ot-chip">Copy</button>
+              <button id="btn-scen-merge" onclick="mergeIntoActiveScenarioUI()" class="ot-chip">Combine</button>
+              <button id="btn-scen-import" onclick="triggerScenarioImport()" class="ot-chip">Import File</button>
               <input id="scenario-import-file" type="file" accept=".json" style="display:none;" onchange="onScenarioFileImport(this)" />
             </div>
 
-            <div class="panel-sec-hdr">Planning, Code QA &amp; Pricing</div>
+            <div class="panel-sec-hdr">Tools, Checks &amp; Pricing</div>
             <div class="action-grid-2">
-              <button id="btn-scen-compare" onclick="openScenarioCompareModal()" class="studio-card-btn"><span>⚖️</span><span>Compare</span></button>
-              <button id="btn-scen-roadmap" onclick="openRoadmapModal()" class="studio-card-btn" title="Multi-Scenario Master Project Roadmap &amp; Budget Roll-Up"><span>🗺️</span><span>Roadmap</span></button>
-              <button id="btn-scen-qa" onclick="openPreflightQaModal()" class="studio-card-btn" title="Run Proposed Scenario Clash &amp; IRC/NEC Code Pre-Flight QA"><span>🛡️</span><span>Code &amp; Clash QA</span></button>
-              <button id="btn-scen-shop" onclick="openShoppingListModal('active')" class="studio-card-btn" title="Aggregated Hardware Store Order List &amp; Purchase Checklist"><span>🛒</span><span>Order List</span></button>
-              <button id="btn-scen-checklist" onclick="openInspectionChecklistModal()" class="studio-card-btn" title="Trade Rough-In &amp; Municipal Permit Inspection Checklist"><span>📋</span><span>Permit Checklist</span></button>
-              <button id="btn-scen-costbook" onclick="openCostBookModal()" class="studio-card-btn" title="Customize Local Material Unit Prices &amp; Labor Rate"><span>💲</span><span>Price Book</span></button>
-              <button id="btn-scen-portfolio" onclick="openWbsPortfolioModal()" class="studio-card-btn" style="grid-column:span 2; justify-content:center; border-color:#38bdf8;" title="Open Master Property Work-Package Portfolio &amp; Cash-Flow Simulator"><span>📊</span><span>Master Portfolio &amp; Cash Flow</span></button>
-              <button id="btn-scen-engcad" onclick="openEngCadModal('cad')" class="studio-card-btn" style="grid-column:span 2; justify-content:center; border-color:#10b981;" title="Export 2D DXF/SVG Floor Plans, Run Snow/Frost Calculators, Gantt &amp; Bids"><span>📐</span><span>2D CAD Export, Calculators, Gantt &amp; Bids</span></button>
+              <button id="btn-scen-compare" onclick="openScenarioCompareModal()" class="studio-card-btn"><span>⚖️</span><span>Compare Plans</span></button>
+              <button id="btn-scen-roadmap" onclick="openRoadmapModal()" class="studio-card-btn" title="Combined cost and timeline across plans"><span>🗺️</span><span>Roadmap</span></button>
+              <button id="btn-scen-qa" onclick="openPreflightQaModal()" class="studio-card-btn" title="Check your project for safety and fit issues"><span>🛡️</span><span>Safety &amp; Fit Checks</span></button>
+              <button id="btn-scen-shop" onclick="openShoppingListModal('active')" class="studio-card-btn" title="Materials shopping list for this plan"><span>🛒</span><span>Shopping List</span></button>
+              <button id="btn-scen-checklist" onclick="openInspectionChecklistModal()" class="studio-card-btn" title="Permits and inspection checklist"><span>📋</span><span>Permit Checklist</span></button>
+              <button id="btn-scen-costbook" onclick="openCostBookModal()" class="studio-card-btn" title="Adjust local material prices and labor rates"><span>💲</span><span>Material Prices</span></button>
+              <button id="btn-scen-portfolio" onclick="openWbsPortfolioModal()" class="studio-card-btn" style="grid-column:span 2; justify-content:center; border-color:#38bdf8;" title="Open all projects, budget, and receipts"><span>📊</span><span>All Projects &amp; Budget</span></button>
+              <button id="btn-scen-engcad" onclick="openEngCadModal('cad')" class="studio-card-btn pro-only" style="grid-column:span 2; justify-content:center; border-color:#10b981;" title="Export 2D DXF/SVG Floor Plans, Run Snow/Frost Calculators, Gantt &amp; Bids"><span>📐</span><span>2D CAD Export, Calculators, Gantt &amp; Bids</span></button>
             </div>
 
-            <div class="panel-sec-hdr">Contractor Exports (to Drive)</div>
+            <div class="panel-sec-hdr">Export &amp; Print</div>
             <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:4px; margin-bottom:8px;">
-              <button id="btn-scen-sheet" onclick="exportActiveScenarioPlanSheetHtml()" class="ot-chip" style="justify-content:center;" title="Export 3-Sheet Printable AIA Contractor Drawing Package (3D + Ortho Plan + Elevation + Takeoff &amp; Code QA)">📐 Plans</button>
-              <button id="btn-scen-report" onclick="exportActiveScenarioReportMd()" class="ot-chip" style="justify-content:center;" title="Export full Markdown project scope &amp; takeoff brief to Drive">📄 Scope</button>
-              <button id="btn-scen-bom" onclick="exportActiveScenarioBomCsv()" class="ot-chip" style="justify-content:center;">📊 BOM</button>
-              <button id="btn-scen-export" onclick="exportActiveScenarioJson()" class="ot-chip" style="justify-content:center;">{} JSON</button>
+              <button id="btn-scen-sheet" onclick="exportActiveScenarioPlanSheetHtml()" class="ot-chip" style="justify-content:center;" title="Printable drawing package with floor plans and quantities">📐 Plans</button>
+              <button id="btn-scen-report" onclick="exportActiveScenarioReportMd()" class="ot-chip" style="justify-content:center;" title="Export project summary">📄 Summary</button>
+              <button id="btn-scen-bom" onclick="exportActiveScenarioBomCsv()" class="ot-chip" style="justify-content:center;">📊 List</button>
+              <button id="btn-scen-export" onclick="exportActiveScenarioJson()" class="ot-chip" style="justify-content:center;">Save File</button>
             </div>
-            <div class="ctrl-title" style="margin-bottom:4px;"><span>Project Scenarios</span><span id="scen-total-count">6</span></div>
+            <div class="ctrl-title" style="margin-bottom:4px;"><span>Project Plans</span><span id="scen-total-count">6</span></div>
             <div id="scen-new-box" class="scen-card" style="display:none; border-color:var(--primary);">
-              <div style="font-weight:700; margin-bottom:4px;">Create Project Scenario</div>
+              <div style="font-weight:700; margin-bottom:4px;">Create Project Plan</div>
               <div style="display:flex; gap:5px;">
                 <input id="scen-new-name-input" type="text" class="build-input" placeholder="e.g., Shop Electrical &amp; Heat Upgrade" onkeydown="if(event.key==='Enter')confirmNewScenarioUI()" />
                 <button onclick="confirmNewScenarioUI()" class="ot-chip" data-active="true">Create</button>
@@ -1030,31 +1050,31 @@ __HEAD_EXTRA__
               </div>
             </div>
             <div id="scen-rename-box" class="scen-card" style="display:none; border-color:var(--primary);">
-              <div style="font-weight:700; margin-bottom:4px;">Rename Active / Selected Scenario</div>
+              <div style="font-weight:700; margin-bottom:4px;">Rename Selected Plan</div>
               <div style="display:flex; gap:5px;">
-                <input id="scen-rename-input" type="text" class="build-input" placeholder="New scenario name" onkeydown="if(event.key==='Enter')confirmRenameScenarioUI()" />
+                <input id="scen-rename-input" type="text" class="build-input" placeholder="New plan name" onkeydown="if(event.key==='Enter')confirmRenameScenarioUI()" />
                 <button onclick="confirmRenameScenarioUI()" class="ot-chip" data-active="true">Save</button>
                 <button onclick="cancelRenameScenarioUI()" class="ot-chip">&times;</button>
               </div>
             </div>
             <div id="scen-merge-box" class="scen-card" style="display:none; border-color:#38bdf8;">
-              <div style="font-weight:700; margin-bottom:4px;">Merge Into Active Scenario</div>
+              <div style="font-weight:700; margin-bottom:4px;">Combine Into Active Plan</div>
               <div style="display:flex; gap:5px;">
                 <select id="scen-merge-src" class="build-select" style="flex:1;"></select>
-                <button onclick="confirmMergeScenarioUI()" class="ot-chip" data-active="true">Merge</button>
+                <button onclick="confirmMergeScenarioUI()" class="ot-chip" data-active="true">Combine</button>
               </div>
             </div>
             <div id="scenario-list" style="margin-bottom:10px;"></div>
-            <div class="ctrl-title" style="margin-bottom:4px;"><span>Active Scenario Scope</span><span id="scen-elem-count">0 items</span></div>
+            <div class="ctrl-title" style="margin-bottom:4px;"><span>Items in This Plan</span><span id="scen-elem-count">0 items</span></div>
             <div id="scenario-elements-list"></div>
           </div>
 
           <div id="planner-sub-build" style="display:none;">
             <div id="build-asbuilt-guard" class="insp-card" style="display:none; border-color:#f59e0b;">
-              <div style="font-weight:700; font-size:12px; color:#f59e0b; margin-bottom:4px;">As-Built Baseline Is Locked</div>
-              <div class="insp-prose" style="margin-bottom:8px;">To start modeling project additions or demolitions without altering verified existing conditions, create a scenario or open a starter project:</div>
+              <div style="font-weight:700; font-size:12px; color:#f59e0b; margin-bottom:4px;">Your Current Property Is Protected</div>
+              <div class="insp-prose" style="margin-bottom:8px;">Switch to a project plan or create a new one so you can try out renovations without changing your existing buildings:</div>
               <div class="seg-grid c2">
-                <button id="btn-guard-new" onclick="promptNewScenario()" data-active="true">+ New Scenario</button>
+                <button id="btn-guard-new" onclick="promptNewScenario()" data-active="true">+ New Plan</button>
                 <button id="btn-guard-garage" onclick="selectScenarioById('PRJ-2026-06')">Open Garage Plan</button>
               </div>
             </div>

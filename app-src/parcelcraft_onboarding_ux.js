@@ -282,6 +282,7 @@ function setUxMode(mode) {
     else if (ws === "utilities" && typeof renderUtilitiesModal === "function") renderUtilitiesModal();
     else if (ws === "library" && typeof renderFieldDocsModal === "function") renderFieldDocsModal();
     else if (ws === "properties" && typeof renderPropertyHubModal === "function") renderPropertyHubModal();
+    if (typeof syncInspector === "function" && typeof state !== "undefined" && state.inspectorOpen) syncInspector();
     if (typeof requestRender === "function") requestRender();
   } catch (e) {}
   if (typeof showDesktopToast === "function") {

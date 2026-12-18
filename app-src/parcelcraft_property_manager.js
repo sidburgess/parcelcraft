@@ -618,18 +618,8 @@ function _renderPropLandTab(body, prof, structs) {
   body.innerHTML = `
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
       <div style="display:flex; flex-direction:column; gap:8px;">
-        <div class="insp-card" style="margin:0; padding:8px 10px; border-color:#10b981;">
-          <div style="font-weight:700; font-size:12px; margin-bottom:5px;">✏️ Draw Paths Directly on 3D Land</div>
-          <div style="display:flex; gap:5px; flex-wrap:wrap;">
-            <button class="ot-chip" data-active="true" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('driveway')">🛣️ Driveway</button>
-            <button class="ot-chip" data-active="true" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('fence')">🚧 Fence Line</button>
-            <button class="ot-chip" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('water')">💧 Water Line</button>
-            <button class="ot-chip" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('electric')">⚡ Electric Line</button>
-            <button class="ot-chip" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('propane')">🔥 Propane Line</button>
-          </div>
-        </div>
         <div class="insp-card" style="margin:0; padding:10px;">
-          <div style="font-weight:700; font-size:12px; margin-bottom:6px;">Rooms &amp; Interior Zones (${rooms.length})</div>
+          <div style="font-weight:700; font-size:12px; margin-bottom:6px;">Rooms &amp; Spaces (${rooms.length})</div>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:11px;">
             <label>Building<select data-prop-role="rm-struct" class="build-select">${structOpts}</select></label>
             <label>Level<select data-prop-role="rm-level" class="build-select"><option value="L1">L1 Main</option><option value="L2">L2 Upper</option><option value="B1">B1 Basement</option><option value="ATTIC">Attic</option><option value="GARAGE">Garage / Bay</option></select></label>
@@ -638,7 +628,7 @@ function _renderPropLandTab(body, prof, structs) {
             <label>Length (ft)<input data-prop-role="rm-l" type="number" class="build-input" value="14" /></label>
             <label>Ceiling (ft)<input data-prop-role="rm-clg" type="number" step="0.5" class="build-input" value="8" /></label>
             <label>Finish<input data-prop-role="rm-floor" type="text" class="build-input" value="Hardwood / Concrete" /></label>
-            <label style="grid-column:span 2;">Room Notes / MEP<input data-prop-role="rm-notes" type="text" class="build-input" placeholder="Floor drain, sub-panel, egress…" /></label>
+            <label style="grid-column:span 2;">Room Notes (outlets, plumbing, etc.)<input data-prop-role="rm-notes" type="text" class="build-input" placeholder="Floor drain, sub-panel, egress…" /></label>
           </div>
           <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
             <button class="ot-chip" data-active="true" onclick="submitAddPropertyRoomUI()">+ Add Room</button>

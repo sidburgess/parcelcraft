@@ -3182,8 +3182,8 @@ function syncInspector() {
         </div>
       </div>`;
   }
+  const isSimple = typeof getUxMode !== "function" || getUxMode() === "simple";
   if (state.inspectorTab === "specs") {
-    const isSimple = typeof getUxMode !== "function" || getUxMode() === "simple";
     const hLbl = isSimple ? "Building Heights" : "Architectural Elevations (BM 0'-0\")";
     const dLbl = isSimple ? "Size &amp; Footprint" : "Dimensions &amp; Survey Coordinates";
     const nLbl = isSimple ? "Notes &amp; Details" : "Overview &amp; Layout";
@@ -3195,15 +3195,17 @@ function syncInspector() {
   } else if (state.inspectorTab === "asm") {
     const asm = computeStandardAssemblyBOM(state.selectedId);
     if (!asm) {
-      body.innerHTML = `${activeSelCardHtml}<div class="insp-card"><div class="insp-label">Civil / Infrastructure Element</div><div class="insp-prose">Select any building on your property to inspect its material stack-up, framing/sheathing takeoff, and fastener schedule—or browse all individual civil, fencing, utility, and forestry elements in the <strong>Objects</strong> tree.</div></div>`;
+      body.innerHTML = isSimple
+        ? `${activeSelCardHtml}<div class="insp-card"><div class="insp-label">Yard &amp; Site Feature</div><div class="insp-prose">Select any building to inspect its layers and estimated materials, or browse all items in the <strong>Panels</strong> drawer.</div></div>`
+        : `${activeSelCardHtml}<div class="insp-card"><div class="insp-label">Civil / Infrastructure Element</div><div class="insp-prose">Select any building on your property to inspect its material stack-up, framing/sheathing takeoff, and fastener schedule—or browse all individual civil, fencing, utility, and forestry elements in the <strong>Objects</strong> tree.</div></div>`;
     } else {
       const pct = Math.round((state.explodeAmt || 0) * 100);
       let partCardHtml = activeSelCardHtml;
       if (!partCardHtml && state.explodeAmt > 0.005) {
         partCardHtml = `
           <div class="insp-card" style="border-style:dashed;">
-            <div class="insp-label" style="margin-bottom:3px;">Interactive 3D Part, MEP &amp; Fastener Picker Active</div>
-            <div class="insp-prose">Hover or click <strong>any single 36&quot; metal panel, 4'&times;8' OSB sheet, truss, purlin, girt, post, door hinge, gusset, bolt, #10 EPDM screw, Romex wire, conduit, switch, GFCI, light, duct, or pipe</strong> in 3D to inspect, zoom in (dbl-click), or isolate (<strong>I</strong>).</div>
+            <div class="insp-label" style="margin-bottom:3px;">${isSimple ? "Click Any Part to Inspect" : "Interactive 3D Part, MEP &amp; Fastener Picker Active"}</div>
+            <div class="insp-prose">${isSimple ? "Hover or click any wall panel, beam, switch, outlet, light, or pipe in 3D to see details, zoom in (dbl-click), or isolate it (<strong>I</strong>)." : "Hover or click <strong>any single 36&quot; metal panel, 4'&times;8' OSB sheet, truss, purlin, girt, post, door hinge, gusset, bolt, #10 EPDM screw, Romex wire, conduit, switch, GFCI, light, duct, or pipe</strong> in 3D to inspect, zoom in (dbl-click), or isolate (<strong>I</strong>)."}</div>
           </div>`;
       }
 
@@ -3216,20 +3218,20 @@ function syncInspector() {
         ${partCardHtml}
         <div class="insp-card">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
-            <span class="insp-label" style="margin:0;">3D Exploded Assembly (Shortcut: X)</span>
+            <span class="insp-label" style="margin:0;">${isSimple ? "Pull Building Layers Apart (X)" : "3D Exploded Assembly (Shortcut: X)"}</span>
             <span class="insp-exp-val" style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-weight:700;">${pct}%</span>
           </div>
           <input type="range" class="insp-exp-slider" min="0" max="100" step="1" value="${pct}" oninput="setExplodeSlider(this.value, false, true)" onchange="flushDeferredInspectorSync()" style="width:100%; accent-color:var(--primary); margin-bottom:6px;" />
           <div class="seg-grid c3">
             <button onclick="setExplodeSlider(0)">0% Solid</button>
-            <button onclick="setExplodeSlider(70, true)">70% Explode</button>
+            <button onclick="setExplodeSlider(70, true)">70% Apart</button>
             <button onclick="setExplodeSlider(100, true)">100% Full</button>
           </div>
         </div>
         <div class="insp-card">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:4px; margin-bottom:5px;">
-            <span class="insp-label" style="margin:0;">Assumed Code &amp; Stack-Up</span>
-            <span class="gap-chip" style="font-size:12px;">STANDARD-ASSUMED</span>
+            <span class="insp-label" style="margin:0;">${isSimple ? "Wall, Roof &amp; Base Layers" : "Assumed Code &amp; Stack-Up"}</span>
+            <span class="gap-chip" style="font-size:12px;">${isSimple ? "Estimated" : "STANDARD-ASSUMED"}</span>
           </div>
           <div style="font-weight:700; margin-bottom:6px; font-size:12px;">${asm.code}</div>
           <div class="insp-prose" style="display:flex; flex-direction:column; gap:5px;">
@@ -3239,7 +3241,7 @@ function syncInspector() {
           </div>
         </div>
         <div class="insp-card">
-          <div class="insp-label">Standard Material &amp; Fastener Schedule</div>
+          <div class="insp-label">${isSimple ? "Estimated Materials List" : "Standard Material &amp; Fastener Schedule"}</div>
           <div>${bomRows}</div>
         </div>`;
     }
@@ -3261,13 +3263,13 @@ function syncInspector() {
     const mepRowsHtml = mepItems.map(m => {
       const isPred = isMepPred(m.code);
       const active = state.selectedPart && state.selectedPart.partId === m.partId;
-      const dot = isPred ? `<span style="color:#f59e0b; flex-shrink:0;" title="Phase-Deduced / Predicted — Refine with Photo">◐</span>` : `<span style="color:#10b981; flex-shrink:0;" title="Verified in Photos / Invoices / Field Walk">●</span>`;
+      const dot = isPred ? `<span style="color:#f59e0b; flex-shrink:0;" title="Estimated — Confirm with photo or inspection">◐</span>` : `<span style="color:#10b981; flex-shrink:0;" title="Confirmed">●</span>`;
       const safePid = String(m.partId).replace(/'/g, "\\'");
       return `<button onclick="selectPartById('${safePid}', true)" style="width:100%; text-align:left; padding:6px 7px; margin-bottom:4px; border-radius:6px; border:1px solid ${active ? 'var(--primary)' : 'var(--border)'}; background:${active ? 'rgba(37,99,235,0.14)' : 'transparent'}; color:var(--foreground); cursor:pointer; display:flex; align-items:flex-start; gap:6px; font-size:12px;">
         ${dot}
         <span style="display:flex; flex-direction:column; gap:1px; min-width:0;">
           <strong style="line-height:1.25;">${escHtml(m.name)}</strong>
-          <span style="color:var(--muted-foreground); font-size:12px;">${escHtml(PART_CAT_LABELS[m.cat] || m.cat)} · ${isPred ? 'DEDUCED / PREDICTED' : 'VERIFIED'}</span>
+          <span style="color:var(--muted-foreground); font-size:12px;">${escHtml(PART_CAT_LABELS[m.cat] || m.cat)} · ${isPred ? (isSimple ? 'Estimated' : 'DEDUCED / PREDICTED') : (isSimple ? 'Confirmed' : 'VERIFIED')}</span>
         </span>
       </button>`;
     }).join("");
@@ -3277,20 +3279,20 @@ function syncInspector() {
       ${selMepCard}
       <div class="insp-card">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
-          <span class="insp-label" style="margin:0;">3D MEP X-Ray &amp; Explode</span>
+          <span class="insp-label" style="margin:0;">${isSimple ? "See Through Walls &amp; Layers" : "3D MEP X-Ray &amp; Explode"}</span>
           <span class="kbd-tag">U / X</span>
         </div>
         <div class="seg-grid c2">
           <button onclick="toggleMepXray()" data-active="${state.layers.mepXray ? 'true' : 'false'}">${state.layers.mepXray ? "⚡ Wall X-Ray: ON" : "⚡ Wall X-Ray (U)"}</button>
-          <button onclick="toggleExplodeQuick()" data-active="${state.explodeAmt > 0.04 ? 'true' : 'false'}">${state.explodeAmt > 0.04 ? "Un-Explode (X)" : "Explode 3D (X)"}</button>
+          <button onclick="toggleExplodeQuick()" data-active="${state.explodeAmt > 0.04 ? 'true' : 'false'}">${state.explodeAmt > 0.04 ? "Put Back Together" : "Pull Layers Apart (X)"}</button>
         </div>
       </div>
-      ${mepItems.length ? `<div class="insp-card"><div class="insp-label" style="display:flex; justify-content:space-between;"><span>Clickable 3D MEP Elements (${mepItems.length})</span><span><span style="color:#10b981;">●${verCnt}</span> · <span style="color:#f59e0b;">◐${predCnt}</span></span></div><div style="font-size:12px; color:var(--muted-foreground); margin-bottom:6px;">Click any wire, switch, outlet, fixture, vent, duct, or pipe below (or directly in 3D) to fly to &amp; inspect it:</div><div>${mepRowsHtml}</div></div>` : ""}
-      <div class="insp-card"><div class="insp-label">Utilities, Fixtures &amp; MEP Summary</div><div class="insp-prose">${it.mep}</div></div>
-      <div class="insp-card"><div class="insp-label">Envelope &amp; Surface Materials</div><div class="insp-prose">${it.materials}</div></div>`;
+      ${mepItems.length ? `<div class="insp-card"><div class="insp-label" style="display:flex; justify-content:space-between;"><span>${isSimple ? "Utilities &amp; Fixtures Inside" : "Clickable 3D MEP Elements"} (${mepItems.length})</span><span><span style="color:#10b981;">●${verCnt}</span> · <span style="color:#f59e0b;">◐${predCnt}</span></span></div><div style="font-size:12px; color:var(--muted-foreground); margin-bottom:6px;">Click any wire, switch, outlet, light, vent, or pipe below (or in 3D) to zoom to it:</div><div>${mepRowsHtml}</div></div>` : ""}
+      <div class="insp-card"><div class="insp-label">${isSimple ? "Utilities &amp; Fixtures Summary" : "Utilities, Fixtures &amp; MEP Summary"}</div><div class="insp-prose">${it.mep}</div></div>
+      <div class="insp-card"><div class="insp-label">${isSimple ? "Walls, Roof &amp; Finishes" : "Envelope &amp; Surface Materials"}</div><div class="insp-prose">${it.materials}</div></div>`;
   } else {
-    const chips = (it.gapIds || []).map(g => `<span class="gap-chip">${g}</span>`).join(" ");
-    body.innerHTML = `<div class="insp-card"><div class="insp-label">Tracked Data Gaps</div><div style="margin:4px 0 6px 0; display:flex; flex-wrap:wrap; gap:4px;">${chips || "None"}</div><div class="insp-prose">${it.gapsSummary}</div></div><div class="insp-card"><div class="insp-label">Primary Verification Sources</div><div class="insp-prose">${it.sources}</div></div>`;
+    const chips = !isSimple ? (it.gapIds || []).map(g => `<span class="gap-chip">${g}</span>`).join(" ") : "";
+    body.innerHTML = `<div class="insp-card"><div class="insp-label">${isSimple ? "Items to Double-Check" : "Tracked Data Gaps"}</div>${chips ? `<div style="margin:4px 0 6px 0; display:flex; flex-wrap:wrap; gap:4px;">${chips}</div>` : ""}<div class="insp-prose">${it.gapsSummary}</div></div><div class="insp-card"><div class="insp-label">${isSimple ? "Where This Info Came From" : "Primary Verification Sources"}</div><div class="insp-prose">${it.sources}</div></div>`;
   }
 }
 

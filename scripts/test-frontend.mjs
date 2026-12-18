@@ -1316,4 +1316,50 @@ check("62. Dynamic property-agnostic buildAssemblyLensRoots & zero hardcoded bui
   assert.equal(uxSrc.includes("STR-01 Main House & Attached Garage"), false, "Found legacy STR-01 string");
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 62 test groups passed.`);
+check("63. Collapsible guided .pc-form-card system across Projects, Utilities & Library", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  assert.match(html, /\.pc-form-card/);
+  assert.match(html, /\.pc-form-summary/);
+  assert.match(html, /\.pc-form-grid/);
+  assert.match(html, /\.pc-field/);
+
+  const wbsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_wbs_portfolio.js"), "utf8");
+  assert.match(wbsSrc, /<details class="pc-form-card wbs-exp-form">/);
+  assert.match(wbsSrc, /<details class="pc-form-card wbs-hist-form">/);
+
+  const utilSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_utilities_studio.js"), "utf8");
+  assert.match(utilSrc, /<details class="pc-form-card util-add-panel-form">/);
+  assert.match(utilSrc, /<details class="pc-form-card util-add-water-form">/);
+  assert.match(utilSrc, /<details class="pc-form-card util-acct-form">/);
+  assert.match(utilSrc, /<details class="pc-form-card util-lab-form">/);
+
+  const fdocSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_field_docs.js"), "utf8");
+  assert.match(fdocSrc, /<details class="pc-form-card fdoc-add-gap-form"/);
+});
+
+check("64. Plain-English Projects secondary tabs & deduplicated Draw Paths card in Properties", () => {
+  const wbsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_wbs_portfolio.js"), "utf8");
+  assert.match(wbsSrc, /Monthly Project Savings Planner/);
+  assert.match(wbsSrc, /Home Improvements \(Tax Basis\)/);
+  assert.match(wbsSrc, /View Projects &rarr;/);
+  assert.match(wbsSrc, /Receipts &amp; Project Spending/);
+
+  const propSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_property_manager.js"), "utf8");
+  const drawPathHits = (propSrc.match(/Draw Paths Directly on 3D Land/g) || []).length;
+  assert.equal(drawPathHits, 1, `Expected 1 Draw Paths card in Property Manager, found ${drawPathHits}`);
+});
+
+check("65. Plain-English 3D Layers/Renovate drawer & Right Inspector labels", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  assert.match(html, /Buildings &amp; Cutaway/);
+  assert.match(html, /Pull Layers Apart/);
+  assert.match(html, /Project Plan Actions/);
+  assert.match(html, /Your Current Property Is Protected/);
+
+  const uxSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_ux_controller.js"), "utf8");
+  assert.match(uxSrc, /Pull Building Layers Apart \(X\)/);
+  assert.match(uxSrc, /See Through Walls &amp; Layers/);
+  assert.match(uxSrc, /Items to Double-Check/);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 65 test groups passed.`);

@@ -978,16 +978,17 @@ function renderWbsPortfolioModal() {
       const tierMonths = metrics.monthlyBudgetUsd > 0 ? (t.remainingMid / metrics.monthlyBudgetUsd) : 0;
       runningMonths += tierMonths;
       const pct = Math.round((t.midTotal / tierMax) * 100);
+      const tierLabel = isSimple ? String(t.tier || "").replace(/^Tier\s+\d+\s*-\s*/i, "") : t.tier;
       return `
         <div class="equip-row">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-            <strong>${escWbs(t.tier)}</strong>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <strong>${escWbs(tierLabel)}</strong>
             <span class="gap-chip">${t.doneCount}/${t.count} Done · ${t.readyCount} Ready · \$${Math.round(t.midTotal).toLocaleString()} (${t.diyHrs}h DIY)</span>
           </div>
           <div style="height:9px; border-radius:999px; background:var(--card); border:1px solid var(--border); overflow:hidden; margin:4px 0;">
             <div style="width:${pct}%; height:100%; background:#38bdf8;"></div>
           </div>
-          <div class="equip-meta">Remaining: <strong>\$${Math.round(t.remainingMid).toLocaleString()}</strong> (~${tierMonths.toFixed(1)} mo tier duration · cumulative month ${runningMonths.toFixed(1)})</div>
+          <div class="equip-meta">${isSimple ? `Left to budget: <strong>\$${Math.round(t.remainingMid).toLocaleString()}</strong> · ~${tierMonths.toFixed(1)} mo to fund · month ${runningMonths.toFixed(1)}` : `Remaining: <strong>\$${Math.round(t.remainingMid).toLocaleString()}</strong> (~${tierMonths.toFixed(1)} mo tier duration · cumulative month ${runningMonths.toFixed(1)})`}</div>
         </div>`;
     }).join("");
 
@@ -995,8 +996,8 @@ function renderWbsPortfolioModal() {
       <div class="equip-row" style="border-color:var(--primary);">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
           <div>
-            <strong>Monthly Self-Funding Budget Simulation</strong>
-            <div class="equip-meta">Adjust monthly cash-flow allocation to project total funding timeline &amp; capital basis vs repair split.</div>
+            <strong>${isSimple ? "Monthly Project Savings Planner" : "Monthly Self-Funding Budget Simulation"}</strong>
+            <div class="equip-meta">${isSimple ? "Set your monthly project budget to see how long it will take to fund everything." : "Adjust monthly cash-flow allocation to project total funding timeline &amp; capital basis vs repair split."}</div>
           </div>
           <div style="display:flex; align-items:center; gap:8px;">
             <input id="wbs-budget-slider" type="range" min="500" max="15000" step="250" value="${metrics.monthlyBudgetUsd}" oninput="onWbsMonthlyBudgetChange(this.value)" style="width:180px; accent-color:var(--primary);" />
@@ -1004,9 +1005,9 @@ function renderWbsPortfolioModal() {
           </div>
         </div>
         <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-top:6px;">
-          <div class="insp-card" style="margin:0;"><div class="insp-label">Runway at \$${metrics.monthlyBudgetUsd.toLocaleString()}/mo</div><div class="insp-val" id="wbs-runway-val">${metrics.monthsToFund} months (${(metrics.monthsToFund / 12).toFixed(1)} yrs)</div></div>
-          <div class="insp-card" style="margin:0;"><div class="insp-label">Capital Basis Eligible</div><div class="insp-val">\$${metrics.capitalBasisMid.toLocaleString()}</div></div>
-          <div class="insp-card" style="margin:0;"><div class="insp-label">Operating / Repair Portion</div><div class="insp-val">\$${Math.max(0, metrics.sumMid - metrics.capitalBasisMid).toLocaleString()}</div></div>
+          <div class="insp-card" style="margin:0;"><div class="insp-label">${isSimple ? "Time to Save at " : "Runway at "}\$${metrics.monthlyBudgetUsd.toLocaleString()}/mo</div><div class="insp-val" id="wbs-runway-val">${metrics.monthsToFund} months (${(metrics.monthsToFund / 12).toFixed(1)} yrs)</div></div>
+          <div class="insp-card" style="margin:0;"><div class="insp-label">${isSimple ? "Home Improvements (Tax Basis)" : "Capital Basis Eligible"}</div><div class="insp-val">\$${metrics.capitalBasisMid.toLocaleString()}</div></div>
+          <div class="insp-card" style="margin:0;"><div class="insp-label">${isSimple ? "Routine Repairs &amp; Upkeep" : "Operating / Repair Portion"}</div><div class="insp-val">\$${Math.max(0, metrics.sumMid - metrics.capitalBasisMid).toLocaleString()}</div></div>
         </div>
       </div>
       ${tierRows}`;
@@ -1024,17 +1025,17 @@ function renderWbsPortfolioModal() {
         <div class="equip-row">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
             <div>
-              <span class="gap-chip">${escWbs(z.wbs_id)}</span>
-              <strong style="margin-left:6px;">${escWbs(z.building_name)} — ${escWbs(z.zone_or_room)}</strong>
+              ${!isSimple ? `<span class="gap-chip" style="margin-right:6px;">${escWbs(z.wbs_id)}</span>` : ""}
+              <strong>${escWbs(z.building_name)} — ${escWbs(z.zone_or_room)}</strong>
             </div>
             <div style="display:flex; align-items:center; gap:6px;">
-              <span class="gap-chip">${zWps.length} WPs · ${zDone} Done · \$${Math.round(zMid).toLocaleString()}</span>
-              <button class="ot-chip" data-active="true" onclick="filterWbsByZoneUI('${escWbs(z.wbs_id)}')">View WPs &rarr;</button>
+              <span class="gap-chip">${zWps.length} ${isSimple ? "Projects" : "WPs"} · ${zDone} Done · \$${Math.round(zMid).toLocaleString()}</span>
+              <button class="ot-chip" data-active="true" onclick="filterWbsByZoneUI('${escWbs(z.wbs_id)}')">View Projects &rarr;</button>
             </div>
           </div>
-          ${z.spreadsheet_url ? `<div class="equip-meta">Google Sheet ID: <code>${escWbs(z.spreadsheet_id || z.wbs_id)}</code></div>` : ""}
+          ${z.spreadsheet_url ? `<div class="equip-meta">Spreadsheet: <code>${escWbs(z.spreadsheet_id || z.wbs_id)}</code></div>` : ""}
         </div>`;
-    }).join("") || `<div class="equip-row"><div class="equip-meta">No WBS zones defined.</div></div>`;
+    }).join("") || `<div class="equip-row"><div class="equip-meta">No project areas defined yet.</div></div>`;
     return;
   }
 
@@ -1046,47 +1047,51 @@ function renderWbsPortfolioModal() {
     body.innerHTML = `
       <div class="equip-row" style="border-color:var(--primary);">
         <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; width:100%;">
-          <div class="insp-card" style="margin:0;"><div class="insp-label">Capital Improvement Basis ($)</div><div class="insp-val" style="color:#10b981;">\$${capBasisSum.toLocaleString(undefined, { maximumFractionDigits: 2 })}</div></div>
-          <div class="insp-card" style="margin:0;"><div class="insp-label">Operating / Repair Expense ($)</div><div class="insp-val" style="color:#f59e0b;">\$${repairSum.toLocaleString(undefined, { maximumFractionDigits: 2 })}</div></div>
-          <div class="insp-card" style="margin:0;"><div class="insp-label">Ledger &amp; Timeline Records</div><div class="insp-val">${expenses.length} Receipts · ${history.length} Events</div></div>
+          <div class="insp-card" style="margin:0;"><div class="insp-label">Home Improvements (Tax Basis)</div><div class="insp-val" style="color:#10b981;">\$${capBasisSum.toLocaleString(undefined, { maximumFractionDigits: 2 })}</div></div>
+          <div class="insp-card" style="margin:0;"><div class="insp-label">Repairs &amp; Maintenance</div><div class="insp-val" style="color:#f59e0b;">\$${repairSum.toLocaleString(undefined, { maximumFractionDigits: 2 })}</div></div>
+          <div class="insp-card" style="margin:0;"><div class="insp-label">Saved Records</div><div class="insp-val">${expenses.length} Receipts · ${history.length} Events</div></div>
         </div>
       </div>
       <div class="equip-row" style="border-color:#38bdf8;">
-        <strong style="font-size:13px;">Property Expenses, Receipts &amp; Capital Basis Ledger (${expenses.length})</strong>
+        <strong style="font-size:13px;">Receipts &amp; Project Spending (${expenses.length})</strong>
       </div>
       ${expenses.map(e => `
         <div class="equip-row">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-              <span class="equip-badge ${e.basisType === "CAPITAL_BASIS" ? "ACTIVE" : "MAINTENANCE"}">${e.basisType === "CAPITAL_BASIS" ? "CAPITAL BASIS" : "REPAIR / OPEX"}</span>
+              <span class="equip-badge ${e.basisType === "CAPITAL_BASIS" ? "ACTIVE" : "MAINTENANCE"}">${e.basisType === "CAPITAL_BASIS" ? (isSimple ? "Improvement" : "CAPITAL BASIS") : (isSimple ? "Repair" : "REPAIR / OPEX")}</span>
               <span class="gap-chip">${escWbs(e.date)}</span>
               <strong>${escWbs(e.vendor)}</strong>
-              ${e.projectCode ? `<span class="gap-chip">${escWbs(e.projectCode)}</span>` : ""}
-              ${e.structureId ? `<span class="gap-chip">${escWbs(e.structureId)}</span>` : ""}
+              ${(!isSimple && e.projectCode) ? `<span class="gap-chip">${escWbs(e.projectCode)}</span>` : ""}
+              ${(!isSimple && e.structureId) ? `<span class="gap-chip">${escWbs(e.structureId)}</span>` : ""}
             </div>
             <div style="display:flex; align-items:center; gap:6px;">
               <strong style="color:#38bdf8;">\$${Number(e.amountUsd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
-              <button class="ot-chip" onclick="deleteExpenseUI('${escWbs(e.id)}')" title="Delete expense">&times;</button>
+              <button class="ot-chip" onclick="deleteExpenseUI('${escWbs(e.id)}')" title="Delete receipt">&times;</button>
             </div>
           </div>
           <div class="equip-meta">${escWbs(e.category)} · ${escWbs(e.description)}</div>
-        </div>`).join("") || `<div class="equip-row"><div class="equip-meta">No expense or capital basis receipts logged yet.</div></div>`}
-      <div class="equip-row wbs-exp-form">
-        <div style="font-weight:700; margin-bottom:4px;">+ Add Expense / Capital Basis Receipt</div>
-        <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
-          <input type="text" class="build-input we-date" style="width:105px;" placeholder="YYYY-MM-DD" />
-          <input type="text" class="build-input we-vend" style="width:140px;" placeholder="Vendor *" />
-          <input type="text" class="build-input we-cat" style="width:125px;" value="Capital Improvement" placeholder="Category" />
-          <select class="build-select we-basis" style="width:125px;"><option value="CAPITAL_BASIS">Capital Basis</option><option value="REPAIR_OPEX">Repair / OpEx</option></select>
-          <input type="text" class="build-input we-wp" style="width:92px;" placeholder="WP-01-01" />
-          <input type="text" class="build-input we-bldg" style="width:82px;" value="STR-01" placeholder="Bldg ID" />
-          <input type="number" step="0.01" class="build-input we-amt" style="width:95px;" placeholder="Amount $" />
-          <input type="text" class="build-input we-desc" style="flex:1; min-width:160px;" placeholder="Scope / receipt description *" />
-          <button class="ot-chip" data-active="true" onclick="saveNewExpenseUI(this)">+ Add Receipt</button>
+        </div>`).join("") || `<div class="equip-row"><div class="equip-meta">No receipts logged yet. Open the form below to add one.</div></div>`}
+      <details class="pc-form-card wbs-exp-form">
+        <summary class="pc-form-summary"><span>+ Add Receipt or Expense</span><span class="ws-sub">Click to open form</span></summary>
+        <div class="pc-form-body">
+          <div class="pc-form-grid">
+            <label class="pc-field">Date<input type="text" class="build-input we-date" placeholder="YYYY-MM-DD" /></label>
+            <label class="pc-field">Store or Contractor *<input type="text" class="build-input we-vend" placeholder="Vendor or Store *" /></label>
+            <label class="pc-field">Category<input type="text" class="build-input we-cat" value="Home Improvement" placeholder="Category" /></label>
+            <label class="pc-field">Tax Type<select class="build-select we-basis"><option value="CAPITAL_BASIS">Home Improvement (Tax Basis)</option><option value="REPAIR_OPEX">Routine Repair</option></select></label>
+            <label class="pc-field">Amount ($)<input type="number" step="0.01" class="build-input we-amt" placeholder="0.00" /></label>
+            <label class="pc-field">Building<input type="text" class="build-input we-bldg" value="STR-01" placeholder="Building" /></label>
+            <label class="pc-field">Linked Project (optional)<input type="text" class="build-input we-wp" placeholder="Optional ID" /></label>
+            <label class="pc-field" style="grid-column:span 2;">What Was Bought or Done *<input type="text" class="build-input we-desc" placeholder="Receipt description *" /></label>
+          </div>
+          <div class="pc-form-actions">
+            <button class="btn-primary" onclick="saveNewExpenseUI(this)">+ Save Receipt</button>
+          </div>
         </div>
-      </div>
+      </details>
       <div class="equip-row" style="border-color:#10b981; margin-top:4px;">
-        <strong style="font-size:13px;">Chronological Property &amp; Deed History Timeline (${history.length})</strong>
+        <strong style="font-size:13px;">Property History &amp; Milestones (${history.length})</strong>
       </div>
       ${history.map(h => `
         <div class="equip-row">
@@ -1094,26 +1099,30 @@ function renderWbsPortfolioModal() {
             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
               <span class="gap-chip">${escWbs(h.eventDate)}</span>
               <span class="equip-badge ACTIVE">${escWbs(h.eraType)}</span>
-              ${h.structureId ? `<span class="gap-chip">${escWbs(h.structureId)}</span>` : ""}
+              ${(!isSimple && h.structureId) ? `<span class="gap-chip">${escWbs(h.structureId)}</span>` : ""}
               <strong>${escWbs(h.title)}</strong>
             </div>
-            <button class="ot-chip" onclick="deleteHistoryUI('${escWbs(h.id)}')" title="Delete timeline event">&times;</button>
+            <button class="ot-chip" onclick="deleteHistoryUI('${escWbs(h.id)}')" title="Remove event">&times;</button>
           </div>
           ${h.details ? `<div style="font-size:12px;">${escWbs(h.details)}</div>` : ""}
           ${h.sourceDoc ? `<div class="equip-meta">Source: ${escWbs(h.sourceDoc)}</div>` : ""}
-        </div>`).join("") || `<div class="equip-row"><div class="equip-meta">No chronological property events logged yet.</div></div>`}
-      <div class="equip-row wbs-hist-form">
-        <div style="font-weight:700; margin-bottom:4px;">+ Add Timeline Event (Construction Phase, Deed Transfer, Permit)</div>
-        <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
-          <input type="text" class="build-input wh-date" style="width:105px;" placeholder="YYYY or YYYY-MM-DD" />
-          <input type="text" class="build-input wh-era" style="width:130px;" value="Construction Phase" placeholder="Event Type" />
-          <input type="text" class="build-input wh-bldg" style="width:88px;" value="PARCEL" placeholder="Scope ID" />
-          <input type="text" class="build-input wh-title" style="width:190px;" placeholder="Headline / Milestone *" />
-          <input type="text" class="build-input wh-det" style="flex:1; min-width:160px;" placeholder="Details (phases, code notes, grantor/grantee...)" />
-          <input type="text" class="build-input wh-src" style="width:130px;" placeholder="Source ref" />
-          <button class="ot-chip" data-active="true" onclick="saveNewHistoryUI(this)">+ Add Event</button>
+        </div>`).join("") || `<div class="equip-row"><div class="equip-meta">No property history events logged yet. Open the form below to add one.</div></div>`}
+      <details class="pc-form-card wbs-hist-form">
+        <summary class="pc-form-summary"><span>+ Add Property History Event (Renovation, Permit, Deed)</span><span class="ws-sub">Click to open form</span></summary>
+        <div class="pc-form-body">
+          <div class="pc-form-grid">
+            <label class="pc-field">Year or Date<input type="text" class="build-input wh-date" placeholder="YYYY or YYYY-MM-DD" /></label>
+            <label class="pc-field">Event Type<input type="text" class="build-input wh-era" value="Construction Phase" placeholder="Event Type" /></label>
+            <label class="pc-field">Building or Property<input type="text" class="build-input wh-bldg" value="PARCEL" placeholder="Whole Property" /></label>
+            <label class="pc-field">Source Reference<input type="text" class="build-input wh-src" placeholder="Permit, deed, etc." /></label>
+            <label class="pc-field" style="grid-column:span 2;">Headline *<input type="text" class="build-input wh-title" placeholder="Short event title *" /></label>
+            <label class="pc-field" style="grid-column:span 2;">Details<input type="text" class="build-input wh-det" placeholder="What happened or was replaced…" /></label>
+          </div>
+          <div class="pc-form-actions">
+            <button class="btn-primary" onclick="saveNewHistoryUI(this)">+ Save Event</button>
+          </div>
         </div>
-      </div>`;
+      </details>`;
     return;
   }
 
@@ -1123,14 +1132,14 @@ function renderWbsPortfolioModal() {
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
         <div style="display:flex; align-items:center; gap:6px;">
           <span class="equip-badge ${a.severity === "CRITICAL" || a.severity === "HIGH" ? "SAFETY" : "MAINTENANCE"}">${escWbs(a.severity)}</span>
-          <span class="gap-chip">${escWbs(a.audit_id)}</span>
+          ${!isSimple ? `<span class="gap-chip">${escWbs(a.audit_id)}</span>` : ""}
           <strong>${escWbs(a.defect_class)}</strong>
         </div>
         <span class="equip-meta">${escWbs(a.date)} · ${escWbs(a.target_scope)}</span>
       </div>
-      <div style="font-size:12px;"><strong>Finding:</strong> ${escWbs(a.finding)}</div>
-      <div style="font-size:12px; color:#10b981;"><strong>Gate / Resolution:</strong> ${escWbs(a.resolution_or_gate)}</div>
-    </div>`).join("") || `<div class="equip-row"><div class="equip-meta">No audit entries logged.</div></div>`;
+      <div style="font-size:12px;"><strong>${isSimple ? "Note:" : "Finding:"}</strong> ${escWbs(a.finding)}</div>
+      <div style="font-size:12px; color:#10b981;"><strong>${isSimple ? "Next Step:" : "Gate / Resolution:"}</strong> ${escWbs(a.resolution_or_gate)}</div>
+    </div>`).join("") || `<div class="equip-row"><div class="equip-meta">No review notes yet.</div></div>`;
 }
 
 function exportWbsPortfolioCsv() {

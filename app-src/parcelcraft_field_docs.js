@@ -802,16 +802,20 @@ function _renderFdocGapsTab(body, catalog, score) {
     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:8px; margin-bottom:10px;">
       ${groupCards}
     </div>
-    <div class="equip-row fdoc-add-gap-form" style="margin-bottom:8px;">
-      <div style="font-weight:700; font-size:12px; margin-bottom:4px;">+ Add Item to Check</div>
-      <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-        <input type="text" class="build-input fg-id" style="width:105px;" placeholder="Item # *" />
-        <input type="text" class="build-input fg-target" style="width:155px;" placeholder="Building or Room" />
-        <input type="text" class="build-input fg-group" style="width:130px;" value="Property Check" placeholder="Category" />
-        <input type="text" class="build-input fg-summary" style="flex:1; min-width:180px;" placeholder="What needs to be measured or checked? *" />
-        <button class="ot-chip" data-active="true" onclick="submitAddCustomGapUI(this)">+ Add Item</button>
+    <details class="pc-form-card fdoc-add-gap-form" style="margin-bottom:8px;">
+      <summary class="pc-form-summary"><span>+ Add Item to Check</span><span class="ws-sub">Click to open form</span></summary>
+      <div class="pc-form-body">
+        <div class="pc-form-grid">
+          <label class="pc-field">Item Code *<input type="text" class="build-input fg-id" placeholder="e.g., CHK-101 *" /></label>
+          <label class="pc-field">Building or Room<input type="text" class="build-input fg-target" placeholder="e.g., Main House / Basement" /></label>
+          <label class="pc-field">Category<input type="text" class="build-input fg-group" value="Property Check" placeholder="Category" /></label>
+          <label class="pc-field" style="grid-column:span 2;">What Needs to Be Measured or Checked? *<input type="text" class="build-input fg-summary" placeholder="Describe what to measure, photograph, or verify *" /></label>
+        </div>
+        <div class="pc-form-actions">
+          <button class="btn-primary" onclick="submitAddCustomGapUI(this)">+ Add Item</button>
+        </div>
       </div>
-    </div>
+    </details>
     <div class="equip-row" style="margin-bottom:10px; background:var(--muted);">
       <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
         <button class="ot-chip" data-active="${_fdocGapFilter === "ALL" ? "true" : "false"}" onclick="onFdocGapFilterSelect('ALL')">All (${score.totalGaps})</button>

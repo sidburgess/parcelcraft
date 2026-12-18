@@ -866,18 +866,22 @@ function renderUtilitiesModal() {
           <button id="btn-util-add-ckt" class="hdr-btn" data-active="true" onclick="saveCustomPanelCircuitUI()">Save Circuit</button>
         </div>
       </div>
-      <div class="equip-row util-add-panel-form">
-        <div style="font-weight:700; margin-bottom:4px;">+ Add Breaker Panel</div>
-        <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
-          <input type="text" class="build-input up-id" style="width:120px;" placeholder="Panel Name *" />
-          <input type="text" class="build-input up-meter" style="width:86px;" value="MTR-01" placeholder="Meter" />
-          <input type="text" class="build-input up-bldg" style="width:86px;" value="STR-01" placeholder="Building" />
-          <input type="text" class="build-input up-amps" style="width:82px;" value="100A" placeholder="Main Amps" />
-          <input type="text" class="build-input up-loc" style="width:140px;" placeholder="Wall / Location" />
-          <input type="text" class="build-input up-desc" style="flex:1; min-width:140px;" placeholder="Notes or panel brand" />
-          <button class="ot-chip" data-active="true" onclick="saveNewPanelHeaderUI(this)">+ Add Panel</button>
+      <details class="pc-form-card util-add-panel-form">
+        <summary class="pc-form-summary"><span>+ Add Breaker Panel</span><span class="ws-sub">Click to open form</span></summary>
+        <div class="pc-form-body">
+          <div class="pc-form-grid">
+            <label class="pc-field">Panel Name *<input type="text" class="build-input up-id" placeholder="e.g., Garage Sub-Panel *" /></label>
+            <label class="pc-field">Meter<input type="text" class="build-input up-meter" value="MTR-01" placeholder="Meter" /></label>
+            <label class="pc-field">Building<input type="text" class="build-input up-bldg" value="STR-01" placeholder="Building" /></label>
+            <label class="pc-field">Main Breaker<input type="text" class="build-input up-amps" value="100A" placeholder="Main Amps" /></label>
+            <label class="pc-field">Location<input type="text" class="build-input up-loc" placeholder="Wall / Location" /></label>
+            <label class="pc-field">Notes / Brand<input type="text" class="build-input up-desc" placeholder="Notes or panel brand" /></label>
+          </div>
+          <div class="pc-form-actions">
+            <button class="btn-primary" onclick="saveNewPanelHeaderUI(this)">+ Add Panel</button>
+          </div>
         </div>
-      </div>`;
+      </details>`;
     return;
   }
 
@@ -941,8 +945,8 @@ function renderUtilitiesModal() {
       <div class="equip-row" style="border-color:var(--primary);">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <div>
-            <strong style="font-size:14px;">Utility Accounts, Fuel Vendors &amp; Telecom Registry</strong>
-            <div class="equip-meta">${accountsList.length} Accounts / Providers · ${labsList.length} Lab Test Reports · Est. Monthly Recurring Utility Cost: <strong style="color:#38bdf8;">\$${monthlyTotal.toLocaleString()}/mo</strong></div>
+            <strong style="font-size:14px;">Utility Providers, Bills &amp; Water Tests</strong>
+            <div class="equip-meta">${accountsList.length} Providers · ${labsList.length} Lab Tests · Estimated Monthly Bills: <strong style="color:#38bdf8;">\$${monthlyTotal.toLocaleString()}/mo</strong></div>
           </div>
         </div>
       </div>
@@ -961,23 +965,27 @@ function renderUtilitiesModal() {
             </div>
           </div>
           <div class="equip-meta">${[a.planOrRate, a.contact, a.notes].filter(Boolean).map(escUtil).join(" · ")}</div>
-        </div>`).join("") || `<div class="equip-row"><div class="equip-meta">No utility accounts or fuel vendors recorded yet. Import a property seed or add one below.</div></div>`}
-      <div class="equip-row util-acct-form">
-        <div style="font-weight:700; margin-bottom:4px;">+ Add Utility Account / Vendor / Telecom</div>
-        <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
-          <input type="text" class="build-input ua-svc" style="width:110px;" placeholder="Electric / Propane / Fiber" />
-          <input type="text" class="build-input ua-prov" style="width:165px;" placeholder="Provider / Vendor *" />
-          <input type="text" class="build-input ua-acct" style="width:125px;" placeholder="Account / Owner ID" />
-          <input type="text" class="build-input ua-meter" style="width:110px;" placeholder="Meter / Tank ID" />
-          <input type="text" class="build-input ua-rate" style="width:130px;" placeholder="Plan / Rate / Cap" />
-          <input type="number" step="1" class="build-input ua-mo" style="width:88px;" placeholder="$/mo" />
-          <input type="text" class="build-input ua-contact" style="width:130px;" placeholder="Phone / Portal" />
-          <input type="text" class="build-input ua-notes" style="flex:1; min-width:140px;" placeholder="Service notes" />
-          <button class="ot-chip" data-active="true" onclick="saveNewAccountUI(this)">+ Add Account</button>
+        </div>`).join("") || `<div class="equip-row"><div class="equip-meta">No utility providers or fuel vendors added yet. Open the form below to add one.</div></div>`}
+      <details class="pc-form-card util-acct-form">
+        <summary class="pc-form-summary"><span>+ Add Utility Provider or Bill</span><span class="ws-sub">Click to open form</span></summary>
+        <div class="pc-form-body">
+          <div class="pc-form-grid">
+            <label class="pc-field">Service Type<input type="text" class="build-input ua-svc" placeholder="Electric / Propane / Internet" /></label>
+            <label class="pc-field">Provider / Company *<input type="text" class="build-input ua-prov" placeholder="Company Name *" /></label>
+            <label class="pc-field">Account Number<input type="text" class="build-input ua-acct" placeholder="Account #" /></label>
+            <label class="pc-field">Meter / Tank Size<input type="text" class="build-input ua-meter" placeholder="Meter or Tank ID" /></label>
+            <label class="pc-field">Plan / Rate<input type="text" class="build-input ua-rate" placeholder="Plan or rate" /></label>
+            <label class="pc-field">Monthly Avg ($)<input type="number" step="1" class="build-input ua-mo" placeholder="0" /></label>
+            <label class="pc-field">Phone or Website<input type="text" class="build-input ua-contact" placeholder="Phone or portal" /></label>
+            <label class="pc-field">Notes<input type="text" class="build-input ua-notes" placeholder="Delivery notes or autopay" /></label>
+          </div>
+          <div class="pc-form-actions">
+            <button class="btn-primary" onclick="saveNewAccountUI(this)">+ Add Provider</button>
+          </div>
         </div>
-      </div>
+      </details>
       <div class="equip-row" style="border-color:#10b981; margin-top:4px;">
-        <strong style="font-size:13px;">Water, Soil &amp; Environmental Lab Test Reports (${labsList.length})</strong>
+        <strong style="font-size:13px;">Water &amp; Soil Lab Reports (${labsList.length})</strong>
       </div>
       ${labsList.map(l => `
         <div class="equip-row">
@@ -993,20 +1001,24 @@ function renderUtilitiesModal() {
           </div>
           ${l.analyteSummary ? `<div style="font-size:12px;">${escUtil(l.analyteSummary)}</div>` : ""}
           ${l.recommendations ? `<div class="equip-meta">Notes / Treatment: ${escUtil(l.recommendations)}</div>` : ""}
-        </div>`).join("") || `<div class="equip-row"><div class="equip-meta">No lab test reports logged yet.</div></div>`}
-      <div class="equip-row util-lab-form">
-        <div style="font-weight:700; margin-bottom:4px;">+ Add Water / Soil Lab Test Report</div>
-        <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
-          <input type="text" class="build-input ul-type" style="width:110px;" value="Well Water" placeholder="Sample Type" />
-          <input type="text" class="build-input ul-lab" style="width:155px;" placeholder="Lab / Agency *" />
-          <input type="text" class="build-input ul-rpt" style="width:120px;" placeholder="Report #" />
-          <input type="text" class="build-input ul-date" style="width:105px;" placeholder="YYYY-MM-DD" />
-          <select class="build-select ul-res" style="width:88px;"><option value="PASS">PASS</option><option value="ACTION">ACTION</option><option value="FAIL">FAIL</option></select>
-          <input type="text" class="build-input ul-sum" style="flex:1; min-width:180px;" placeholder="Analytes (Coliform, NO3, Hardness, Fe...)" />
-          <input type="text" class="build-input ul-rec" style="width:180px;" placeholder="Recommendations" />
-          <button class="ot-chip" data-active="true" onclick="saveNewLabTestUI(this)">+ Add Lab Test</button>
+        </div>`).join("") || `<div class="equip-row"><div class="equip-meta">No lab test reports saved yet. Open the form below to log one.</div></div>`}
+      <details class="pc-form-card util-lab-form">
+        <summary class="pc-form-summary"><span>+ Add Water or Soil Lab Test</span><span class="ws-sub">Click to open form</span></summary>
+        <div class="pc-form-body">
+          <div class="pc-form-grid">
+            <label class="pc-field">Sample Type<input type="text" class="build-input ul-type" value="Well Water" placeholder="Sample Type" /></label>
+            <label class="pc-field">Lab or Agency *<input type="text" class="build-input ul-lab" placeholder="Lab Name *" /></label>
+            <label class="pc-field">Report #<input type="text" class="build-input ul-rpt" placeholder="Optional" /></label>
+            <label class="pc-field">Test Date<input type="text" class="build-input ul-date" placeholder="YYYY-MM-DD" /></label>
+            <label class="pc-field">Result<select class="build-select ul-res"><option value="PASS">PASS</option><option value="ACTION">Needs Action</option><option value="FAIL">FAIL</option></select></label>
+            <label class="pc-field" style="grid-column:span 2;">Findings (Nitrate, Hardness, Bacteria…)<input type="text" class="build-input ul-sum" placeholder="Main test results" /></label>
+            <label class="pc-field">Recommendations<input type="text" class="build-input ul-rec" placeholder="Filter or follow-up steps" /></label>
+          </div>
+          <div class="pc-form-actions">
+            <button class="btn-primary" onclick="saveNewLabTestUI(this)">+ Add Lab Test</button>
+          </div>
         </div>
-      </div>`;
+      </details>`;
     return;
   }
 
@@ -1056,19 +1068,23 @@ function renderUtilitiesModal() {
         <div class="equip-meta">${escUtil(r.networkColor)} Network · ${escUtil(r.zone)} · ${escUtil(r.material)} @ ${r.depthFt}' depth · ${escUtil(r.outletType)}</div>
         ${r.notes ? `<div style="font-size:11.5px; color:var(--foreground);">${escUtil(r.notes)}</div>` : ""}
       </div>`).join("")}
-    <div class="equip-row util-add-water-form">
-      <div style="font-weight:700; margin-bottom:4px;">+ Add Buried Water Line</div>
-      <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
-        <input type="text" class="build-input uw-id" style="width:105px;" placeholder="W-BARN-2 *" />
-        <select class="build-select uw-col" style="width:105px;"><option value="Blue">Blue (Year-Round)</option><option value="Red">Red (Seasonal)</option></select>
-        <input type="text" class="build-input uw-from" style="width:130px;" placeholder="From Manifold" />
-        <input type="text" class="build-input uw-to" style="width:140px;" placeholder="To Building / Riser" />
-        <input type="number" step="0.5" class="build-input uw-depth" style="width:76px;" value="4.5" placeholder="Depth ft" />
-        <input type="text" class="build-input uw-outlet" style="width:130px;" placeholder="Outlet / Hydrant" />
-        <input type="text" class="build-input uw-notes" style="flex:1; min-width:120px;" placeholder="Notes" />
-        <button class="ot-chip" data-active="true" onclick="saveNewWaterRunUI(this)">+ Add Water Run</button>
+    <details class="pc-form-card util-add-water-form">
+      <summary class="pc-form-summary"><span>+ Add Buried Water Line</span><span class="ws-sub">Click to open form</span></summary>
+      <div class="pc-form-body">
+        <div class="pc-form-grid">
+          <label class="pc-field">Line Name *<input type="text" class="build-input uw-id" placeholder="e.g., Barn Water Line *" /></label>
+          <label class="pc-field">Line Type<select class="build-select uw-col"><option value="Blue">Blue (Year-Round)</option><option value="Red">Red (Seasonal)</option></select></label>
+          <label class="pc-field">Starts At<input type="text" class="build-input uw-from" placeholder="Manifold / Well" /></label>
+          <label class="pc-field">Runs To<input type="text" class="build-input uw-to" placeholder="Building / Hydrant" /></label>
+          <label class="pc-field">Depth (ft)<input type="number" step="0.5" class="build-input uw-depth" value="4.5" placeholder="Depth ft" /></label>
+          <label class="pc-field">Shutoff / Faucet<input type="text" class="build-input uw-outlet" placeholder="Yard Hydrant / Valve" /></label>
+          <label class="pc-field" style="grid-column:span 2;">Notes<input type="text" class="build-input uw-notes" placeholder="Pipe size or winter drain instructions" /></label>
+        </div>
+        <div class="pc-form-actions">
+          <button class="btn-primary" onclick="saveNewWaterRunUI(this)">+ Add Water Line</button>
+        </div>
       </div>
-    </div>`;
+    </details>`;
 }
 
 if (typeof window !== "undefined") {
