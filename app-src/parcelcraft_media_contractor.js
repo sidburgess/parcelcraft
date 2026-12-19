@@ -331,6 +331,132 @@
     return true;
   }
 
+  let _ptFilters = { year: "ALL", category: "ALL", query: "" };
+
+  function groupPhotosByExifMonth(photos, filters) {
+    const flt = filters || {};
+    const yr = String(flt.year || "ALL");
+    const cat = String(flt.category || "ALL");
+    const q = String(flt.query || "").trim().toLowerCase();
+    const list = (Array.isArray(photos) ? photos : []).map((p) => {
+      let isoDate = "";
+      if (p && p.dateTaken && /^\d{4}-\d{2}-\d{2}/.test(String(p.dateTaken))) {
+        isoDate = String(p.dateTaken).slice(0, 10);
+      } else if (p && Number(p.modifiedSecs) > 0) {
+        try { isoDate = new Date(Number(p.modifiedSecs) * 1000).toISOString().slice(0, 10); } catch (_) {}
+      }
+      const monthKey = isoDate ? isoDate.slice(0, 7) : "Undated";
+      return { ...p, _isoDate: isoDate, _monthKey: monthKey, _year: isoDate ? isoDate.slice(0, 4) : "Undated" };
+    }).filter((p) => {
+      if (yr !== "ALL" && p._year !== yr) return false;
+      if (cat !== "ALL" && String(p.category || "General") !== cat) return false;
+      if (q) {
+        const hay = `${p.fileName || ""} ${p.folder || ""} ${p.category || ""} ${p.structTag || ""} ${p._isoDate}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    }).sort((a, b) => {
+      if (a._isoDate === b._isoDate) return String(a.fileName || "").localeCompare(String(b.fileName || ""));
+      if (!a._isoDate) return 1;
+      if (!b._isoDate) return -1;
+      return b._isoDate.localeCompare(a._isoDate);
+    });
+
+    const map = new Map();
+    list.forEach((p) => {
+      if (!map.has(p._monthKey)) map.set(p._monthKey, []);
+      map.get(p._monthKey).push(p);
+    });
+    return Array.from(map.entries()).map(([monthKey, items]) => ({ monthKey, items }));
+  }
+
+  function _getTimelineSourcePhotos() {
+    const r = _mcRoot();
+    const live = typeof r.__getIndexedWorkspacePhotos === "function" ? r.__getIndexedWorkspacePhotos() : [];
+    if (Array.isArray(live) && live.length > 0) return { photos: live, isSample: false };
+    return {
+      isSample: true,
+      photos: [
+        { fileName: "Sample_Main_House_Front.jpg", folder: "Photos/Exterior", category: "Exterior", structTag: "Main House", dateTaken: "2026-08-19", sizeBytes: 1840000 },
+        { fileName: "Sample_Garage_Subpanel.jpg", folder: "Photos/Electrical", category: "Electrical", structTag: "Garage", dateTaken: "2026-08-04", sizeBytes: 1320000 },
+        { fileName: "Sample_Yard_Drainage.jpg", folder: "Photos/Site", category: "Site", structTag: "Yard", dateTaken: "2026-07-12", sizeBytes: 2150000 }
+      ]
+    };
+  }
+
+  function onPhotoTimelineFilterChange() {
+    if (typeof document === "undefined") return;
+    _ptFilters.year = document.querySelector("#pt-flt-year")?.value || "ALL";
+    _ptFilters.category = document.querySelector("#pt-flt-cat")?.value || "ALL";
+    _ptFilters.query = document.querySelector("#pt-flt-query")?.value || "";
+    if (typeof renderFieldDocsModal === "function") renderFieldDocsModal();
+  }
+
+  function sendPhotoToBeforeAfter(side, label) {
+    const clean = side === "after" ? "after" : "before";
+    if (clean === "after") { _baState.afterLabel = label || "After"; }
+    else { _baState.beforeLabel = label || "Before"; }
+    if (typeof setFieldDocsTab === "function") setFieldDocsTab("compare");
+    const r = _mcRoot();
+    if (typeof r.showDesktopToast === "function") {
+      r.showDesktopToast(`Ready for ${clean === "after" ? "After" : "Before"} Comparison`, label || "Photo selected", { hideFileActions: true });
+    }
+  }
+
+  function renderPhotoTimelineHtml() {
+    const { photos, isSample } = _getTimelineSourcePhotos();
+    const years = Array.from(new Set(photos.map((p) => {
+      if (p.dateTaken && /^\d{4}/.test(String(p.dateTaken))) return String(p.dateTaken).slice(0, 4);
+      if (Number(p.modifiedSecs) > 0) return new Date(Number(p.modifiedSecs) * 1000).toISOString().slice(0, 4);
+      return "Undated";
+    }))).sort().reverse();
+    const cats = Array.from(new Set(photos.map((p) => String(p.category || "General")))).sort();
+    const groups = groupPhotosByExifMonth(photos, _ptFilters);
+    const totalShown = groups.reduce((acc, g) => acc + g.items.length, 0);
+
+    const groupsHtml = groups.length ? groups.map((g) => `
+      <div class="equip-row" style="gap:6px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong style="color:#38bdf8; font-size:13px;">${_mcEsc(g.monthKey)}</strong>
+          <span class="gap-chip">${g.items.length} photo${g.items.length === 1 ? "" : "s"}</span>
+        </div>
+        ${g.items.map((p) => `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding:5px 0; border-top:1px solid var(--border); font-size:12px;">
+            <div style="min-width:0; flex:1;">
+              <strong>${_mcEsc(p.fileName)}</strong>
+              <div class="equip-meta">${_mcEsc(p._isoDate || "Undated")} · ${_mcEsc(p.category || "General")}${p.structTag ? ` · ${_mcEsc(p.structTag)}` : ""} · ${Math.round(Number(p.sizeBytes || 0) / 1024)} KB</div>
+            </div>
+            <div style="display:flex; gap:4px; flex-shrink:0;">
+              <button class="ot-chip" onclick="sendPhotoToBeforeAfter('before', '${_mcEsc(p.fileName)}')">Set Before</button>
+              <button class="ot-chip" onclick="sendPhotoToBeforeAfter('after', '${_mcEsc(p.fileName)}')">Set After</button>
+            </div>
+          </div>`).join("")}
+      </div>`).join("") : `<div class="pc-empty-state">No photos match your current timeline filters.</div>`;
+
+    return `
+      <div class="equip-row" style="gap:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <div>
+            <strong style="font-size:14px;">Photo Timeline (by EXIF Date Taken)</strong>
+            <div class="equip-meta">${isSample ? "Showing sample timeline entries. Open your property folder in ParcelCraft Desktop to index real EXIF dates." : `Showing ${totalShown} of ${photos.length} indexed photos grouped chronologically.`}</div>
+          </div>
+          <span class="equip-badge ${isSample ? "MAINTENANCE" : "ACTIVE"}">${isSample ? "Sample Preview" : `${photos.length} Indexed`}</span>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+          <select id="pt-flt-year" class="build-select" style="width:115px;" onchange="onPhotoTimelineFilterChange()">
+            <option value="ALL">All Years</option>
+            ${years.map((y) => `<option value="${_mcEsc(y)}" ${_ptFilters.year === y ? "selected" : ""}>${_mcEsc(y)}</option>`).join("")}
+          </select>
+          <select id="pt-flt-cat" class="build-select" style="width:140px;" onchange="onPhotoTimelineFilterChange()">
+            <option value="ALL">All Categories</option>
+            ${cats.map((c) => `<option value="${_mcEsc(c)}" ${_ptFilters.category === c ? "selected" : ""}>${_mcEsc(c)}</option>`).join("")}
+          </select>
+          <input id="pt-flt-query" type="text" class="build-input" style="flex:1; min-width:150px;" value="${_mcEsc(_ptFilters.query)}" placeholder="Search by filename, building, or date…" oninput="onPhotoTimelineFilterChange()" />
+        </div>
+      </div>
+      ${groupsHtml}`;
+  }
+
   const api = {
     setBeforeAfterSplit,
     onBeforeAfterFileChange,
@@ -338,7 +464,11 @@
     handleDroppedFiles,
     buildContractorBidPacketHtml,
     exportContractorBidPacketHtml,
-    acceptContractorQuoteToBudget
+    acceptContractorQuoteToBudget,
+    groupPhotosByExifMonth,
+    onPhotoTimelineFilterChange,
+    sendPhotoToBeforeAfter,
+    renderPhotoTimelineHtml
   };
 
   if (typeof globalThis !== "undefined") {

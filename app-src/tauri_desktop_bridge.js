@@ -402,7 +402,7 @@
       const tag = document.createElement("span");
       tag.textContent = p.structTag ? `${p.category} · ${p.structTag}` : p.category;
       const sz = document.createElement("span");
-      sz.textContent = formatBytes(p.sizeBytes);
+      sz.textContent = p.dateTaken ? `${p.dateTaken} · ${formatBytes(p.sizeBytes)}` : formatBytes(p.sizeBytes);
       sub.appendChild(tag);
       sub.appendChild(sz);
 
@@ -713,7 +713,8 @@
       ownerPhone: "",
       defaultPropertiesDir: "",
       defaultLaborRate: 0,
-      preferredUnits: "imperial"
+      preferredUnits: "imperial",
+      backupRetention: 20
     },
     _lsAppSettings,
     window.__desktopAppSettings || {}
@@ -770,6 +771,7 @@
     const defDirEl = document.getElementById("set-default-props-dir");
     const rateEl = document.getElementById("set-default-labor-rate");
     const unitsEl = document.getElementById("set-units");
+    const retEl = document.getElementById("set-backup-retention");
     if (pathEl) pathEl.value = cfg.workspacePath || (st && st.workspacePath) || "";
     if (statEl) {
       if (!hasTauri) statEl.textContent = "Browser Mode";
@@ -784,6 +786,7 @@
     if (defDirEl) defDirEl.value = cfg.defaultPropertiesDir || "";
     if (rateEl) rateEl.value = String(cfg.defaultLaborRate !== undefined ? cfg.defaultLaborRate : 0);
     if (unitsEl) unitsEl.value = cfg.preferredUnits === "metric" ? "metric" : "imperial";
+    if (retEl) retEl.value = String(Math.max(3, Math.min(200, Math.round(Number(cfg.backupRetention) || 20))));
     const verEl = document.getElementById("set-app-version");
     const localVer = window.__PARCELCRAFT_BUILD_VERSION || "3.5.0";
     if (verEl) verEl.textContent = `v${localVer}`;
@@ -836,9 +839,11 @@
     const defDirEl = document.getElementById("set-default-props-dir");
     const rateEl = document.getElementById("set-default-labor-rate");
     const unitsEl = document.getElementById("set-units");
+    const retEl = document.getElementById("set-backup-retention");
 
     const contNum = parseFloat(contEl ? contEl.value : "15");
     const rateNum = parseFloat(rateEl ? rateEl.value : "0");
+    const retNum = parseInt(retEl ? retEl.value : "20", 10);
     const nextCfg = {
       workspacePath: (pathEl && pathEl.value.trim()) || "",
       theme: normalizeThemeName(themeEl ? themeEl.value : "dark"),
@@ -849,7 +854,8 @@
       ownerPhone: (phoneEl && phoneEl.value.trim()) || "",
       defaultPropertiesDir: (defDirEl && defDirEl.value.trim()) || "",
       defaultLaborRate: Number.isFinite(rateNum) ? Math.max(0, Math.min(500, rateNum)) : 0,
-      preferredUnits: unitsEl && unitsEl.value === "metric" ? "metric" : "imperial"
+      preferredUnits: unitsEl && unitsEl.value === "metric" ? "metric" : "imperial",
+      backupRetention: Number.isFinite(retNum) ? Math.max(3, Math.min(200, retNum)) : 20
     };
 
     try { localStorage.setItem(APP_SETTINGS_LS_KEY, JSON.stringify(nextCfg)); } catch (e) {}
@@ -962,6 +968,29 @@
       }
       sumEl.textContent = `Health check note: ${String(err || "Desktop database not ready")} · Last 3D frame: ${diag.lastFrameMs} ms`;
       return diag;
+    }
+  };
+
+  window.__getIndexedWorkspacePhotos = () => (Array.isArray(PV_STATE.photos) ? PV_STATE.photos.slice() : []);
+
+  window.pruneWorkspaceBackupsUI = async function () {
+    const statEl = document.getElementById("set-backup-status");
+    const retEl = document.getElementById("set-backup-retention");
+    const keepLatest = Math.max(3, Math.min(200, parseInt(retEl ? retEl.value : String((window.__desktopAppSettings && window.__desktopAppSettings.backupRetention) || 20), 10) || 20));
+    if (!hasTauri) {
+      if (statEl) statEl.textContent = "Desktop App Only";
+      showDesktopToast("Cleanup Available in Desktop App", `Keeps your latest ${keepLatest} snapshots automatically.`, { hideFileActions: true });
+      return 0;
+    }
+    try {
+      const removed = await invoke("prune_workspace_backups", { keepLatest });
+      if (statEl) statEl.textContent = removed > 0 ? `Cleaned ${removed} old` : "All within limit";
+      showDesktopToast("Backups Cleaned", removed > 0 ? `Removed ${removed} older backup(s), kept latest ${keepLatest}.` : `No backups exceeded your limit of ${keepLatest}.`, { hideFileActions: true });
+      await window.refreshWorkspaceBackupsUI();
+      return removed;
+    } catch (err) {
+      showDesktopToast("Cleanup Error", String(err || "Could not prune backups"), { hideFileActions: true, urgent: true });
+      return 0;
     }
   };
 
@@ -1801,8 +1830,16 @@
 
   _hydrateWorkspaceFn = hydrateWorkspace;
 
+  let _autoBackupChecked = false;
   setTimeout(() => {
     hydrateWorkspace(false);
+    if (hasTauri && !_autoBackupChecked) {
+      _autoBackupChecked = true;
+      setTimeout(() => {
+        const keepLatest = Math.max(3, Math.min(200, Math.round(Number((window.__desktopAppSettings && window.__desktopAppSettings.backupRetention) || 20))));
+        invoke("ensure_daily_auto_backup", { keepLatest }).catch(() => null);
+      }, 2500);
+    }
   }, 200);
 
   if (hasTauri) {

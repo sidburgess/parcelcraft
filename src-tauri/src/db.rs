@@ -1245,6 +1245,55 @@ pub fn get_property_db_health(db_path: &Path, backup_dir: &Path) -> Result<DbHea
     })
 }
 
+pub fn prune_old_db_backups(backup_dir: &Path, keep_latest: usize) -> Result<usize, String> {
+    if !backup_dir.exists() {
+        return Ok(0);
+    }
+    let keep = keep_latest.clamp(3, 200);
+    let list = list_property_db_backups(backup_dir, backup_dir)?;
+    if list.len() <= keep {
+        return Ok(0);
+    }
+    let mut removed = 0usize;
+    for entry in &list[keep..] {
+        let target = backup_dir.join(&entry.filename);
+        if target.is_file() && fs::remove_file(&target).is_ok() {
+            removed += 1;
+        }
+    }
+    Ok(removed)
+}
+
+pub fn maybe_run_daily_auto_backup(
+    db_path: &Path,
+    backup_dir: &Path,
+    keep_latest: usize,
+    min_age_secs: u64,
+) -> Result<(Option<PathBuf>, usize), String> {
+    if !db_path.exists() {
+        return Ok((None, 0));
+    }
+    fs::create_dir_all(backup_dir)
+        .map_err(|e| format!("Failed creating backup dir {}: {e}", backup_dir.display()))?;
+    let existing = list_property_db_backups(backup_dir, backup_dir)?;
+    let now = now_secs();
+    if let Some(newest) = existing.first() {
+        if now.saturating_sub(newest.created_ts) < min_age_secs {
+            let pruned = prune_old_db_backups(backup_dir, keep_latest)?;
+            return Ok((None, pruned));
+        }
+    }
+    let dst = backup_dir.join(format!("parcelcraft_auto_{now}.db"));
+    if dst.exists() {
+        let _ = fs::remove_file(&dst);
+    }
+    let conn = open_property_db(db_path)?;
+    conn.execute("VACUUM INTO ?1", params![dst.to_string_lossy().as_ref()])
+        .map_err(|e| format!("Auto-backup VACUUM INTO failed: {e}"))?;
+    let pruned = prune_old_db_backups(backup_dir, keep_latest)?;
+    Ok((Some(dst), pruned))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1397,6 +1446,40 @@ mod tests {
         assert!(pre_restore.file_name().unwrap().to_string_lossy().starts_with("parcelcraft_pre_restore_"));
         assert!(restored_bytes > 0);
         assert_eq!(get_profile_db(&db).unwrap().name, "Original Homestead");
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn daily_auto_backup_and_retention_pruning_work() {
+        let tmp = std::env::temp_dir().join(format!("parcelcraft_autobk_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let db = tmp.join("parcelcraft.db");
+        let backups = tmp.join("Backups");
+
+        let mut prof = PropertyProfile::default();
+        prof.name = "AutoBackup Lot".to_string();
+        save_profile_db(&db, &prof).unwrap();
+
+        let (first, p1) = maybe_run_daily_auto_backup(&db, &backups, 5, 86400).unwrap();
+        assert!(first.is_some());
+        assert_eq!(p1, 0);
+        assert!(first.unwrap().file_name().unwrap().to_string_lossy().starts_with("parcelcraft_auto_"));
+
+        let (second, _) = maybe_run_daily_auto_backup(&db, &backups, 5, 86400).unwrap();
+        assert!(second.is_none(), "Expected duplicate backup within 24h to be skipped");
+
+        for i in 0..6 {
+            let src = backups.join(format!("parcelcraft_manual_100{i}.db"));
+            let conn = open_property_db(&db).unwrap();
+            conn.execute("VACUUM INTO ?1", params![src.to_string_lossy().as_ref()]).unwrap();
+        }
+        let before = list_property_db_backups(&tmp, &backups).unwrap().len();
+        assert!(before >= 6);
+        let pruned = prune_old_db_backups(&backups, 3).unwrap();
+        assert_eq!(before - pruned, 3);
+        let after = list_property_db_backups(&tmp, &backups).unwrap().len();
+        assert_eq!(after, 3);
 
         let _ = fs::remove_dir_all(&tmp);
     }

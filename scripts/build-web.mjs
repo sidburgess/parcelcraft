@@ -25,6 +25,7 @@ const jsOrder = [
   "parcelcraft_media_contractor.js",
   "parcelcraft_engineering_cad.js",
   "parcelcraft_3d_overlays.js",
+  "parcelcraft_webgl_renderer.js",
   "parcelcraft_ux_controller.js",
   "parcelcraft_object_tree.js",
   "parcelcraft_clash_verify.js",

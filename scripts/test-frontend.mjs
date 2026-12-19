@@ -1755,11 +1755,7 @@ check("85. Right-click 3D context menu exists with Escape dismissal & drag guard
 
 check("86. Modular 3D overlays: non-overlapping label decluttering & boundary stakes", () => {
   const ovSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_3d_overlays.js"), "utf8");
-  const uxSrc = [
-    "parcelcraft_ux_controller.js",
-    "parcelcraft_equipment_search.js",
-    "parcelcraft_scenario_tools.js"
-  ].map((f) => fs.readFileSync(path.join(rootDir, "app-src", f), "utf8")).join("\n");
+  const uxSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_webgl_renderer.js"), "utf8");
   const sandbox = {};
   vm.runInNewContext(ovSrc, sandbox);
   const placed = sandbox.placeNonOverlappingLabelRect(100, 100, 80, 22, [{ x: 96, y: 98, w: 80, h: 22 }], false, 720);
@@ -1851,11 +1847,7 @@ check("91. SQLite scalability PRAGMAs, performance indexes & workspace health co
 check("92. In-app Database & Performance Health panel and guarded render stats", () => {
   const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
   const bridgeSrc = fs.readFileSync(path.join(rootDir, "app-src", "tauri_desktop_bridge.js"), "utf8");
-  const uxSrc = [
-    "parcelcraft_ux_controller.js",
-    "parcelcraft_equipment_search.js",
-    "parcelcraft_scenario_tools.js"
-  ].map((f) => fs.readFileSync(path.join(rootDir, "app-src", f), "utf8")).join("\n");
+  const uxSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_webgl_renderer.js"), "utf8");
   assert.match(html, /id="set-health-badge"/);
   assert.match(html, /id="set-health-summary"/);
   assert.match(html, /id="btn-run-health-check"/);
@@ -1864,4 +1856,55 @@ check("92. In-app Database & Performance Health panel and guarded render stats",
   assert.match(uxSrc, /__pcRenderStats\.renderErrors/);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 92 test groups passed.`);
+check("93. Automated daily backups, retention pruning UI & Rust commands", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const bridgeSrc = fs.readFileSync(path.join(rootDir, "app-src", "tauri_desktop_bridge.js"), "utf8");
+  const dbSrc = fs.readFileSync(path.join(rootDir, "src-tauri", "src", "db.rs"), "utf8");
+  const libSrc = fs.readFileSync(path.join(rootDir, "src-tauri", "src", "lib.rs"), "utf8");
+  assert.match(html, /id="set-backup-retention"/);
+  assert.match(html, /id="btn-prune-backups"/);
+  assert.match(bridgeSrc, /window\.pruneWorkspaceBackupsUI\s*=/);
+  assert.match(bridgeSrc, /ensure_daily_auto_backup/);
+  assert.match(bridgeSrc, /prune_workspace_backups/);
+  assert.match(dbSrc, /pub fn prune_old_db_backups\(/);
+  assert.match(dbSrc, /pub fn maybe_run_daily_auto_backup\(/);
+  assert.match(libSrc, /pub backup_retention: usize/);
+  assert.match(libSrc, /fn ensure_daily_auto_backup\(/);
+  assert.match(libSrc, /fn prune_workspace_backups\(/);
+});
+
+check("94. Chronological EXIF Photo Timeline groups by month & filters cleanly", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const mcSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_media_contractor.js"), "utf8");
+  const fdSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_field_docs.js"), "utf8");
+  assert.match(html, /id="fdoc-tab-timeline"/);
+  assert.match(fdSrc, /renderPhotoTimelineHtml\(\)/);
+  const sandbox = { console, Date, encodeURIComponent, Map, Set };
+  vm.runInNewContext(mcSrc, sandbox);
+  const groups = sandbox.groupPhotosByExifMonth([
+    { fileName: "july.jpg", category: "Exterior", dateTaken: "2026-07-10" },
+    { fileName: "aug.jpg", category: "Exterior", dateTaken: "2026-08-22" },
+    { fileName: "nodate.jpg", category: "Interior" }
+  ], { year: "ALL", category: "ALL", query: "" });
+  assert.equal(groups.length, 3);
+  assert.equal(groups[0].monthKey, "2026-08");
+  assert.equal(groups[1].monthKey, "2026-07");
+  assert.equal(groups[2].monthKey, "Undated");
+  const flt = sandbox.groupPhotosByExifMonth([
+    { fileName: "july.jpg", category: "Exterior", dateTaken: "2026-07-10" },
+    { fileName: "panel.jpg", category: "Electrical", dateTaken: "2026-08-22" }
+  ], { year: "2026", category: "Electrical", query: "panel" });
+  assert.equal(flt.length, 1);
+  assert.equal(flt[0].items[0].fileName, "panel.jpg");
+});
+
+check("95. WebGL renderer split keeps ux_controller under 220 KB in strict load order", () => {
+  const buildSrc = fs.readFileSync(path.join(rootDir, "scripts", "build-web.mjs"), "utf8");
+  const glIdx = buildSrc.indexOf('"parcelcraft_webgl_renderer.js"');
+  const uxIdx = buildSrc.indexOf('"parcelcraft_ux_controller.js"');
+  assert.ok(glIdx > 0 && uxIdx > glIdx, "Expected parcelcraft_webgl_renderer.js right before parcelcraft_ux_controller.js");
+  const uxSizeKb = fs.statSync(path.join(rootDir, "app-src", "parcelcraft_ux_controller.js")).size / 1024;
+  assert.ok(uxSizeKb < 220, `Expected parcelcraft_ux_controller.js < 220 KB, got ${uxSizeKb.toFixed(1)} KB`);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 95 test groups passed.`);

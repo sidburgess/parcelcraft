@@ -61,7 +61,7 @@ const FALLBACK_GAP_ITEMS = {
   }
 };
 
-let _fdocActiveTab = "gaps"; // "gaps" | "notes" | "binder" | "intake" | "compare"
+let _fdocActiveTab = "gaps"; // "gaps" | "notes" | "binder" | "intake" | "compare" | "timeline"
 let _fdocGapFilter = "ALL"; // "ALL" | "OPEN" | "VERIFIED" | "NA"
 let _fdocGapGroup = "ALL";
 let _fdocGapQuery = "";
@@ -733,7 +733,8 @@ function renderFieldDocsModal() {
     ["notes", "fdoc-tab-notes"],
     ["binder", "fdoc-tab-binder"],
     ["intake", "fdoc-tab-intake"],
-    ["compare", "fdoc-tab-compare"]
+    ["compare", "fdoc-tab-compare"],
+    ["timeline", "fdoc-tab-timeline"]
   ];
   tabs.forEach(([t, id]) => {
     const btn = document.getElementById(id);
@@ -747,6 +748,13 @@ function renderFieldDocsModal() {
   if (badge) {
     badge.className = `equip-badge ${score.pct >= 80 ? "ACTIVE" : "MAINTENANCE"}`;
     badge.textContent = `${score.pct}% Verified (${score.closedCount}/${score.totalGaps} Gaps · ${score.noteCount} Notes)`;
+  }
+
+  if (_fdocActiveTab === "timeline") {
+    body.innerHTML = typeof renderPhotoTimelineHtml === "function"
+      ? renderPhotoTimelineHtml()
+      : `<div class="pc-empty-state">Photo timeline is loading…</div>`;
+    return;
   }
 
   if (_fdocActiveTab === "compare") {

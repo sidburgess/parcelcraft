@@ -4,7 +4,8 @@ use db::{
     backup_property_db_snapshot, delete_structure_db, get_active_property_db, get_kv_blob_db,
     get_pref_db, get_profile_db, get_property_db_health, list_properties_db,
     list_property_db_backups, list_structures_db, load_collection_records_db, load_scenarios_db,
-    open_property_db, open_registry_db, put_kv_blob_db, register_property_db,
+    maybe_run_daily_auto_backup, open_property_db, open_registry_db, prune_old_db_backups,
+    put_kv_blob_db, register_property_db,
     registry_db_path_default, remove_property_db, restore_property_db_snapshot,
     save_collection_records_db, save_profile_db, save_structure_db, set_active_property_db,
     set_pref_db, sync_scenarios_db, BackupSnapshotInfo, DbHealthReport, PropertyProfile,
@@ -115,12 +116,23 @@ pub struct AppSettings {
     pub default_labor_rate: f64,
     #[serde(default = "default_units_str")]
     pub preferred_units: String,
+    #[serde(default = "default_backup_retention")]
+    pub backup_retention: usize,
 }
 
 fn default_theme_str() -> String { "dark".to_string() }
 fn default_contingency() -> f64 { 15.0 }
 fn default_auto_watch() -> bool { true }
 fn default_units_str() -> String { "imperial".to_string() }
+fn default_backup_retention() -> usize { 20 }
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AutoBackupResult {
+    pub created: bool,
+    pub rel_path: Option<String>,
+    pub pruned_count: usize,
+}
 
 impl Default for AppSettings {
     fn default() -> Self {
@@ -135,6 +147,7 @@ impl Default for AppSettings {
             default_properties_dir: String::new(),
             default_labor_rate: 0.0,
             preferred_units: default_units_str(),
+            backup_retention: default_backup_retention(),
         }
     }
 }
@@ -234,6 +247,7 @@ pub fn sanitize_app_settings(mut s: AppSettings) -> AppSettings {
     } else {
         "imperial".to_string()
     };
+    s.backup_retention = s.backup_retention.clamp(3, 200);
     s
 }
 
@@ -273,6 +287,11 @@ pub fn load_app_settings_from_registry(reg_path: &Path) -> AppSettings {
         .ok()
         .flatten()
         .unwrap_or_else(|| "imperial".to_string());
+    let backup_retention = get_pref_db(&conn, "backup_retention")
+        .ok()
+        .flatten()
+        .and_then(|v| v.parse::<usize>().ok())
+        .unwrap_or_else(default_backup_retention);
     sanitize_app_settings(AppSettings {
         workspace_path: active_ws,
         theme,
@@ -284,6 +303,7 @@ pub fn load_app_settings_from_registry(reg_path: &Path) -> AppSettings {
         default_properties_dir,
         default_labor_rate,
         preferred_units,
+        backup_retention,
     })
 }
 
@@ -303,6 +323,7 @@ pub fn save_app_settings_to_registry(reg_path: &Path, settings: &AppSettings) ->
     set_pref_db(&conn, "default_properties_dir", &clean.default_properties_dir)?;
     set_pref_db(&conn, "default_labor_rate", &format!("{:.2}", clean.default_labor_rate))?;
     set_pref_db(&conn, "preferred_units", &clean.preferred_units)?;
+    set_pref_db(&conn, "backup_retention", &clean.backup_retention.to_string())?;
     if !clean.workspace_path.is_empty() {
         let ws = PathBuf::from(&clean.workspace_path);
         let prop = register_property_db(reg_path, &ws, "", "", "", true)?;
@@ -1693,6 +1714,35 @@ fn get_workspace_health() -> Result<DbHealthReport, String> {
 }
 
 #[tauri::command]
+fn ensure_daily_auto_backup(keep_latest: Option<usize>) -> Result<AutoBackupResult, String> {
+    let (root, db) = resolve_active_workspace_and_db()?;
+    let keep = keep_latest.unwrap_or_else(|| {
+        load_app_settings_from_registry(&registry_db_path_default()).backup_retention
+    });
+    let (created_path, pruned_count) =
+        maybe_run_daily_auto_backup(&db, &backups_dir_for(&root), keep, 86400)?;
+    let rel_path = created_path.map(|p| {
+        p.strip_prefix(&root)
+            .map(|r| r.to_string_lossy().replace('\\', "/"))
+            .unwrap_or_else(|_| p.to_string_lossy().replace('\\', "/"))
+    });
+    Ok(AutoBackupResult {
+        created: rel_path.is_some(),
+        rel_path,
+        pruned_count,
+    })
+}
+
+#[tauri::command]
+fn prune_workspace_backups(keep_latest: Option<usize>) -> Result<usize, String> {
+    let (root, _db) = resolve_active_workspace_and_db()?;
+    let keep = keep_latest.unwrap_or_else(|| {
+        load_app_settings_from_registry(&registry_db_path_default()).backup_retention
+    });
+    prune_old_db_backups(&backups_dir_for(&root), keep)
+}
+
+#[tauri::command]
 fn load_workspace_wbs_plan() -> Result<Option<Value>, String> {
     let Some((_, _, db)) = resolve_active_property_context() else { return Ok(None); };
     get_kv_blob_db(&db, "wbs_plan", "default")
@@ -2045,6 +2095,8 @@ pub fn run() {
             list_workspace_backups,
             restore_workspace_backup,
             get_workspace_health,
+            ensure_daily_auto_backup,
+            prune_workspace_backups,
             load_workspace_wbs_plan,
             save_workspace_wbs_plan,
             load_workspace_wbs_state,
@@ -2305,6 +2357,7 @@ mod tests {
                 default_properties_dir: "C:\\Properties".to_string(),
                 default_labor_rate: 75.0,
                 preferred_units: "metric".to_string(),
+                backup_retention: 12,
             },
         )
         .unwrap();
@@ -2313,6 +2366,7 @@ mod tests {
         assert_eq!(loaded_cfg.owner_email, "alex@example.com");
         assert_eq!(loaded_cfg.default_labor_rate, 75.0);
         assert_eq!(loaded_cfg.preferred_units, "metric");
+        assert_eq!(loaded_cfg.backup_retention, 12);
 
         let db = resolve_property_db_path(&tmp);
         let mut prof = PropertyProfile::default();
