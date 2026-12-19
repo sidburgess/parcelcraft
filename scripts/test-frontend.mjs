@@ -1263,7 +1263,11 @@ check("59. Unified 8-button sidebar rail, #left-drawer .drawer-tabs & plain-Engl
     assert.match(drawerMatch[0], new RegExp(`id="${id}"`), `Missing drawer tab #${id}`);
   });
 
-  const uxSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_ux_controller.js"), "utf8");
+  const uxSrc = [
+    "parcelcraft_ux_controller.js",
+    "parcelcraft_equipment_search.js",
+    "parcelcraft_scenario_tools.js"
+  ].map((f) => fs.readFileSync(path.join(rootDir, "app-src", f), "utf8")).join("\n");
   assert.match(uxSrc, /explorer:\s*"Buildings & Items"/);
   assert.match(uxSrc, /planner:\s*"Renovation Planner"/);
   assert.match(uxSrc, /photos:\s*"Property Photos"/);
@@ -1308,7 +1312,7 @@ check("61. Plain-English Utilities & Library UI with zero raw filenames or inter
 });
 
 check("62. Dynamic property-agnostic buildAssemblyLensRoots & zero hardcoded building lists", () => {
-  const uxSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_ux_controller.js"), "utf8");
+  const uxSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_object_tree.js"), "utf8");
   assert.match(uxSrc, /getPropertyStructuresList/);
   assert.match(uxSrc, /Yard, Fences & Utilities/);
   assert.equal(uxSrc.includes("Bldgs 1–7 & Shelter"), false, "Found legacy Bldgs 1–7 string");
@@ -1356,7 +1360,11 @@ check("65. Plain-English 3D Layers/Renovate drawer & Right Inspector labels", ()
   assert.match(html, /Project Plan Actions/);
   assert.match(html, /Your Current Property Is Protected/);
 
-  const uxSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_ux_controller.js"), "utf8");
+  const uxSrc = [
+    "parcelcraft_ux_controller.js",
+    "parcelcraft_equipment_search.js",
+    "parcelcraft_scenario_tools.js"
+  ].map((f) => fs.readFileSync(path.join(rootDir, "app-src", f), "utf8")).join("\n");
   assert.match(uxSrc, /Pull Building Layers Apart \(X\)/);
   assert.match(uxSrc, /See Through Walls &amp; Layers/);
   assert.match(uxSrc, /Items to Double-Check/);
@@ -1454,7 +1462,11 @@ check("73. Workspace consolidation docks 7 secondary popups into Projects & Syst
   const wsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_workspace_shell.js"), "utf8");
   const wbsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_wbs_portfolio.js"), "utf8");
   const utilSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_utilities_studio.js"), "utf8");
-  const uxSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_ux_controller.js"), "utf8");
+  const uxSrc = [
+    "parcelcraft_ux_controller.js",
+    "parcelcraft_equipment_search.js",
+    "parcelcraft_scenario_tools.js"
+  ].map((f) => fs.readFileSync(path.join(rootDir, "app-src", f), "utf8")).join("\n");
 
   assert.match(html, /id="wbs-tab-shopping"/);
   assert.match(html, /id="wbs-tab-tools"/);
@@ -1515,7 +1527,11 @@ check("75. Backup manager UI, auto-safety snapshots & persistent save-state pill
 
 check("76. 3D trade authoring polish: cursor readout pill, plain-English nudge, step picker & rotate", () => {
   const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
-  const uxSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_ux_controller.js"), "utf8");
+  const uxSrc = [
+    "parcelcraft_ux_controller.js",
+    "parcelcraft_equipment_search.js",
+    "parcelcraft_scenario_tools.js"
+  ].map((f) => fs.readFileSync(path.join(rootDir, "app-src", f), "utf8")).join("\n");
 
   assert.match(html, /id="build-measure-pill"/);
   assert.match(uxSrc, /function formatBuildCursorMeasurement\(/);
@@ -1549,7 +1565,11 @@ check("77. Final workspace consolidation docks engcad, floorplan, sat-cal & inta
   const pmSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_property_manager.js"), "utf8");
   const fdSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_field_docs.js"), "utf8");
   const vsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_visual_studio.js"), "utf8");
-  const uxSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_ux_controller.js"), "utf8");
+  const uxSrc = [
+    "parcelcraft_ux_controller.js",
+    "parcelcraft_equipment_search.js",
+    "parcelcraft_scenario_tools.js"
+  ].map((f) => fs.readFileSync(path.join(rootDir, "app-src", f), "utf8")).join("\n");
 
   assert.match(html, /id="prop-tab-editors"/);
   assert.match(html, /id="fdoc-tab-intake"/);
@@ -1629,7 +1649,7 @@ check("80. Global Undo/Redo manager & inline toast Undo recovery wired across de
     "parcelcraft_dashboard.js",
     "parcelcraft_utilities_studio.js",
     "parcelcraft_field_docs.js",
-    "parcelcraft_ux_controller.js"
+    "parcelcraft_equipment_search.js"
   ].forEach((f) => {
     const src = fs.readFileSync(path.join(rootDir, "app-src", f), "utf8");
     assert.match(src, /pushGlobalUndo\(/, `Expected pushGlobalUndo in ${f}`);
@@ -1688,7 +1708,11 @@ check("83. 2D Floor Plan Studio upgrade: L2/Attic, window tool, room-edge snap &
 
 check("84. 3D magnetic wall-surface snap & live clash warning hints on trade placements", () => {
   const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
-  const uxSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_ux_controller.js"), "utf8");
+  const uxSrc = [
+    "parcelcraft_ux_controller.js",
+    "parcelcraft_equipment_search.js",
+    "parcelcraft_scenario_tools.js"
+  ].map((f) => fs.readFileSync(path.join(rootDir, "app-src", f), "utf8")).join("\n");
   assert.match(html, /id="bparam-wallsnap"/);
   assert.match(uxSrc, /function snapPointToNearestWallSurface\(/);
   assert.match(uxSrc, /function evaluateLiveProposedClashHint\(/);
@@ -1716,7 +1740,11 @@ check("84. 3D magnetic wall-surface snap & live clash warning hints on trade pla
 
 check("85. Right-click 3D context menu exists with Escape dismissal & drag guard", () => {
   const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
-  const uxSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_ux_controller.js"), "utf8");
+  const uxSrc = [
+    "parcelcraft_ux_controller.js",
+    "parcelcraft_equipment_search.js",
+    "parcelcraft_scenario_tools.js"
+  ].map((f) => fs.readFileSync(path.join(rootDir, "app-src", f), "utf8")).join("\n");
   assert.match(html, /id="ctx-menu-3d"[^>]*role="menu"/);
   assert.match(html, /\.ctx-menu-3d\s*\{/);
   assert.match(uxSrc, /function open3dContextMenu\(/);
@@ -1727,7 +1755,11 @@ check("85. Right-click 3D context menu exists with Escape dismissal & drag guard
 
 check("86. Modular 3D overlays: non-overlapping label decluttering & boundary stakes", () => {
   const ovSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_3d_overlays.js"), "utf8");
-  const uxSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_ux_controller.js"), "utf8");
+  const uxSrc = [
+    "parcelcraft_ux_controller.js",
+    "parcelcraft_equipment_search.js",
+    "parcelcraft_scenario_tools.js"
+  ].map((f) => fs.readFileSync(path.join(rootDir, "app-src", f), "utf8")).join("\n");
   const sandbox = {};
   vm.runInNewContext(ovSrc, sandbox);
   const placed = sandbox.placeNonOverlappingLabelRect(100, 100, 80, 22, [{ x: 96, y: 98, w: 80, h: 22 }], false, 720);
@@ -1786,4 +1818,50 @@ check("89. Rust EXIF date parser & modular build-web.mjs architecture", () => {
   assert.match(libSrc, /pub date_taken: Option<String>/);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 89 test groups passed.`);
+check("90. Monolith modularization splits ux_controller into 4 focused modules under 320 KB", () => {
+  const buildSrc = fs.readFileSync(path.join(rootDir, "scripts", "build-web.mjs"), "utf8");
+  const mods = [
+    "parcelcraft_object_tree.js",
+    "parcelcraft_clash_verify.js",
+    "parcelcraft_equipment_search.js",
+    "parcelcraft_scenario_tools.js"
+  ];
+  mods.forEach((m) => {
+    const p = path.join(rootDir, "app-src", m);
+    assert.ok(fs.existsSync(p), `Missing extracted module ${m}`);
+    assert.ok(buildSrc.includes(`"${m}"`), `build-web.mjs missing ${m}`);
+  });
+  const uxSizeKb = fs.statSync(path.join(rootDir, "app-src", "parcelcraft_ux_controller.js")).size / 1024;
+  assert.ok(uxSizeKb < 320, `Expected parcelcraft_ux_controller.js < 320 KB, got ${uxSizeKb.toFixed(1)} KB`);
+});
+
+check("91. SQLite scalability PRAGMAs, performance indexes & workspace health command", () => {
+  const dbSrc = fs.readFileSync(path.join(rootDir, "src-tauri", "src", "db.rs"), "utf8");
+  const libSrc = fs.readFileSync(path.join(rootDir, "src-tauri", "src", "lib.rs"), "utf8");
+  assert.match(dbSrc, /PRAGMA busy_timeout=5000;/);
+  assert.match(dbSrc, /PRAGMA synchronous=NORMAL;/);
+  assert.match(dbSrc, /PRAGMA cache_size=-16000;/);
+  assert.match(dbSrc, /idx_kv_collections_ns_updated/);
+  assert.match(dbSrc, /idx_structures_name/);
+  assert.match(dbSrc, /idx_scenarios_updated/);
+  assert.match(dbSrc, /pub fn get_property_db_health\(/);
+  assert.match(libSrc, /fn get_workspace_health\(/);
+});
+
+check("92. In-app Database & Performance Health panel and guarded render stats", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const bridgeSrc = fs.readFileSync(path.join(rootDir, "app-src", "tauri_desktop_bridge.js"), "utf8");
+  const uxSrc = [
+    "parcelcraft_ux_controller.js",
+    "parcelcraft_equipment_search.js",
+    "parcelcraft_scenario_tools.js"
+  ].map((f) => fs.readFileSync(path.join(rootDir, "app-src", f), "utf8")).join("\n");
+  assert.match(html, /id="set-health-badge"/);
+  assert.match(html, /id="set-health-summary"/);
+  assert.match(html, /id="btn-run-health-check"/);
+  assert.match(bridgeSrc, /window\.refreshWorkspaceHealthUI\s*=/);
+  assert.match(uxSrc, /function getParcelCraftDiagnostics\(/);
+  assert.match(uxSrc, /__pcRenderStats\.renderErrors/);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 92 test groups passed.`);

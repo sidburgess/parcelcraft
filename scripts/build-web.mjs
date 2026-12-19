@@ -26,6 +26,10 @@ const jsOrder = [
   "parcelcraft_engineering_cad.js",
   "parcelcraft_3d_overlays.js",
   "parcelcraft_ux_controller.js",
+  "parcelcraft_object_tree.js",
+  "parcelcraft_clash_verify.js",
+  "parcelcraft_equipment_search.js",
+  "parcelcraft_scenario_tools.js",
   "tauri_desktop_bridge.js"
 ];
 

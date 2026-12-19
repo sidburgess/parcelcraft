@@ -1650,6 +1650,16 @@ __HEAD_EXTRA__
         </div>
         <div id="set-backup-list" style="margin-top:8px; display:flex; flex-direction:column; gap:5px; max-height:165px; overflow-y:auto;"></div>
       </div>
+      <div class="equip-row">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
+          <label style="font-weight:700;">Database &amp; Performance Health</label>
+          <span id="set-health-badge" class="equip-badge ACTIVE">Healthy</span>
+        </div>
+        <div id="set-health-summary" style="font-size:12px; color:var(--muted-foreground); margin-bottom:6px;">Click Run Health Check to inspect local database integrity, indexes, and 3D render speed.</div>
+        <div>
+          <button id="btn-run-health-check" onclick="refreshWorkspaceHealthUI()" class="ot-chip">Run Health Check</button>
+        </div>
+      </div>
       <div class="equip-row" style="border-color:var(--primary);">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
           <div style="display:flex; align-items:center; gap:8px;">

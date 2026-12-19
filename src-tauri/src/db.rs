@@ -311,7 +311,11 @@ pub fn open_registry_db(path: &Path) -> Result<Connection, String> {
     let conn = Connection::open(path)
         .map_err(|e| format!("Failed opening registry db {}: {e}", path.display()))?;
     conn.execute_batch(
-        "PRAGMA journal_mode=WAL;
+        "PRAGMA busy_timeout=5000;
+         PRAGMA journal_mode=WAL;
+         PRAGMA synchronous=NORMAL;
+         PRAGMA temp_store=MEMORY;
+         PRAGMA cache_size=-16000;
          PRAGMA foreign_keys=ON;
          CREATE TABLE IF NOT EXISTS app_preferences (
            key TEXT PRIMARY KEY,
@@ -326,7 +330,8 @@ pub fn open_registry_db(path: &Path) -> Result<Connection, String> {
            db_path TEXT NOT NULL,
            last_opened_at INTEGER NOT NULL,
            created_at INTEGER NOT NULL
-         );",
+         );
+         CREATE INDEX IF NOT EXISTS idx_properties_last_opened ON properties(last_opened_at DESC);",
     )
     .map_err(|e| format!("Failed initializing registry schema: {e}"))?;
     Ok(conn)
@@ -340,7 +345,11 @@ pub fn open_property_db(db_path: &Path) -> Result<Connection, String> {
     let conn = Connection::open(db_path)
         .map_err(|e| format!("Failed opening property db {}: {e}", db_path.display()))?;
     conn.execute_batch(
-        "PRAGMA journal_mode=WAL;
+        "PRAGMA busy_timeout=5000;
+         PRAGMA journal_mode=WAL;
+         PRAGMA synchronous=NORMAL;
+         PRAGMA temp_store=MEMORY;
+         PRAGMA cache_size=-16000;
          PRAGMA foreign_keys=ON;
          CREATE TABLE IF NOT EXISTS property_profile (
            id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -407,7 +416,10 @@ pub fn open_property_db(db_path: &Path) -> Result<Connection, String> {
            payload_json TEXT NOT NULL,
            updated_at INTEGER NOT NULL DEFAULT 0,
            PRIMARY KEY (ns, record_id)
-         );",
+         );
+         CREATE INDEX IF NOT EXISTS idx_kv_collections_ns_updated ON kv_collections(ns, updated_at DESC);
+         CREATE INDEX IF NOT EXISTS idx_structures_name ON structures(name);
+         CREATE INDEX IF NOT EXISTS idx_scenarios_updated ON scenarios(updated_at DESC);",
     )
     .map_err(|e| format!("Failed initializing property schema: {e}"))?;
     let _ = conn.execute(
@@ -1184,6 +1196,53 @@ pub fn restore_property_db_snapshot(
     }
 
     Ok((pre_restore_path, restored_bytes))
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DbHealthReport {
+    pub db_size_bytes: u64,
+    pub integrity_ok: bool,
+    pub journal_mode: String,
+    pub structure_count: usize,
+    pub scenario_count: usize,
+    pub collection_record_count: usize,
+    pub backup_count: usize,
+}
+
+pub fn get_property_db_health(db_path: &Path, backup_dir: &Path) -> Result<DbHealthReport, String> {
+    let conn = open_property_db(db_path)?;
+    let check: String = conn
+        .query_row("PRAGMA quick_check;", [], |r| r.get(0))
+        .map_err(|e| format!("SQLite quick_check failed: {e}"))?;
+    let journal_mode: String = conn
+        .query_row("PRAGMA journal_mode;", [], |r| r.get(0))
+        .unwrap_or_else(|_| "unknown".to_string());
+    let structure_count: usize = conn
+        .query_row("SELECT COUNT(*) FROM structures;", [], |r| r.get::<_, i64>(0))
+        .unwrap_or(0)
+        .max(0) as usize;
+    let scenario_count: usize = conn
+        .query_row("SELECT COUNT(*) FROM scenarios;", [], |r| r.get::<_, i64>(0))
+        .unwrap_or(0)
+        .max(0) as usize;
+    let collection_record_count: usize = conn
+        .query_row("SELECT COUNT(*) FROM kv_collections;", [], |r| r.get::<_, i64>(0))
+        .unwrap_or(0)
+        .max(0) as usize;
+    let db_size_bytes = fs::metadata(db_path).map(|m| m.len()).unwrap_or(0);
+    let backup_count = list_property_db_backups(db_path.parent().unwrap_or(backup_dir), backup_dir)
+        .map(|v| v.len())
+        .unwrap_or(0);
+    Ok(DbHealthReport {
+        db_size_bytes,
+        integrity_ok: check.eq_ignore_ascii_case("ok"),
+        journal_mode: journal_mode.to_ascii_lowercase(),
+        structure_count,
+        scenario_count,
+        collection_record_count,
+        backup_count,
+    })
 }
 
 #[cfg(test)]

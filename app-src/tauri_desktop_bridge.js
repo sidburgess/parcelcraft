@@ -808,6 +808,9 @@
     if (typeof window.refreshWorkspaceBackupsUI === "function") {
       window.refreshWorkspaceBackupsUI();
     }
+    if (typeof window.refreshWorkspaceHealthUI === "function") {
+      window.refreshWorkspaceHealthUI();
+    }
   };
 
   window.closeDesktopSettingsModal = function () {
@@ -927,6 +930,40 @@
         </div>`;
     }).join("");
   }
+
+  window.refreshWorkspaceHealthUI = async function () {
+    const badgeEl = document.getElementById("set-health-badge");
+    const sumEl = document.getElementById("set-health-summary");
+    if (!sumEl) return null;
+    const diag = typeof window.getParcelCraftDiagnostics === "function"
+      ? window.getParcelCraftDiagnostics()
+      : { version: "5.1.0", structureCount: 0, roomCount: 0, scenarioCount: 0, lastFrameMs: 0, frameCount: 0, renderErrors: 0 };
+    if (!hasTauri) {
+      if (badgeEl) {
+        badgeEl.textContent = diag.renderErrors === 0 ? "Healthy" : `${diag.renderErrors} Render Warn`;
+        badgeEl.className = `equip-badge ${diag.renderErrors === 0 ? "ACTIVE" : "MAINTENANCE"}`;
+      }
+      sumEl.textContent = `Browser Preview · v${diag.version} · ${diag.structureCount} buildings · ${diag.roomCount} rooms · ${diag.scenarioCount} plans · Last 3D frame: ${diag.lastFrameMs} ms (${diag.frameCount} frames, ${diag.renderErrors} errors)`;
+      return diag;
+    }
+    try {
+      const h = await invoke("get_workspace_health");
+      const ok = Boolean(h && h.integrityOk) && diag.renderErrors === 0;
+      if (badgeEl) {
+        badgeEl.textContent = ok ? "Healthy" : "Check Needed";
+        badgeEl.className = `equip-badge ${ok ? "ACTIVE" : "SAFETY"}`;
+      }
+      sumEl.textContent = `SQLite ${h.integrityOk ? "Integrity OK" : "Check Failed"} · ${String(h.journalMode || "wal").toUpperCase()} · ${_formatBackupBytes(h.dbSizeBytes)} · ${h.structureCount} buildings · ${h.scenarioCount} plans · ${h.collectionRecordCount} records · ${h.backupCount} backups · Last 3D frame: ${diag.lastFrameMs} ms`;
+      return { ...diag, dbHealth: h };
+    } catch (err) {
+      if (badgeEl) {
+        badgeEl.textContent = "Unavailable";
+        badgeEl.className = "equip-badge MAINTENANCE";
+      }
+      sumEl.textContent = `Health check note: ${String(err || "Desktop database not ready")} · Last 3D frame: ${diag.lastFrameMs} ms`;
+      return diag;
+    }
+  };
 
   window.refreshWorkspaceBackupsUI = async function () {
     const listEl = document.getElementById("set-backup-list");

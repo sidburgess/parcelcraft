@@ -2,11 +2,12 @@ pub mod db;
 
 use db::{
     backup_property_db_snapshot, delete_structure_db, get_active_property_db, get_kv_blob_db,
-    get_pref_db, get_profile_db, list_properties_db, list_property_db_backups, list_structures_db,
-    load_collection_records_db, load_scenarios_db, open_property_db, open_registry_db,
-    put_kv_blob_db, register_property_db, registry_db_path_default, remove_property_db,
-    restore_property_db_snapshot, save_collection_records_db, save_profile_db, save_structure_db,
-    set_active_property_db, set_pref_db, sync_scenarios_db, BackupSnapshotInfo, PropertyProfile,
+    get_pref_db, get_profile_db, get_property_db_health, list_properties_db,
+    list_property_db_backups, list_structures_db, load_collection_records_db, load_scenarios_db,
+    open_property_db, open_registry_db, put_kv_blob_db, register_property_db,
+    registry_db_path_default, remove_property_db, restore_property_db_snapshot,
+    save_collection_records_db, save_profile_db, save_structure_db, set_active_property_db,
+    set_pref_db, sync_scenarios_db, BackupSnapshotInfo, DbHealthReport, PropertyProfile,
     PropertyStructure, RegisteredProperty,
 };
 use serde::{Deserialize, Serialize};
@@ -1686,6 +1687,12 @@ fn restore_workspace_backup(filename: String) -> Result<BackupResult, String> {
 }
 
 #[tauri::command]
+fn get_workspace_health() -> Result<DbHealthReport, String> {
+    let (root, db) = resolve_active_workspace_and_db()?;
+    get_property_db_health(&db, &backups_dir_for(&root))
+}
+
+#[tauri::command]
 fn load_workspace_wbs_plan() -> Result<Option<Value>, String> {
     let Some((_, _, db)) = resolve_active_property_context() else { return Ok(None); };
     get_kv_blob_db(&db, "wbs_plan", "default")
@@ -2037,6 +2044,7 @@ pub fn run() {
             backup_workspace_metadata,
             list_workspace_backups,
             restore_workspace_backup,
+            get_workspace_health,
             load_workspace_wbs_plan,
             save_workspace_wbs_plan,
             load_workspace_wbs_state,
@@ -2534,5 +2542,53 @@ mod tests {
         fake_jpg.extend_from_slice(b"Exif\0\02026:07:14 10:22:05\0");
         assert_eq!(extract_jpeg_exif_date_taken(&fake_jpg), Some("2026-07-14".to_string()));
         assert_eq!(extract_jpeg_exif_date_taken(b"NOT_A_JPEG_2026:07:14 10:22:05"), None);
+    }
+
+    #[test]
+    fn desktop_e2e_backup_restore_exif_and_health_integration() {
+        let tmp = std::env::temp_dir().join(format!("pc_e2e_v51_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let ws = tmp.join("MeadowHomestead");
+        let photos_dir = ws.join("Photos");
+        fs::create_dir_all(&photos_dir).unwrap();
+        let reg = tmp.join("registry.db");
+        let prop = register_property_db(&reg, &ws, "MEAD-1", "Meadow Homestead", "10 Meadow Ln", true).unwrap();
+        let db = PathBuf::from(&prop.db_path);
+        let backups = backups_dir_for(&ws);
+
+        let records: Vec<Value> = (0..30)
+            .map(|i| serde_json::json!({ "id": format!("EXP-{i:02}"), "amountUsd": 100 + i }))
+            .collect();
+        save_collection_records_db(&db, "expenses", &records, &["id"]).unwrap();
+        let mut prof0 = get_profile_db(&db).unwrap();
+        prof0.name = "Meadow Homestead".to_string();
+        save_profile_db(&db, &prof0).unwrap();
+
+        let (snap_path, _) = backup_property_db_snapshot(&db, &backups).unwrap();
+        let snap_name = snap_path.file_name().unwrap().to_string_lossy().to_string();
+
+        // Mutate profile & restore
+        let mut prof = get_profile_db(&db).unwrap();
+        prof.name = "Changed".to_string();
+        save_profile_db(&db, &prof).unwrap();
+        restore_property_db_snapshot(&db, &backups, &snap_name).unwrap();
+        assert_eq!(get_profile_db(&db).unwrap().name, "Meadow Homestead");
+
+        let health = get_property_db_health(&db, &backups).unwrap();
+        assert!(health.integrity_ok);
+        assert_eq!(health.journal_mode, "wal");
+        assert_eq!(health.collection_record_count, 30);
+        assert!(health.backup_count >= 2);
+        assert!(health.db_size_bytes > 0);
+
+        // Write synthetic JPEG with EXIF timestamp and verify indexer reads date_taken
+        let mut jpg = vec![0xFFu8, 0xD8, 0xFF, 0xE1, 0x00, 0x20];
+        jpg.extend_from_slice(b"Exif\0\02026:08:19 14:30:00\0");
+        fs::write(photos_dir.join("barn_south.jpg"), &jpg).unwrap();
+        let photos = index_photos_in_dir(&ws).unwrap();
+        assert_eq!(photos.len(), 1);
+        assert_eq!(photos[0].date_taken, Some("2026-08-19".to_string()));
+
+        let _ = fs::remove_dir_all(&tmp);
     }
 }
