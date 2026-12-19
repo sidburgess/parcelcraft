@@ -6174,6 +6174,18 @@ function syncScenarioAfterMutation(flyFocus = false) {
   requestRender();
 }
 
+function openFirstEditableScenarioUI() {
+  const list = (typeof SCEN_STATE !== "undefined" && Array.isArray(SCEN_STATE.scenarios)) ? SCEN_STATE.scenarios : [];
+  const first = list.find(s => s && !s.locked);
+  if (first) {
+    selectScenarioById(first.id);
+    if (typeof setPlannerSubTab === "function") setPlannerSubTab("build");
+    return first.id;
+  }
+  if (typeof promptNewScenario === "function") promptNewScenario();
+  return null;
+}
+
 function selectScenarioById(id, flyTo = true) {
   if (!getScenarioById(id)) return;
   SCEN_STATE.activeId = id;

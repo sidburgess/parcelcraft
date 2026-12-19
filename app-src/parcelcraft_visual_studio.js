@@ -350,9 +350,7 @@ function computeCalibratedLotDimensions(imgW, imgH, p1, p2, knownDistFt) {
   };
 }
 
-function openSatCalibratorModal() {
-  const modal = document.getElementById("sat-cal-modal");
-  if (!modal) return;
+function prepareSatCalibratorForDock() {
   const prof = typeof getActivePropertyProfile === "function" ? getActivePropertyProfile() : {};
   const b64 = prof.aerialB64 || _vsRoot().GROUND_JPG_B64 || "";
   _satCalState.b64 = b64;
@@ -368,11 +366,26 @@ function openSatCalibratorModal() {
     };
     im.src = `data:image/jpeg;base64,${b64}`;
   }
-  modal.style.display = "flex";
   renderSatCalCanvas();
 }
 
+function openSatCalibratorModal() {
+  if (typeof setActiveWorkspace === "function" && typeof dockModalIntoHost === "function" && typeof setPropertyHubTab === "function") {
+    setPropertyHubTab("editors", "satcal");
+    setActiveWorkspace("properties");
+    return;
+  }
+  const modal = document.getElementById("sat-cal-modal");
+  if (!modal) return;
+  modal.style.display = "flex";
+  prepareSatCalibratorForDock();
+}
+
 function closeSatCalibratorModal() {
+  if (typeof isModalDocked === "function" && isModalDocked("sat-cal-modal")) {
+    if (typeof setPropertyHubTab === "function") setPropertyHubTab("site");
+    return;
+  }
   const modal = document.getElementById("sat-cal-modal");
   if (modal) modal.style.display = "none";
 }
@@ -604,12 +617,10 @@ function _getFpStructAndMetrics() {
   return { s, sw, sl, scale, ox, oy, W, H };
 }
 
-function openFloorplanSketcherModal(structId) {
-  const modal = document.getElementById("floorplan-modal");
-  if (!modal) return;
+function prepareFloorplanSketcherForDock(structId) {
   const structs = typeof getPropertyStructuresList === "function" ? getPropertyStructuresList() : [];
-  if (!structs.length) return;
-  _fpState.structId = structId && structs.some((s) => s.id === structId) ? structId : structs[0].id;
+  if (!structs.length) return false;
+  _fpState.structId = structId && structs.some((s) => s.id === structId) ? structId : (_fpState.structId && structs.some((s) => s.id === _fpState.structId) ? _fpState.structId : structs[0].id);
   _fpState.selectedRoomId = null;
   const sel = document.getElementById("fp-struct-select");
   if (sel) {
@@ -617,12 +628,32 @@ function openFloorplanSketcherModal(structId) {
   }
   const lvlSel = document.getElementById("fp-level-select");
   if (lvlSel) lvlSel.value = _fpState.level;
-  modal.style.display = "flex";
   _bindFpCanvasEvents();
   setFloorplanTool(_fpState.tool);
+  return true;
+}
+
+function openFloorplanSketcherModal(structId) {
+  if (structId) {
+    const structs = typeof getPropertyStructuresList === "function" ? getPropertyStructuresList() : [];
+    if (structs.some((s) => s.id === structId)) _fpState.structId = structId;
+  }
+  if (typeof setActiveWorkspace === "function" && typeof dockModalIntoHost === "function" && typeof setPropertyHubTab === "function") {
+    setPropertyHubTab("editors", "floorplan");
+    setActiveWorkspace("properties");
+    return;
+  }
+  const modal = document.getElementById("floorplan-modal");
+  if (!modal) return;
+  if (!prepareFloorplanSketcherForDock(structId)) return;
+  modal.style.display = "flex";
 }
 
 function closeFloorplanSketcherModal() {
+  if (typeof isModalDocked === "function" && isModalDocked("floorplan-modal")) {
+    if (typeof setPropertyHubTab === "function") setPropertyHubTab("site");
+    return;
+  }
   const modal = document.getElementById("floorplan-modal");
   if (modal) modal.style.display = "none";
 }
@@ -951,15 +982,24 @@ function processIntakeSubmission(payload) {
 }
 
 function openIntakeInboxModal(tab = "photo") {
-  const modal = document.getElementById("intake-modal");
-  if (!modal) return;
   _intakeTab = ["photo", "receipt", "lab"].includes(tab) ? tab : "photo";
   _intakeAttachmentName = "";
+  if (typeof setActiveWorkspace === "function" && typeof dockModalIntoHost === "function" && typeof setFieldDocsTab === "function") {
+    setFieldDocsTab("intake");
+    setActiveWorkspace("library");
+    return;
+  }
+  const modal = document.getElementById("intake-modal");
+  if (!modal) return;
   modal.style.display = "flex";
   renderIntakeInboxModal();
 }
 
 function closeIntakeInboxModal() {
+  if (typeof isModalDocked === "function" && isModalDocked("intake-modal")) {
+    if (typeof setFieldDocsTab === "function") setFieldDocsTab("gaps");
+    return;
+  }
   const modal = document.getElementById("intake-modal");
   if (modal) modal.style.display = "none";
 }

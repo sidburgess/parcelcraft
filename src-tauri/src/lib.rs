@@ -20,6 +20,29 @@ use std::time::UNIX_EPOCH;
 
 const MAX_PHOTO_BYTES: u64 = 25 * 1024 * 1024;
 const MAX_EXPORT_PNG_BYTES: usize = 30 * 1024 * 1024;
+const MAX_EXPORT_TEXT_BYTES: usize = 20 * 1024 * 1024;
+
+pub fn is_safe_open_file_ext(path: &Path) -> bool {
+    let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
+        return false;
+    };
+    matches!(
+        ext.to_ascii_lowercase().as_str(),
+        "jpg" | "jpeg" | "png" | "webp" | "gif" | "bmp" | "pdf" | "txt" | "md"
+            | "csv" | "json" | "svg" | "dxf" | "html" | "htm" | "docx" | "xlsx" | "pptx"
+    )
+}
+
+pub fn is_forbidden_export_ext(filename: &str) -> bool {
+    let Some(ext) = Path::new(filename.trim()).extension().and_then(|e| e.to_str()) else {
+        return false;
+    };
+    matches!(
+        ext.to_ascii_lowercase().as_str(),
+        "exe" | "bat" | "cmd" | "ps1" | "vbs" | "vbe" | "js" | "jse" | "msi"
+            | "msp" | "lnk" | "scr" | "com" | "pif" | "dll" | "sys" | "hta" | "reg"
+    )
+}
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -694,6 +717,12 @@ pub fn export_file_in_dir(
     content: &str,
     subfolder: Option<&str>,
 ) -> Result<ExportFileResult, String> {
+    if content.len() > MAX_EXPORT_TEXT_BYTES {
+        return Err(format!("Export exceeds 20 MB limit ({} bytes)", content.len()));
+    }
+    if is_forbidden_export_ext(filename) {
+        return Err("Blocked exporting executable or script file type.".to_string());
+    }
     write_export_bytes_in_dir(
         root,
         filename,
@@ -1427,8 +1456,11 @@ fn export_workspace_png(
 fn open_workspace_file(rel_path: String) -> Result<(), String> {
     let (root, _) = resolve_active_workspace_and_db()?;
     let target = resolve_safe_workspace_file(&root, &rel_path)?;
-    let mut cmd = Command::new("cmd");
-    cmd.args(["/C", "start", ""]).arg(&target);
+    if !is_safe_open_file_ext(&target) {
+        return Err("Blocked opening unsupported or executable file type.".to_string());
+    }
+    let mut cmd = Command::new("explorer");
+    cmd.arg(&target);
     spawn_detached(&mut cmd);
     cmd.spawn().map_err(|e| format!("Failed opening file: {e}"))?;
     Ok(())
@@ -2415,6 +2447,31 @@ mod tests {
         assert_eq!(list.len(), 1);
         let db = PathBuf::from(&prop.db_path);
         assert_eq!(list_structures_db(&db).unwrap().len(), 1);
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn security_guards_block_executables_on_open_and_export() {
+        assert!(is_safe_open_file_ext(Path::new("photo.jpg")));
+        assert!(is_safe_open_file_ext(Path::new("dossier.HTML")));
+        assert!(is_safe_open_file_ext(Path::new("plan.dxf")));
+        assert!(!is_safe_open_file_ext(Path::new("payload.exe")));
+        assert!(!is_safe_open_file_ext(Path::new("script.ps1")));
+        assert!(!is_safe_open_file_ext(Path::new("shortcut.lnk")));
+        assert!(!is_safe_open_file_ext(Path::new("noext")));
+
+        assert!(is_forbidden_export_ext("run.bat"));
+        assert!(is_forbidden_export_ext("script.PS1"));
+        assert!(is_forbidden_export_ext("lib.dll"));
+        assert!(!is_forbidden_export_ext("report.csv"));
+
+        let tmp = std::env::temp_dir().join(format!("pc_sec_export_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+        assert!(export_file_in_dir(&tmp, "payload.bat", "echo hi", None).is_err());
+        assert!(export_file_in_dir(&tmp, "script.ps1", "Write-Output 1", None).is_err());
+        assert!(export_file_in_dir(&tmp, "report.csv", "a,b\n1,2\n", None).is_ok());
+        assert!(export_file_in_dir(&tmp, "plan.html", "<h1>Plan</h1>", None).is_ok());
         let _ = fs::remove_dir_all(&tmp);
     }
 }

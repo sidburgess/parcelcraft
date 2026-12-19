@@ -121,7 +121,7 @@ const FALLBACK_WBS_PLAN = {
 
 const WBS_PLAN_STORAGE_KEY = "parcelcraft_wbs_plan_v1";
 let _wbsActiveTab = "packages"; // "packages" | "cashflow" | "zones" | "audits" | "ledger" | "shopping" | "tools"
-let _wbsSubTool = "shopping"; // "shopping" | "costbook" | "roadmap" | "compare" | "preflight" | "checklist"
+let _wbsSubTool = "shopping"; // "shopping" | "costbook" | "roadmap" | "compare" | "preflight" | "checklist" | "engcad"
 let _wbsShowAddForm = false;
 let _wbsEditingCode = null;
 let _wbsFilters = { structure: "ALL", tier: "ALL", readiness: "ALL", season: "ALL", zone: "ALL", query: "" };
@@ -731,7 +731,7 @@ function setWbsPortfolioTab(tab, subTool) {
     _wbsSubTool = subTool;
   } else if (_wbsActiveTab === "shopping" && !["shopping", "costbook"].includes(_wbsSubTool)) {
     _wbsSubTool = "shopping";
-  } else if (_wbsActiveTab === "tools" && !["roadmap", "compare", "preflight", "checklist"].includes(_wbsSubTool)) {
+  } else if (_wbsActiveTab === "tools" && !["roadmap", "compare", "preflight", "checklist", "engcad"].includes(_wbsSubTool)) {
     _wbsSubTool = "roadmap";
   }
   renderWbsPortfolioModal();
@@ -912,20 +912,24 @@ function renderWbsPortfolioModal() {
   }
 
   if (_wbsActiveTab === "tools") {
-    const activeSub = ["roadmap", "compare", "preflight", "checklist"].includes(_wbsSubTool) ? _wbsSubTool : "roadmap";
+    const activeSub = ["roadmap", "compare", "preflight", "checklist", "engcad"].includes(_wbsSubTool) ? _wbsSubTool : "roadmap";
     _wbsSubTool = activeSub;
     body.innerHTML = `
       <div class="pc-subtab-bar">
-        <div class="seg-bar">
-          <button id="wbs-sub-roadmap" class="seg-btn" data-active="${activeSub === "roadmap"}" onclick="setWbsPortfolioTab('tools','roadmap')">🗺️ Project Roadmap</button>
-          <button id="wbs-sub-compare" class="seg-btn" data-active="${activeSub === "compare"}" onclick="setWbsPortfolioTab('tools','compare')">⚖️ Compare Plans</button>
-          <button id="wbs-sub-preflight" class="seg-btn" data-active="${activeSub === "preflight"}" onclick="setWbsPortfolioTab('tools','preflight')">🛡️ Project Checks</button>
-          <button id="wbs-sub-checklist" class="seg-btn" data-active="${activeSub === "checklist"}" onclick="setWbsPortfolioTab('tools','checklist')">✅ Inspection Checklist</button>
+        <div class="seg-bar" style="flex-wrap:wrap;">
+          <button id="wbs-sub-roadmap" class="seg-btn" data-active="${activeSub === "roadmap"}" onclick="setWbsPortfolioTab('tools','roadmap')">Project Roadmap</button>
+          <button id="wbs-sub-compare" class="seg-btn" data-active="${activeSub === "compare"}" onclick="setWbsPortfolioTab('tools','compare')">Compare Plans</button>
+          <button id="wbs-sub-preflight" class="seg-btn" data-active="${activeSub === "preflight"}" onclick="setWbsPortfolioTab('tools','preflight')">Project Checks</button>
+          <button id="wbs-sub-checklist" class="seg-btn" data-active="${activeSub === "checklist"}" onclick="setWbsPortfolioTab('tools','checklist')">Inspection Checklist</button>
+          <button id="wbs-sub-engcad" class="seg-btn" data-active="${activeSub === "engcad"}" onclick="setWbsPortfolioTab('tools','engcad')">2D Plans &amp; Calculators</button>
         </div>
       </div>
       <div id="wbs-dock-host"></div>`;
     const host = body.querySelector("#wbs-dock-host");
-    if (activeSub === "compare") {
+    if (activeSub === "engcad") {
+      if (typeof renderEngCadModal === "function") renderEngCadModal();
+      if (typeof dockModalIntoHost === "function") dockModalIntoHost("engcad-modal", host);
+    } else if (activeSub === "compare") {
       const selA = document.getElementById("cmp-scen-a");
       const selB = document.getElementById("cmp-scen-b");
       if (selA && selB && typeof SCEN_STATE !== "undefined") {

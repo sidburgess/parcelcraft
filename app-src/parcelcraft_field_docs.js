@@ -61,7 +61,7 @@ const FALLBACK_GAP_ITEMS = {
   }
 };
 
-let _fdocActiveTab = "gaps"; // "gaps" | "notes" | "binder"
+let _fdocActiveTab = "gaps"; // "gaps" | "notes" | "binder" | "intake"
 let _fdocGapFilter = "ALL"; // "ALL" | "OPEN" | "VERIFIED" | "NA"
 let _fdocGapGroup = "ALL";
 let _fdocGapQuery = "";
@@ -726,10 +726,13 @@ function renderFieldDocsModal() {
   const body = document.getElementById("fdoc-body");
   if (!body) return;
 
+  if (typeof restoreDockedPanels === "function") restoreDockedPanels();
+
   const tabs = [
     ["gaps", "fdoc-tab-gaps"],
     ["notes", "fdoc-tab-notes"],
-    ["binder", "fdoc-tab-binder"]
+    ["binder", "fdoc-tab-binder"],
+    ["intake", "fdoc-tab-intake"]
   ];
   tabs.forEach(([t, id]) => {
     const btn = document.getElementById(id);
@@ -743,6 +746,14 @@ function renderFieldDocsModal() {
   if (badge) {
     badge.className = `equip-badge ${score.pct >= 80 ? "ACTIVE" : "MAINTENANCE"}`;
     badge.textContent = `${score.pct}% Verified (${score.closedCount}/${score.totalGaps} Gaps · ${score.noteCount} Notes)`;
+  }
+
+  if (_fdocActiveTab === "intake") {
+    body.innerHTML = `<div id="fdoc-dock-host"></div>`;
+    const host = body.querySelector("#fdoc-dock-host");
+    if (typeof renderIntakeInboxModal === "function") renderIntakeInboxModal();
+    if (typeof dockModalIntoHost === "function") dockModalIntoHost("intake-modal", host);
+    return;
   }
 
   if (_fdocActiveTab === "gaps") {

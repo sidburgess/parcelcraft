@@ -642,6 +642,11 @@ function compareQuotesForTarget(quotesList, planData) {
 function openEngCadModal(tab) {
   if (tab) _engActiveTab = tab;
   applyPropertyClimateToCalculators(_ecPropProfile());
+  if (typeof setActiveWorkspace === "function" && typeof dockModalIntoHost === "function" && typeof setWbsPortfolioTab === "function") {
+    setWbsPortfolioTab("tools", "engcad");
+    setActiveWorkspace("projects");
+    return;
+  }
   const m = document.getElementById("engcad-modal");
   if (!m) return;
   m.style.display = "flex";
@@ -649,6 +654,10 @@ function openEngCadModal(tab) {
 }
 
 function closeEngCadModal() {
+  if (typeof isModalDocked === "function" && isModalDocked("engcad-modal")) {
+    if (typeof setWbsPortfolioTab === "function") setWbsPortfolioTab("packages");
+    return;
+  }
   const m = document.getElementById("engcad-modal");
   if (m) m.style.display = "none";
 }

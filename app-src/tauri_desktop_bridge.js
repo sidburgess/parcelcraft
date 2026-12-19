@@ -11,6 +11,26 @@
   let _syncTimer = null;
   let _toastTimer = null;
 
+  function validateExternalRichPackSource(src) {
+    if (typeof src !== "string") return { ok: false, reason: "not_string" };
+    if (src.length === 0 || src.length > 5 * 1024 * 1024) return { ok: false, reason: "size_out_of_bounds" };
+    if (!src.includes("__parcelCraftActiveRichPack")) return { ok: false, reason: "missing_pack_marker" };
+    const forbidden = [
+      /__TAURI_INTERNALS__/,
+      /\binvoke\s*\(/,
+      /\bfetch\s*\(/,
+      /\bXMLHttpRequest\b/,
+      /\bWebSocket\b/,
+      /\beval\s*\(/,
+      /document\.cookie/
+    ];
+    for (const rx of forbidden) {
+      if (rx.test(src)) return { ok: false, reason: `forbidden_pattern:${rx.source}` };
+    }
+    return { ok: true, reason: "ok" };
+  }
+  window.__validateExternalRichPackSource = validateExternalRichPackSource;
+
   // --------------------------------------------------------------------------
   // 1. Desktop Toast Notifications & Native File Export
   // --------------------------------------------------------------------------
@@ -1585,13 +1605,19 @@
       // Check optional external Property Rich Pack (geometry + photo lenses + equipment)
       const richPackJs = await invoke("load_property_rich_pack").catch(() => null);
       if (richPackJs && typeof richPackJs === "string" && richPackJs.trim().length > 0) {
-        try {
+        const check = validateExternalRichPackSource(richPackJs);
+        if (!check.ok) {
+          console.warn("Blocked external parcelcraft-rich-pack.js:", check.reason);
           window.__parcelCraftActiveRichPack = null;
-          new Function(richPackJs)();
-          if (typeof window.__syncRichPackTextures === "function") window.__syncRichPackTextures();
-        } catch (err) {
-          console.error("Failed to evaluate parcelcraft-rich-pack.js:", err);
-          window.__parcelCraftActiveRichPack = null;
+        } else {
+          try {
+            window.__parcelCraftActiveRichPack = null;
+            new Function(richPackJs)();
+            if (typeof window.__syncRichPackTextures === "function") window.__syncRichPackTextures();
+          } catch (err) {
+            console.error("Failed to evaluate parcelcraft-rich-pack.js:", err);
+            window.__parcelCraftActiveRichPack = null;
+          }
         }
       } else {
         window.__parcelCraftActiveRichPack = null;

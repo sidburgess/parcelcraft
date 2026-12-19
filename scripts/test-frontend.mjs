@@ -1542,4 +1542,61 @@ check("76. 3D trade authoring polish: cursor readout pill, plain-English nudge, 
   assert.match(fmt({ id: "platform", mode: "rect2", label: "Joist Deck" }, [[0, 0, 0]], [10, 12, 0], 0, { unitCostSf: 0 }), /10\.0 ft × 12\.0 ft \(120 sq ft\)/);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 76 test groups passed.`);
+check("77. Final workspace consolidation docks engcad, floorplan, sat-cal & intake + fixes #btn-guard-garage", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const wbsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_wbs_portfolio.js"), "utf8");
+  const engSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_engineering_cad.js"), "utf8");
+  const pmSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_property_manager.js"), "utf8");
+  const fdSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_field_docs.js"), "utf8");
+  const vsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_visual_studio.js"), "utf8");
+  const uxSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_ux_controller.js"), "utf8");
+
+  assert.match(html, /id="prop-tab-editors"/);
+  assert.match(html, /id="fdoc-tab-intake"/);
+  assert.match(html, /id="btn-guard-garage" onclick="openFirstEditableScenarioUI\(\)"/);
+  assert.doesNotMatch(html, /selectScenarioById\('PRJ-2026-06'\)/);
+  assert.match(uxSrc, /function openFirstEditableScenarioUI\(/);
+  assert.match(wbsSrc, /id="wbs-sub-engcad"/);
+  assert.ok(wbsSrc.includes('dockModalIntoHost("engcad-modal"'));
+  assert.match(engSrc, /setWbsPortfolioTab\("tools", "engcad"\)/);
+  assert.match(pmSrc, /restoreDockedPanels\(\)/);
+  assert.ok(pmSrc.includes('dockModalIntoHost("floorplan-modal"'));
+  assert.ok(pmSrc.includes('dockModalIntoHost("sat-cal-modal"'));
+  assert.match(fdSrc, /restoreDockedPanels\(\)/);
+  assert.ok(fdSrc.includes('dockModalIntoHost("intake-modal"'));
+  assert.match(vsSrc, /function prepareFloorplanSketcherForDock\(/);
+  assert.match(vsSrc, /function prepareSatCalibratorForDock\(/);
+});
+
+check("78. Cohesive visual design tokens & uniform crisp SVG icons on workspace tabs", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  assert.match(html, /--radius-md:\s*10px/);
+  assert.match(html, /\.pc-ico\s*\{/);
+  assert.match(html, /\.pc-empty-state\s*\{/);
+  ["wbs-tab-packages", "wbs-tab-shopping", "wbs-tab-tools", "util-tab-panels", "util-tab-equipment", "fdoc-tab-gaps", "fdoc-tab-intake", "prop-tab-switch", "prop-tab-editors", "engcad-tab-cad"].forEach((id) => {
+    const rx = new RegExp(`id="${id}"[\\s\\S]{0,180}<svg class="pc-ico"`);
+    assert.match(html, rx, `Expected crisp SVG icon on tab #${id}`);
+  });
+});
+
+check("79. Security hardening validates external rich pack & blocks executable open/export in Rust", () => {
+  const bridgeSrc = fs.readFileSync(path.join(rootDir, "app-src", "tauri_desktop_bridge.js"), "utf8");
+  const libSrc = fs.readFileSync(path.join(rootDir, "src-tauri", "src", "lib.rs"), "utf8");
+  assert.match(bridgeSrc, /function validateExternalRichPackSource\(/);
+  const fnMatch = bridgeSrc.match(/function validateExternalRichPackSource\([\s\S]*?\n  \}/);
+  assert.ok(fnMatch, "Expected validateExternalRichPackSource function");
+  const validate = new Function(`${fnMatch[0]}; return validateExternalRichPackSource;`)();
+  assert.equal(validate("window.__parcelCraftActiveRichPack = { structures: [] };").ok, true);
+  assert.equal(validate("window.__TAURI_INTERNALS__.invoke('x'); __parcelCraftActiveRichPack={};").ok, false);
+  assert.equal(validate("fetch('https://evil.test'); __parcelCraftActiveRichPack={};").ok, false);
+  assert.equal(validate("eval('1+1'); __parcelCraftActiveRichPack={};").ok, false);
+  assert.equal(validate("console.log('no marker');").ok, false);
+
+  assert.match(libSrc, /pub fn is_safe_open_file_ext\(/);
+  assert.match(libSrc, /pub fn is_forbidden_export_ext\(/);
+  assert.match(libSrc, /MAX_EXPORT_TEXT_BYTES/);
+  assert.doesNotMatch(libSrc, /Command::new\("cmd"\)\.args\(\["\/C", "start"/);
+  assert.match(libSrc, /fn open_workspace_file[\s\S]{0,360}Command::new\("explorer"\)/);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 79 test groups passed.`);

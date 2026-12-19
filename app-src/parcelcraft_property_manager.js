@@ -100,7 +100,8 @@ const DEFAULT_SAMPLE_STRUCTURES = [
   }
 ];
 
-let _propActiveTab = "switch"; // "switch" | "site" | "profile"
+let _propActiveTab = "switch"; // "switch" | "site" | "profile" | "land" | "editors"
+let _propEditorTool = "floorplan"; // "floorplan" | "satcal"
 let _editingStructId = null;
 
 function _pmRoot() {
@@ -304,8 +305,9 @@ function closePropertyHubModal() {
   if (m) m.style.display = "none";
 }
 
-function setPropertyHubTab(tab) {
+function setPropertyHubTab(tab, editorTool) {
   _propActiveTab = tab || "switch";
+  if (editorTool) _propEditorTool = editorTool === "satcal" ? "satcal" : "floorplan";
   renderPropertyHubModal();
 }
 
@@ -313,7 +315,9 @@ function renderPropertyHubModal() {
   const body = document.getElementById("prop-body");
   if (!body) return;
 
-  [["switch", "prop-tab-switch"], ["site", "prop-tab-site"], ["profile", "prop-tab-profile"], ["land", "prop-tab-land"]].forEach(([t, id]) => {
+  if (typeof restoreDockedPanels === "function") restoreDockedPanels();
+
+  [["switch", "prop-tab-switch"], ["site", "prop-tab-site"], ["profile", "prop-tab-profile"], ["land", "prop-tab-land"], ["editors", "prop-tab-editors"]].forEach(([t, id]) => {
     const b = document.getElementById(id);
     if (b) b.setAttribute("data-active", _propActiveTab === t ? "true" : "false");
   });
@@ -324,6 +328,28 @@ function renderPropertyHubModal() {
   if (badge) {
     badge.className = "equip-badge ACTIVE";
     badge.textContent = `${p.code} · ${p.name} (${structs.length} Structures · ${getPropertyRoomsList().length} Rooms)`;
+  }
+
+  if (_propActiveTab === "editors") {
+    const activeEd = _propEditorTool === "satcal" ? "satcal" : "floorplan";
+    _propEditorTool = activeEd;
+    body.innerHTML = `
+      <div class="pc-subtab-bar">
+        <div class="seg-bar">
+          <button id="prop-sub-floorplan" class="seg-btn" data-active="${activeEd === "floorplan"}" onclick="setPropertyHubTab('editors','floorplan')">2D Floor Plan Editor</button>
+          <button id="prop-sub-satcal" class="seg-btn" data-active="${activeEd === "satcal"}" onclick="setPropertyHubTab('editors','satcal')">Satellite Map Scale Tool</button>
+        </div>
+      </div>
+      <div id="prop-dock-host"></div>`;
+    const host = body.querySelector("#prop-dock-host");
+    if (activeEd === "satcal") {
+      if (typeof prepareSatCalibratorForDock === "function") prepareSatCalibratorForDock();
+      if (typeof dockModalIntoHost === "function") dockModalIntoHost("sat-cal-modal", host);
+    } else {
+      if (typeof prepareFloorplanSketcherForDock === "function") prepareFloorplanSketcherForDock();
+      if (typeof dockModalIntoHost === "function") dockModalIntoHost("floorplan-modal", host);
+    }
+    return;
   }
 
   if (_propActiveTab === "switch") {
