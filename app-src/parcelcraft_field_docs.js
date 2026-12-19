@@ -1204,7 +1204,26 @@ function submitAddCustomGapUI(btnEl) {
 }
 
 function deleteCustomDataGapUI(gapId) {
+  const prev = getCustomGapsList().find(g => g && (g.gapId === gapId || g.id === gapId));
   deleteCustomDataGap(gapId);
+  if (prev && typeof pushGlobalUndo === "function") {
+    const snap = JSON.parse(JSON.stringify(prev));
+    pushGlobalUndo({
+      label: snap.title || gapId,
+      undo: () => {
+        const list = getCustomGapsList().slice();
+        if (!list.some(g => g && g.id === snap.id)) list.push(snap);
+        saveCustomGapsList(list, true);
+        renderFieldDocsModal();
+        renderEnhancedGapsPane();
+      },
+      redo: () => {
+        deleteCustomDataGap(gapId);
+        renderFieldDocsModal();
+        renderEnhancedGapsPane();
+      }
+    });
+  }
   renderFieldDocsModal();
   renderEnhancedGapsPane();
 }

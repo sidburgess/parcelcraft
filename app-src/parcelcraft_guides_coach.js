@@ -820,9 +820,154 @@ if (typeof setInterval !== "undefined") {
   }, 600);
 }
 
+// =========================================================================
+// Interactive On-Screen Spotlight Walkthrough Tour (v4.8.0)
+// =========================================================================
+const SPOTLIGHT_TOUR_STEPS = [
+  {
+    targetId: "brand-property-btn",
+    workspace: "3d",
+    title: "Your Active Property",
+    body: "Click here anytime to switch between properties, create a new property folder, or adjust your buildings and lot details."
+  },
+  {
+    targetId: "tab-btn-dashboard",
+    workspace: "3d",
+    title: "Home Overview & Schedule",
+    body: "See your upcoming maintenance tasks, seasonal reminders, setup progress, and total estimated project budget at a glance."
+  },
+  {
+    targetId: "ws-btn-3d",
+    workspace: "3d",
+    title: "Interactive 3D View",
+    body: "Orbit around your property, walk at eye level, turn on X-Ray to see inside walls, and plan renovations right on your buildings."
+  },
+  {
+    targetId: "btn-3d-panels",
+    workspace: "3d",
+    title: "3D Tools & Renovation Planner",
+    body: "Open the left drawer to browse every item and room, draw framing/electrical/plumbing plans, toggle layers, or view photos and files."
+  },
+  {
+    targetId: "tab-btn-portfolio",
+    workspace: "3d",
+    title: "Projects, Budget & Shopping",
+    body: "Track improvement projects, receipts, shopping lists, material prices, schedules, and 2D floor-plan exports all in one place."
+  },
+  {
+    targetId: "tab-btn-utilities",
+    workspace: "3d",
+    title: "Systems, Panels & Equipment",
+    body: "Document breaker panels, power capacity, water shutoffs, winterizing steps, utility bills, water tests, and major equipment."
+  }
+];
+
+let _spotlightIdx = -1;
+
+function getSpotlightState() {
+  return {
+    active: _spotlightIdx >= 0 && _spotlightIdx < SPOTLIGHT_TOUR_STEPS.length,
+    index: _spotlightIdx,
+    total: SPOTLIGHT_TOUR_STEPS.length,
+    step: (_spotlightIdx >= 0 && _spotlightIdx < SPOTLIGHT_TOUR_STEPS.length) ? SPOTLIGHT_TOUR_STEPS[_spotlightIdx] : null
+  };
+}
+
+function renderSpotlightStep() {
+  if (typeof document === "undefined") return;
+  const ring = document.getElementById("pc-spotlight-ring");
+  const card = document.getElementById("pc-spotlight-card");
+  if (!ring || !card) return;
+  if (_spotlightIdx < 0 || _spotlightIdx >= SPOTLIGHT_TOUR_STEPS.length) {
+    ring.style.display = "none";
+    card.style.display = "none";
+    return;
+  }
+  const st = SPOTLIGHT_TOUR_STEPS[_spotlightIdx];
+  if (st.workspace && typeof setActiveWorkspace === "function" && typeof getActiveWorkspace === "function" && getActiveWorkspace() !== st.workspace) {
+    setActiveWorkspace(st.workspace);
+  }
+  const stepEl = document.getElementById("pc-spot-step");
+  const titleEl = document.getElementById("pc-spot-title");
+  const bodyEl = document.getElementById("pc-spot-body");
+  const prevBtn = document.getElementById("pc-spot-prev");
+  const nextBtn = document.getElementById("pc-spot-next");
+  if (stepEl) stepEl.textContent = `Step ${_spotlightIdx + 1} of ${SPOTLIGHT_TOUR_STEPS.length}`;
+  if (titleEl) titleEl.textContent = st.title;
+  if (bodyEl) bodyEl.textContent = st.body;
+  if (prevBtn) prevBtn.disabled = _spotlightIdx === 0;
+  if (nextBtn) nextBtn.textContent = _spotlightIdx === SPOTLIGHT_TOUR_STEPS.length - 1 ? "Finish Tour" : "Next →";
+
+  const target = document.getElementById(st.targetId);
+  const vw = typeof window !== "undefined" ? (window.innerWidth || 1280) : 1280;
+  const vh = typeof window !== "undefined" ? (window.innerHeight || 720) : 720;
+  if (target && typeof target.getBoundingClientRect === "function") {
+    const r = target.getBoundingClientRect();
+    const pad = 5;
+    ring.style.left = Math.max(0, r.left - pad) + "px";
+    ring.style.top = Math.max(0, r.top - pad) + "px";
+    ring.style.width = Math.max(24, r.width + pad * 2) + "px";
+    ring.style.height = Math.max(24, r.height + pad * 2) + "px";
+    ring.style.display = "block";
+    let cx = r.right + 14;
+    let cy = r.top;
+    if (cx + 330 > vw) cx = Math.max(12, r.left);
+    if (r.top < 60) {
+      cx = Math.max(12, Math.min(vw - 332, r.left));
+      cy = r.bottom + 14;
+    }
+    cy = Math.max(12, Math.min(vh - 190, cy));
+    card.style.left = cx + "px";
+    card.style.top = cy + "px";
+  } else {
+    ring.style.display = "none";
+    card.style.left = Math.max(12, (vw - 320) * 0.5) + "px";
+    card.style.top = "120px";
+  }
+  card.style.display = "block";
+  if (typeof announceStatus === "function") {
+    announceStatus(`Tour step ${_spotlightIdx + 1} of ${SPOTLIGHT_TOUR_STEPS.length}: ${st.title}`);
+  }
+}
+
+function startSpotlightTour(stepIdx = 0) {
+  if (typeof closeGuidesModal === "function") closeGuidesModal();
+  const n = Number(stepIdx);
+  _spotlightIdx = Number.isFinite(n) && n >= 0 && n < SPOTLIGHT_TOUR_STEPS.length ? n : 0;
+  renderSpotlightStep();
+  return getSpotlightState();
+}
+
+function stepSpotlightTour(delta) {
+  if (_spotlightIdx < 0) return getSpotlightState();
+  const next = _spotlightIdx + (Number(delta) || 0);
+  if (next < 0) {
+    _spotlightIdx = 0;
+    renderSpotlightStep();
+  } else if (next >= SPOTLIGHT_TOUR_STEPS.length) {
+    closeSpotlightTour();
+  } else {
+    _spotlightIdx = next;
+    renderSpotlightStep();
+  }
+  return getSpotlightState();
+}
+
+function closeSpotlightTour() {
+  _spotlightIdx = -1;
+  renderSpotlightStep();
+  return getSpotlightState();
+}
+
 if (typeof window !== "undefined") {
+  window.SPOTLIGHT_TOUR_STEPS = SPOTLIGHT_TOUR_STEPS;
+  window.startSpotlightTour = startSpotlightTour;
+  window.stepSpotlightTour = stepSpotlightTour;
+  window.closeSpotlightTour = closeSpotlightTour;
+  window.getSpotlightState = getSpotlightState;
   window.__pcGuidesApi = {
     STUDIO_GUIDES,
+    SPOTLIGHT_TOUR_STEPS,
     getContextCoachMessage,
     openGuidesModal,
     closeGuidesModal,
@@ -830,6 +975,10 @@ if (typeof window !== "undefined") {
     toggleGuideStepDone,
     runGuideAction,
     updateContextCoach,
-    toggleContextCoachCollapse
+    toggleContextCoachCollapse,
+    startSpotlightTour,
+    stepSpotlightTour,
+    closeSpotlightTour,
+    getSpotlightState
   };
 }

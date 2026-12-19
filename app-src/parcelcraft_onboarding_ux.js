@@ -189,10 +189,10 @@ function applyUxModeToDom(mode) {
 
   const topLabels = {
     "btn-tree-top": isSimple ? "Items" : "Objects",
-    "lens-bim": isSimple ? "3D View" : "BIM",
-    "lens-photo": isSimple ? "Realistic" : "Photoreal",
-    "btn-mep-xray": isSimple ? "Pipes & Wires" : "⚡ MEP",
-    "btn-inspector-toggle": isSimple ? "Details" : "Info"
+    "lens-bim": isSimple ? "3D View" : "Structure",
+    "lens-photo": "Realistic",
+    "btn-mep-xray": isSimple ? "Pipes & Wires" : "⚡ X-Ray",
+    "btn-inspector-toggle": "Details"
   };
   Object.entries(topLabels).forEach(([id, txt]) => {
     const el = document.getElementById(id);

@@ -546,6 +546,23 @@ __HEAD_EXTRA__
     transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
   }
   .equip-row { transition: border-color 0.14s ease; }
+  .pc-hint-dot {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 15px; height: 15px; border-radius: 999px; border: 1px solid var(--border);
+    font-size: 10px; font-weight: 700; color: var(--muted-foreground);
+    cursor: help; margin-left: 4px; vertical-align: middle;
+  }
+  .pc-spotlight-ring {
+    position: fixed; z-index: 94; border-radius: 10px; border: 2px solid #38bdf8;
+    box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.68), 0 0 18px rgba(56, 189, 248, 0.7);
+    pointer-events: none; transition: all 0.22s ease;
+  }
+  .pc-spotlight-card {
+    position: fixed; z-index: 95; width: 320px; max-width: calc(100vw - 24px);
+    padding: 14px; border-radius: 12px; border: 1px solid #38bdf8;
+    background: var(--card); color: var(--foreground);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+  }
   html.high-contrast button:focus-visible, html.high-contrast input:focus-visible, html.high-contrast select:focus-visible, html.high-contrast textarea:focus-visible, html.high-contrast [tabindex]:focus-visible {
     outline: 3px solid #facc15; outline-offset: 2px;
   }
@@ -1559,11 +1576,11 @@ __HEAD_EXTRA__
           </select>
         </div>
         <div class="equip-row">
-          <label style="font-weight:700; margin-bottom:4px; font-size:11px;">Contingency (%)</label>
+          <label style="font-weight:700; margin-bottom:4px; font-size:11px;">Contingency (%)<span class="pc-hint-dot" tabindex="0" title="Extra cushion added to project estimates for surprise repairs or price changes.">?</span></label>
           <input id="set-contingency" type="number" min="0" max="100" step="1" value="15" class="build-input" />
         </div>
         <div class="equip-row">
-          <label style="font-weight:700; margin-bottom:4px; font-size:11px;">Default Rate ($/hr)</label>
+          <label style="font-weight:700; margin-bottom:4px; font-size:11px;">Default Rate ($/hr)<span class="pc-hint-dot" tabindex="0" title="Optional value for your own DIY hours; leave at 0 to count materials and contractors only.">?</span></label>
           <input id="set-default-labor-rate" type="number" min="0" max="500" step="5" value="0" class="build-input" />
         </div>
         <div class="equip-row">
@@ -1890,6 +1907,7 @@ __HEAD_EXTRA__
       <div class="ws-title">ParcelCraft &mdash; Help &amp; How-To Guides</div>
       <div style="display:flex; align-items:center; gap:8px;">
         <span id="guide-tour-progress" class="equip-badge MAINTENANCE">Quick Tour: 0 / 5 Complete</span>
+        <button id="btn-start-spotlight" class="btn-primary" onclick="startSpotlightTour(0)">Start Interactive Tour</button>
         <button class="close-btn" onclick="closeGuidesModal()" title="Close Guides (Esc)">&times;</button>
       </div>
     </div>
@@ -1910,6 +1928,7 @@ __HEAD_EXTRA__
   <div style="display:flex; gap:6px;">
     <button id="desktop-toast-open" class="ot-chip" data-active="true">Open File</button>
     <button id="desktop-toast-reveal" class="ot-chip">Show in Explorer</button>
+    <button id="desktop-toast-undo" class="ot-chip" data-active="true" style="display:none;">Undo</button>
   </div>
 </div>
 
@@ -2086,6 +2105,19 @@ __HEAD_EXTRA__
   </div>
 </div>
 
+<div id="pc-spotlight-ring" class="pc-spotlight-ring" style="display:none;" aria-hidden="true"></div>
+<div id="pc-spotlight-card" class="pc-spotlight-card" role="dialog" aria-label="Interactive App Walkthrough" style="display:none;">
+  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+    <span id="pc-spot-step" class="equip-badge ACTIVE">Step 1 of 6</span>
+    <button class="close-btn" aria-label="Close Walkthrough" onclick="closeSpotlightTour()" title="Exit Tour (Esc)">&times;</button>
+  </div>
+  <div id="pc-spot-title" style="font-size:14px; font-weight:700; margin-bottom:5px;"></div>
+  <div id="pc-spot-body" style="font-size:12px; line-height:1.5; color:var(--muted-foreground); margin-bottom:10px;"></div>
+  <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+    <button id="pc-spot-prev" class="btn-secondary" onclick="stepSpotlightTour(-1)">&larr; Back</button>
+    <button id="pc-spot-next" class="btn-primary" onclick="stepSpotlightTour(1)">Next &rarr;</button>
+  </div>
+</div>
 <div id="a11y-live-region" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 <div id="a11y-alert-region" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
 <div id="tooltip"></div>

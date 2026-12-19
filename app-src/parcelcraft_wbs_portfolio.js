@@ -285,7 +285,24 @@ function saveNewExpenseUI(btnEl) {
 }
 
 function deleteExpenseUI(id) {
+  const prev = getPropertyExpensesList().find(x => x && x.id === id);
   deletePropertyExpense(id);
+  if (prev && typeof pushGlobalUndo === "function") {
+    const snap = JSON.parse(JSON.stringify(prev));
+    pushGlobalUndo({
+      label: snap.description || "Receipt",
+      undo: () => {
+        const list = getPropertyExpensesList().slice();
+        if (!list.some(x => x && x.id === snap.id)) list.unshift(snap);
+        savePropertyExpensesList(list, true);
+        renderWbsPortfolioModal();
+      },
+      redo: () => {
+        deletePropertyExpense(snap.id);
+        renderWbsPortfolioModal();
+      }
+    });
+  }
   renderWbsPortfolioModal();
 }
 
@@ -306,7 +323,24 @@ function saveNewHistoryUI(btnEl) {
 }
 
 function deleteHistoryUI(id) {
+  const prev = getPropertyHistoryList().find(x => x && x.id === id);
   deletePropertyHistoryEvent(id);
+  if (prev && typeof pushGlobalUndo === "function") {
+    const snap = JSON.parse(JSON.stringify(prev));
+    pushGlobalUndo({
+      label: snap.title || "History Event",
+      undo: () => {
+        const list = getPropertyHistoryList().slice();
+        if (!list.some(x => x && x.id === snap.id)) list.unshift(snap);
+        savePropertyHistoryList(list, true);
+        renderWbsPortfolioModal();
+      },
+      redo: () => {
+        deletePropertyHistoryEvent(snap.id);
+        renderWbsPortfolioModal();
+      }
+    });
+  }
   renderWbsPortfolioModal();
 }
 
@@ -406,7 +440,23 @@ function saveWbsWorkPackageFromUI(btnEl) {
 }
 
 function deleteWbsWorkPackageUI(code) {
+  const { plan } = getWbsPlanData();
+  const prev = (plan.work_packages || []).find(w => w && w.project_code === code);
   deleteWbsWorkPackage(code);
+  if (prev && typeof pushGlobalUndo === "function") {
+    const snap = JSON.parse(JSON.stringify(prev));
+    pushGlobalUndo({
+      label: snap.project_title || code,
+      undo: () => {
+        addOrUpdateWbsWorkPackage(snap);
+        renderWbsPortfolioModal();
+      },
+      redo: () => {
+        deleteWbsWorkPackage(code);
+        renderWbsPortfolioModal();
+      }
+    });
+  }
   renderWbsPortfolioModal();
 }
 

@@ -81,6 +81,7 @@
     const pth = document.getElementById("desktop-toast-path");
     const btnOpen = document.getElementById("desktop-toast-open");
     const btnRev = document.getElementById("desktop-toast-reveal");
+    const btnUndo = document.getElementById("desktop-toast-undo");
     if (!el || !ttl || !pth) return;
 
     ttl.textContent = title || "Saved to Drive";
@@ -88,6 +89,16 @@
 
     if (typeof window.announceStatus === "function") {
       window.announceStatus(`${title || ""}${relPath ? `: ${relPath}` : ""}`, Boolean(opts && opts.urgent));
+    }
+
+    if (btnUndo) {
+      const hasUndo = typeof opts.onUndo === "function";
+      btnUndo.style.display = hasUndo ? "inline-flex" : "none";
+      btnUndo.onclick = hasUndo ? () => {
+        const fn = opts.onUndo;
+        hideDesktopToast();
+        fn();
+      } : null;
     }
 
     const showActions = hasTauri && Boolean(relPath) && !opts.hideFileActions;

@@ -1599,4 +1599,72 @@ check("79. Security hardening validates external rich pack & blocks executable o
   assert.match(libSrc, /fn open_workspace_file[\s\S]{0,360}Command::new\("explorer"\)/);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 79 test groups passed.`);
+check("80. Global Undo/Redo manager & inline toast Undo recovery wired across delete flows", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const bridgeSrc = fs.readFileSync(path.join(rootDir, "app-src", "tauri_desktop_bridge.js"), "utf8");
+  const undoSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_history_undo.js"), "utf8");
+  assert.match(html, /id="desktop-toast-undo"/);
+  assert.match(bridgeSrc, /desktop-toast-undo/);
+  assert.match(bridgeSrc, /opts\.onUndo/);
+
+  const sandbox = { console, Date };
+  vm.runInNewContext(undoSrc, sandbox);
+  let val = "saved";
+  sandbox.pushGlobalUndo({
+    label: "Test Receipt",
+    silent: true,
+    undo: () => { val = "restored"; },
+    redo: () => { val = "deleted"; }
+  });
+  assert.equal(sandbox.canUndoGlobal(), true);
+  assert.equal(sandbox.undoGlobalAction(), true);
+  assert.equal(val, "restored");
+  assert.equal(sandbox.canRedoGlobal(), true);
+  assert.equal(sandbox.redoGlobalAction(), true);
+  assert.equal(val, "deleted");
+
+  [
+    "parcelcraft_wbs_portfolio.js",
+    "parcelcraft_property_manager.js",
+    "parcelcraft_dashboard.js",
+    "parcelcraft_utilities_studio.js",
+    "parcelcraft_field_docs.js",
+    "parcelcraft_ux_controller.js"
+  ].forEach((f) => {
+    const src = fs.readFileSync(path.join(rootDir, "app-src", f), "utf8");
+    assert.match(src, /pushGlobalUndo\(/, `Expected pushGlobalUndo in ${f}`);
+  });
+});
+
+check("81. Plain-language Pro Mode labels & Why-This-Matters micro-hints", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const onbSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_onboarding_ux.js"), "utf8");
+  const pmSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_property_manager.js"), "utf8");
+  assert.match(onbSrc, /"lens-bim":\s*isSimple\s*\?\s*"3D View"\s*:\s*"Structure"/);
+  assert.match(onbSrc, /"lens-photo":\s*"Realistic"/);
+  assert.match(onbSrc, /"btn-mep-xray":\s*isSimple\s*\?\s*"Pipes & Wires"\s*:\s*"⚡ X-Ray"/);
+  assert.match(onbSrc, /"btn-inspector-toggle":\s*"Details"/);
+  assert.match(html, /\.pc-hint-dot\s*\{/);
+  assert.match(html, /Contingency \(%\)<span class="pc-hint-dot"/);
+  assert.match(html, /Default Rate \(\$\/hr\)<span class="pc-hint-dot"/);
+  assert.match(pmSrc, /Snow Load \(lbs\/sq ft\)<span class="pc-hint-dot"/);
+  assert.match(pmSrc, /Frost Depth \(in(?:ches)?\)<span class="pc-hint-dot"/);
+});
+
+check("82. Interactive on-screen Spotlight Walkthrough targets real DOM IDs & steps cleanly", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const guidesSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_guides_coach.js"), "utf8");
+  assert.match(html, /id="pc-spotlight-ring"/);
+  assert.match(html, /id="pc-spotlight-card"/);
+  assert.match(html, /id="btn-start-spotlight"/);
+
+  const stepsMatch = guidesSrc.match(/const SPOTLIGHT_TOUR_STEPS = \[[\s\S]*?\];/);
+  assert.ok(stepsMatch, "Expected SPOTLIGHT_TOUR_STEPS array");
+  const steps = new Function(`${stepsMatch[0]}; return SPOTLIGHT_TOUR_STEPS;`)();
+  assert.equal(steps.length, 6);
+  steps.forEach((st) => {
+    assert.ok(html.includes(`id="${st.targetId}"`), `Spotlight target #${st.targetId} missing in shell_template.html`);
+  });
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 82 test groups passed.`);

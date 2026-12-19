@@ -790,7 +790,24 @@ function saveNewAccountUI(btnEl) {
 }
 
 function deleteAccountUI(id) {
+  const prev = getPropertyAccountsList().find(x => x && x.id === id);
   deletePropertyAccount(id);
+  if (prev && typeof pushGlobalUndo === "function") {
+    const snap = JSON.parse(JSON.stringify(prev));
+    pushGlobalUndo({
+      label: snap.provider || snap.service || "Account",
+      undo: () => {
+        const list = getPropertyAccountsList().slice();
+        if (!list.some(x => x && x.id === snap.id)) list.push(snap);
+        savePropertyAccountsList(list, true);
+        renderUtilitiesModal();
+      },
+      redo: () => {
+        deletePropertyAccount(snap.id);
+        renderUtilitiesModal();
+      }
+    });
+  }
   renderUtilitiesModal();
 }
 
@@ -814,7 +831,24 @@ function saveNewLabTestUI(btnEl) {
 }
 
 function deleteLabTestUI(id) {
+  const prev = getPropertyLabTestsList().find(x => x && x.id === id);
   deleteLabTest(id);
+  if (prev && typeof pushGlobalUndo === "function") {
+    const snap = JSON.parse(JSON.stringify(prev));
+    pushGlobalUndo({
+      label: snap.reportNumber || snap.labName || "Lab Test",
+      undo: () => {
+        const list = getPropertyLabTestsList().slice();
+        if (!list.some(x => x && x.id === snap.id)) list.push(snap);
+        savePropertyLabTestsList(list, true);
+        renderUtilitiesModal();
+      },
+      redo: () => {
+        deleteLabTest(snap.id);
+        renderUtilitiesModal();
+      }
+    });
+  }
   renderUtilitiesModal();
 }
 

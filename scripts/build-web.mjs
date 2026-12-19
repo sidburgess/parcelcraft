@@ -18,6 +18,7 @@ const jsOrder = [
   "parcelcraft_visual_studio.js",
   "parcelcraft_dashboard.js",
   "parcelcraft_workspace_shell.js",
+  "parcelcraft_history_undo.js",
   "parcelcraft_wbs_portfolio.js",
   "parcelcraft_utilities_studio.js",
   "parcelcraft_field_docs.js",

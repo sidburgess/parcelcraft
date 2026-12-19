@@ -5898,8 +5898,25 @@ function saveNewEquipmentEntryUI(btnEl) {
 }
 
 function deleteEquipmentEntryUI(code) {
+  const prev = getEquipmentRegisterList().find(r => r && r.code === code);
   const next = getEquipmentRegisterList().filter(r => r && r.code !== code);
   persistEquipmentRegisterList(next);
+  if (prev && typeof pushGlobalUndo === "function") {
+    const snap = JSON.parse(JSON.stringify(prev));
+    pushGlobalUndo({
+      label: snap.name || code,
+      undo: () => {
+        const list = getEquipmentRegisterList().slice();
+        if (!list.some(r => r && r.code === snap.code)) list.push(snap);
+        persistEquipmentRegisterList(list);
+        renderEquipmentRegister();
+      },
+      redo: () => {
+        persistEquipmentRegisterList(getEquipmentRegisterList().filter(r => r && r.code !== snap.code));
+        renderEquipmentRegister();
+      }
+    });
+  }
   renderEquipmentRegister();
 }
 
@@ -9323,6 +9340,11 @@ window.addEventListener("keydown", e => {
     if (e.key === "Escape") closeCostBookModal();
     return;
   }
+  const spotCard = document.getElementById("pc-spotlight-card");
+  if (spotCard && spotCard.style.display === "block") {
+    if (e.key === "Escape" && typeof closeSpotlightTour === "function") closeSpotlightTour();
+    return;
+  }
   const gdModal = document.getElementById("guide-modal");
   if (gdModal && gdModal.style.display === "flex") {
     if (e.key === "Escape" && typeof closeGuidesModal === "function") closeGuidesModal();
@@ -9350,12 +9372,27 @@ window.addEventListener("keydown", e => {
   }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !typing) {
     e.preventDefault();
-    if (e.shiftKey) redoScenarioEdit(); else undoScenarioEdit();
+    const in3d = typeof getActiveWorkspace !== "function" || getActiveWorkspace() === "3d";
+    const hasScenUndo = typeof SCEN_STATE !== "undefined" && Array.isArray(SCEN_STATE.undoStack) && SCEN_STATE.undoStack.length > 0;
+    if (e.shiftKey) {
+      if (!in3d && typeof canRedoGlobal === "function" && canRedoGlobal()) redoGlobalAction();
+      else if (typeof redoScenarioEdit === "function") redoScenarioEdit();
+      else if (typeof canRedoGlobal === "function" && canRedoGlobal()) redoGlobalAction();
+    } else if (!in3d && typeof canUndoGlobal === "function" && canUndoGlobal()) {
+      undoGlobalAction();
+    } else if (hasScenUndo) {
+      undoScenarioEdit();
+    } else if (typeof canUndoGlobal === "function" && canUndoGlobal()) {
+      undoGlobalAction();
+    }
     return;
   }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y" && !typing) {
     e.preventDefault();
-    redoScenarioEdit();
+    const in3d = typeof getActiveWorkspace !== "function" || getActiveWorkspace() === "3d";
+    if (!in3d && typeof canRedoGlobal === "function" && canRedoGlobal()) redoGlobalAction();
+    else if (typeof redoScenarioEdit === "function") redoScenarioEdit();
+    else if (typeof canRedoGlobal === "function" && canRedoGlobal()) redoGlobalAction();
     return;
   }
   if (typing) return;

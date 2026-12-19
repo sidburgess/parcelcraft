@@ -368,7 +368,24 @@ function completeMaintenanceTaskUI(id) {
 }
 
 function deleteMaintenanceTaskUI(id) {
+  const prev = getMaintenanceTasksList().find(t => t && t.id === id);
   deleteMaintenanceTask(id);
+  if (prev && typeof pushGlobalUndo === "function") {
+    const snap = JSON.parse(JSON.stringify(prev));
+    pushGlobalUndo({
+      label: snap.title || "Maintenance Task",
+      undo: () => {
+        const list = getMaintenanceTasksList().slice();
+        if (!list.some(t => t && t.id === snap.id)) list.push(snap);
+        saveMaintenanceTasksList(list, true);
+        renderDashboardModal();
+      },
+      redo: () => {
+        deleteMaintenanceTask(snap.id);
+        renderDashboardModal();
+      }
+    });
+  }
   renderDashboardModal();
 }
 

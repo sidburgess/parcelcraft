@@ -399,8 +399,8 @@ function _renderPropSwitchTab(body, prof) {
           <input data-prop-role="new-ws" type="text" class="build-input" style="grid-column:span 2;" placeholder="Save Folder on Your Computer (optional)" />
           <label style="font-size:12px;">Lot Width (ft)<input data-prop-role="new-w" type="number" class="build-input" value="240" /></label>
           <label style="font-size:12px;">Lot Depth (ft)<input data-prop-role="new-d" type="number" class="build-input" value="240" /></label>
-          <label style="font-size:12px;">Snow Load (lbs/sq ft)<input data-prop-role="new-snow" type="number" class="build-input" value="35" /></label>
-          <label style="font-size:12px;">Frost Depth (inches)<input data-prop-role="new-frost" type="number" class="build-input" value="36" /></label>
+          <label style="font-size:12px;">Snow Load (lbs/sq ft)<span class="pc-hint-dot" tabindex="0" title="Weight of winter snow your roof must support—used in roof and beam calculators.">?</span><input data-prop-role="new-snow" type="number" class="build-input" value="35" /></label>
+          <label style="font-size:12px;">Frost Depth (inches)<span class="pc-hint-dot" tabindex="0" title="How deep the ground freezes in winter—tells you how deep footings and buried water pipes must go.">?</span><input data-prop-role="new-frost" type="number" class="build-input" value="36" /></label>
         </div>
         <label style="display:flex; align-items:center; gap:6px; font-size:11px; margin:8px 0;">
           <input data-prop-role="new-starter" type="checkbox" checked />
@@ -558,7 +558,7 @@ function _renderPropProfileTab(body, prof) {
         <label>Lot Depth (ft)<input data-prop-role="pr-lotd" type="number" class="build-input" value="${prof.lotDepthFt}" /></label>
         <label>Site Latitude (°N)<input data-prop-role="pr-lat" type="number" step="0.01" class="build-input" value="${prof.latitudeDeg}" /></label>
         <label>Design Ground Snow (psf)<input data-prop-role="pr-snow" type="number" class="build-input" value="${prof.climateSnowPsf}" /></label>
-        <label>Code Frost Depth (in)<input data-prop-role="pr-frost" type="number" class="build-input" value="${prof.climateFrostIn}" /></label>
+        <label>Frost Depth (in)<span class="pc-hint-dot" tabindex="0" title="How deep the ground freezes in winter—tells you how deep footings and buried water pipes must go.">?</span><input data-prop-role="pr-frost" type="number" class="build-input" value="${prof.climateFrostIn}" /></label>
         <label style="grid-column:span 2;">Datum Label<input data-prop-role="pr-datum" type="text" class="build-input" value="${_pmEsc(prof.datumLabel)}" /></label>
         <label>Frost-Free Start Month (1-12)<input data-prop-role="pr-ffstart" type="number" min="1" max="12" class="build-input" value="${prof.frostFreeStartMonth}" /></label>
         <label>Electric Utility<input data-prop-role="pr-elec" type="text" class="build-input" value="${_pmEsc(prof.utilityElectric)}" /></label>
@@ -858,12 +858,31 @@ function submitPropertyStructureUI() {
 
 function deletePropertyStructureUI(id) {
   const root = _pmRoot();
+  const prev = getPropertyStructuresList().find((s) => s && s.id === id);
   if (typeof root.createAutoSafetyBackup === "function") {
     root.createAutoSafetyBackup("pre-delete");
   }
   setPropertyStructuresList(getPropertyStructuresList().filter((s) => s.id !== id));
   if (typeof root.__deletePropertyStructureRemote === "function") {
     root.__deletePropertyStructureRemote(id);
+  }
+  if (prev && typeof pushGlobalUndo === "function") {
+    const snap = JSON.parse(JSON.stringify(prev));
+    pushGlobalUndo({
+      label: snap.name || "Building",
+      undo: () => {
+        const list = getPropertyStructuresList().slice();
+        if (!list.some((s) => s && s.id === snap.id)) list.push(snap);
+        setPropertyStructuresList(list);
+        if (typeof root.__savePropertyStructureRemote === "function") root.__savePropertyStructureRemote(snap);
+        renderPropertyHubModal();
+      },
+      redo: () => {
+        setPropertyStructuresList(getPropertyStructuresList().filter((s) => s.id !== snap.id));
+        if (typeof root.__deletePropertyStructureRemote === "function") root.__deletePropertyStructureRemote(snap.id);
+        renderPropertyHubModal();
+      }
+    });
   }
   renderPropertyHubModal();
 }
@@ -966,7 +985,24 @@ function submitAddPropertyRoomUI() {
 }
 
 function deletePropertyRoomUI(roomId) {
+  const prev = getPropertyRoomsList().find((r) => r && r.id === roomId);
   savePropertyRoomsList(getPropertyRoomsList().filter((r) => r.id !== roomId), true);
+  if (prev && typeof pushGlobalUndo === "function") {
+    const snap = JSON.parse(JSON.stringify(prev));
+    pushGlobalUndo({
+      label: snap.name || "Room",
+      undo: () => {
+        const list = getPropertyRoomsList().slice();
+        if (!list.some((r) => r && r.id === snap.id)) list.push(snap);
+        savePropertyRoomsList(list, true);
+        renderPropertyHubModal();
+      },
+      redo: () => {
+        savePropertyRoomsList(getPropertyRoomsList().filter((r) => r.id !== snap.id), true);
+        renderPropertyHubModal();
+      }
+    });
+  }
   renderPropertyHubModal();
 }
 
@@ -996,8 +1032,27 @@ function submitAddSiteFeatureUI() {
 }
 
 function deletePropertySiteFeatureUI(featId) {
+  const prev = getPropertySiteFeaturesList().find((f) => f && f.id === featId);
   savePropertySiteFeaturesList(getPropertySiteFeaturesList().filter((f) => f.id !== featId), true);
   if (typeof sceneDirty !== "undefined") { sceneDirty = true; requestRender?.(); }
+  if (prev && typeof pushGlobalUndo === "function") {
+    const snap = JSON.parse(JSON.stringify(prev));
+    pushGlobalUndo({
+      label: snap.name || "Yard Feature",
+      undo: () => {
+        const list = getPropertySiteFeaturesList().slice();
+        if (!list.some((f) => f && f.id === snap.id)) list.push(snap);
+        savePropertySiteFeaturesList(list, true);
+        if (typeof sceneDirty !== "undefined") { sceneDirty = true; requestRender?.(); }
+        renderPropertyHubModal();
+      },
+      redo: () => {
+        savePropertySiteFeaturesList(getPropertySiteFeaturesList().filter((f) => f.id !== snap.id), true);
+        if (typeof sceneDirty !== "undefined") { sceneDirty = true; requestRender?.(); }
+        renderPropertyHubModal();
+      }
+    });
+  }
   renderPropertyHubModal();
 }
 
