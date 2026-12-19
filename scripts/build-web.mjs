@@ -46,6 +46,10 @@ const offlineVars = `<style>
     --background: #f1f5f9; --foreground: #0f172a; --card: #ffffff;
     --border: #cbd5e1; --muted-foreground: #334155; --primary: #2563eb; --primary-foreground: #ffffff;
   }
+  html.high-contrast {
+    --background: #000000; --foreground: #ffffff; --card: #0a0f1c;
+    --border: #facc15; --muted-foreground: #f1f5f9; --primary: #38bdf8; --primary-foreground: #000000;
+  }
 </style>`;
 
 const themeBtn = `<button onclick="if(window.openDriveWorkspaceFolder){window.openDriveWorkspaceFolder();}" class="hdr-btn hide-md" title="Open Active Property Workspace Folder">Folder</button><button onclick="if(window.toggleDesktopTheme){window.toggleDesktopTheme();}else{document.documentElement.classList.toggle('light');sceneDirty=true;requestRender();}" class="hdr-btn hide-sm" title="Switch Light / Dark Theme">Theme</button>`;

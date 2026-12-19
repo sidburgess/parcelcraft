@@ -529,6 +529,33 @@ __HEAD_EXTRA__
     background: var(--card, #111827); color: var(--foreground, #f8fafc); border: 1px solid var(--border, #334155);
     border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 500; box-shadow: 0 4px 12px rgba(0,0,0,0.25);
   }
+  html.high-contrast button:focus-visible, html.high-contrast input:focus-visible, html.high-contrast select:focus-visible, html.high-contrast textarea:focus-visible, html.high-contrast [tabindex]:focus-visible {
+    outline: 3px solid #facc15; outline-offset: 2px;
+  }
+  html.high-contrast .equip-row, html.high-contrast .hdr-btn, html.high-contrast .seg-bar { border-width: 1.5px; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  }
+  .pc-docked-panel {
+    width: 100% !important; max-width: none !important; height: auto !important; max-height: none !important;
+    border: 1px solid var(--border); box-shadow: none; background: var(--card); border-radius: 10px;
+  }
+  .pc-docked-panel > .equip-hdr .close-btn { display: none !important; }
+  .pc-subtab-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; align-items: center; }
+  .save-pill {
+    display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 7px; border-radius: 999px;
+    font-size: 11px; font-weight: 600; border: 1px solid var(--border); background: var(--background);
+    color: #10b981; white-space: nowrap; flex-shrink: 0;
+  }
+  .save-pill[data-state="saving"] { color: #f59e0b; border-color: #f59e0b; }
+  .save-pill[data-state="error"] { color: #ef4444; border-color: #ef4444; }
+  .build-measure-pill {
+    position: fixed; pointer-events: none; z-index: 45; display: none; padding: 5px 9px; border-radius: 7px;
+    background: rgba(15, 23, 42, 0.94); color: #f8fafc; border: 1px solid #38bdf8;
+    font-size: 12px; font-weight: 600; font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.38); white-space: nowrap;
+  }
   @media (max-width: 1480px) {
     .hide-xl { display: none !important; }
   }
@@ -537,12 +564,12 @@ __HEAD_EXTRA__
     .coach-keys { display: none; }
   }
   @media (max-width: 1180px) {
-    .ws-crumb, .ws-sub { display: none !important; }
+    .ws-crumb, .ws-sub, .save-pill { display: none !important; }
     .top-bar { padding: 0 6px; gap: 4px; }
     .top-left, .top-right { gap: 4px; }
-    .brand-pill { max-width: 112px; overflow: hidden; text-overflow: ellipsis; }
-    .loc-select { max-width: 98px; }
-    .elev-select, .scen-select { max-width: 92px; }
+    .brand-pill { max-width: 106px; overflow: hidden; text-overflow: ellipsis; }
+    .loc-select { max-width: 92px; }
+    .elev-select, .scen-select { max-width: 88px; }
     .seg-btn, .hdr-btn { padding: 0 5px; font-size: 11.5px; }
     .search-trigger { padding: 0 6px; }
     .search-trigger .kbd-tag { display: none; }
@@ -664,6 +691,7 @@ __HEAD_EXTRA__
     <div class="top-left">
       <button id="brand-property-btn" onclick="openPropertyHubModal('switch')" class="brand-pill" style="cursor:pointer; border:none;" title="Switch or edit your active property">New Property</button>
       <span id="ws-breadcrumb" class="ws-crumb hide-sm">3D Property View</span>
+      <span id="save-state-pill" class="save-pill hide-md" data-state="saved" role="status" aria-live="polite" title="All changes are saved automatically to your local property folder">✓ Saved</span>
       <button id="btn-3d-panels" onclick="toggle3dPanelDrawer()" class="hdr-btn only-3d" title="Open 3D panels: Items, Renovate, Layers, Photos, Files (Shortcut: [)">Panels</button>
       <button id="btn-tree-top" onclick="setLeftTab(state.leftTab==='explorer'?null:'explorer')" class="hdr-btn hide-xl only-3d" title="Browse all items and rooms in your property (Shortcut: [)">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 5h6v4H4zM14 10h6v4h-6zM14 17h6v4h-6zM7 9v10h7M7 12h7"/></svg>
@@ -679,10 +707,10 @@ __HEAD_EXTRA__
     </div>
 
     <div class="top-right">
-      <!-- Render Lens Switcher: Technical BIM vs Photorealistic PBR + Sun Shadows (P) -->
-      <div class="seg-bar only-3d" title="Toggle between Technical BIM View and Photorealistic Sun/Shadow Lens (Shortcut: P)">
-        <button id="lens-bim" onclick="setRenderLens(false)" class="seg-btn" data-active="true">BIM</button>
-        <button id="lens-photo" onclick="setRenderLens(true)" class="seg-btn">Photoreal</button>
+      <!-- Render Lens Switcher: Structure vs Realistic Sunlight View (P) -->
+      <div class="seg-bar only-3d" title="Switch between Structure View and Realistic Sunlight View (Shortcut: P)">
+        <button id="lens-bim" onclick="setRenderLens(false)" class="seg-btn" data-active="true">Structure</button>
+        <button id="lens-photo" onclick="setRenderLens(true)" class="seg-btn">Realistic</button>
       </div>
 
       <!-- Camera Navigation + Architectural Elevation / Cross-Section Projection -->
@@ -692,31 +720,31 @@ __HEAD_EXTRA__
         <button id="cam-plan" onclick="setNavMode('plan')" class="seg-btn hide-md">Plan</button>
       </div>
 
-      <button id="btn-mep-xray" onclick="toggleMepXray()" class="hdr-btn only-3d" title="See through walls and floors to inspect pipes, wiring, and ducts (Shortcut: U)">⚡ MEP</button>
+      <button id="btn-mep-xray" onclick="toggleMepXray()" class="hdr-btn only-3d" title="See through walls and floors to inspect pipes, wiring, and ducts (Shortcut: U)">⚡ X-Ray</button>
 
       <div id="pro-tools-wrap" class="pro-only pro-tools-wrap only-3d">
-        <button id="btn-pro-tools" onclick="toggleProToolsMenu()" class="hdr-btn" title="Advanced CAD Views, GIS Overlays, Benchmark Ruler, Equipment &amp; Tape Tools">Pro Tools ▾</button>
+        <button id="btn-pro-tools" onclick="toggleProToolsMenu()" class="hdr-btn" title="Advanced Views, Map Overlays, Height Ruler, Equipment &amp; Tape Tools">Pro Tools ▾</button>
         <div id="pro-tools-menu" class="pro-tools-menu">
-          <div style="font-weight:700; font-size:11px; color:var(--muted-foreground);">PRO ENGINEERING &amp; CAD TOOLS</div>
-          <label style="font-size:11px;">Architectural View / Section
+          <div style="font-weight:700; font-size:11px; color:var(--muted-foreground);">PRO TOOLS &amp; OVERLAYS</div>
+          <label style="font-size:11px;">Building View / Section
             <select id="elev-select" class="elev-select" style="width:100%; margin-top:3px;" onchange="setElevationView(this.value)" title="Switch between 3D view, top-down map, and side architectural views">
-              <option value="3d">3D Persp</option>
-              <option value="plan">Site Plan (Top)</option>
-              <option value="east">East Elev</option>
-              <option value="south">South Elev</option>
-              <option value="west">West Elev (Rear)</option>
-              <option value="north">North Elev</option>
-              <option value="secEW">E–W Cross-Sec</option>
-              <option value="secNS">N–S Cross-Sec</option>
+              <option value="3d">3D View</option>
+              <option value="plan">Top-Down Plan</option>
+              <option value="east">East Side</option>
+              <option value="south">South Side</option>
+              <option value="west">West Side (Rear)</option>
+              <option value="north">North Side</option>
+              <option value="secEW">East–West Slice</option>
+              <option value="secNS">North–South Slice</option>
             </select>
           </label>
-          <label style="font-size:11px;">GIS / Site Overlay
-            <select id="gis-lens-select" class="elev-select" style="width:100%; margin-top:3px;" onchange="setGisLens(this.value)" title="Show elevation contours, soil maps, or utility easements over your land (O)">
+          <label style="font-size:11px;">Map &amp; Site Overlay
+            <select id="gis-lens-select" class="elev-select" style="width:100%; margin-top:3px;" onchange="setGisLens(this.value)" title="Show elevation contours, soil maps, or easements over your land (O)">
               <option value="off">Overlay: Off</option>
-              <option value="topo">GIS: LiDAR Contours</option>
-              <option value="soil">GIS: USDA Soils</option>
-              <option value="legal">GIS: Mineral &amp; ROW</option>
-              <option value="climate">GIS: Wind, Snow &amp; PV</option>
+              <option value="topo">Elevation Contours</option>
+              <option value="soil">Soil Map</option>
+              <option value="legal">Easements &amp; Boundaries</option>
+              <option value="climate">Wind, Snow &amp; Sun</option>
             </select>
           </label>
           <div class="pro-tools-row">
@@ -797,7 +825,7 @@ __HEAD_EXTRA__
         <button id="tab-btn-photos" onclick="setLeftTab('photos')" class="drawer-tab-btn" title="Property Photo Library (Shortcut: H)">Photos</button>
         <button id="tab-btn-docs" onclick="setLeftTab('docs')" class="drawer-tab-btn" title="Manuals, Warranties &amp; Documents (Shortcut: J)">Files</button>
         <button id="tab-btn-bookmarks" onclick="openBookmarkModal()" class="drawer-tab-btn" title="Saved 3D Camera Views">Views</button>
-        <button id="tab-btn-engcad" onclick="openEngCadModal('cad')" class="drawer-tab-btn pro-only" title="2D CAD DXF/SVG Plan Export, Engineering Calculators, Gantt &amp; Quotes">CAD/Eng</button>
+        <button id="tab-btn-engcad" onclick="openEngCadModal('cad')" class="drawer-tab-btn pro-only" title="2D Floor Plans, Site Calculators, Schedule &amp; Contractor Bids">Plans &amp; Tools</button>
         <button id="tab-btn-help" onclick="setLeftTab('help')" class="drawer-tab-btn pro-only" title="Controls &amp; Keyboard Shortcuts">Keys</button>
       </div>
 
@@ -807,7 +835,7 @@ __HEAD_EXTRA__
           <div class="seg-grid c5" title="Pivot all property objects by Spatial Assembly, Connected MEP Systems, or Similar Type / BOM">
             <button id="ot-lens-assembly" onclick="setTreeLens('assembly')" data-active="true" title="Spatial Building -> Room -> Assembly -> Attached Hardware &amp; Fasteners">Assembly</button>
             <button id="ot-lens-systems" onclick="setTreeLens('systems')" title="End-to-End Connected Electrical, Water, HVAC/LP &amp; Sanitary/Storm Systems">Systems</button>
-            <button id="ot-lens-similar" onclick="setTreeLens('similar')" title="Group Identical &amp; Similar Parts Across Property or Active Building (Live BOM)">BOM</button>
+            <button id="ot-lens-similar" onclick="setTreeLens('similar')" title="Group identical and similar parts into a parts list">Parts</button>
             <button id="ot-lens-clashes" onclick="setTreeLens('clashes')" title="Automated clash detection: devices in openings, runs through doors/windows or structure, floating devices, exposed runs">Clashes</button>
             <button id="ot-lens-verify" onclick="setTreeLens('verify')" title="Evidence level of every object + room-by-room photo shot list (V tints the 3D view)">Verify</button>
           </div>
@@ -1041,7 +1069,7 @@ __HEAD_EXTRA__
               <button id="btn-scen-checklist" onclick="openInspectionChecklistModal()" class="studio-card-btn" title="Permits and inspection checklist"><span>📋</span><span>Permit Checklist</span></button>
               <button id="btn-scen-costbook" onclick="openCostBookModal()" class="studio-card-btn" title="Adjust local material prices and labor rates"><span>💲</span><span>Material Prices</span></button>
               <button id="btn-scen-portfolio" onclick="openWbsPortfolioModal()" class="studio-card-btn" style="grid-column:span 2; justify-content:center; border-color:#38bdf8;" title="Open all projects, budget, and receipts"><span>📊</span><span>All Projects &amp; Budget</span></button>
-              <button id="btn-scen-engcad" onclick="openEngCadModal('cad')" class="studio-card-btn pro-only" style="grid-column:span 2; justify-content:center; border-color:#10b981;" title="Export 2D DXF/SVG Floor Plans, Run Snow/Frost Calculators, Gantt &amp; Bids"><span>📐</span><span>2D CAD Export, Calculators, Gantt &amp; Bids</span></button>
+              <button id="btn-scen-engcad" onclick="openEngCadModal('cad')" class="studio-card-btn pro-only" style="grid-column:span 2; justify-content:center; border-color:#10b981;" title="Export 2D Floor Plans, Site Calculators, Schedule &amp; Bids"><span>📐</span><span>2D Floor Plans, Calculators, Schedule &amp; Bids</span></button>
             </div>
 
             <div class="panel-sec-hdr">Export &amp; Print</div>
@@ -1164,7 +1192,7 @@ __HEAD_EXTRA__
                 </div>
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
                   <label class="chk-line"><span>Ortho Lock</span><input id="bparam-ortho" type="checkbox" checked onchange="onBuildOrthoChange(this.checked)" /></label>
-                  <label class="chk-line"><span>MEP X-Ray</span><input id="bparam-xray" type="checkbox" checked onchange="onBuildAutoXrayChange(this.checked)" /></label>
+                  <label class="chk-line"><span>Wall X-Ray</span><input id="bparam-xray" type="checkbox" checked onchange="onBuildAutoXrayChange(this.checked)" /></label>
                 </div>
               </div>
             </div>
@@ -1184,12 +1212,12 @@ __HEAD_EXTRA__
           <div class="insp-card">
             <div class="insp-label">Keyboard &amp; Lens Shortcuts</div>
             <div class="insp-prose">
-              • <strong>U:</strong> Toggle <strong>⚡ MEP Wall &amp; Ceiling X-Ray</strong> (inspect all wires, switches, vents &amp; pipes)<br/>
-              • <strong>X:</strong> Toggle <strong>Exploded Assembly, MEP &amp; Screws</strong><br/>
+              • <strong>U:</strong> Toggle <strong>⚡ Wall &amp; Ceiling X-Ray</strong> (inspect wires, switches, vents &amp; pipes)<br/>
+              • <strong>X:</strong> Toggle <strong>Exploded Layers &amp; Fasteners</strong><br/>
               • <strong>Click / Dbl-Click Part:</strong> Inspect / Zoom to Single Wire, Switch, Vent, Panel, Hinge or Screw<br/>
               • <strong>I / F:</strong> Isolate Selected Part / Frame Zoom<br/>
-              • <strong>P:</strong> Toggle <strong>BIM ↔ Photoreal Lens</strong><br/>
-              • <strong>O:</strong> Cycle <strong>GIS &amp; Engineering Overlays</strong><br/>
+              • <strong>P:</strong> Toggle <strong>Structure ↔ Realistic View</strong><br/>
+              • <strong>O:</strong> Cycle <strong>Map &amp; Site Overlays</strong><br/>
               • <strong>R:</strong> Cycle Storey Cuts · <strong>L:</strong> Storey Pole<br/>
               • <strong>W A S D:</strong> Pan Forward / Left / Back / Right<br/>
               • <strong>Q / E:</strong> Pan Down / Up (<strong>Shift</strong> Fast · <strong>Alt</strong> Fine)<br/>
@@ -1224,20 +1252,20 @@ __HEAD_EXTRA__
           <button class="close-btn" style="width:20px; height:20px;" onclick="toggleStoreyPole(false)" title="Hide Storey Pole (L)">&times;</button>
         </div>
         <div class="storey-body">
-          <div class="seg-grid c3" title="Canonical Multi-Building AIA Storey Cuts">
-            <button data-lvl-btn="FULL" onclick="setArchLevel('FULL')" data-active="true" title="Uncut Roofs &amp; Ridges (T.O.R.)">FULL</button>
-            <button data-lvl-btn="ATTIC" onclick="setArchLevel('ATTIC')" title="Strip Roof Sheathing -> Expose House &amp; Barn 3D Attic Trusses (B.O.T.)">ATTIC</button>
-            <button data-lvl-btn="TOP" onclick="setArchLevel('TOP')" title="High Dollhouse Cut at EL. +8'-9&quot; (T.O.P.)">T.O.P.</button>
-            <button data-lvl-btn="L1" onclick="setArchLevel('L1')" title="Standard AIA 4'-0&quot; A.F.F. Floor Plan Cut (EL. +4'-8&quot;)">L1 4'</button>
-            <button data-lvl-btn="GRADE" onclick="setArchLevel('GRADE')" title="Finished Site Grade Cut (EL. +0'-4&quot;)">GR</button>
-            <button data-lvl-btn="B1" onclick="setArchLevel('B1')" title="Basement (-8'-0&quot;) &amp; Subgrade Footings">B1</button>
+          <div class="seg-grid c3" title="Quick building slice heights">
+            <button data-lvl-btn="FULL" onclick="setArchLevel('FULL')" data-active="true" title="Full exterior with roof">FULL</button>
+            <button data-lvl-btn="ATTIC" onclick="setArchLevel('ATTIC')" title="Remove roof to see attic framing">ATTIC</button>
+            <button data-lvl-btn="TOP" onclick="setArchLevel('TOP')" title="Cut just above main walls">Walls</button>
+            <button data-lvl-btn="L1" onclick="setArchLevel('L1')" title="Main floor plan cut at 4 ft">Floor 1</button>
+            <button data-lvl-btn="GRADE" onclick="setArchLevel('GRADE')" title="Finished ground level cut">Ground</button>
+            <button data-lvl-btn="B1" onclick="setArchLevel('B1')" title="Basement and foundation">Basement</button>
           </div>
 
-          <div id="datum-tick-list" class="datum-list" title="Active Building AIA Elevation Schedule (BM 0'-0&quot; = Site Grade)"></div>
+          <div id="datum-tick-list" class="datum-list" title="Building floor heights relative to ground level"></div>
 
           <div>
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2px;">
-              <span style="color:var(--muted-foreground); font-weight:600;">✂ Z-Cut</span>
+              <span style="color:var(--muted-foreground); font-weight:600;">✂ Slice Height</span>
               <span id="zcut-readout" style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-weight:700;">Uncut (+32')</span>
             </div>
             <input id="zcut-slider" type="range" min="-9.0" max="26.0" step="0.08" value="26.0" oninput="setCutZSlider(this.value)" style="width:100%; accent-color:var(--primary); margin:0;" title="Scrub live horizontal section plane from EL. -9'-0&quot; to +26'-0&quot;" />
@@ -1320,8 +1348,8 @@ __HEAD_EXTRA__
       <!-- Contextual GIS & Engineering Overlay Legend Card (Shown ONLY when an Overlay is Active!) -->
       <div id="gis-legend-card" class="gis-legend-card">
         <div style="padding:7px 10px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:6px;">
-          <strong id="gis-legend-title" style="font-size:12px;">GIS Overlay</strong>
-          <button class="close-btn" style="width:20px; height:20px;" onclick="setGisLens('off')" title="Turn off GIS Overlay (O)">&times;</button>
+          <strong id="gis-legend-title" style="font-size:12px;">Map Overlay</strong>
+          <button class="close-btn" style="width:20px; height:20px;" onclick="setGisLens('off')" title="Turn off Map Overlay (O)">&times;</button>
         </div>
         <div id="gis-legend-body" style="padding:8px 10px; line-height:1.45;"></div>
       </div>
@@ -1350,6 +1378,7 @@ __HEAD_EXTRA__
         <span id="scale-readout" class="hide-md" style="color:var(--muted-foreground);">3D View · Full Exterior · 430 ft view</span>
         <span id="measure-readout" class="hud-pill" style="display:none; background:var(--primary); color:var(--primary-foreground); border-color:var(--primary); padding:2px 8px;"></span>
       </div>
+      <div id="build-measure-pill" class="build-measure-pill" aria-hidden="true"></div>
     </div>
 
     <!-- Contextual Right Inspector Drawer -->
@@ -1509,6 +1538,7 @@ __HEAD_EXTRA__
           <select id="set-theme" class="build-select">
             <option value="dark">Dark Blueprint</option>
             <option value="light">Light Paper</option>
+            <option value="high-contrast">High Contrast (Accessibility)</option>
           </select>
         </div>
         <div class="equip-row">
@@ -1557,10 +1587,12 @@ __HEAD_EXTRA__
           <label style="font-weight:700;">Automatic Local Backups</label>
           <span id="set-backup-status" class="gap-chip">Ready</span>
         </div>
-        <div style="font-size:12px; color:var(--muted-foreground); margin-bottom:6px;">Save a snapshot copy of all your property records into your Backups folder.</div>
-        <div>
+        <div style="font-size:12px; color:var(--muted-foreground); margin-bottom:6px;">Save a snapshot copy of all your property records into your Backups folder or restore an earlier snapshot.</div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
           <button id="btn-backup-now" onclick="runWorkspaceBackupUI()" class="ot-chip" data-active="true">Save Backup Now</button>
+          <button id="btn-refresh-backups" onclick="refreshWorkspaceBackupsUI()" class="ot-chip">Refresh List</button>
         </div>
+        <div id="set-backup-list" style="margin-top:8px; display:flex; flex-direction:column; gap:5px; max-height:165px; overflow-y:auto;"></div>
       </div>
       <div class="equip-row" style="border-color:var(--primary);">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
@@ -1696,12 +1728,14 @@ __HEAD_EXTRA__
       </div>
     </div>
     <div class="equip-tools" style="justify-content:space-between;">
-      <div class="seg-bar">
+      <div class="seg-bar" style="flex-wrap:wrap;">
         <button id="wbs-tab-packages" onclick="setWbsPortfolioTab('packages')" class="seg-btn" data-active="true">Projects</button>
         <button id="wbs-tab-cashflow" onclick="setWbsPortfolioTab('cashflow')" class="seg-btn">Budget &amp; Timeline</button>
         <button id="wbs-tab-zones" onclick="setWbsPortfolioTab('zones')" class="seg-btn">By Area</button>
         <button id="wbs-tab-audits" onclick="setWbsPortfolioTab('audits')" class="seg-btn">Review Notes</button>
         <button id="wbs-tab-ledger" onclick="setWbsPortfolioTab('ledger')" class="seg-btn">💰 Receipts &amp; History</button>
+        <button id="wbs-tab-shopping" onclick="setWbsPortfolioTab('shopping')" class="seg-btn">🛒 Shopping &amp; Prices</button>
+        <button id="wbs-tab-tools" onclick="setWbsPortfolioTab('tools')" class="seg-btn">📋 Plans &amp; Checks</button>
       </div>
       <div id="wbs-kpi-bar" style="flex:1 1 360px; min-width:0;"></div>
     </div>
@@ -1738,16 +1772,17 @@ __HEAD_EXTRA__
         <span id="util-source-badge" class="equip-badge ACTIVE">Saved</span>
       </div>
       <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-        <button id="btn-util-equip" onclick="openEquipmentRegister()" class="btn-secondary">⚙️ Equipment List</button>
+        <button id="btn-util-equip" onclick="setUtilitiesTab('equipment')" class="btn-secondary">⚙️ Equipment List</button>
         <button onclick="setActiveWorkspace('3d')" class="btn-primary">&larr; 3D View</button>
       </div>
     </div>
     <div class="equip-tools" style="justify-content:space-between;">
-      <div class="seg-bar">
+      <div class="seg-bar" style="flex-wrap:wrap;">
         <button id="util-tab-panels" onclick="setUtilitiesTab('panels')" class="seg-btn" data-active="true">⚡ Breaker Panels</button>
         <button id="util-tab-nec" onclick="setUtilitiesTab('nec')" class="seg-btn">🔌 Power Capacity</button>
         <button id="util-tab-water" onclick="setUtilitiesTab('water')" class="seg-btn">💧 Water &amp; Winterizing</button>
         <button id="util-tab-accounts" onclick="setUtilitiesTab('accounts')" class="seg-btn">📞 Bills &amp; Water Tests</button>
+        <button id="util-tab-equipment" onclick="setUtilitiesTab('equipment')" class="seg-btn">⚙️ Equipment</button>
       </div>
       <span class="equip-meta">Saved automatically to your property folder</span>
     </div>
@@ -1787,14 +1822,14 @@ __HEAD_EXTRA__
   <div class="equip-box" style="width:1020px; height:84vh;">
     <div class="equip-hdr">
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-        <span style="font-size:14px; font-weight:700;">Engineering, 2D CAD Export, Gantt &amp; Bid Comparator</span>
-        <span id="engcad-badge" class="equip-badge ACTIVE">DXF / SVG Ready</span>
+        <span style="font-size:14px; font-weight:700;">Floor Plans, Site Calculators, Schedule &amp; Bids</span>
+        <span id="engcad-badge" class="equip-badge ACTIVE">Floor Plans Ready</span>
       </div>
-      <button class="close-btn" aria-label="Close" onclick="closeEngCadModal()" title="Close Engineering &amp; CAD (Esc)">&times;</button>
+      <button class="close-btn" aria-label="Close" onclick="closeEngCadModal()" title="Close Plans &amp; Tools (Esc)">&times;</button>
     </div>
     <div class="equip-tools" style="justify-content:space-between;">
       <div class="seg-bar">
-        <button id="engcad-tab-cad" onclick="setEngCadTab('cad')" class="seg-btn" data-active="true">📐 2D CAD DXF/SVG</button>
+        <button id="engcad-tab-cad" onclick="setEngCadTab('cad')" class="seg-btn" data-active="true">📐 2D Floor Plans</button>
         <button id="engcad-tab-calc" onclick="setEngCadTab('calc')" class="seg-btn">🧮 Site Calculators</button>
         <button id="engcad-tab-gantt" onclick="setEngCadTab('gantt')" class="seg-btn">📅 Gantt Schedule</button>
         <button id="engcad-tab-bids" onclick="setEngCadTab('bids')" class="seg-btn">💼 Contractor Bids</button>
@@ -1847,7 +1882,7 @@ __HEAD_EXTRA__
 </div>
 
 <!-- Desktop Export / Action Toast -->
-<div id="desktop-toast" class="desktop-toast">
+<div id="desktop-toast" class="desktop-toast" role="status" aria-live="polite">
   <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
     <strong id="desktop-toast-title" style="color:#10b981;">Saved to Drive</strong>
     <button class="close-btn" style="width:20px; height:20px;" onclick="hideDesktopToast()" title="Dismiss">&times;</button>
@@ -2032,6 +2067,8 @@ __HEAD_EXTRA__
   </div>
 </div>
 
+<div id="a11y-live-region" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+<div id="a11y-alert-region" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
 <div id="tooltip"></div>
 <script>
 __SCRIPT_BODY__

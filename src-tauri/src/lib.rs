@@ -2,12 +2,12 @@ pub mod db;
 
 use db::{
     backup_property_db_snapshot, delete_structure_db, get_active_property_db, get_kv_blob_db,
-    get_pref_db, get_profile_db, list_properties_db, list_structures_db,
+    get_pref_db, get_profile_db, list_properties_db, list_property_db_backups, list_structures_db,
     load_collection_records_db, load_scenarios_db, open_property_db, open_registry_db,
     put_kv_blob_db, register_property_db, registry_db_path_default, remove_property_db,
-    save_collection_records_db, save_profile_db, save_structure_db,
-    set_active_property_db, set_pref_db, sync_scenarios_db, PropertyProfile, PropertyStructure,
-    RegisteredProperty,
+    restore_property_db_snapshot, save_collection_records_db, save_profile_db, save_structure_db,
+    set_active_property_db, set_pref_db, sync_scenarios_db, BackupSnapshotInfo, PropertyProfile,
+    PropertyStructure, RegisteredProperty,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -184,6 +184,8 @@ pub fn sanitize_app_settings(mut s: AppSettings) -> AppSettings {
     s.workspace_path = s.workspace_path.trim().to_string();
     s.theme = if s.theme.trim().eq_ignore_ascii_case("light") {
         "light".to_string()
+    } else if s.theme.trim().eq_ignore_ascii_case("high-contrast") {
+        "high-contrast".to_string()
     } else {
         "dark".to_string()
     };
@@ -1576,6 +1578,29 @@ fn backup_workspace_metadata() -> Result<BackupResult, String> {
 }
 
 #[tauri::command]
+fn list_workspace_backups() -> Result<Vec<BackupSnapshotInfo>, String> {
+    let (root, _db) = resolve_active_workspace_and_db()?;
+    list_property_db_backups(&root, &backups_dir_for(&root))
+}
+
+#[tauri::command]
+fn restore_workspace_backup(filename: String) -> Result<BackupResult, String> {
+    let (root, db) = resolve_active_workspace_and_db()?;
+    let (pre_restore_path, restored_bytes) =
+        restore_property_db_snapshot(&db, &backups_dir_for(&root), &filename)?;
+    let rel_path = pre_restore_path
+        .strip_prefix(&root)
+        .map(|p| p.to_string_lossy().replace('\\', "/"))
+        .unwrap_or_else(|_| pre_restore_path.to_string_lossy().replace('\\', "/"));
+    Ok(BackupResult {
+        backup_dir: pre_restore_path.to_string_lossy().into_owned(),
+        rel_path,
+        file_count: 1,
+        total_bytes: restored_bytes,
+    })
+}
+
+#[tauri::command]
 fn load_workspace_wbs_plan() -> Result<Option<Value>, String> {
     let Some((_, _, db)) = resolve_active_property_context() else { return Ok(None); };
     get_kv_blob_db(&db, "wbs_plan", "default")
@@ -1925,6 +1950,8 @@ pub fn run() {
             load_workspace_cost_book,
             save_workspace_cost_book,
             backup_workspace_metadata,
+            list_workspace_backups,
+            restore_workspace_backup,
             load_workspace_wbs_plan,
             save_workspace_wbs_plan,
             load_workspace_wbs_state,
@@ -1995,6 +2022,12 @@ mod tests {
         assert_eq!(clean.workspace_path, "C:\\Temp\\OakLot");
         assert_eq!(clean.theme, "light");
         assert_eq!(clean.contingency_pct, 15.0);
+
+        let hc = sanitize_app_settings(AppSettings {
+            theme: "High-Contrast".to_string(),
+            ..AppSettings::default()
+        });
+        assert_eq!(hc.theme, "high-contrast");
     }
 
     #[test]

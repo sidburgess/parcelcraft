@@ -5912,6 +5912,11 @@ function setEquipFilter(f) {
 }
 
 function openEquipmentRegister() {
+  if (typeof setActiveWorkspace === "function" && typeof dockModalIntoHost === "function" && typeof setUtilitiesTab === "function") {
+    setUtilitiesTab("equipment");
+    setActiveWorkspace("utilities");
+    return;
+  }
   const modal = document.getElementById("equip-modal");
   if (!modal) return;
   modal.style.display = "flex";
@@ -5921,6 +5926,10 @@ function openEquipmentRegister() {
 }
 
 function closeEquipmentRegister() {
+  if (typeof isModalDocked === "function" && isModalDocked("equip-modal")) {
+    if (typeof setUtilitiesTab === "function") setUtilitiesTab("panels");
+    return;
+  }
   const modal = document.getElementById("equip-modal");
   if (modal) modal.style.display = "none";
 }
@@ -7044,6 +7053,144 @@ function updateSelectedProposedField(field, val) {
   syncScenarioAfterMutation(false);
 }
 
+function getProposedNudgeStepFt() {
+  const raw = (typeof SCEN_STATE !== "undefined" && Number.isFinite(Number(SCEN_STATE.nudgeStepFt)))
+    ? Number(SCEN_STATE.nudgeStepFt)
+    : 0.5;
+  return raw > 0 ? raw : 0.5;
+}
+
+function setProposedNudgeStepFt(stepFt) {
+  if (typeof SCEN_STATE === "undefined") return;
+  const num = Number(stepFt);
+  if (!Number.isFinite(num) || num <= 0) return;
+  SCEN_STATE.nudgeStepFt = Number(num.toFixed(4));
+  if (typeof syncInspector === "function") syncInspector();
+}
+
+function nudgeSelectedProposedByStep(dirLeftRight, dirFwdBack, dirUpDown) {
+  const step = getProposedNudgeStepFt();
+  const dw = (Number(dirLeftRight) || 0) * step;
+  const dn = (Number(dirFwdBack) || 0) * step;
+  const dz = (Number(dirUpDown) || 0) * step;
+  nudgeSelectedProposed(dw, dn, dz);
+}
+
+function rotateSelectedProposed(deltaDeg) {
+  const sc = getActiveScenario();
+  if (!sc || sc.locked || !SCEN_STATE.selectedElementId) return;
+  const el = sc.elements.find(x => x.id === SCEN_STATE.selectedElementId);
+  if (!el) return;
+  const deg = Number(deltaDeg) || 0;
+  if (!deg) return;
+  pushScenarioUndo();
+  el.rotDeg = (((Number(el.rotDeg) || 0) + deg) % 360 + 360) % 360;
+  if (el.pts && el.pts.length >= 2) {
+    let cx = 0, cy = 0;
+    el.pts.forEach(p => { cx += p[0]; cy += p[1]; });
+    cx /= el.pts.length;
+    cy /= el.pts.length;
+    const rad = (deg * Math.PI) / 180;
+    const cosA = Math.cos(rad);
+    const sinA = Math.sin(rad);
+    el.pts = el.pts.map(p => {
+      const dx = p[0] - cx;
+      const dy = p[1] - cy;
+      return [
+        Number((cx + dx * cosA - dy * sinA).toFixed(2)),
+        Number((cy + dx * sinA + dy * cosA).toFixed(2)),
+        p[2] !== undefined ? p[2] : el.z0
+      ];
+    });
+  }
+  saveScenariosToStorage();
+  syncScenarioAfterMutation(false);
+}
+
+function startMoveProposedElement3D(elId) {
+  if (typeof SCEN_STATE === "undefined") return;
+  const sc = getActiveScenario();
+  if (!sc || sc.locked) return;
+  const targetId = elId || SCEN_STATE.selectedElementId;
+  const el = sc.elements.find(x => x.id === targetId);
+  if (!el) return;
+  if (SCEN_STATE.moveElementModeId === targetId) {
+    cancelMoveProposedElement3D();
+    return;
+  }
+  SCEN_STATE.selectedElementId = targetId;
+  SCEN_STATE.moveElementModeId = targetId;
+  if (typeof showDesktopToast === "function") {
+    showDesktopToast("Move in 3D", `Click anywhere in the 3D view to move "${el.name}" · Esc to cancel`, { hideFileActions: true });
+  }
+  if (typeof syncInspector === "function") syncInspector();
+}
+
+function cancelMoveProposedElement3D() {
+  if (typeof SCEN_STATE === "undefined") return;
+  if (!SCEN_STATE.moveElementModeId) return;
+  SCEN_STATE.moveElementModeId = null;
+  if (typeof syncInspector === "function") syncInspector();
+}
+
+function formatBuildCursorMeasurement(tool, draftPts, hoverPt, workZ, spec) {
+  if (!tool || !hoverPt) return "";
+  const zVal = Number.isFinite(Number(workZ)) ? Number(workZ) : 0;
+  const pts = Array.isArray(draftPts) ? draftPts : [];
+  if (tool.mode === "point1" || pts.length === 0) {
+    return `${tool.label || "Place"} · Elev ${zVal.toFixed(1)} ft · Click to place`;
+  }
+  const allPts = [...pts, hoverPt];
+  const isRect = tool.mode === "rect2" || (tool.mode === "lineOrRect" && spec && spec.mode === "floor");
+  if (isRect) {
+    const a = allPts[0], b = allPts[allPts.length - 1];
+    const w = Math.abs(b[0] - a[0]);
+    const d = Math.abs(b[1] - a[1]);
+    const area = Math.round(w * d);
+    const rate = (typeof getEffectiveSpecCost === "function" && spec) ? getEffectiveSpecCost(tool.id, spec) : 0;
+    const estCost = (spec && spec.unitCostSf && rate > 0) ? Math.round(area * rate) : 0;
+    return `${w.toFixed(1)} ft × ${d.toFixed(1)} ft (${area} sq ft)${estCost > 0 ? ` · ~\$${estCost}` : ""}`;
+  }
+  const pA = allPts[allPts.length - 2], pB = allPts[allPts.length - 1];
+  const segLen = Math.hypot(pB[0] - pA[0], pB[1] - pA[1]);
+  let totalLen = 0;
+  for (let i = 1; i < allPts.length; i++) {
+    totalLen += Math.hypot(allPts[i][0] - allPts[i - 1][0], allPts[i][1] - allPts[i - 1][1]);
+  }
+  const rate = (typeof getEffectiveSpecCost === "function" && spec) ? getEffectiveSpecCost(tool.id, spec) : 0;
+  const estCost = (spec && spec.unitCostLf && rate > 0) ? Math.round(totalLen * rate) : 0;
+  return `Length ${segLen.toFixed(1)} ft${allPts.length > 2 ? ` (Total ${totalLen.toFixed(1)} ft)` : ""} · Elev ${zVal.toFixed(1)} ft${estCost > 0 ? ` · ~\$${estCost}` : ""}`;
+}
+
+function updateBuildMeasurePill(clientX, clientY, visible) {
+  const pill = document.getElementById("build-measure-pill");
+  if (!pill) return;
+  if (!visible || typeof SCEN_STATE === "undefined" || state.leftTab !== "planner" || !SCEN_STATE.hoverWorldPt) {
+    pill.style.display = "none";
+    return;
+  }
+  const toolId = SCEN_STATE.activeTool;
+  if (!toolId || toolId === "select" || toolId === "demo") {
+    pill.style.display = "none";
+    return;
+  }
+  const tool = getBuildToolInfo(toolId);
+  const spec = getToolSpec(toolId);
+  const txt = formatBuildCursorMeasurement(tool, SCEN_STATE.draftPts, SCEN_STATE.hoverWorldPt, SCEN_STATE.workZ, spec);
+  if (!txt) {
+    pill.style.display = "none";
+    return;
+  }
+  pill.textContent = txt;
+  const vw = typeof window !== "undefined" ? (window.innerWidth || 1280) : 1280;
+  const vh = typeof window !== "undefined" ? (window.innerHeight || 720) : 720;
+  const left = Math.max(8, Math.min(vw - 260, clientX + 16));
+  const top = Math.max(52, Math.min(vh - 42, clientY - 30));
+  pill.style.left = left + "px";
+  pill.style.top = top + "px";
+  pill.style.display = "block";
+}
+
 function nudgeSelectedProposed(dw, dn, dz) {
   const sc = getActiveScenario();
   if (!sc || sc.locked || !SCEN_STATE.selectedElementId) return;
@@ -7122,15 +7269,17 @@ function buildSelectedProposedCardHtml() {
       </div>`
     : "";
   const vertexHint = (el.pts && el.pts.length >= 2)
-    ? `<div style="font-size:11px; color:#38bdf8; margin-bottom:6px;">Tip: Drag cyan V1/V2 vertex handles in 3D to stretch</div>`
+    ? `<div style="font-size:11px; color:#38bdf8; margin-bottom:6px;">Tip: Drag the blue end handles in 3D to stretch, or click Move in 3D</div>`
     : "";
+  const curStep = getProposedNudgeStepFt();
+  const isMoving3d = typeof SCEN_STATE !== "undefined" && SCEN_STATE.moveElementModeId === el.id;
   return `
     <div class="insp-card" style="border-color:${dInfo.hex}; box-shadow:0 0 0 1px ${dInfo.hex};">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
         <span class="equip-badge ACTIVE">${escHtml(dInfo.icon + " " + dInfo.label)}</span>
         <span class="gap-chip">${escHtml(el.phase)} · ~\$${tk.matCost}</span>
       </div>
-      <div style="font-size:12px; color:var(--muted-foreground); margin-bottom:4px;">Proposed Scenario Element (${escHtml(sc.name)})</div>
+      <div style="font-size:12px; color:var(--muted-foreground); margin-bottom:4px;">Planned Item (${escHtml(sc.name)})</div>
       <div style="margin-bottom:6px;">
         <div style="font-size:12px; color:var(--muted-foreground); margin-bottom:2px;">Name</div>
         <input id="prop-edit-name" type="text" class="build-input" value="${escHtml(el.name)}" onchange="updateSelectedProposedField('name', this.value)" />
@@ -7138,19 +7287,19 @@ function buildSelectedProposedCardHtml() {
       ${specFieldHtml}
       <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:4px; margin-bottom:6px;">
         <div>
-          <div style="font-size:12px; color:var(--muted-foreground);">EL Z0</div>
+          <div style="font-size:12px; color:var(--muted-foreground);">Bottom (ft)</div>
           <input id="prop-edit-z0" type="number" step="0.25" class="build-input" value="${el.z0}" onchange="updateSelectedProposedField('z0', this.value)" />
         </div>
         <div>
-          <div style="font-size:12px; color:var(--muted-foreground);">Top Z1</div>
+          <div style="font-size:12px; color:var(--muted-foreground);">Top (ft)</div>
           <input id="prop-edit-z1" type="number" step="0.25" class="build-input" value="${el.z1}" onchange="updateSelectedProposedField('z1', this.value)" />
         </div>
         <div>
-          <div style="font-size:12px; color:var(--muted-foreground);">Rot (&deg;)</div>
+          <div style="font-size:12px; color:var(--muted-foreground);">Angle (&deg;)</div>
           <input id="prop-edit-rot" type="number" step="5" class="build-input" value="${el.rotDeg !== undefined ? el.rotDeg : 0}" onchange="updateSelectedProposedField('rotDeg', this.value)" />
         </div>
         <div>
-          <div style="font-size:12px; color:var(--muted-foreground);">Phase</div>
+          <div style="font-size:12px; color:var(--muted-foreground);">Stage</div>
           <select id="prop-edit-phase" class="build-select" onchange="updateSelectedProposedField('phase', this.value)">
             <option value="Phase 1" ${el.phase === "Phase 1" ? "selected" : ""}>Phase 1</option>
             <option value="Phase 2" ${el.phase === "Phase 2" ? "selected" : ""}>Phase 2</option>
@@ -7159,23 +7308,37 @@ function buildSelectedProposedCardHtml() {
         </div>
       </div>
       <div style="margin-bottom:6px;">
-        <div style="font-size:12px; color:var(--muted-foreground); margin-bottom:2px;">Field Notes / Specs</div>
-        <input id="prop-edit-notes" type="text" class="build-input" value="${escHtml(el.notes || "")}" placeholder="e.g., 20A GFCI circuit #14, PT lumber..." onchange="updateSelectedProposedField('notes', this.value)" />
+        <div style="font-size:12px; color:var(--muted-foreground); margin-bottom:2px;">Notes &amp; Details</div>
+        <input id="prop-edit-notes" type="text" class="build-input" value="${escHtml(el.notes || "")}" placeholder="e.g., 20A GFCI outlet, pressure-treated lumber..." onchange="updateSelectedProposedField('notes', this.value)" />
       </div>
-      <div style="font-size:12px; margin-bottom:6px; font-family:ui-monospace,SFMono-Regular,Consolas,monospace;">Takeoff: ${escHtml(tk.summary)} · ${tk.laborHrs}h DIY</div>
+      <div style="font-size:12px; margin-bottom:6px; font-family:ui-monospace,SFMono-Regular,Consolas,monospace;">Estimate: ${escHtml(tk.summary)} · ${tk.laborHrs}h DIY</div>
       ${vertexHint}
       ${polyBtns}
-      <div style="display:flex; flex-wrap:wrap; gap:3px; margin-bottom:6px;">
-        <button onclick="nudgeSelectedProposed(0.5, 0, 0)" class="ot-chip">W +0.5'</button>
-        <button onclick="nudgeSelectedProposed(-0.5, 0, 0)" class="ot-chip">W -0.5'</button>
-        <button onclick="nudgeSelectedProposed(0, 0.5, 0)" class="ot-chip">N +0.5'</button>
-        <button onclick="nudgeSelectedProposed(0, -0.5, 0)" class="ot-chip">N -0.5'</button>
-        <button onclick="nudgeSelectedProposed(0, 0, 0.5)" class="ot-chip">Z +0.5'</button>
-        <button onclick="nudgeSelectedProposed(0, 0, -0.5)" class="ot-chip">Z -0.5'</button>
+      <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap; margin-bottom:4px;">
+        <span style="font-size:11px; color:var(--muted-foreground); font-weight:600;">Move Step:</span>
+        <button onclick="setProposedNudgeStepFt(1/12)" class="ot-chip" data-active="${Math.abs(curStep - 1/12) < 0.01}">1&quot;</button>
+        <button onclick="setProposedNudgeStepFt(0.5)" class="ot-chip" data-active="${Math.abs(curStep - 0.5) < 0.01}">6&quot;</button>
+        <button onclick="setProposedNudgeStepFt(1.0)" class="ot-chip" data-active="${Math.abs(curStep - 1.0) < 0.01}">1'</button>
       </div>
-      <div class="seg-grid c2">
+      <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:3px; margin-bottom:5px;">
+        <button onclick="nudgeSelectedProposedByStep(-1, 0, 0)" class="ot-chip">&larr; Left</button>
+        <button onclick="nudgeSelectedProposedByStep(0, 1, 0)" class="ot-chip">&uarr; Back</button>
+        <button onclick="nudgeSelectedProposedByStep(1, 0, 0)" class="ot-chip">&rarr; Right</button>
+        <button onclick="nudgeSelectedProposedByStep(0, -1, 0)" class="ot-chip">&darr; Forward</button>
+        <button onclick="nudgeSelectedProposedByStep(0, 0, 1)" class="ot-chip">&#9650; Up</button>
+        <button onclick="nudgeSelectedProposedByStep(0, 0, -1)" class="ot-chip">&#9660; Down</button>
+      </div>
+      <div style="display:flex; align-items:center; gap:3px; flex-wrap:wrap; margin-bottom:6px;">
+        <span style="font-size:11px; color:var(--muted-foreground); font-weight:600;">Rotate:</span>
+        <button onclick="rotateSelectedProposed(-90)" class="ot-chip">&#8634; -90&deg;</button>
+        <button onclick="rotateSelectedProposed(-15)" class="ot-chip">&#8634; -15&deg;</button>
+        <button onclick="rotateSelectedProposed(15)" class="ot-chip">&#8635; +15&deg;</button>
+        <button onclick="rotateSelectedProposed(90)" class="ot-chip">&#8635; +90&deg;</button>
+      </div>
+      <div class="seg-grid c3">
+        <button onclick="startMoveProposedElement3D('${escHtml(el.id)}')" style="${isMoving3d ? "background:#38bdf8; color:#0f172a; font-weight:700;" : ""}">${isMoving3d ? "Cancel Move" : "✥ Move in 3D"}</button>
         <button onclick="duplicateSelectedProposedElement()">Duplicate</button>
-        <button onclick="deleteProposedElementUI('${escHtml(el.id)}')" style="color:#f87171;">Delete Element</button>
+        <button onclick="deleteProposedElementUI('${escHtml(el.id)}')" style="color:#f87171;">Delete Item</button>
       </div>
     </div>`;
 }
@@ -7184,6 +7347,11 @@ function buildSelectedProposedCardHtml() {
 // Scenario Compare Modal
 // ============================================================================
 function openScenarioCompareModal() {
+  if (typeof setActiveWorkspace === "function" && typeof dockModalIntoHost === "function" && typeof setWbsPortfolioTab === "function") {
+    setWbsPortfolioTab("tools", "compare");
+    setActiveWorkspace("projects");
+    return;
+  }
   const modal = document.getElementById("scenario-compare-modal");
   if (!modal) return;
   const selA = document.getElementById("cmp-scen-a");
@@ -7200,6 +7368,10 @@ function openScenarioCompareModal() {
 }
 
 function closeScenarioCompareModal() {
+  if (typeof isModalDocked === "function" && isModalDocked("scenario-compare-modal")) {
+    if (typeof setWbsPortfolioTab === "function") setWbsPortfolioTab("packages");
+    return;
+  }
   const modal = document.getElementById("scenario-compare-modal");
   if (modal) modal.style.display = "none";
 }
@@ -7277,6 +7449,12 @@ function ensureRoadmapSelectionInit() {
 }
 
 function openRoadmapModal() {
+  if (typeof setActiveWorkspace === "function" && typeof dockModalIntoHost === "function" && typeof setWbsPortfolioTab === "function") {
+    ensureRoadmapSelectionInit();
+    setWbsPortfolioTab("tools", "roadmap");
+    setActiveWorkspace("projects");
+    return;
+  }
   const modal = document.getElementById("roadmap-modal");
   if (!modal) return;
   ensureRoadmapSelectionInit();
@@ -7285,6 +7463,10 @@ function openRoadmapModal() {
 }
 
 function closeRoadmapModal() {
+  if (typeof isModalDocked === "function" && isModalDocked("roadmap-modal")) {
+    if (typeof setWbsPortfolioTab === "function") setWbsPortfolioTab("packages");
+    return;
+  }
   const modal = document.getElementById("roadmap-modal");
   if (modal) modal.style.display = "none";
 }
@@ -7589,6 +7771,11 @@ function runScenarioPreflightQA(scen) {
 }
 
 function openPreflightQaModal() {
+  if (typeof setActiveWorkspace === "function" && typeof dockModalIntoHost === "function" && typeof setWbsPortfolioTab === "function") {
+    setWbsPortfolioTab("tools", "preflight");
+    setActiveWorkspace("projects");
+    return;
+  }
   const modal = document.getElementById("preflight-modal");
   if (!modal) return;
   modal.style.display = "flex";
@@ -7596,6 +7783,10 @@ function openPreflightQaModal() {
 }
 
 function closePreflightQaModal() {
+  if (typeof isModalDocked === "function" && isModalDocked("preflight-modal")) {
+    if (typeof setWbsPortfolioTab === "function") setWbsPortfolioTab("packages");
+    return;
+  }
   const modal = document.getElementById("preflight-modal");
   if (modal) modal.style.display = "none";
 }
@@ -7686,16 +7877,25 @@ function getShoppingScopeScenarios() {
 }
 
 function openShoppingListModal(scopeMode) {
-  const modal = document.getElementById("shopping-modal");
-  if (!modal) return;
   if (scopeMode) _shopScopeMode = scopeMode;
   const sel = document.getElementById("shop-scope-select");
   if (sel) sel.value = _shopScopeMode;
+  if (typeof setActiveWorkspace === "function" && typeof dockModalIntoHost === "function" && typeof setWbsPortfolioTab === "function") {
+    setWbsPortfolioTab("shopping", "shopping");
+    setActiveWorkspace("projects");
+    return;
+  }
+  const modal = document.getElementById("shopping-modal");
+  if (!modal) return;
   modal.style.display = "flex";
   renderShoppingListModal();
 }
 
 function closeShoppingListModal() {
+  if (typeof isModalDocked === "function" && isModalDocked("shopping-modal")) {
+    if (typeof setWbsPortfolioTab === "function") setWbsPortfolioTab("packages");
+    return;
+  }
   const modal = document.getElementById("shopping-modal");
   if (modal) modal.style.display = "none";
 }
@@ -7828,6 +8028,11 @@ function persistInspectionChecklistMap(map) {
 }
 
 function openInspectionChecklistModal() {
+  if (typeof setActiveWorkspace === "function" && typeof dockModalIntoHost === "function" && typeof setWbsPortfolioTab === "function") {
+    setWbsPortfolioTab("tools", "checklist");
+    setActiveWorkspace("projects");
+    return;
+  }
   const modal = document.getElementById("checklist-modal");
   if (!modal) return;
   modal.style.display = "flex";
@@ -7835,6 +8040,10 @@ function openInspectionChecklistModal() {
 }
 
 function closeInspectionChecklistModal() {
+  if (typeof isModalDocked === "function" && isModalDocked("checklist-modal")) {
+    if (typeof setWbsPortfolioTab === "function") setWbsPortfolioTab("packages");
+    return;
+  }
   const modal = document.getElementById("checklist-modal");
   if (modal) modal.style.display = "none";
 }
@@ -7923,6 +8132,11 @@ function exportInspectionChecklistCsv() {
 }
 
 function openCostBookModal() {
+  if (typeof setActiveWorkspace === "function" && typeof dockModalIntoHost === "function" && typeof setWbsPortfolioTab === "function") {
+    setWbsPortfolioTab("shopping", "costbook");
+    setActiveWorkspace("projects");
+    return;
+  }
   const modal = document.getElementById("costbook-modal");
   if (!modal) return;
   const cb = getCostBookData();
@@ -7933,6 +8147,10 @@ function openCostBookModal() {
 }
 
 function closeCostBookModal() {
+  if (typeof isModalDocked === "function" && isModalDocked("costbook-modal")) {
+    if (typeof setWbsPortfolioTab === "function") setWbsPortfolioTab("packages");
+    return;
+  }
   const modal = document.getElementById("costbook-modal");
   if (modal) modal.style.display = "none";
 }
@@ -8628,14 +8846,18 @@ function runDeferredHoverPick() {
   const rect = glCanvas.getBoundingClientRect();
   const sx = lastHoverClientX - rect.left, sy = lastHoverClientY - rect.top;
   const inside = sx >= 0 && sy >= 0 && sx <= rect.width && sy <= rect.height;
-  if (!inside || !cam.W) { tooltip.style.display = "none"; return; }
+  if (!inside || !cam.W) { tooltip.style.display = "none"; updateBuildMeasurePill(0, 0, false); return; }
 
   const gp = screenToGround(sx, sy);
   if (typeof SCEN_STATE !== "undefined" && state.leftTab === "planner" && SCEN_STATE.activeTool !== "select" && SCEN_STATE.activeTool !== "demo") {
     SCEN_STATE.hoverWorldPt = getBuildWorldSnapPoint(sx, sy, keysHeld.has("shift"), null, keysHeld.has("alt"));
+    updateBuildMeasurePill(lastHoverClientX, lastHoverClientY, true);
     requestRender();
   } else if (typeof SCEN_STATE !== "undefined" && SCEN_STATE.hoverWorldPt) {
     SCEN_STATE.hoverWorldPt = null;
+    updateBuildMeasurePill(0, 0, false);
+  } else {
+    updateBuildMeasurePill(0, 0, false);
   }
   if (gp) {
     const cc = document.getElementById("cursor-coords");
@@ -8865,6 +9087,29 @@ window.addEventListener("mouseup", e => {
     if (window.__pcMapPlacement && window.__pcMapPlacement.active && typeof commitMapPlacementAt === "function") {
       const pt = screenToGround(sx, sy);
       if (pt) commitMapPlacementAt(-pt.x, pt.y);
+      return;
+    }
+    if (typeof SCEN_STATE !== "undefined" && SCEN_STATE.moveElementModeId) {
+      const sc = getActiveScenario();
+      const mvEl = sc && !sc.locked ? sc.elements.find(x => x.id === SCEN_STATE.moveElementModeId) : null;
+      const targetPt = getBuildWorldSnapPoint(sx, sy, e.shiftKey, mvEl ? mvEl.z0 : null, e.altKey);
+      if (mvEl && targetPt && mvEl.pts && mvEl.pts.length) {
+        let cx = 0, cy = 0;
+        mvEl.pts.forEach(p => { cx += p[0]; cy += p[1]; });
+        cx /= mvEl.pts.length;
+        cy /= mvEl.pts.length;
+        const dw = Number((targetPt[0] - cx).toFixed(2));
+        const dn = Number((targetPt[1] - cy).toFixed(2));
+        pushScenarioUndo();
+        mvEl.pts = mvEl.pts.map(p => [Number((p[0] + dw).toFixed(2)), Number((p[1] + dn).toFixed(2)), p[2]]);
+        saveScenariosToStorage();
+        syncScenarioAfterMutation(false);
+        if (typeof showDesktopToast === "function") {
+          showDesktopToast("Moved in 3D", `Moved "${mvEl.name}"`, { hideFileActions: true });
+        }
+      }
+      SCEN_STATE.moveElementModeId = null;
+      if (typeof syncInspector === "function") syncInspector();
       return;
     }
     if (typeof SCEN_STATE !== "undefined" && state.leftTab === "planner" && SCEN_STATE.activeTool !== "select") {
@@ -9124,7 +9369,8 @@ window.addEventListener("keydown", e => {
     return;
   }
   if (e.key === "Escape") {
-    if (typeof SCEN_STATE !== "undefined" && SCEN_STATE.draftPts.length > 0) { cancelBuildDraft(); }
+    if (typeof SCEN_STATE !== "undefined" && SCEN_STATE.moveElementModeId) { cancelMoveProposedElement3D(); }
+    else if (typeof SCEN_STATE !== "undefined" && SCEN_STATE.draftPts.length > 0) { cancelBuildDraft(); }
     else if (typeof SCEN_STATE !== "undefined" && state.leftTab === "planner" && SCEN_STATE.activeTool !== "select") { setActiveBuildTool("select"); }
     else if (state.activeLensIdx >= 0 || (state.lensGhostAlpha || 0) > 0.01) closePhotoLensCard();
     else if (state.measureMode) toggleMeasure();

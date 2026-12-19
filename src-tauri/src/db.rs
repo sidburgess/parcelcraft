@@ -1,4 +1,4 @@
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::fs;
@@ -1031,6 +1031,161 @@ pub fn backup_property_db_snapshot(db_path: &Path, backup_dir: &Path) -> Result<
     Ok((dst, bytes))
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupSnapshotInfo {
+    pub filename: String,
+    pub rel_path: String,
+    pub size_bytes: u64,
+    pub created_ts: u64,
+}
+
+fn parse_ts_from_backup_name(name: &str) -> u64 {
+    let stem = name.strip_suffix(".db").unwrap_or(name);
+    stem.rsplit('_')
+        .next()
+        .and_then(|s| s.parse::<u64>().ok())
+        .unwrap_or(0)
+}
+
+pub fn list_property_db_backups(root: &Path, backup_dir: &Path) -> Result<Vec<BackupSnapshotInfo>, String> {
+    if !backup_dir.exists() {
+        return Ok(Vec::new());
+    }
+    let entries = fs::read_dir(backup_dir)
+        .map_err(|e| format!("Failed reading backup dir {}: {e}", backup_dir.display()))?;
+    let mut out = Vec::new();
+    for entry in entries.flatten() {
+        let p = entry.path();
+        if !p.is_file() {
+            continue;
+        }
+        let is_db = p
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.eq_ignore_ascii_case("db"))
+            .unwrap_or(false);
+        if !is_db {
+            continue;
+        }
+        let Some(fname) = p.file_name().and_then(|n| n.to_str()).map(|s| s.to_string()) else {
+            continue;
+        };
+        let meta = fs::metadata(&p).ok();
+        let size_bytes = meta.as_ref().map(|m| m.len()).unwrap_or(0);
+        let created_ts = meta
+            .and_then(|m| m.modified().ok())
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map(|d| d.as_secs())
+            .unwrap_or_else(|| parse_ts_from_backup_name(&fname));
+        let rel_path = p
+            .strip_prefix(root)
+            .map(|r| r.to_string_lossy().replace('\\', "/"))
+            .unwrap_or_else(|_| fname.clone());
+        out.push(BackupSnapshotInfo {
+            filename: fname,
+            rel_path,
+            size_bytes,
+            created_ts,
+        });
+    }
+    out.sort_by(|a, b| b.created_ts.cmp(&a.created_ts).then_with(|| b.filename.cmp(&a.filename)));
+    Ok(out)
+}
+
+pub fn restore_property_db_snapshot(
+    db_path: &Path,
+    backup_dir: &Path,
+    filename: &str,
+) -> Result<(PathBuf, u64), String> {
+    let trimmed = filename.trim();
+    if trimmed.is_empty()
+        || trimmed.contains('/')
+        || trimmed.contains('\\')
+        || trimmed.contains("..")
+    {
+        return Err("Invalid backup filename.".to_string());
+    }
+    let name_path = Path::new(trimmed);
+    if name_path.file_name().and_then(|n| n.to_str()) != Some(trimmed) {
+        return Err("Invalid backup filename.".to_string());
+    }
+    let is_db = name_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.eq_ignore_ascii_case("db"))
+        .unwrap_or(false);
+    if !is_db {
+        return Err("Backup file must have a .db extension.".to_string());
+    }
+
+    let src = backup_dir.join(trimmed);
+    if !src.is_file() {
+        return Err(format!("Backup snapshot not found: {trimmed}"));
+    }
+
+    // Validate snapshot SQLite integrity in read-only mode before touching live DB.
+    {
+        let ro_conn = Connection::open_with_flags(&src, OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .map_err(|e| format!("Failed opening backup snapshot: {e}"))?;
+        let check: String = ro_conn
+            .query_row("PRAGMA integrity_check;", [], |r| r.get(0))
+            .map_err(|e| format!("Backup integrity check failed: {e}"))?;
+        if !check.eq_ignore_ascii_case("ok") {
+            return Err(format!("Backup snapshot failed integrity check: {check}"));
+        }
+    }
+
+    fs::create_dir_all(backup_dir)
+        .map_err(|e| format!("Failed creating backup dir {}: {e}", backup_dir.display()))?;
+
+    let pre_restore_path = backup_dir.join(format!("parcelcraft_pre_restore_{}.db", now_secs()));
+    if db_path.exists() {
+        if pre_restore_path.exists() {
+            let _ = fs::remove_file(&pre_restore_path);
+        }
+        let live_conn = open_property_db(db_path)?;
+        live_conn
+            .execute("VACUUM INTO ?1", params![pre_restore_path.to_string_lossy().as_ref()])
+            .map_err(|e| format!("Pre-restore safety backup failed: {e}"))?;
+        drop(live_conn);
+    }
+
+    if let Some(parent) = db_path.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("Failed creating DB parent dir {}: {e}", parent.display()))?;
+    }
+    let tmp_restore = db_path.with_extension(format!("restore_{}.tmp", now_secs()));
+    if tmp_restore.exists() {
+        let _ = fs::remove_file(&tmp_restore);
+    }
+    {
+        let ro_conn = Connection::open_with_flags(&src, OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .map_err(|e| format!("Failed reading backup snapshot: {e}"))?;
+        ro_conn
+            .execute("VACUUM INTO ?1", params![tmp_restore.to_string_lossy().as_ref()])
+            .map_err(|e| format!("Materializing restored DB failed: {e}"))?;
+    }
+
+    let restored_bytes = fs::metadata(&tmp_restore).map(|m| m.len()).unwrap_or(0);
+
+    // Clear stale WAL/SHM sidecar files before replacing DB file.
+    let wal_path = PathBuf::from(format!("{}-wal", db_path.to_string_lossy()));
+    let shm_path = PathBuf::from(format!("{}-shm", db_path.to_string_lossy()));
+    let _ = fs::remove_file(&wal_path);
+    let _ = fs::remove_file(&shm_path);
+
+    if fs::rename(&tmp_restore, db_path).is_err() {
+        if db_path.exists() {
+            let _ = fs::remove_file(db_path);
+        }
+        fs::rename(&tmp_restore, db_path)
+            .map_err(|e| format!("Failed replacing active database file: {e}"))?;
+    }
+
+    Ok((pre_restore_path, restored_bytes))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1141,6 +1296,48 @@ mod tests {
         let (snap_path, bytes) = backup_property_db_snapshot(&db, &tmp.join("Backups")).unwrap();
         assert!(snap_path.is_file());
         assert!(bytes > 0);
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn backup_list_and_restore_round_trip_and_path_guard() {
+        let tmp = std::env::temp_dir().join(format!("parcelcraft_restore_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let db = tmp.join("parcelcraft.db");
+        let backups = tmp.join("Backups");
+
+        let mut prof = PropertyProfile::default();
+        prof.name = "Original Homestead".to_string();
+        save_profile_db(&db, &prof).unwrap();
+
+        let (snap_path, snap_bytes) = backup_property_db_snapshot(&db, &backups).unwrap();
+        assert!(snap_path.is_file());
+        assert!(snap_bytes > 0);
+        let snap_name = snap_path.file_name().unwrap().to_string_lossy().to_string();
+
+        // Mutate live DB after snapshot
+        prof.name = "Mutated Name".to_string();
+        save_profile_db(&db, &prof).unwrap();
+        assert_eq!(get_profile_db(&db).unwrap().name, "Mutated Name");
+
+        // List backups
+        let list = list_property_db_backups(&tmp, &backups).unwrap();
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].filename, snap_name);
+        assert_eq!(list[0].rel_path, format!("Backups/{snap_name}"));
+
+        // Path traversal / extension guards
+        assert!(restore_property_db_snapshot(&db, &backups, "../evil.db").is_err());
+        assert!(restore_property_db_snapshot(&db, &backups, "a/b.db").is_err());
+        assert!(restore_property_db_snapshot(&db, &backups, "bad.txt").is_err());
+
+        // Restore snapshot and verify pre-restore safety snapshot was created
+        let (pre_restore, restored_bytes) = restore_property_db_snapshot(&db, &backups, &snap_name).unwrap();
+        assert!(pre_restore.is_file());
+        assert!(pre_restore.file_name().unwrap().to_string_lossy().starts_with("parcelcraft_pre_restore_"));
+        assert!(restored_bytes > 0);
+        assert_eq!(get_profile_db(&db).unwrap().name, "Original Homestead");
 
         let _ = fs::remove_dir_all(&tmp);
     }

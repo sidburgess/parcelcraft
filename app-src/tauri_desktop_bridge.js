@@ -23,6 +23,38 @@
     }
   }
 
+  function setSaveStateIndicator(mode, detail) {
+    const pill = document.getElementById("save-state-pill");
+    if (!pill) return;
+    const state = mode === "saving" ? "saving" : mode === "error" ? "error" : "saved";
+    pill.setAttribute("data-state", state);
+    if (state === "saving") {
+      pill.textContent = "Saving…";
+      pill.title = detail || "Saving changes to your property folder…";
+    } else if (state === "error") {
+      pill.textContent = "Save Error";
+      pill.title = detail || "Could not save last change. Check folder permissions or disk space.";
+    } else {
+      const ts = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      pill.textContent = "✓ Saved";
+      pill.title = detail || `All changes saved locally (${ts})`;
+    }
+  }
+  window.setSaveStateIndicator = setSaveStateIndicator;
+
+  function trackedSaveInvoke(cmd, args, fallbackVal) {
+    setSaveStateIndicator("saving");
+    return invoke(cmd, args)
+      .then((res) => {
+        setSaveStateIndicator("saved");
+        return res;
+      })
+      .catch((err) => {
+        setSaveStateIndicator("error", String(err || `Failed saving via ${cmd}`));
+        return fallbackVal;
+      });
+  }
+
   function showDesktopToast(title, relPath, opts = {}) {
     const el = document.getElementById("desktop-toast");
     const ttl = document.getElementById("desktop-toast-title");
@@ -33,6 +65,10 @@
 
     ttl.textContent = title || "Saved to Drive";
     pth.textContent = relPath || "";
+
+    if (typeof window.announceStatus === "function") {
+      window.announceStatus(`${title || ""}${relPath ? `: ${relPath}` : ""}`, Boolean(opts && opts.urgent));
+    }
 
     const showActions = hasTauri && Boolean(relPath) && !opts.hideFileActions;
     if (btnOpen) {
@@ -651,22 +687,39 @@
     _lsAppSettings,
     window.__desktopAppSettings || {}
   );
-  if (window.__desktopAppSettings.theme === "light") {
-    applyThemeFromSettings("light");
+  if (window.__desktopAppSettings.theme === "light" || window.__desktopAppSettings.theme === "high-contrast") {
+    applyThemeFromSettings(window.__desktopAppSettings.theme);
+  }
+
+  function normalizeThemeName(theme) {
+    const t = String(theme || "").trim().toLowerCase();
+    if (t === "light") return "light";
+    if (t === "high-contrast") return "high-contrast";
+    return "dark";
   }
 
   function applyThemeFromSettings(theme) {
-    const isLight = String(theme || "").toLowerCase() === "light";
-    document.documentElement.classList.toggle("light", isLight);
+    const norm = normalizeThemeName(theme);
+    document.documentElement.classList.toggle("light", norm === "light");
+    document.documentElement.classList.toggle("high-contrast", norm === "high-contrast");
     if (typeof sceneDirty !== "undefined") sceneDirty = true;
     if (typeof requestRender === "function") requestRender();
   }
 
   window.toggleDesktopTheme = function () {
-    const nextLight = !document.documentElement.classList.contains("light");
-    const nextTheme = nextLight ? "light" : "dark";
+    const cur = normalizeThemeName(
+      document.documentElement.classList.contains("high-contrast")
+        ? "high-contrast"
+        : (document.documentElement.classList.contains("light") ? "light" : "dark")
+    );
+    const nextTheme = cur === "dark" ? "light" : (cur === "light" ? "high-contrast" : "dark");
     window.__desktopAppSettings.theme = nextTheme;
+    try { localStorage.setItem(APP_SETTINGS_LS_KEY, JSON.stringify(window.__desktopAppSettings)); } catch (e) {}
     applyThemeFromSettings(nextTheme);
+    if (typeof window.announceStatus === "function") {
+      const label = nextTheme === "high-contrast" ? "High Contrast" : (nextTheme === "light" ? "Light Paper" : "Dark Blueprint");
+      window.announceStatus(`Theme changed to ${label}`);
+    }
     if (hasTauri) {
       invoke("save_app_settings", { settings: window.__desktopAppSettings }).catch(() => {});
     }
@@ -691,7 +744,7 @@
       if (!hasTauri) statEl.textContent = "Browser Mode";
       else statEl.textContent = st && st.exists ? "Connected ✓" : "Path Missing";
     }
-    if (themeEl) themeEl.value = cfg.theme === "light" ? "light" : "dark";
+    if (themeEl) themeEl.value = normalizeThemeName(cfg.theme);
     if (contEl) contEl.value = String(cfg.contingencyPct !== undefined ? cfg.contingencyPct : 15);
     if (watchEl) watchEl.checked = cfg.autoWatchDrive !== false;
     if (ownerEl) ownerEl.value = cfg.ownerName || "";
@@ -721,6 +774,9 @@
     }
     populateSettingsModalFields();
     modal.style.display = "flex";
+    if (typeof window.refreshWorkspaceBackupsUI === "function") {
+      window.refreshWorkspaceBackupsUI();
+    }
   };
 
   window.closeDesktopSettingsModal = function () {
@@ -751,7 +807,7 @@
     const rateNum = parseFloat(rateEl ? rateEl.value : "0");
     const nextCfg = {
       workspacePath: (pathEl && pathEl.value.trim()) || "",
-      theme: themeEl && themeEl.value === "light" ? "light" : "dark",
+      theme: normalizeThemeName(themeEl ? themeEl.value : "dark"),
       contingencyPct: Number.isFinite(contNum) ? Math.max(0, Math.min(100, contNum)) : 15,
       autoWatchDrive: watchEl ? Boolean(watchEl.checked) : true,
       ownerName: (ownerEl && ownerEl.value.trim()) || "",
@@ -792,23 +848,124 @@
     );
   };
 
+  let _pendingRestoreFilename = null;
+
+  function _formatBackupBytes(bytes) {
+    const b = Number(bytes || 0);
+    if (b >= 1024 * 1024) return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+    if (b >= 1024) return `${Math.round(b / 1024)} KB`;
+    return `${b} B`;
+  }
+
+  function _escBackupHtml(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[ch]));
+  }
+
+  window.promptRestoreBackupUI = function (filename) {
+    _pendingRestoreFilename = filename || null;
+    if (Array.isArray(window.__lastWorkspaceBackups)) {
+      _renderWorkspaceBackupsList(window.__lastWorkspaceBackups);
+    }
+  };
+
+  function _renderWorkspaceBackupsList(items) {
+    const listEl = document.getElementById("set-backup-list");
+    if (!listEl) return;
+    window.__lastWorkspaceBackups = Array.isArray(items) ? items : [];
+    if (!window.__lastWorkspaceBackups.length) {
+      listEl.innerHTML = `<div style="font-size:11px; color:var(--muted-foreground);">No backup snapshots yet. Click <strong>Save Backup Now</strong> to create one.</div>`;
+      return;
+    }
+    listEl.innerHTML = window.__lastWorkspaceBackups.map((bk) => {
+      const fn = String(bk.filename || "");
+      const dt = bk.createdTs ? new Date(Number(bk.createdTs) * 1000).toLocaleString() : "Saved snapshot";
+      const sizeStr = _formatBackupBytes(bk.sizeBytes);
+      const isPending = _pendingRestoreFilename === fn;
+      const isSafety = fn.startsWith("parcelcraft_pre_restore_");
+      return `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:5px 8px; border:1px solid var(--border); border-radius:6px; background:var(--background); font-size:11px;">
+          <div style="min-width:0;">
+            <div style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_escBackupHtml(fn)}${isSafety ? ' <span class="gap-chip">Safety Copy</span>' : ""}</div>
+            <div style="color:var(--muted-foreground);">${_escBackupHtml(dt)} · ${_escBackupHtml(sizeStr)}</div>
+          </div>
+          <div style="display:flex; gap:4px; flex-shrink:0;">
+            ${isPending
+              ? `<button class="ot-chip" style="background:#ef4444; border-color:#ef4444; color:#fff;" onclick="restoreWorkspaceBackupUI('${_escBackupHtml(fn)}')">Confirm Restore</button><button class="ot-chip" onclick="promptRestoreBackupUI(null)">Cancel</button>`
+              : `<button class="ot-chip" onclick="promptRestoreBackupUI('${_escBackupHtml(fn)}')">Restore</button>`}
+          </div>
+        </div>`;
+    }).join("");
+  }
+
+  window.refreshWorkspaceBackupsUI = async function () {
+    const listEl = document.getElementById("set-backup-list");
+    if (!listEl) return [];
+    if (!hasTauri) {
+      listEl.innerHTML = `<div style="font-size:11px; color:var(--muted-foreground);">Backup snapshots and 1-click restore are available in the ParcelCraft desktop app.</div>`;
+      return [];
+    }
+    try {
+      const items = await invoke("list_workspace_backups");
+      _renderWorkspaceBackupsList(items);
+      return items;
+    } catch (err) {
+      listEl.innerHTML = `<div style="font-size:11px; color:#f87171;">Could not load backups: ${_escBackupHtml(err)}</div>`;
+      return [];
+    }
+  };
+
+  window.restoreWorkspaceBackupUI = async function (filename) {
+    if (!filename) return;
+    _pendingRestoreFilename = null;
+    if (!hasTauri) {
+      showDesktopToast("Desktop App Required", "Open ParcelCraft desktop to restore database snapshots.", { hideFileActions: true });
+      return;
+    }
+    const statEl = document.getElementById("set-backup-status");
+    if (statEl) statEl.textContent = "Restoring…";
+    try {
+      const res = await invoke("restore_workspace_backup", { filename });
+      if (statEl) statEl.textContent = "✓ Restored";
+      if (_hydrateWorkspaceFn) await _hydrateWorkspaceFn(true);
+      await window.refreshWorkspaceBackupsUI();
+      showDesktopToast("Backup Restored", `Restored ${filename}. Safety copy saved to ${res.relPath}`, { hideFileActions: true });
+    } catch (err) {
+      if (statEl) statEl.textContent = "Restore Failed";
+      showDesktopToast("Restore Error", String(err || "Could not restore backup"), { hideFileActions: true, urgent: true });
+      await window.refreshWorkspaceBackupsUI();
+    }
+  };
+
+  window.createAutoSafetyBackup = async function (reason) {
+    if (!hasTauri) return null;
+    try {
+      const res = await invoke("backup_workspace_metadata");
+      const statEl = document.getElementById("set-backup-status");
+      if (statEl) statEl.textContent = `Safety copy saved (${reason || "auto"})`;
+      return res;
+    } catch (_) {
+      return null;
+    }
+  };
+
   window.runWorkspaceBackupUI = async function () {
     const statEl = document.getElementById("set-backup-status");
     const btnEl = document.getElementById("btn-backup-now");
     if (!hasTauri) {
       if (statEl) statEl.textContent = "Desktop App Only";
-      showDesktopToast("Backup Available in Desktop App", "Launch ParcelCraft.exe to snapshot SQLite parcelcraft.db into workspace Backups/.", { hideFileActions: true });
+      showDesktopToast("Backup Available in Desktop App", "Launch ParcelCraft.exe to snapshot your property database into Backups/.", { hideFileActions: true });
       return;
     }
     if (btnEl) btnEl.disabled = true;
     if (statEl) statEl.textContent = "Backing up…";
     try {
       const res = await invoke("backup_workspace_metadata");
-      if (statEl) statEl.textContent = `✓ ${res.fileCount} files backed up`;
-      showDesktopToast("Drive Backup Complete", `${res.fileCount} files -> ${res.relPath}`, { hideFileActions: true });
+      if (statEl) statEl.textContent = `✓ Saved (${_formatBackupBytes(res.totalBytes)})`;
+      showDesktopToast("Backup Complete", `Saved snapshot -> ${res.relPath}`, { hideFileActions: true });
+      await window.refreshWorkspaceBackupsUI();
     } catch (err) {
       if (statEl) statEl.textContent = "Backup Failed";
-      showDesktopToast("Backup Error", String(err || "Unable to create backup"), { hideFileActions: true });
+      showDesktopToast("Backup Error", String(err || "Unable to create backup"), { hideFileActions: true, urgent: true });
     } finally {
       if (btnEl) btnEl.disabled = false;
     }
@@ -1047,58 +1204,57 @@
 
   if (hasTauri) {
     window.__persistCustomBookmarks = () =>
-      invoke("save_workspace_bookmarks", { bookmarks: window.__customBookmarks || [] })
+      trackedSaveInvoke("save_workspace_bookmarks", { bookmarks: window.__customBookmarks || [] }, 0)
         .then((cnt) => {
-          showDesktopToast("Camera View Saved", `${cnt} bookmark(s) synced to SQLite DB`, { hideFileActions: true });
+          showDesktopToast("Camera View Saved", `${cnt} bookmark(s) saved`, { hideFileActions: true });
           return cnt;
-        })
-        .catch(() => 0);
+        });
     window.__persistMaintenanceLog = () =>
-      invoke("save_workspace_maintenance_log", { entries: window.__maintenanceLog || [] }).catch(() => 0);
+      trackedSaveInvoke("save_workspace_maintenance_log", { entries: window.__maintenanceLog || [] }, 0);
     window.__persistShoppingChecklist = () =>
-      invoke("save_workspace_shopping_checklist", { items: window.__shoppingChecklist || [] }).catch(() => 0);
+      trackedSaveInvoke("save_workspace_shopping_checklist", { items: window.__shoppingChecklist || [] }, 0);
     window.__persistInspectionChecklists = () =>
-      invoke("save_workspace_inspection_checklists", { items: window.__inspectionChecklists || [] }).catch(() => 0);
+      trackedSaveInvoke("save_workspace_inspection_checklists", { items: window.__inspectionChecklists || [] }, 0);
     window.__persistCostBook = (costBook) =>
-      invoke("save_workspace_cost_book", { costBook: costBook || { diyHourlyRate: 0, overrides: {} } }).catch(() => null);
+      trackedSaveInvoke("save_workspace_cost_book", { costBook: costBook || { diyHourlyRate: 0, overrides: {} } }, null);
     window.__persistWbsState = (wbsState) =>
-      invoke("save_workspace_wbs_state", { wbsState: wbsState || { monthlyBudgetUsd: 2500, workPackages: {} } }).catch(() => 0);
+      trackedSaveInvoke("save_workspace_wbs_state", { wbsState: wbsState || { monthlyBudgetUsd: 2500, workPackages: {} } }, 0);
     window.__persistPanelEdits = (items) =>
-      invoke("save_workspace_panel_edits", { items: items || [] }).catch(() => 0);
+      trackedSaveInvoke("save_workspace_panel_edits", { items: items || [] }, 0);
     window.__persistWaterState = (items) =>
-      invoke("save_workspace_water_state", { items: items || [] }).catch(() => 0);
+      trackedSaveInvoke("save_workspace_water_state", { items: items || [] }, 0);
     window.__persistGapState = (items) =>
-      invoke("save_workspace_gap_state", { items: items || [] }).catch(() => 0);
+      trackedSaveInvoke("save_workspace_gap_state", { items: items || [] }, 0);
     window.__persistFieldNotes = (items) =>
-      invoke("save_workspace_field_notes", { items: items || [] }).catch(() => 0);
+      trackedSaveInvoke("save_workspace_field_notes", { items: items || [] }, 0);
     window.__appendFieldCaptureMd = (noteMd) =>
       invoke("append_field_capture_note_md", { noteMd: String(noteMd || "") }).catch(() => null);
     window.__persistContractorQuotes = (items) =>
-      invoke("save_workspace_contractor_quotes", { items: items || [] }).catch(() => 0);
+      trackedSaveInvoke("save_workspace_contractor_quotes", { items: items || [] }, 0);
     window.__persistPropertyEquipment = (items) =>
-      invoke("save_property_equipment", { items: items || [] }).catch(() => 0);
+      trackedSaveInvoke("save_property_equipment", { items: items || [] }, 0);
     window.__persistPropertyRooms = (items) =>
-      invoke("save_property_rooms", { items: items || [] }).catch(() => 0);
+      trackedSaveInvoke("save_property_rooms", { items: items || [] }, 0);
     window.__persistPropertySiteFeatures = (items) =>
-      invoke("save_property_site_features", { items: items || [] }).catch(() => 0);
+      trackedSaveInvoke("save_property_site_features", { items: items || [] }, 0);
     window.__persistCustomGaps = (items) =>
-      invoke("save_property_custom_gaps", { items: items || [] }).catch(() => 0);
+      trackedSaveInvoke("save_property_custom_gaps", { items: items || [] }, 0);
     window.__persistWbsPlan = (plan) =>
-      invoke("save_workspace_wbs_plan", { plan: plan || { work_packages: [] } }).catch(() => null);
+      trackedSaveInvoke("save_workspace_wbs_plan", { plan: plan || { work_packages: [] } }, null);
     window.__persistPanelsRows = (rows) =>
-      invoke("save_workspace_panels_rows", { rows: rows || [] }).catch(() => 0);
+      trackedSaveInvoke("save_workspace_panels_rows", { rows: rows || [] }, 0);
     window.__persistWaterRows = (rows) =>
-      invoke("save_workspace_water_rows", { rows: rows || [] }).catch(() => 0);
+      trackedSaveInvoke("save_workspace_water_rows", { rows: rows || [] }, 0);
     window.__persistPropertyAccounts = (items) =>
-      invoke("save_property_accounts", { items: items || [] }).catch(() => 0);
+      trackedSaveInvoke("save_property_accounts", { items: items || [] }, 0);
     window.__persistPropertyLabTests = (items) =>
-      invoke("save_property_lab_tests", { items: items || [] }).catch(() => 0);
+      trackedSaveInvoke("save_property_lab_tests", { items: items || [] }, 0);
     window.__persistPropertyExpenses = (items) =>
-      invoke("save_property_expenses", { items: items || [] }).catch(() => 0);
+      trackedSaveInvoke("save_property_expenses", { items: items || [] }, 0);
     window.__persistPropertyHistory = (items) =>
-      invoke("save_property_history", { items: items || [] }).catch(() => 0);
+      trackedSaveInvoke("save_property_history", { items: items || [] }, 0);
     window.__persistMaintenanceTasks = (items) =>
-      invoke("save_maintenance_tasks", { items: items || [] }).catch(() => 0);
+      trackedSaveInvoke("save_maintenance_tasks", { items: items || [] }, 0);
 
     window.__persistPropertyProfile = async (profile) => {
       try {

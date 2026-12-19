@@ -34,7 +34,7 @@ const FALLBACK_WATER_ROWS = [
   { run_id: "W-YD-2", network_color: "Red", zone: "Seasonal Yard", from_node: "South Garden", to_node: "West Paddock Trough", pipe_material_est: "Black Poly", diameter_est: "3/4 in", depth_ft_est: "2.5", outlet_type: "Trough Float Valve", fall_2026_winterized: "No", winterized_date: "", confidence: "SAMPLE", notes: "Drain & air blowout prior to frost" }
 ];
 
-let _utilActiveTab = "panels"; // "panels" | "nec" | "water" | "accounts"
+let _utilActiveTab = "panels"; // "panels" | "nec" | "water" | "accounts" | "equipment"
 let _utilSelectedPanel = "PNL-MAIN-100";
 let _utilWaterFilter = "ALL";
 let _utilNecOpts = {
@@ -670,7 +670,7 @@ function closeUtilitiesModal() {
 }
 
 function setUtilitiesTab(tab) {
-  _utilActiveTab = ["panels", "nec", "water", "accounts"].includes(tab) ? tab : "panels";
+  _utilActiveTab = ["panels", "nec", "water", "accounts", "equipment"].includes(tab) ? tab : "panels";
   renderUtilitiesModal();
 }
 
@@ -823,9 +823,23 @@ function renderUtilitiesModal() {
   const body = document.getElementById("util-body");
   if (!body) return;
 
-  ["panels", "nec", "water", "accounts"].forEach(t => {
+  if (typeof restoreDockedPanels === "function") restoreDockedPanels();
+
+  ["panels", "nec", "water", "accounts", "equipment"].forEach(t => {
     document.getElementById(`util-tab-${t}`)?.setAttribute("data-active", _utilActiveTab === t ? "true" : "false");
   });
+
+  if (_utilActiveTab === "equipment") {
+    body.innerHTML = `<div id="util-equip-dock-host"></div>`;
+    const host = body.querySelector("#util-equip-dock-host");
+    if (typeof setEquipFilter === "function" && typeof state !== "undefined") {
+      setEquipFilter(state.equipFilter || "ALL");
+    } else if (typeof renderEquipmentRegister === "function") {
+      renderEquipmentRegister();
+    }
+    if (typeof dockModalIntoHost === "function") dockModalIntoHost("equip-modal", host);
+    return;
+  }
 
   const isSimple = typeof getUxMode !== "function" || getUxMode() === "simple";
   const rawPanels = getRawPanelsData();

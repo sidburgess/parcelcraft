@@ -831,8 +831,11 @@ function submitPropertyStructureUI() {
 }
 
 function deletePropertyStructureUI(id) {
-  setPropertyStructuresList(getPropertyStructuresList().filter((s) => s.id !== id));
   const root = _pmRoot();
+  if (typeof root.createAutoSafetyBackup === "function") {
+    root.createAutoSafetyBackup("pre-delete");
+  }
+  setPropertyStructuresList(getPropertyStructuresList().filter((s) => s.id !== id));
   if (typeof root.__deletePropertyStructureRemote === "function") {
     root.__deletePropertyStructureRemote(id);
   }
@@ -1034,6 +1037,10 @@ function startPlaceSiteFeatureFromFormUI() {
 
 function applyPropertySeedBundle(seedObj, persistRemote = true) {
   if (!seedObj || typeof seedObj !== "object") return false;
+  const rootPre = _pmRoot();
+  if (persistRemote && typeof rootPre.createAutoSafetyBackup === "function") {
+    rootPre.createAutoSafetyBackup("pre-import");
+  }
   const root = _pmRoot();
   root.__parcelCraftActiveRichPack = null;
 

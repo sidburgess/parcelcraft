@@ -120,7 +120,8 @@ const FALLBACK_WBS_PLAN = {
 };
 
 const WBS_PLAN_STORAGE_KEY = "parcelcraft_wbs_plan_v1";
-let _wbsActiveTab = "packages"; // "packages" | "cashflow" | "zones" | "audits" | "ledger"
+let _wbsActiveTab = "packages"; // "packages" | "cashflow" | "zones" | "audits" | "ledger" | "shopping" | "tools"
+let _wbsSubTool = "shopping"; // "shopping" | "costbook" | "roadmap" | "compare" | "preflight" | "checklist"
 let _wbsShowAddForm = false;
 let _wbsEditingCode = null;
 let _wbsFilters = { structure: "ALL", tier: "ALL", readiness: "ALL", season: "ALL", zone: "ALL", query: "" };
@@ -701,8 +702,9 @@ function escWbs(s) {
     .replace(/"/g, "&quot;");
 }
 
-function openWbsPortfolioModal(initialTab) {
+function openWbsPortfolioModal(initialTab, subTool) {
   if (initialTab) _wbsActiveTab = initialTab;
+  if (subTool) _wbsSubTool = subTool;
   if (typeof setActiveWorkspace === "function") {
     setActiveWorkspace("projects");
     return;
@@ -722,9 +724,21 @@ function closeWbsPortfolioModal() {
   if (modal) modal.style.display = "none";
 }
 
-function setWbsPortfolioTab(tab) {
-  _wbsActiveTab = ["packages", "cashflow", "zones", "audits", "ledger"].includes(tab) ? tab : "packages";
+function setWbsPortfolioTab(tab, subTool) {
+  const validTabs = ["packages", "cashflow", "zones", "audits", "ledger", "shopping", "tools"];
+  _wbsActiveTab = validTabs.includes(tab) ? tab : "packages";
+  if (subTool) {
+    _wbsSubTool = subTool;
+  } else if (_wbsActiveTab === "shopping" && !["shopping", "costbook"].includes(_wbsSubTool)) {
+    _wbsSubTool = "shopping";
+  } else if (_wbsActiveTab === "tools" && !["roadmap", "compare", "preflight", "checklist"].includes(_wbsSubTool)) {
+    _wbsSubTool = "roadmap";
+  }
   renderWbsPortfolioModal();
+}
+
+function getWbsSubTool() {
+  return _wbsSubTool;
 }
 
 function getWbsPortfolioTab() {
@@ -840,7 +854,9 @@ function renderWbsPortfolioModal() {
   const body = document.getElementById("wbs-body");
   if (!body || !kpiBar) return;
 
-  ["packages", "cashflow", "zones", "audits", "ledger"].forEach(t => {
+  if (typeof restoreDockedPanels === "function") restoreDockedPanels();
+
+  ["packages", "cashflow", "zones", "audits", "ledger", "shopping", "tools"].forEach(t => {
     document.getElementById(`wbs-tab-${t}`)?.setAttribute("data-active", _wbsActiveTab === t ? "true" : "false");
   });
 
@@ -866,6 +882,75 @@ function renderWbsPortfolioModal() {
   if (fltBar) {
     fltBar.style.display = _wbsActiveTab === "packages" ? "flex" : "none";
     if (_wbsActiveTab === "packages") populateWbsFilterDropdowns(plan);
+  }
+
+  if (_wbsActiveTab === "shopping") {
+    const activeSub = ["shopping", "costbook"].includes(_wbsSubTool) ? _wbsSubTool : "shopping";
+    _wbsSubTool = activeSub;
+    body.innerHTML = `
+      <div class="pc-subtab-bar">
+        <div class="seg-bar">
+          <button id="wbs-sub-shopping" class="seg-btn" data-active="${activeSub === "shopping"}" onclick="setWbsPortfolioTab('shopping','shopping')">🛒 Shopping List</button>
+          <button id="wbs-sub-costbook" class="seg-btn" data-active="${activeSub === "costbook"}" onclick="setWbsPortfolioTab('shopping','costbook')">💲 Material &amp; Labor Price Book</button>
+        </div>
+      </div>
+      <div id="wbs-dock-host"></div>`;
+    const host = body.querySelector("#wbs-dock-host");
+    if (activeSub === "costbook") {
+      if (typeof getCostBookData === "function") {
+        const cb = getCostBookData();
+        const lr = document.getElementById("cb-labor-rate");
+        if (lr) lr.value = String(cb.diyHourlyRate || 0);
+      }
+      if (typeof renderCostBookModal === "function") renderCostBookModal();
+      if (typeof dockModalIntoHost === "function") dockModalIntoHost("costbook-modal", host);
+    } else {
+      if (typeof renderShoppingListModal === "function") renderShoppingListModal();
+      if (typeof dockModalIntoHost === "function") dockModalIntoHost("shopping-modal", host);
+    }
+    return;
+  }
+
+  if (_wbsActiveTab === "tools") {
+    const activeSub = ["roadmap", "compare", "preflight", "checklist"].includes(_wbsSubTool) ? _wbsSubTool : "roadmap";
+    _wbsSubTool = activeSub;
+    body.innerHTML = `
+      <div class="pc-subtab-bar">
+        <div class="seg-bar">
+          <button id="wbs-sub-roadmap" class="seg-btn" data-active="${activeSub === "roadmap"}" onclick="setWbsPortfolioTab('tools','roadmap')">🗺️ Project Roadmap</button>
+          <button id="wbs-sub-compare" class="seg-btn" data-active="${activeSub === "compare"}" onclick="setWbsPortfolioTab('tools','compare')">⚖️ Compare Plans</button>
+          <button id="wbs-sub-preflight" class="seg-btn" data-active="${activeSub === "preflight"}" onclick="setWbsPortfolioTab('tools','preflight')">🛡️ Project Checks</button>
+          <button id="wbs-sub-checklist" class="seg-btn" data-active="${activeSub === "checklist"}" onclick="setWbsPortfolioTab('tools','checklist')">✅ Inspection Checklist</button>
+        </div>
+      </div>
+      <div id="wbs-dock-host"></div>`;
+    const host = body.querySelector("#wbs-dock-host");
+    if (activeSub === "compare") {
+      const selA = document.getElementById("cmp-scen-a");
+      const selB = document.getElementById("cmp-scen-b");
+      if (selA && selB && typeof SCEN_STATE !== "undefined") {
+        const opts = (SCEN_STATE.scenarios || []).map(s => `<option value="${escWbs(s.id)}">${escWbs(s.name)}</option>`).join("");
+        selA.innerHTML = opts;
+        selB.innerHTML = opts;
+        if (typeof AS_BUILT_SCENARIO_ID !== "undefined") selA.value = AS_BUILT_SCENARIO_ID;
+        selB.value = (typeof AS_BUILT_SCENARIO_ID !== "undefined" && SCEN_STATE.activeId !== AS_BUILT_SCENARIO_ID)
+          ? SCEN_STATE.activeId
+          : (SCEN_STATE.scenarios[1] ? SCEN_STATE.scenarios[1].id : (typeof AS_BUILT_SCENARIO_ID !== "undefined" ? AS_BUILT_SCENARIO_ID : ""));
+      }
+      if (typeof renderScenarioCompareBody === "function") renderScenarioCompareBody();
+      if (typeof dockModalIntoHost === "function") dockModalIntoHost("scenario-compare-modal", host);
+    } else if (activeSub === "preflight") {
+      if (typeof renderPreflightQaModal === "function") renderPreflightQaModal();
+      if (typeof dockModalIntoHost === "function") dockModalIntoHost("preflight-modal", host);
+    } else if (activeSub === "checklist") {
+      if (typeof renderInspectionChecklistModal === "function") renderInspectionChecklistModal();
+      if (typeof dockModalIntoHost === "function") dockModalIntoHost("checklist-modal", host);
+    } else {
+      if (typeof ensureRoadmapSelectionInit === "function") ensureRoadmapSelectionInit();
+      if (typeof renderRoadmapModal === "function") renderRoadmapModal();
+      if (typeof dockModalIntoHost === "function") dockModalIntoHost("roadmap-modal", host);
+    }
+    return;
   }
 
   if (_wbsActiveTab === "packages") {
@@ -1226,6 +1311,7 @@ if (typeof window !== "undefined") {
     launch3DScenarioFromWp,
     setWbsPortfolioTab,
     getWbsPortfolioTab,
+    getWbsSubTool,
     openWbsPortfolioModal,
     closeWbsPortfolioModal
   };

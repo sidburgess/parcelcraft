@@ -59,6 +59,164 @@
   };
 
   let activeWorkspaceId = "3d";
+  const _dockedPanels = new Map();
+  const _focusTrapStack = [];
+  let _trapListenerInstalled = false;
+
+  function _isVisibleFocusable(el) {
+    if (!el || el.disabled) return false;
+    if (el.getAttribute && el.getAttribute("aria-hidden") === "true") return false;
+    if (el.style && el.style.display === "none") return false;
+    if (typeof el.offsetParent !== "undefined" && el.offsetParent === null && (!el.style || el.style.position !== "fixed")) {
+      // Allow nodes in headless DOM sandboxes where offsetParent is undefined
+      return false;
+    }
+    return true;
+  }
+
+  function getFocusableElements(container) {
+    if (!container || typeof container.querySelectorAll !== "function") return [];
+    const selector = 'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    const nodes = Array.from(container.querySelectorAll(selector));
+    return nodes.filter(_isVisibleFocusable);
+  }
+
+  function _onFocusTrapKeydown(e) {
+    if (!e || e.key !== "Tab" || _focusTrapStack.length === 0) return;
+    const top = _focusTrapStack[_focusTrapStack.length - 1];
+    if (!top || !top.modalEl) return;
+    if (top.modalEl.style && top.modalEl.style.display === "none") return;
+    const focusables = getFocusableElements(top.modalEl);
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const active = typeof document !== "undefined" ? document.activeElement : null;
+    if (e.shiftKey) {
+      if (!active || active === first || (typeof top.modalEl.contains === "function" && !top.modalEl.contains(active))) {
+        if (typeof e.preventDefault === "function") e.preventDefault();
+        if (typeof last.focus === "function") last.focus();
+      }
+    } else if (!active || active === last || (typeof top.modalEl.contains === "function" && !top.modalEl.contains(active))) {
+      if (typeof e.preventDefault === "function") e.preventDefault();
+      if (typeof first.focus === "function") first.focus();
+    }
+  }
+
+  function ensureFocusTrapListener() {
+    if (_trapListenerInstalled || typeof document === "undefined" || typeof document.addEventListener !== "function") return;
+    document.addEventListener("keydown", _onFocusTrapKeydown, true);
+    _trapListenerInstalled = true;
+  }
+
+  function activateModalFocusTrap(modalEl) {
+    if (!modalEl) return null;
+    ensureFocusTrapListener();
+    const existingIdx = _focusTrapStack.findIndex((entry) => entry.modalEl === modalEl);
+    if (existingIdx >= 0) return _focusTrapStack[existingIdx];
+    const openerEl = (typeof document !== "undefined" && document.activeElement) ? document.activeElement : null;
+    const entry = { modalEl, openerEl };
+    _focusTrapStack.push(entry);
+    const focusables = getFocusableElements(modalEl);
+    if (focusables.length > 0 && typeof focusables[0].focus === "function") {
+      try { focusables[0].focus(); } catch (_) {}
+    } else if (typeof modalEl.focus === "function") {
+      if (typeof modalEl.setAttribute === "function" && !modalEl.getAttribute("tabindex")) {
+        modalEl.setAttribute("tabindex", "-1");
+      }
+      try { modalEl.focus(); } catch (_) {}
+    }
+    return entry;
+  }
+
+  function releaseModalFocusTrap(modalEl) {
+    if (!_focusTrapStack.length) return;
+    const idx = modalEl
+      ? _focusTrapStack.findIndex((entry) => entry.modalEl === modalEl)
+      : _focusTrapStack.length - 1;
+    if (idx < 0) return;
+    const [entry] = _focusTrapStack.splice(idx, 1);
+    const opener = entry && entry.openerEl;
+    if (opener && typeof opener.focus === "function" && (typeof opener.isConnected === "undefined" || opener.isConnected)) {
+      try { opener.focus(); } catch (_) {}
+    }
+  }
+
+  function announceStatus(message, urgent) {
+    if (typeof document === "undefined") return "";
+    const text = String(message || "").trim();
+    if (!text) return "";
+    const targetId = urgent ? "a11y-alert-region" : "a11y-live-region";
+    const el = document.getElementById(targetId);
+    if (!el) return text;
+    el.textContent = "";
+    if (typeof setTimeout === "function") {
+      setTimeout(() => { el.textContent = text; }, 10);
+    } else {
+      el.textContent = text;
+    }
+    return text;
+  }
+
+  function restoreDockedPanels(exceptModalId) {
+    const keys = Array.from(_dockedPanels.keys());
+    keys.forEach((modalId) => {
+      if (exceptModalId && modalId === exceptModalId) return;
+      const rec = _dockedPanels.get(modalId);
+      if (!rec) return;
+      try {
+        if (rec.boxEl && rec.boxEl.classList && typeof rec.boxEl.classList.remove === "function") {
+          rec.boxEl.classList.remove("pc-docked-panel");
+        }
+        if (rec.originalParent && rec.boxEl && typeof rec.originalParent.appendChild === "function") {
+          rec.originalParent.appendChild(rec.boxEl);
+        }
+      } catch (_) {}
+      _dockedPanels.delete(modalId);
+    });
+  }
+
+  function dockModalIntoHost(modalId, hostEl) {
+    if (typeof document === "undefined" || !modalId || !hostEl) return false;
+    const modalEl = document.getElementById(modalId);
+    if (!modalEl) return false;
+    const boxEl = (typeof modalEl.querySelector === "function" && modalEl.querySelector(".equip-box")) || modalEl.firstElementChild || null;
+    if (!boxEl) return false;
+    restoreDockedPanels(modalId);
+    if (!_dockedPanels.has(modalId)) {
+      _dockedPanels.set(modalId, { modalEl, boxEl, originalParent: boxEl.parentNode || modalEl });
+    }
+    modalEl.style.display = "none";
+    if (boxEl.classList && typeof boxEl.classList.add === "function") {
+      boxEl.classList.add("pc-docked-panel");
+    }
+    if (typeof hostEl.appendChild === "function") {
+      hostEl.appendChild(boxEl);
+    }
+    return true;
+  }
+
+  function isModalDocked(modalId) {
+    return _dockedPanels.has(modalId);
+  }
+
+  function setupOverlayFocusTrapObservers() {
+    if (typeof document === "undefined" || typeof MutationObserver === "undefined") return;
+    const overlays = document.querySelectorAll(".cmd-backdrop:not(.ws-page)");
+    overlays.forEach((modalEl) => {
+      if (modalEl.__pcFocusObs) return;
+      const obs = new MutationObserver(() => {
+        const disp = modalEl.style ? modalEl.style.display : "";
+        const isOpen = disp && disp !== "none";
+        if (isOpen) {
+          activateModalFocusTrap(modalEl);
+        } else {
+          releaseModalFocusTrap(modalEl);
+        }
+      });
+      obs.observe(modalEl, { attributes: true, attributeFilter: ["style"] });
+      modalEl.__pcFocusObs = obs;
+    });
+  }
 
   function getActiveWorkspace() {
     return activeWorkspaceId;
@@ -93,6 +251,8 @@
     activeWorkspaceId = targetId;
     const options = opts || {};
 
+    restoreDockedPanels();
+
     if (typeof document !== "undefined") {
       Object.keys(WORKSPACES).forEach((key) => {
         const item = WORKSPACES[key];
@@ -124,6 +284,10 @@
 
     if (!options.silent && targetId === "3d" && typeof requestRender === "function") {
       requestRender();
+    }
+
+    if (!options.silent) {
+      announceStatus(`Switched to ${ws.title}`);
     }
 
     return targetId;
@@ -219,7 +383,14 @@
     getActiveWorkspace,
     setActiveWorkspace,
     toggle3dPanelDrawer,
-    focusItemIn3DWorkspace
+    focusItemIn3DWorkspace,
+    dockModalIntoHost,
+    restoreDockedPanels,
+    isModalDocked,
+    announceStatus,
+    getFocusableElements,
+    activateModalFocusTrap,
+    releaseModalFocusTrap
   };
 
   if (typeof globalThis !== "undefined") {
@@ -228,6 +399,13 @@
     globalThis.setActiveWorkspace = setActiveWorkspace;
     globalThis.toggle3dPanelDrawer = toggle3dPanelDrawer;
     globalThis.focusItemIn3DWorkspace = focusItemIn3DWorkspace;
+    globalThis.dockModalIntoHost = dockModalIntoHost;
+    globalThis.restoreDockedPanels = restoreDockedPanels;
+    globalThis.isModalDocked = isModalDocked;
+    globalThis.announceStatus = announceStatus;
+    globalThis.getFocusableElements = getFocusableElements;
+    globalThis.activateModalFocusTrap = activateModalFocusTrap;
+    globalThis.releaseModalFocusTrap = releaseModalFocusTrap;
     globalThis.__pcWorkspaceApi = workspaceApi;
   }
   if (typeof window !== "undefined") {
@@ -236,10 +414,22 @@
     window.setActiveWorkspace = setActiveWorkspace;
     window.toggle3dPanelDrawer = toggle3dPanelDrawer;
     window.focusItemIn3DWorkspace = focusItemIn3DWorkspace;
+    window.dockModalIntoHost = dockModalIntoHost;
+    window.restoreDockedPanels = restoreDockedPanels;
+    window.isModalDocked = isModalDocked;
+    window.announceStatus = announceStatus;
+    window.getFocusableElements = getFocusableElements;
+    window.activateModalFocusTrap = activateModalFocusTrap;
+    window.releaseModalFocusTrap = releaseModalFocusTrap;
     window.__pcWorkspaceApi = workspaceApi;
   }
 
   if (typeof document !== "undefined") {
     syncWorkspaceChrome(WORKSPACES["3d"]);
+    if (document.readyState === "loading" && typeof document.addEventListener === "function") {
+      document.addEventListener("DOMContentLoaded", setupOverlayFocusTrapObservers);
+    } else {
+      setupOverlayFocusTrapObservers();
+    }
   }
 })();

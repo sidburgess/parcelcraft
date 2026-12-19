@@ -1428,8 +1428,8 @@ check("70. Home Dashboard renders Setup Progress strip, collapsible maintenance 
 check("71. Compact-window 1024px responsiveness rules protect top-bar & Projects KPI bar", () => {
   const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
   assert.match(html, /@media \(max-width: 1180px\)/);
-  assert.match(html, /\.ws-crumb, \.ws-sub \{ display: none !important; \}/);
-  assert.match(html, /\.brand-pill \{ max-width: 112px/);
+  assert.match(html, /\.ws-crumb, \.ws-sub(?:, \.save-pill)? \{ display: none !important; \}/);
+  assert.match(html, /\.brand-pill \{ max-width: 1(?:06|12)px/);
   assert.match(html, /id="wbs-kpi-bar" style="flex:1 1 360px; min-width:0;"/);
 });
 
@@ -1449,4 +1449,97 @@ check("72. Print-ready @page pagination, header repeat & framed panel card in pr
   assert.match(panelHtml, /Turn off the main breaker/);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 72 test groups passed.`);
+check("73. Workspace consolidation docks 7 secondary popups into Projects & Systems tabs", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const wsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_workspace_shell.js"), "utf8");
+  const wbsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_wbs_portfolio.js"), "utf8");
+  const utilSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_utilities_studio.js"), "utf8");
+  const uxSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_ux_controller.js"), "utf8");
+
+  assert.match(html, /id="wbs-tab-shopping"/);
+  assert.match(html, /id="wbs-tab-tools"/);
+  assert.match(html, /id="util-tab-equipment"/);
+  assert.match(wsSrc, /function dockModalIntoHost\(/);
+  assert.match(wsSrc, /function restoreDockedPanels\(/);
+  assert.match(wbsSrc, /restoreDockedPanels\(\)/);
+  assert.match(utilSrc, /restoreDockedPanels\(\)/);
+  ["shopping-modal", "costbook-modal", "roadmap-modal", "scenario-compare-modal", "preflight-modal", "checklist-modal"].forEach((id) => {
+    assert.ok(wbsSrc.includes(`dockModalIntoHost("${id}"`), `Expected ${id} docked in Projects`);
+  });
+  assert.ok(utilSrc.includes('dockModalIntoHost("equip-modal"'), "Expected equip-modal docked in Systems");
+  assert.match(uxSrc, /setUtilitiesTab\("equipment"\)/);
+  assert.match(uxSrc, /setWbsPortfolioTab\("shopping", "costbook"\)/);
+});
+
+check("74. Plain-language labels, High-Contrast theme, aria-live regions & modal focus trap", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const wsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_workspace_shell.js"), "utf8");
+  const bridgeSrc = fs.readFileSync(path.join(rootDir, "app-src", "tauri_desktop_bridge.js"), "utf8");
+
+  assert.match(html, /id="lens-bim"[^>]*>Structure</);
+  assert.match(html, /id="lens-photo"[^>]*>Realistic</);
+  assert.match(html, /id="btn-mep-xray"[^>]*>⚡ X-Ray</);
+  assert.match(html, /id="ot-lens-similar"[^>]*>Parts</);
+  assert.match(html, /id="tab-btn-engcad"[^>]*>Plans &amp; Tools</);
+  assert.match(html, /id="gis-legend-title"[^>]*>Map Overlay</);
+  assert.match(html, /value="high-contrast">High Contrast \(Accessibility\)</);
+  assert.match(html, /id="a11y-live-region"[^>]*role="status" aria-live="polite"/);
+  assert.match(html, /id="a11y-alert-region"[^>]*role="alert" aria-live="assertive"/);
+  assert.match(html, /id="desktop-toast"[^>]*role="status" aria-live="polite"/);
+  assert.match(wsSrc, /function announceStatus\(/);
+  assert.match(wsSrc, /function activateModalFocusTrap\(/);
+  assert.match(wsSrc, /function releaseModalFocusTrap\(/);
+  assert.match(bridgeSrc, /high-contrast/);
+  const distHtml = fs.readFileSync(path.join(rootDir, "dist", "index.html"), "utf8");
+  assert.match(distHtml, /html\.high-contrast\s*\{/);
+});
+
+check("75. Backup manager UI, auto-safety snapshots & persistent save-state pill", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const bridgeSrc = fs.readFileSync(path.join(rootDir, "app-src", "tauri_desktop_bridge.js"), "utf8");
+  const pmSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_property_manager.js"), "utf8");
+
+  assert.match(html, /id="save-state-pill"[^>]*data-state="saved"/);
+  assert.match(html, /id="set-backup-list"/);
+  assert.match(html, /id="btn-refresh-backups"/);
+  assert.match(bridgeSrc, /window\.setSaveStateIndicator\s*=/);
+  assert.match(bridgeSrc, /window\.refreshWorkspaceBackupsUI\s*=/);
+  assert.match(bridgeSrc, /window\.restoreWorkspaceBackupUI\s*=/);
+  assert.match(bridgeSrc, /window\.createAutoSafetyBackup\s*=/);
+  assert.match(bridgeSrc, /list_workspace_backups/);
+  assert.match(bridgeSrc, /restore_workspace_backup/);
+  assert.match(pmSrc, /createAutoSafetyBackup\("pre-delete"\)/);
+  assert.match(pmSrc, /createAutoSafetyBackup\("pre-import"\)/);
+  assert.doesNotMatch(bridgeSrc, /\b(alert|confirm|prompt)\s*\(/);
+});
+
+check("76. 3D trade authoring polish: cursor readout pill, plain-English nudge, step picker & rotate", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const uxSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_ux_controller.js"), "utf8");
+
+  assert.match(html, /id="build-measure-pill"/);
+  assert.match(uxSrc, /function formatBuildCursorMeasurement\(/);
+  assert.match(uxSrc, /function setProposedNudgeStepFt\(/);
+  assert.match(uxSrc, /function nudgeSelectedProposedByStep\(/);
+  assert.match(uxSrc, /function rotateSelectedProposed\(/);
+  assert.match(uxSrc, /function startMoveProposedElement3D\(/);
+  assert.match(uxSrc, /&larr; Left/);
+  assert.match(uxSrc, /&rarr; Right/);
+  assert.match(uxSrc, /&#9650; Up/);
+  assert.match(uxSrc, /&#9660; Down/);
+  assert.match(uxSrc, /&#8634; -90&deg;/);
+  assert.match(uxSrc, /Move in 3D/);
+  assert.doesNotMatch(uxSrc, /W \+0\.5'/);
+  assert.doesNotMatch(uxSrc, /N \+0\.5'/);
+  assert.doesNotMatch(uxSrc, /Z \+0\.5'/);
+
+  // Verify cursor measurement formatting directly via vm snippet
+  const fnMatch = uxSrc.match(/function formatBuildCursorMeasurement\([\s\S]*?\n\}/);
+  assert.ok(fnMatch, "Expected formatBuildCursorMeasurement function body");
+  const fmt = new Function(`${fnMatch[0]}; return formatBuildCursorMeasurement;`)();
+  assert.equal(fmt({ id: "device", mode: "point1", label: "Outlet" }, [], [10, 20, 4], 4, null), "Outlet · Elev 4.0 ft · Click to place");
+  assert.match(fmt({ id: "stud_wall", mode: "line2", label: "Stud Wall" }, [[0, 0, 0]], [10, 0, 0], 0, { unitCostLf: 0 }), /Length 10\.0 ft · Elev 0\.0 ft/);
+  assert.match(fmt({ id: "platform", mode: "rect2", label: "Joist Deck" }, [[0, 0, 0]], [10, 12, 0], 0, { unitCostSf: 0 }), /10\.0 ft × 12\.0 ft \(120 sq ft\)/);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 76 test groups passed.`);
