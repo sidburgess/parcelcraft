@@ -667,10 +667,91 @@ function onFpStructLevelChange() {
 
 function setFloorplanTool(tool) {
   _fpState.tool = tool || "draw";
-  ["draw", "select", "door", "outlet", "plumbing"].forEach((t) => {
+  ["draw", "select", "door", "window", "outlet", "plumbing"].forEach((t) => {
     document.getElementById(`fp-tool-${t}`)?.setAttribute("data-active", _fpState.tool === t ? "true" : "false");
   });
   renderFloorplanCanvas();
+}
+
+function snapFloorplanPtToRooms(pt, rooms, excludeRoomId, sw, sl, thresholdFt = 0.75) {
+  if (!pt) return pt;
+  let fx = pt.fx, fy = pt.fy;
+  let snappedX = false, snappedY = false;
+  const xTargets = [-sw * 0.5, sw * 0.5];
+  const yTargets = [-sl * 0.5, sl * 0.5];
+  (Array.isArray(rooms) ? rooms : []).forEach((r) => {
+    if (!r || r.id === excludeRoomId) return;
+    const rx = Number(r.xFt || 0), ry = Number(r.yFt || 0);
+    const hw = Math.max(4, Number(r.widthFt || 10)) * 0.5;
+    const hl = Math.max(4, Number(r.lengthFt || 10)) * 0.5;
+    xTargets.push(rx - hw, rx + hw);
+    yTargets.push(ry - hl, ry + hl);
+  });
+  let bestDx = thresholdFt + 0.001;
+  xTargets.forEach((tx) => {
+    const d = Math.abs(fx - tx);
+    if (d <= thresholdFt && d < bestDx) { bestDx = d; fx = tx; snappedX = true; }
+  });
+  let bestDy = thresholdFt + 0.001;
+  yTargets.forEach((ty) => {
+    const d = Math.abs(fy - ty);
+    if (d <= thresholdFt && d < bestDy) { bestDy = d; fy = ty; snappedY = true; }
+  });
+  return { fx: Number(fx.toFixed(2)), fy: Number(fy.toFixed(2)), snappedX, snappedY };
+}
+
+function resizeRoomCornerInFloorplan(roomId, corner, fx, fy) {
+  if (typeof getPropertyRoomsList !== "function" || typeof savePropertyRoomsList !== "function") return null;
+  const m = _getFpStructAndMetrics();
+  const list = getPropertyRoomsList().slice();
+  const idx = list.findIndex((r) => r && r.id === roomId);
+  if (idx < 0) return null;
+  const r = list[idx];
+  const sw = m ? m.sw : 200;
+  const sl = m ? m.sl : 200;
+  const rx = Number(r.xFt || 0), ry = Number(r.yFt || 0);
+  const hw = Math.max(4, Number(r.widthFt || 10)) * 0.5;
+  const hl = Math.max(4, Number(r.lengthFt || 10)) * 0.5;
+  let x1 = rx - hw, x2 = rx + hw, y1 = ry - hl, y2 = ry + hl;
+  const cfx = Math.max(-sw * 0.5, Math.min(sw * 0.5, Number(fx)));
+  const cfy = Math.max(-sl * 0.5, Math.min(sl * 0.5, Number(fy)));
+  if (corner === "nw") { x1 = Math.min(x2 - 4, cfx); y1 = Math.min(y2 - 4, cfy); }
+  else if (corner === "ne") { x2 = Math.max(x1 + 4, cfx); y1 = Math.min(y2 - 4, cfy); }
+  else if (corner === "sw") { x1 = Math.min(x2 - 4, cfx); y2 = Math.max(y1 + 4, cfy); }
+  else if (corner === "se") { x2 = Math.max(x1 + 4, cfx); y2 = Math.max(y1 + 4, cfy); }
+  const widthFt = Number(Math.max(4, x2 - x1).toFixed(2));
+  const lengthFt = Number(Math.max(4, y2 - y1).toFixed(2));
+  const next = { ...r, xFt: Number(((x1 + x2) * 0.5).toFixed(2)), yFt: Number(((y1 + y2) * 0.5).toFixed(2)), widthFt, lengthFt };
+  list[idx] = next;
+  savePropertyRoomsList(list, true);
+  return next;
+}
+
+function _findFpCornerHandleAt(px, py) {
+  if (!_fpState.selectedRoomId) return null;
+  const m = _getFpStructAndMetrics();
+  if (!m) return null;
+  const rooms = (typeof getPropertyRoomsList === "function" ? getPropertyRoomsList() : [])
+    .filter((r) => r.structId === _fpState.structId && (r.level || "L1") === _fpState.level);
+  const r = rooms.find((rm) => rm.id === _fpState.selectedRoomId);
+  if (!r) return null;
+  const rx = Number(r.xFt || 0), ry = Number(r.yFt || 0);
+  const rw = Math.max(4, Number(r.widthFt || 10));
+  const rl = Math.max(4, Number(r.lengthFt || 10));
+  const x0 = m.ox + (rx + m.sw * 0.5 - rw * 0.5) * m.scale;
+  const y0 = m.oy + (ry + m.sl * 0.5 - rl * 0.5) * m.scale;
+  const x1 = x0 + rw * m.scale;
+  const y1 = y0 + rl * m.scale;
+  const handles = [
+    { corner: "nw", x: x0, y: y0 },
+    { corner: "ne", x: x1, y: y0 },
+    { corner: "sw", x: x0, y: y1 },
+    { corner: "se", x: x1, y: y1 }
+  ];
+  for (const h of handles) {
+    if (Math.hypot(px - h.x, py - h.y) <= 9) return h.corner;
+  }
+  return null;
 }
 
 function _canvasToFloorFt(evt) {
@@ -703,20 +784,36 @@ function _bindFpCanvasEvents() {
   if (!cv || cv.__fpBound) return;
   cv.__fpBound = true;
   cv.addEventListener("mousedown", (e) => {
-    const pt = _canvasToFloorFt(e);
-    if (!pt) return;
+    const m = _getFpStructAndMetrics();
+    const rawPt = _canvasToFloorFt(e);
+    if (!rawPt || !m) return;
+    const rooms = (typeof getPropertyRoomsList === "function" ? getPropertyRoomsList() : [])
+      .filter((r) => r.structId === _fpState.structId && (r.level || "L1") === _fpState.level);
+    const rect = cv.getBoundingClientRect();
+    const px = ((e.clientX - rect.left) / rect.width) * m.W;
+    const py = ((e.clientY - rect.top) / rect.height) * m.H;
     if (_fpState.tool === "draw") {
-      _fpState.dragStartFt = pt;
-      _fpState.dragCurFt = pt;
+      const snapped = snapFloorplanPtToRooms(rawPt, rooms, null, m.sw, m.sl);
+      _fpState.dragStartFt = snapped;
+      _fpState.dragCurFt = snapped;
+      _fpState.resizeCorner = null;
     } else if (_fpState.tool === "select") {
-      const hit = _findFpRoomAt(pt.fx, pt.fy);
+      const corner = _findFpCornerHandleAt(px, py);
+      if (corner && _fpState.selectedRoomId) {
+        _fpState.resizeCorner = corner;
+        _fpState.dragStartFt = rawPt;
+        renderFloorplanCanvas();
+        return;
+      }
+      _fpState.resizeCorner = null;
+      const hit = _findFpRoomAt(rawPt.fx, rawPt.fy);
       _fpState.selectedRoomId = hit ? hit.id : null;
-      _fpState.dragStartFt = hit ? pt : null;
+      _fpState.dragStartFt = hit ? rawPt : null;
       renderFloorplanCanvas();
     } else {
-      const hit = _findFpRoomAt(pt.fx, pt.fy);
+      const hit = _findFpRoomAt(rawPt.fx, rawPt.fy);
       if (hit) {
-        addFloorplanFixture(hit.id, { kind: _fpState.tool, label: _fpState.tool.toUpperCase(), rx: pt.fx - Number(hit.xFt || 0), ry: pt.fy - Number(hit.yFt || 0) });
+        addFloorplanFixture(hit.id, { kind: _fpState.tool, label: _fpState.tool.toUpperCase(), rx: rawPt.fx - Number(hit.xFt || 0), ry: rawPt.fy - Number(hit.yFt || 0) });
         _fpState.selectedRoomId = hit.id;
         renderFloorplanCanvas();
       }
@@ -724,14 +821,31 @@ function _bindFpCanvasEvents() {
   });
   cv.addEventListener("mousemove", (e) => {
     if (!_fpState.dragStartFt) return;
-    const pt = _canvasToFloorFt(e);
-    if (!pt) return;
+    const m = _getFpStructAndMetrics();
+    const rawPt = _canvasToFloorFt(e);
+    if (!rawPt || !m) return;
+    const rooms = (typeof getPropertyRoomsList === "function" ? getPropertyRoomsList() : [])
+      .filter((r) => r.structId === _fpState.structId && (r.level || "L1") === _fpState.level);
+    const dimEl = document.getElementById("fp-dim-readout");
     if (_fpState.tool === "draw") {
-      _fpState.dragCurFt = pt;
+      const snapped = snapFloorplanPtToRooms(rawPt, rooms, null, m.sw, m.sl);
+      _fpState.dragCurFt = snapped;
+      if (dimEl) {
+        const w = Math.abs(snapped.fx - _fpState.dragStartFt.fx);
+        const l = Math.abs(snapped.fy - _fpState.dragStartFt.fy);
+        dimEl.textContent = `${w.toFixed(1)} ft × ${l.toFixed(1)} ft (${Math.round(w * l)} sq ft)${(snapped.snappedX || snapped.snappedY) ? " · Snapped" : ""}`;
+      }
+      renderFloorplanCanvas();
+    } else if (_fpState.tool === "select" && _fpState.resizeCorner && _fpState.selectedRoomId) {
+      const snapped = snapFloorplanPtToRooms(rawPt, rooms, _fpState.selectedRoomId, m.sw, m.sl);
+      const updated = resizeRoomCornerInFloorplan(_fpState.selectedRoomId, _fpState.resizeCorner, snapped.fx, snapped.fy);
+      if (dimEl && updated) {
+        dimEl.textContent = `${updated.widthFt} ft × ${updated.lengthFt} ft (${Math.round(updated.widthFt * updated.lengthFt)} sq ft)`;
+      }
       renderFloorplanCanvas();
     } else if (_fpState.tool === "select" && _fpState.selectedRoomId) {
-      moveRoomInFloorplan(_fpState.selectedRoomId, pt.fx - _fpState.dragStartFt.fx, pt.fy - _fpState.dragStartFt.fy);
-      _fpState.dragStartFt = pt;
+      moveRoomInFloorplan(_fpState.selectedRoomId, rawPt.fx - _fpState.dragStartFt.fx, rawPt.fy - _fpState.dragStartFt.fy);
+      _fpState.dragStartFt = rawPt;
       renderFloorplanCanvas();
     }
   });
@@ -752,6 +866,7 @@ function _bindFpCanvasEvents() {
     }
     _fpState.dragStartFt = null;
     _fpState.dragCurFt = null;
+    _fpState.resizeCorner = null;
     renderFloorplanCanvas();
   });
 }
@@ -772,8 +887,27 @@ function updateSelectedFpRoomUI(btnEl) {
 
 function deleteSelectedFpRoomUI(id) {
   if (typeof getPropertyRoomsList !== "function" || typeof savePropertyRoomsList !== "function") return;
+  const prev = getPropertyRoomsList().find((r) => r && r.id === id);
   savePropertyRoomsList(getPropertyRoomsList().filter((r) => r.id !== id), true);
   if (_fpState.selectedRoomId === id) _fpState.selectedRoomId = null;
+  if (prev && typeof pushGlobalUndo === "function") {
+    const snap = JSON.parse(JSON.stringify(prev));
+    pushGlobalUndo({
+      label: snap.name || "Room",
+      undo: () => {
+        const list = getPropertyRoomsList().slice();
+        if (!list.some((r) => r && r.id === snap.id)) list.push(snap);
+        savePropertyRoomsList(list, true);
+        _fpState.selectedRoomId = snap.id;
+        renderFloorplanCanvas();
+      },
+      redo: () => {
+        savePropertyRoomsList(getPropertyRoomsList().filter((r) => r.id !== snap.id), true);
+        if (_fpState.selectedRoomId === snap.id) _fpState.selectedRoomId = null;
+        renderFloorplanCanvas();
+      }
+    });
+  }
   renderFloorplanCanvas();
 }
 
@@ -816,6 +950,17 @@ function renderFloorplanCanvas() {
   c2.lineWidth = 2.5;
   c2.strokeRect(ox, oy, sw * scale, sl * scale);
 
+  // Exterior building dimension labels
+  c2.fillStyle = "#94a3b8";
+  c2.font = "600 11px ui-monospace, Consolas, monospace";
+  c2.textAlign = "center";
+  c2.fillText(`${sw} ft`, ox + sw * scale * 0.5, Math.max(12, oy - 7));
+  c2.save();
+  c2.translate(Math.max(12, ox - 10), oy + sl * scale * 0.5);
+  c2.rotate(-Math.PI * 0.5);
+  c2.fillText(`${sl} ft`, 0, 0);
+  c2.restore();
+
   const rooms = (typeof getPropertyRoomsList === "function" ? getPropertyRoomsList() : [])
     .filter((r) => r.structId === _fpState.structId && (r.level || "L1") === _fpState.level);
 
@@ -836,11 +981,33 @@ function renderFloorplanCanvas() {
     c2.textAlign = "center";
     c2.fillText(`${r.name} (${rw}'×${rl}')`, x0 + rw * scale * 0.5, y0 + rl * scale * 0.5);
 
+    if (sel && _fpState.tool === "select") {
+      c2.fillStyle = "#38bdf8";
+      c2.strokeStyle = "#0b1120";
+      c2.lineWidth = 1.5;
+      [[x0, y0], [x0 + rw * scale, y0], [x0, y0 + rl * scale], [x0 + rw * scale, y0 + rl * scale]].forEach(([hx, hy]) => {
+        c2.fillRect(hx - 4.5, hy - 4.5, 9, 9);
+        c2.strokeRect(hx - 4.5, hy - 4.5, 9, 9);
+      });
+    }
+
     (Array.isArray(r.fixtures) ? r.fixtures : []).forEach((fx) => {
       const fpx = ox + (rx + Number(fx.rx || 0) + sw * 0.5) * scale;
       const fpy = oy + (ry + Number(fx.ry || 0) + sl * 0.5) * scale;
-      c2.fillStyle = fx.kind === "outlet" ? "#f59e0b" : (fx.kind === "plumbing" ? "#3b82f6" : "#ec4899");
-      c2.beginPath(); c2.arc(fpx, fpy, 4.5, 0, Math.PI * 2); c2.fill();
+      if (fx.kind === "door") {
+        c2.strokeStyle = "#ec4899";
+        c2.lineWidth = 1.8;
+        c2.beginPath(); c2.moveTo(fpx, fpy); c2.lineTo(fpx + 10, fpy); c2.stroke();
+        c2.beginPath(); c2.arc(fpx, fpy, 10, 0, Math.PI * 0.5); c2.stroke();
+      } else if (fx.kind === "window") {
+        c2.strokeStyle = "#38bdf8";
+        c2.lineWidth = 2;
+        c2.beginPath(); c2.moveTo(fpx - 8, fpy - 2); c2.lineTo(fpx + 8, fpy - 2); c2.stroke();
+        c2.beginPath(); c2.moveTo(fpx - 8, fpy + 2); c2.lineTo(fpx + 8, fpy + 2); c2.stroke();
+      } else {
+        c2.fillStyle = fx.kind === "outlet" ? "#f59e0b" : "#3b82f6";
+        c2.beginPath(); c2.arc(fpx, fpy, 4.5, 0, Math.PI * 2); c2.fill();
+      }
     });
   });
 
@@ -849,10 +1016,22 @@ function renderFloorplanCanvas() {
     const y1 = Math.min(_fpState.dragStartFt.fy, _fpState.dragCurFt.fy);
     const w = Math.abs(_fpState.dragCurFt.fx - _fpState.dragStartFt.fx);
     const l = Math.abs(_fpState.dragCurFt.fy - _fpState.dragStartFt.fy);
+    const rx0 = ox + (x1 + sw * 0.5) * scale;
+    const ry0 = oy + (y1 + sl * 0.5) * scale;
     c2.strokeStyle = "#f59e0b";
     c2.setLineDash([5, 4]);
-    c2.strokeRect(ox + (x1 + sw * 0.5) * scale, oy + (y1 + sl * 0.5) * scale, w * scale, l * scale);
+    c2.strokeRect(rx0, ry0, w * scale, l * scale);
     c2.setLineDash([]);
+    const lbl = `${w.toFixed(1)} ft × ${l.toFixed(1)} ft (${Math.round(w * l)} sq ft)`;
+    c2.font = "700 11px ui-monospace, Consolas, monospace";
+    const tw = c2.measureText(lbl).width + 10;
+    const lx = rx0 + w * scale * 0.5;
+    const ly = ry0 + l * scale * 0.5;
+    c2.fillStyle = "rgba(15,23,42,0.92)";
+    c2.fillRect(lx - tw * 0.5, ly - 9, tw, 18);
+    c2.fillStyle = "#fde68a";
+    c2.textAlign = "center";
+    c2.fillText(lbl, lx, ly + 4);
   }
 
   if (insp) {
@@ -1384,6 +1563,8 @@ if (typeof window !== "undefined") {
     applySatCalibrationUI,
     createRoomFromCanvasRect,
     moveRoomInFloorplan,
+    resizeRoomCornerInFloorplan,
+    snapFloorplanPtToRooms,
     addFloorplanFixture,
     openFloorplanSketcherModal,
     closeFloorplanSketcherModal,

@@ -563,6 +563,22 @@ __HEAD_EXTRA__
     background: var(--card); color: var(--foreground);
     box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
   }
+  .ctx-menu-3d {
+    position: fixed; z-index: 96; min-width: 196px; padding: 5px;
+    border-radius: 9px; border: 1px solid var(--border);
+    background: var(--card); color: var(--foreground);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.48);
+    display: none; flex-direction: column; gap: 2px;
+  }
+  .ctx-menu-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    width: 100%; padding: 6px 10px; border: none; border-radius: 6px;
+    background: transparent; color: var(--foreground);
+    font-size: 12px; font-weight: 500; cursor: pointer; text-align: left;
+  }
+  .ctx-menu-item:hover { background: var(--surface-hover, rgba(148,163,184,0.16)); }
+  .ctx-menu-item.danger { color: #f87171; }
+  .ctx-menu-sep { height: 1px; background: var(--border); margin: 3px 4px; }
   html.high-contrast button:focus-visible, html.high-contrast input:focus-visible, html.high-contrast select:focus-visible, html.high-contrast textarea:focus-visible, html.high-contrast [tabindex]:focus-visible {
     outline: 3px solid #facc15; outline-offset: 2px;
   }
@@ -1224,9 +1240,10 @@ __HEAD_EXTRA__
                     </select>
                   </div>
                 </div>
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+                <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px;">
                   <label class="chk-line"><span>Ortho Lock</span><input id="bparam-ortho" type="checkbox" checked onchange="onBuildOrthoChange(this.checked)" /></label>
                   <label class="chk-line"><span>Wall X-Ray</span><input id="bparam-xray" type="checkbox" checked onchange="onBuildAutoXrayChange(this.checked)" /></label>
+                  <label class="chk-line" title="Snap outlets, switches, doors, and fixtures flat onto nearby walls"><span>Wall Snap</span><input id="bparam-wallsnap" type="checkbox" checked onchange="onBuildWallSnapChange(this.checked)" /></label>
                 </div>
               </div>
             </div>
@@ -2051,18 +2068,22 @@ __HEAD_EXTRA__
     <div class="equip-tools" style="justify-content:space-between; flex-wrap:wrap; gap:6px;">
       <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
         <select id="fp-struct-select" class="build-select" style="width:185px;" onchange="onFpStructLevelChange()"></select>
-        <select id="fp-level-select" class="build-select" style="width:110px;" onchange="onFpStructLevelChange()">
+        <select id="fp-level-select" class="build-select" style="width:126px;" onchange="onFpStructLevelChange()">
           <option value="L1">Main Floor (L1)</option>
+          <option value="L2">Second Floor (L2)</option>
+          <option value="ATTIC">Attic / Loft</option>
           <option value="B1">Basement (B1)</option>
           <option value="GARAGE">Garage</option>
         </select>
-        <div id="fp-tool-bar" class="seg-bar">
+        <div id="fp-tool-bar" class="seg-bar" style="flex-wrap:wrap;">
           <button id="fp-tool-draw" class="seg-btn" data-active="true" onclick="setFloorplanTool('draw')">Draw Room</button>
           <button id="fp-tool-select" class="seg-btn" onclick="setFloorplanTool('select')">Move / Edit</button>
           <button id="fp-tool-door" class="seg-btn" onclick="setFloorplanTool('door')">+ Door</button>
+          <button id="fp-tool-window" class="seg-btn" onclick="setFloorplanTool('window')">+ Window</button>
           <button id="fp-tool-outlet" class="seg-btn" onclick="setFloorplanTool('outlet')">+ Outlet</button>
           <button id="fp-tool-plumbing" class="seg-btn" onclick="setFloorplanTool('plumbing')">+ Plumbing</button>
         </div>
+        <span id="fp-dim-readout" class="gap-chip">Grid Snap: 1 ft · Wall Snap On</span>
       </div>
       <button class="btn-primary" onclick="syncFloorplanTo3dUI()">Save &amp; Sync to 3D</button>
     </div>
@@ -2118,6 +2139,7 @@ __HEAD_EXTRA__
     <button id="pc-spot-next" class="btn-primary" onclick="stepSpotlightTour(1)">Next &rarr;</button>
   </div>
 </div>
+<div id="ctx-menu-3d" class="ctx-menu-3d" role="menu" aria-label="3D Object Actions" style="display:none;"></div>
 <div id="a11y-live-region" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 <div id="a11y-alert-region" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
 <div id="tooltip"></div>

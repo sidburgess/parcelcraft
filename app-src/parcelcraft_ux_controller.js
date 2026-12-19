@@ -7205,10 +7205,22 @@ function updateBuildMeasurePill(clientX, clientY, visible) {
   }
   const tool = getBuildToolInfo(toolId);
   const spec = getToolSpec(toolId);
-  const txt = formatBuildCursorMeasurement(tool, SCEN_STATE.draftPts, SCEN_STATE.hoverWorldPt, SCEN_STATE.workZ, spec);
+  let txt = formatBuildCursorMeasurement(tool, SCEN_STATE.draftPts, SCEN_STATE.hoverWorldPt, SCEN_STATE.workZ, spec);
   if (!txt) {
     pill.style.display = "none";
     return;
+  }
+  const activeSc = typeof getActiveScenario === "function" ? getActiveScenario() : null;
+  const checkPts = [...(SCEN_STATE.draftPts || []), SCEN_STATE.hoverWorldPt];
+  const clash = evaluateLiveProposedClashHint(toolId, checkPts, SCEN_STATE.workZ, activeSc);
+  if (SCEN_STATE.wallSnapInfo && SCEN_STATE.wallSnapInfo.snapped) {
+    txt += " · Snapped to wall";
+  }
+  if (clash) {
+    txt += ` · ⚠ ${clash.message}`;
+    pill.style.borderColor = clash.level === "error" ? "#ef4444" : "#f59e0b";
+  } else {
+    pill.style.borderColor = "#38bdf8";
   }
   pill.textContent = txt;
   const vw = typeof window !== "undefined" ? (window.innerWidth || 1280) : 1280;
@@ -7218,6 +7230,149 @@ function updateBuildMeasurePill(clientX, clientY, visible) {
   pill.style.left = left + "px";
   pill.style.top = top + "px";
   pill.style.display = "block";
+}
+
+function onBuildWallSnapChange(checked) {
+  if (typeof SCEN_STATE !== "undefined") SCEN_STATE.wallSnapEnabled = Boolean(checked);
+}
+
+function snapPointToNearestWallSurface(pt, scenario, structures, maxDistFt = 2.0) {
+  const safePt = Array.isArray(pt) ? pt : [0, 0, 0];
+  const segments = [];
+  if (scenario && Array.isArray(scenario.elements)) {
+    scenario.elements.forEach((el) => {
+      if (!el || el.tool !== "stud_wall" || !Array.isArray(el.pts) || el.pts.length < 2) return;
+      for (let i = 1; i < el.pts.length; i++) {
+        segments.push({ a: el.pts[i - 1], b: el.pts[i], label: el.name || "Planned Wall" });
+      }
+    });
+  }
+  (Array.isArray(structures) ? structures : []).forEach((s) => {
+    if (!s || !s.widthFt || !s.lengthFt) return;
+    const cx = Number(s.xFt || 0), cy = Number(s.yFt || 0);
+    const hw = Number(s.widthFt) * 0.5, hl = Number(s.lengthFt) * 0.5;
+    const rad = ((Number(s.rotDeg) || 0) * Math.PI) / 180;
+    const cosA = Math.cos(rad), sinA = Math.sin(rad);
+    const rot = (dx, dy) => [cx + dx * cosA - dy * sinA, cy + dx * sinA + dy * cosA];
+    const c0 = rot(-hw, -hl), c1 = rot(hw, -hl), c2 = rot(hw, hl), c3 = rot(-hw, hl);
+    const nm = s.name || "Building Wall";
+    segments.push({ a: c0, b: c1, label: nm }, { a: c1, b: c2, label: nm }, { a: c2, b: c3, label: nm }, { a: c3, b: c0, label: nm });
+  });
+
+  let bestDist = maxDistFt + 0.0001;
+  let best = null;
+  for (const seg of segments) {
+    const ax = seg.a[0], ay = seg.a[1], bx = seg.b[0], by = seg.b[1];
+    const abx = bx - ax, aby = by - ay;
+    const abLenSq = abx * abx + aby * aby;
+    if (abLenSq < 1e-6) continue;
+    const t = Math.max(0, Math.min(1, ((safePt[0] - ax) * abx + (safePt[1] - ay) * aby) / abLenSq));
+    const px = ax + abx * t;
+    const py = ay + aby * t;
+    const d = Math.hypot(safePt[0] - px, safePt[1] - py);
+    if (d <= maxDistFt && d < bestDist) {
+      bestDist = d;
+      best = {
+        pt: [Number(px.toFixed(2)), Number(py.toFixed(2)), safePt[2] !== undefined ? safePt[2] : 0],
+        snapped: true,
+        wallAngleDeg: Math.round(((Math.atan2(aby, abx) * 180) / Math.PI + 360) % 180),
+        wallLabel: seg.label
+      };
+    }
+  }
+  return best || { pt: safePt, snapped: false, wallAngleDeg: null, wallLabel: "" };
+}
+
+function _distPtToSeg2D(p, a, b) {
+  const abx = b[0] - a[0], aby = b[1] - a[1];
+  const abLenSq = abx * abx + aby * aby;
+  if (abLenSq < 1e-6) return Math.hypot(p[0] - a[0], p[1] - a[1]);
+  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * abx + (p[1] - a[1]) * aby) / abLenSq));
+  return Math.hypot(p[0] - (a[0] + abx * t), p[1] - (a[1] + aby * t));
+}
+
+function evaluateLiveProposedClashHint(toolId, pts, workZ, scenario, excludeId = null) {
+  if (!scenario || !Array.isArray(scenario.elements) || !Array.isArray(pts) || !pts.length) return null;
+  const p0 = pts[0];
+  const z0 = Number.isFinite(Number(workZ)) ? Number(workZ) : 0;
+  for (const other of scenario.elements) {
+    if (!other || (excludeId && other.id === excludeId) || !Array.isArray(other.pts) || !other.pts.length) continue;
+    const op = other.pts[0];
+    const oz0 = Number(other.z0 || 0), oz1 = Number(other.z1 !== undefined ? other.z1 : oz0 + 7);
+    if (["device", "panel", "plumb_fix"].includes(toolId) && other.tool === "opening") {
+      if (Math.hypot(p0[0] - op[0], p0[1] - op[1]) < 1.75 && z0 >= oz0 - 0.5 && z0 <= oz1 + 0.5) {
+        return { level: "warn", message: "Too close to door/window opening" };
+      }
+    }
+    if (["plumb_fix", "water_pipe", "dwv_pipe"].includes(toolId) && other.tool === "panel") {
+      if (pts.some(pt => Math.hypot(pt[0] - op[0], pt[1] - op[1]) < 2.0)) {
+        return { level: "error", message: "Clearance conflict near breaker panel" };
+      }
+    }
+    if (["stud_wall", "beam"].includes(toolId) && other.tool === "opening" && pts.length >= 2) {
+      for (let i = 1; i < pts.length; i++) {
+        if (_distPtToSeg2D(op, pts[i - 1], pts[i]) < 0.75) {
+          return { level: "warn", message: "Crosses a door/window opening" };
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function open3dContextMenu(clientX, clientY, hit) {
+  const menu = document.getElementById("ctx-menu-3d");
+  if (!menu) return;
+  const items = [];
+  const partId = hit && hit.part ? String(hit.part.partId || "") : "";
+  if (partId.startsWith("SCEN::") && typeof SCEN_STATE !== "undefined") {
+    const elId = partId.split("::").slice(2).join("::");
+    items.push({ label: "Inspect Details", fn: () => { SCEN_STATE.selectedElementId = elId; if (typeof toggleInspector === "function") toggleInspector(true); if (typeof syncInspector === "function") syncInspector(); } });
+    items.push({ label: "Move in 3D", fn: () => { startMoveProposedElement3D(elId); } });
+    items.push({ label: "Rotate 90°", fn: () => { SCEN_STATE.selectedElementId = elId; rotateSelectedProposed(90); } });
+    items.push({ label: "Duplicate", fn: () => { SCEN_STATE.selectedElementId = elId; duplicateSelectedProposedElement(); } });
+    items.push({ sep: true });
+    items.push({ label: "Delete Item", danger: true, fn: () => { deleteProposedElementUI(elId); } });
+  } else if (hit && hit.id && typeof ITEMS !== "undefined" && ITEMS[hit.id]) {
+    const targetId = hit.id;
+    items.push({ label: `Inspect ${ITEMS[targetId].name || "Item"}`, fn: () => { selectItem(targetId, false); if (typeof toggleInspector === "function") toggleInspector(true); } });
+    items.push({ label: "Zoom to Item", fn: () => { selectItem(targetId, true); } });
+    if (hit.part) {
+      items.push({ label: "Isolate Part", fn: () => { state.isolatedPartId = hit.part.partId; syncVisAndDetailTargets(); requestRender(); } });
+    }
+    items.push({ sep: true });
+    items.push({ label: "Move / Resize Building", fn: () => { if (typeof startDirectEditStructure3D === "function") startDirectEditStructure3D(targetId); } });
+    items.push({ label: "Open Renovation Planner", fn: () => { if (typeof toggle3dPanelDrawer === "function") toggle3dPanelDrawer("planner"); } });
+  } else {
+    items.push({ label: "Reset Camera View", fn: () => { if (typeof applyPreset === "function") applyPreset("overview"); } });
+    items.push({ label: "Toggle Wall X-Ray (U)", fn: () => { if (typeof toggleMepXray === "function") toggleMepXray(); } });
+    items.push({ label: "Measure Distance (M)", fn: () => { if (typeof toggleMeasure === "function") toggleMeasure(); } });
+    items.push({ sep: true });
+    items.push({ label: "Open Renovation Planner (B)", fn: () => { if (typeof toggle3dPanelDrawer === "function") toggle3dPanelDrawer("planner"); } });
+  }
+
+  menu.innerHTML = items.map((it, i) => it.sep
+    ? `<div class="ctx-menu-sep"></div>`
+    : `<button class="ctx-menu-item${it.danger ? " danger" : ""}" role="menuitem" data-ctx-idx="${i}">${escHtml(it.label)}</button>`
+  ).join("");
+  menu.querySelectorAll("[data-ctx-idx]").forEach(btn => {
+    btn.onclick = (ev) => {
+      ev.stopPropagation();
+      const idx = Number(btn.getAttribute("data-ctx-idx"));
+      close3dContextMenu();
+      if (items[idx] && typeof items[idx].fn === "function") items[idx].fn();
+    };
+  });
+  const vw = typeof window !== "undefined" ? (window.innerWidth || 1280) : 1280;
+  const vh = typeof window !== "undefined" ? (window.innerHeight || 720) : 720;
+  menu.style.left = Math.max(8, Math.min(vw - 210, clientX)) + "px";
+  menu.style.top = Math.max(8, Math.min(vh - 200, clientY)) + "px";
+  menu.style.display = "flex";
+}
+
+function close3dContextMenu() {
+  const menu = document.getElementById("ctx-menu-3d");
+  if (menu) menu.style.display = "none";
 }
 
 function nudgeSelectedProposed(dw, dn, dz) {
@@ -7300,10 +7455,15 @@ function buildSelectedProposedCardHtml() {
   const vertexHint = (el.pts && el.pts.length >= 2)
     ? `<div style="font-size:11px; color:#38bdf8; margin-bottom:6px;">Tip: Drag the blue end handles in 3D to stretch, or click Move in 3D</div>`
     : "";
+  const clashHint = evaluateLiveProposedClashHint(el.tool, el.pts, el.z0, sc, el.id);
+  const clashHtml = clashHint
+    ? `<div style="font-size:11px; font-weight:600; padding:5px 8px; border-radius:6px; margin-bottom:6px; border:1px solid ${clashHint.level === "error" ? "#ef4444" : "#f59e0b"}; color:${clashHint.level === "error" ? "#fca5a5" : "#fde68a"}; background:rgba(15,23,42,0.5);">⚠ ${escHtml(clashHint.message)}</div>`
+    : "";
   const curStep = getProposedNudgeStepFt();
   const isMoving3d = typeof SCEN_STATE !== "undefined" && SCEN_STATE.moveElementModeId === el.id;
   return `
     <div class="insp-card" style="border-color:${dInfo.hex}; box-shadow:0 0 0 1px ${dInfo.hex};">
+      ${clashHtml}
       <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
         <span class="equip-badge ACTIVE">${escHtml(dInfo.icon + " " + dInfo.label)}</span>
         <span class="gap-chip">${escHtml(el.phase)} · ~\$${tk.matCost}</span>
@@ -8315,6 +8475,19 @@ function getBuildWorldSnapPoint(sx, sy, shiftDown = false, zOverride = null, alt
     w = Math.round(w / step) * step;
     n = Math.round(n / step) * step;
   }
+  SCEN_STATE.wallSnapInfo = null;
+  const wallTools = ["device", "panel", "light", "opening", "plumb_fix", "hvac_unit"];
+  if (SCEN_STATE.wallSnapEnabled !== false && wallTools.includes(SCEN_STATE.activeTool) && !altDown) {
+    const activeSc = typeof getActiveScenario === "function" ? getActiveScenario() : null;
+    const structs = typeof getPropertyStructuresList === "function" ? getPropertyStructuresList() : [];
+    const ws = snapPointToNearestWallSurface([w, n, zVal], activeSc, structs, 2.0);
+    if (ws.snapped) {
+      w = ws.pt[0];
+      n = ws.pt[1];
+      SCEN_STATE.wallSnapInfo = ws;
+      SCEN_STATE.magnetSnapActive = true;
+    }
+  }
 
   if ((SCEN_STATE.orthoLock || shiftDown) && SCEN_STATE.draftPts.length > 0 && !SCEN_STATE.magnetSnapActive) {
     const last = SCEN_STATE.draftPts[SCEN_STATE.draftPts.length - 1];
@@ -8800,7 +8973,20 @@ function updateMeasureBanner() {
 // Mouse, Wheel & Keyboard Event Listeners
 // ============================================================================
 let drag = null;
-glCanvas.addEventListener("contextmenu", e => e.preventDefault());
+let _lastRightDragMoved = false;
+glCanvas.addEventListener("contextmenu", e => {
+  e.preventDefault();
+  if (_lastRightDragMoved) { _lastRightDragMoved = false; return; }
+  const rect = glCanvas.getBoundingClientRect();
+  const hit = pickAt(e.clientX - rect.left, e.clientY - rect.top);
+  open3dContextMenu(e.clientX, e.clientY, hit);
+});
+window.addEventListener("click", e => {
+  const menu = document.getElementById("ctx-menu-3d");
+  if (menu && menu.style.display === "flex" && !menu.contains(e.target)) {
+    close3dContextMenu();
+  }
+});
 
 glCanvas.addEventListener("mousedown", e => {
   if (document.activeElement && document.activeElement !== document.body) {
@@ -9071,6 +9257,7 @@ window.addEventListener("mousemove", e => {
 });
 
 window.addEventListener("mouseup", e => {
+  if (drag && drag.btn === 2) _lastRightDragMoved = Boolean(drag.moved);
   flushDeferredInspectorSync();
   if (!drag) return;
   if (drag.kind === "struct_edit") {
@@ -9338,6 +9525,11 @@ window.addEventListener("keydown", e => {
   const cbModal = document.getElementById("costbook-modal");
   if (cbModal && cbModal.style.display === "flex") {
     if (e.key === "Escape") closeCostBookModal();
+    return;
+  }
+  const ctxMenu = document.getElementById("ctx-menu-3d");
+  if (ctxMenu && ctxMenu.style.display === "flex") {
+    if (e.key === "Escape") close3dContextMenu();
     return;
   }
   const spotCard = document.getElementById("pc-spotlight-card");

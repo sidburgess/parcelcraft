@@ -1667,4 +1667,62 @@ check("82. Interactive on-screen Spotlight Walkthrough targets real DOM IDs & st
   });
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 82 test groups passed.`);
+check("83. 2D Floor Plan Studio upgrade: L2/Attic, window tool, room-edge snap & corner resize", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const vsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_visual_studio.js"), "utf8");
+  assert.match(html, /value="L2">Second Floor \(L2\)/);
+  assert.match(html, /value="ATTIC">Attic \/ Loft/);
+  assert.match(html, /id="fp-tool-window"/);
+  assert.match(html, /id="fp-dim-readout"/);
+  assert.match(vsSrc, /function snapFloorplanPtToRooms\(/);
+  assert.match(vsSrc, /function resizeRoomCornerInFloorplan\(/);
+  assert.match(vsSrc, /pushGlobalUndo\(/);
+
+  const snapMatch = vsSrc.match(/function snapFloorplanPtToRooms\([\s\S]*?\n\}/);
+  assert.ok(snapMatch, "Expected snapFloorplanPtToRooms function");
+  const snapFn = new Function(`${snapMatch[0]}; return snapFloorplanPtToRooms;`)();
+  const res = snapFn({ fx: 4.5, fy: 0.3 }, [{ id: "R1", xFt: 0, yFt: 0, widthFt: 10, lengthFt: 10 }], null, 40, 30, 0.75);
+  assert.equal(res.snappedX, true);
+  assert.equal(res.fx, 5);
+});
+
+check("84. 3D magnetic wall-surface snap & live clash warning hints on trade placements", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const uxSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_ux_controller.js"), "utf8");
+  assert.match(html, /id="bparam-wallsnap"/);
+  assert.match(uxSrc, /function snapPointToNearestWallSurface\(/);
+  assert.match(uxSrc, /function evaluateLiveProposedClashHint\(/);
+
+  const snapMatch = uxSrc.match(/function snapPointToNearestWallSurface\([\s\S]*?\n\}/);
+  assert.ok(snapMatch);
+  const snapWall = new Function(`${snapMatch[0]}; return snapPointToNearestWallSurface;`)();
+  const ws = snapWall([5, 1.2, 4], { elements: [{ id: "W1", tool: "stud_wall", name: "East Wall", pts: [[0, 0, 0], [10, 0, 0]] }] }, [], 2.0);
+  assert.equal(ws.snapped, true);
+  assert.equal(ws.pt[0], 5);
+  assert.equal(ws.pt[1], 0);
+  assert.equal(ws.wallAngleDeg, 0);
+
+  const distMatch = uxSrc.match(/function _distPtToSeg2D\([\s\S]*?\n\}/);
+  const clashMatch = uxSrc.match(/function evaluateLiveProposedClashHint\([\s\S]*?\n\}/);
+  const checkClash = new Function(`${distMatch[0]}; ${clashMatch[0]}; return evaluateLiveProposedClashHint;`)();
+  const sc = { elements: [
+    { id: "D1", tool: "opening", pts: [[5, 0, 0]], z0: 0, z1: 7 },
+    { id: "P1", tool: "panel", pts: [[12, 0, 4]], z0: 4, z1: 6 }
+  ] };
+  assert.equal(checkClash("device", [[5.5, 0, 3]], 3, sc).level, "warn");
+  assert.equal(checkClash("plumb_fix", [[12.5, 0, 3]], 3, sc).level, "error");
+  assert.equal(checkClash("device", [[25, 10, 4]], 4, sc), null);
+});
+
+check("85. Right-click 3D context menu exists with Escape dismissal & drag guard", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const uxSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_ux_controller.js"), "utf8");
+  assert.match(html, /id="ctx-menu-3d"[^>]*role="menu"/);
+  assert.match(html, /\.ctx-menu-3d\s*\{/);
+  assert.match(uxSrc, /function open3dContextMenu\(/);
+  assert.match(uxSrc, /function close3dContextMenu\(/);
+  assert.match(uxSrc, /_lastRightDragMoved/);
+  assert.match(uxSrc, /if \(e\.key === "Escape"\) close3dContextMenu\(\)/);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 85 test groups passed.`);
