@@ -67,6 +67,8 @@ pub struct WorkspacePhoto {
     pub struct_tag: String,
     pub size_bytes: u64,
     pub modified_secs: u64,
+    #[serde(default)]
+    pub date_taken: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -596,6 +598,55 @@ fn walk_workspace_files(root: &Path, skip_dirs: &[&str], exts: &[&str]) -> Vec<W
     out
 }
 
+pub fn extract_jpeg_exif_date_taken(bytes: &[u8]) -> Option<String> {
+    if bytes.len() < 21 || bytes[0] != 0xFF || bytes[1] != 0xD8 {
+        return None;
+    }
+    let slice = &bytes[..bytes.len().min(65536)];
+    for i in 0..slice.len().saturating_sub(18) {
+        let w = &slice[i..i + 19];
+        // Match ASCII "YYYY:MM:DD HH:MM:SS"
+        if (w[0] == b'1' || w[0] == b'2')
+            && w[1].is_ascii_digit()
+            && w[2].is_ascii_digit()
+            && w[3].is_ascii_digit()
+            && w[4] == b':'
+            && w[5].is_ascii_digit()
+            && w[6].is_ascii_digit()
+            && w[7] == b':'
+            && w[8].is_ascii_digit()
+            && w[9].is_ascii_digit()
+            && w[10] == b' '
+            && w[11].is_ascii_digit()
+            && w[12].is_ascii_digit()
+            && w[13] == b':'
+            && w[14].is_ascii_digit()
+            && w[15].is_ascii_digit()
+            && w[16] == b':'
+            && w[17].is_ascii_digit()
+            && w[18].is_ascii_digit()
+        {
+            if let Ok(s) = std::str::from_utf8(&w[..10]) {
+                return Some(s.replace(':', "-"));
+            }
+        }
+    }
+    None
+}
+
+fn read_jpeg_exif_date_from_path(path: &Path) -> Option<String> {
+    let ext = path.extension().and_then(|e| e.to_str())?.to_ascii_lowercase();
+    if ext != "jpg" && ext != "jpeg" {
+        return None;
+    }
+    use std::io::Read;
+    let mut f = fs::File::open(path).ok()?;
+    let mut buf = vec![0u8; 65536];
+    let n = f.read(&mut buf).ok()?;
+    buf.truncate(n);
+    extract_jpeg_exif_date_taken(&buf)
+}
+
 pub fn index_photos_in_dir(root: &Path) -> Result<Vec<WorkspacePhoto>, String> {
     let files = walk_workspace_files(
         root,
@@ -606,6 +657,7 @@ pub fn index_photos_in_dir(root: &Path) -> Result<Vec<WorkspacePhoto>, String> {
         .into_iter()
         .map(|f| {
             let (category, struct_tag) = infer_photo_category_and_tag(&f.rel_path);
+            let date_taken = read_jpeg_exif_date_from_path(&root.join(&f.rel_path));
             WorkspacePhoto {
                 rel_path: f.rel_path,
                 file_name: f.file_name,
@@ -614,6 +666,7 @@ pub fn index_photos_in_dir(root: &Path) -> Result<Vec<WorkspacePhoto>, String> {
                 struct_tag,
                 size_bytes: f.size_bytes,
                 modified_secs: f.modified_secs,
+                date_taken,
             }
         })
         .collect())
@@ -2473,5 +2526,13 @@ mod tests {
         assert!(export_file_in_dir(&tmp, "report.csv", "a,b\n1,2\n", None).is_ok());
         assert!(export_file_in_dir(&tmp, "plan.html", "<h1>Plan</h1>", None).is_ok());
         let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn extract_jpeg_exif_date_taken_parses_valid_header() {
+        let mut fake_jpg = vec![0xFFu8, 0xD8, 0xFF, 0xE1, 0x00, 0x20];
+        fake_jpg.extend_from_slice(b"Exif\0\02026:07:14 10:22:05\0");
+        assert_eq!(extract_jpeg_exif_date_taken(&fake_jpg), Some("2026-07-14".to_string()));
+        assert_eq!(extract_jpeg_exif_date_taken(b"NOT_A_JPEG_2026:07:14 10:22:05"), None);
     }
 }

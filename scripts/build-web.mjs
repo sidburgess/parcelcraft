@@ -22,7 +22,9 @@ const jsOrder = [
   "parcelcraft_wbs_portfolio.js",
   "parcelcraft_utilities_studio.js",
   "parcelcraft_field_docs.js",
+  "parcelcraft_media_contractor.js",
   "parcelcraft_engineering_cad.js",
+  "parcelcraft_3d_overlays.js",
   "parcelcraft_ux_controller.js",
   "tauri_desktop_bridge.js"
 ];

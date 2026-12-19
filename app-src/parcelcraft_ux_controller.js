@@ -1656,27 +1656,40 @@ function renderLoop(now) {
       ctx.font = "500 10px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
       const tw2 = showSub ? ctx.measureText(lb.sub).width : 0;
       const pw2 = Math.max(tw1, tw2) + 14, ph2 = showSub ? 30 : 20;
-      const rx = p.x - pw2 * 0.5, ry = p.y - ph2 * 0.5;
-      if (!isSel && overlaps({ x: rx, y: ry, w: pw2, h: ph2 })) return;
+      const rx = p.x - pw2 * 0.5;
+      let ry = p.y - ph2 * 0.5;
+      if (typeof placeNonOverlappingLabelRect === "function") {
+        const res = placeNonOverlappingLabelRect(rx, ry, pw2, ph2, occupied, isSel, H);
+        if (!res.placed && !isSel) return;
+        ry = res.y;
+      } else if (!isSel && overlaps({ x: rx, y: ry, w: pw2, h: ph2 })) {
+        return;
+      }
       occupied.push({ x: rx, y: ry, w: pw2, h: ph2 });
       labelRects.push({ id: lb.id, x: rx, y: ry, w: pw2, h: ph2 });
 
-      ctx.fillStyle = isSel ? "#2563eb" : (lb.badgeHex || (light ? "rgba(255,255,255,0.90)" : "rgba(15,23,42,0.86)"));
-      ctx.strokeStyle = isSel ? "#93c5fd" : (light ? "#94a3b8" : "#334155");
-      ctx.lineWidth = 1.1;
+      const hc = typeof document !== "undefined" && document.documentElement && document.documentElement.classList.contains("high-contrast");
+      ctx.fillStyle = hc ? "#000000" : (isSel ? "#2563eb" : (lb.badgeHex || (light ? "rgba(255,255,255,0.90)" : "rgba(15,23,42,0.86)")));
+      ctx.strokeStyle = hc ? "#facc15" : (isSel ? "#93c5fd" : (light ? "#94a3b8" : "#334155"));
+      ctx.lineWidth = hc ? 1.8 : 1.1;
       ctx.beginPath();
       if (ctx.roundRect) ctx.roundRect(rx, ry, pw2, ph2, 5); else ctx.rect(rx, ry, pw2, ph2);
       ctx.fill(); ctx.stroke();
 
       ctx.font = "600 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
-      ctx.fillStyle = (isSel || lb.badgeHex) ? "#ffffff" : (light ? "#0f172a" : "#f8fafc");
-      ctx.fillText(lb.text, p.x, showSub ? ry + 10.5 : p.y + 0.5);
+      ctx.fillStyle = (hc || isSel || lb.badgeHex) ? "#ffffff" : (light ? "#0f172a" : "#f8fafc");
+      ctx.fillText(lb.text, p.x, showSub ? ry + 10.5 : ry + ph2 * 0.5 + 0.5);
       if (showSub) {
         ctx.font = "500 10px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
-        ctx.fillStyle = (isSel || lb.badgeHex) ? "rgba(255,255,255,0.85)" : (light ? "#475569" : "#94a3b8");
+        ctx.fillStyle = (hc || isSel || lb.badgeHex) ? "rgba(255,255,255,0.92)" : (light ? "#475569" : "#94a3b8");
         ctx.fillText(lb.sub, p.x, ry + 22);
       }
     });
+  }
+
+  if (state.layers.parcel !== false && typeof drawPropertyBoundaryStakesHUD === "function") {
+    const _profHud = typeof getActivePropertyProfile === "function" ? getActivePropertyProfile() : null;
+    drawPropertyBoundaryStakesHUD(ctx, projectPt2D, _profHud, W, H);
   }
 
   // Multi-Point Survey Measure Tape

@@ -884,6 +884,7 @@ function _renderEngBidsTab(body) {
                 <select class="build-select" style="width:110px;" onchange="updateContractorQuoteStatus('${_ecEsc(q.id)}', this.value)">
                   ${["Received", "Shortlisted", "Awarded", "Declined"].map((s) => `<option value="${s}" ${q.status === s ? "selected" : ""}>${s}</option>`).join("")}
                 </select>
+                <button class="ot-chip" data-active="true" onclick="acceptContractorQuoteToBudget('${_ecEsc(q.id)}')" title="Accept this quote and link it to your project budget">Accept &rarr; Budget</button>
                 <button class="ot-chip" onclick="deleteContractorQuote('${_ecEsc(q.id)}')">Delete</button>
               </div>
             </div>
@@ -911,6 +912,7 @@ function _renderEngBidsTab(body) {
           <input data-eng-role="qt-notes" type="text" class="build-input" placeholder="Scope exclusions, warranty, or lead time…" />
           <button class="ot-chip" data-active="true" onclick="submitContractorQuote()">+ Add Contractor Quote</button>
           <button class="ot-chip" onclick="exportContractorQuotesCsv()">Export Quotes Comparison CSV</button>
+          <button class="ot-chip" data-active="true" onclick="exportContractorBidPacketHtml()">Print Bid Packet</button>
         </div>
       </div>
       <div style="display:flex; flex-direction:column; gap:6px;">

@@ -1,0 +1,360 @@
+// =========================================================================
+// PARCELCRAFT v5.0.0 — DRAG-AND-DROP PHOTO INTAKE, BEFORE/AFTER SLIDER,
+// CONTRACTOR SCOPE-OF-WORK BID PACKET & QUOTE-TO-BUDGET WORKFLOW
+// =========================================================================
+
+(function () {
+  "use strict";
+
+  const _beforeSvg = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="460" viewBox="0 0 900 460"><rect width="900" height="460" fill="#1e293b"/><rect x="40" y="40" width="820" height="380" rx="14" fill="none" stroke="#475569" stroke-width="2" stroke-dasharray="10 8"/><text x="450" y="215" fill="#cbd5e1" font-family="Segoe UI, Arial" font-size="28" font-weight="700" text-anchor="middle">BEFORE PHOTO</text><text x="450" y="254" fill="#94a3b8" font-family="Segoe UI, Arial" font-size="16" text-anchor="middle">Choose a photo above to compare your starting condition</text></svg>`
+  );
+  const _afterSvg = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="460" viewBox="0 0 900 460"><rect width="900" height="460" fill="#0f2922"/><rect x="40" y="40" width="820" height="380" rx="14" fill="none" stroke="#10b981" stroke-width="2" stroke-dasharray="10 8"/><text x="450" y="215" fill="#a7f3d0" font-family="Segoe UI, Arial" font-size="28" font-weight="700" text-anchor="middle">AFTER PHOTO</text><text x="450" y="254" fill="#6ee7b7" font-family="Segoe UI, Arial" font-size="16" text-anchor="middle">Choose a finished photo or 3D snapshot to slide &amp; compare</text></svg>`
+  );
+
+  const _baState = {
+    beforeSrc: _beforeSvg,
+    afterSrc: _afterSvg,
+    beforeLabel: "Before",
+    afterLabel: "After",
+    splitPct: 50
+  };
+
+  function _mcEsc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function _mcRoot() {
+    if (typeof window !== "undefined") return window;
+    if (typeof globalThis !== "undefined") return globalThis;
+    return {};
+  }
+
+  function setBeforeAfterSplit(val) {
+    const num = Math.max(0, Math.min(100, Number(val) || 0));
+    _baState.splitPct = num;
+    if (typeof document === "undefined") return num;
+    const afterWrap = document.querySelector("#ba-after-wrap");
+    const divider = document.querySelector("#ba-divider-line");
+    const readout = document.querySelector("#ba-split-readout");
+    if (afterWrap) afterWrap.style.clipPath = `inset(0 ${100 - num}% 0 0)`;
+    if (divider) divider.style.left = `${num}%`;
+    if (readout) readout.textContent = `${Math.round(num)}%`;
+    return num;
+  }
+
+  function onBeforeAfterFileChange(side, inputEl) {
+    const f = inputEl && inputEl.files && inputEl.files[0];
+    if (!f || typeof FileReader === "undefined") return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const url = String(reader.result || "");
+      if (!url) return;
+      if (side === "after") {
+        _baState.afterSrc = url;
+        _baState.afterLabel = f.name || "After";
+      } else {
+        _baState.beforeSrc = url;
+        _baState.beforeLabel = f.name || "Before";
+      }
+      if (typeof renderFieldDocsModal === "function") renderFieldDocsModal();
+    };
+    reader.readAsDataURL(f);
+  }
+
+  function renderBeforeAfterCompareHtml() {
+    const pct = _baState.splitPct;
+    return `
+      <div class="equip-row" style="gap:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <div>
+            <strong style="font-size:14px;">Before / After Photo Comparison</strong>
+            <div class="equip-meta">Pick any two local photos or drag a photo directly onto the window to compare progress side by side.</div>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <label class="ot-chip" style="cursor:pointer;" data-active="true">Choose Before Photo<input type="file" accept="image/*" style="display:none;" onchange="onBeforeAfterFileChange('before', this)" /></label>
+            <label class="ot-chip" style="cursor:pointer;" data-active="true">Choose After Photo<input type="file" accept="image/*" style="display:none;" onchange="onBeforeAfterFileChange('after', this)" /></label>
+          </div>
+        </div>
+        <div id="ba-stage" style="position:relative; width:100%; height:400px; border-radius:10px; overflow:hidden; border:1px solid var(--border); background:#0b1120;">
+          <img id="ba-before-img" src="${_baState.beforeSrc}" alt="Before photo" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block;" />
+          <div id="ba-after-wrap" style="position:absolute; inset:0; clip-path:inset(0 ${100 - pct}% 0 0); overflow:hidden;">
+            <img id="ba-after-img" src="${_baState.afterSrc}" alt="After photo" style="width:100%; height:100%; object-fit:cover; display:block;" />
+          </div>
+          <div id="ba-divider-line" style="position:absolute; top:0; bottom:0; left:${pct}%; width:2px; background:#38bdf8; box-shadow:0 0 8px rgba(56,189,248,0.85); pointer-events:none;"></div>
+          <span style="position:absolute; top:10px; left:10px; padding:3px 8px; border-radius:6px; background:rgba(15,23,42,0.84); color:#f8fafc; font-size:11px; font-weight:700;">${_mcEsc(_baState.afterLabel)}</span>
+          <span style="position:absolute; top:10px; right:10px; padding:3px 8px; border-radius:6px; background:rgba(15,23,42,0.84); color:#f8fafc; font-size:11px; font-weight:700;">${_mcEsc(_baState.beforeLabel)}</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span style="font-size:12px; font-weight:600;">Slide to Compare:</span>
+          <input id="ba-split-slider" type="range" min="0" max="100" value="${pct}" oninput="setBeforeAfterSplit(this.value)" style="flex:1; accent-color:var(--primary);" aria-label="Before and after comparison position" />
+          <span id="ba-split-readout" class="gap-chip">${Math.round(pct)}%</span>
+        </div>
+      </div>`;
+  }
+
+  function handleDroppedFiles(fileList) {
+    const files = Array.from(fileList || []);
+    if (!files.length) return { handled: 0 };
+    const r = _mcRoot();
+    const f = files[0];
+    const name = String(f.name || "");
+    const lower = name.toLowerCase();
+    if (/\.(jpg|jpeg|png|webp|gif|bmp)$/.test(lower)) {
+      if (typeof r.openIntakeInboxModal === "function") r.openIntakeInboxModal("photo");
+      if (typeof r.showDesktopToast === "function") {
+        r.showDesktopToast("Photo Ready in Quick Add", name, { hideFileActions: true });
+      }
+      if (typeof FileReader !== "undefined") {
+        const reader = new FileReader();
+        reader.onload = () => {
+          _baState.afterSrc = String(reader.result || _baState.afterSrc);
+          _baState.afterLabel = name;
+        };
+        try { reader.readAsDataURL(f); } catch (_) {}
+      }
+      return { handled: 1, kind: "photo", fileName: name };
+    }
+    if (/\.pdf$/.test(lower)) {
+      if (typeof r.openIntakeInboxModal === "function") r.openIntakeInboxModal("receipt");
+      if (typeof r.showDesktopToast === "function") {
+        r.showDesktopToast("Document Ready in Quick Add", name, { hideFileActions: true });
+      }
+      return { handled: 1, kind: "receipt", fileName: name };
+    }
+    if (/\.json$/.test(lower) && typeof f.text === "function") {
+      f.text().then((txt) => {
+        try {
+          const parsed = JSON.parse(txt);
+          if (typeof r.applyPropertySeedBundle === "function") {
+            r.applyPropertySeedBundle(parsed, true);
+            if (typeof r.showDesktopToast === "function") {
+              r.showDesktopToast("Property File Imported", name, { hideFileActions: true });
+            }
+          }
+        } catch (err) {
+          if (typeof r.showDesktopToast === "function") {
+            r.showDesktopToast("Import Error", String(err || "Invalid JSON file"), { hideFileActions: true, urgent: true });
+          }
+        }
+      }).catch(() => {});
+      return { handled: 1, kind: "json", fileName: name };
+    }
+    if (typeof r.showDesktopToast === "function") {
+      r.showDesktopToast("Unsupported Drop File", `Drop an image, PDF receipt, or .json property file (${name}).`, { hideFileActions: true });
+    }
+    return { handled: 0, kind: "unsupported", fileName: name };
+  }
+
+  function installWindowDropIntake() {
+    if (typeof window === "undefined" || typeof document === "undefined" || window.__pcDropInstalled) return;
+    window.__pcDropInstalled = true;
+    let depth = 0;
+    const overlay = () => document.getElementById("pc-drop-overlay");
+    window.addEventListener("dragenter", (e) => {
+      if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes("Files")) return;
+      e.preventDefault();
+      depth++;
+      const el = overlay();
+      if (el) el.style.display = "flex";
+    });
+    window.addEventListener("dragover", (e) => {
+      if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes("Files")) return;
+      e.preventDefault();
+    });
+    window.addEventListener("dragleave", () => {
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) {
+        const el = overlay();
+        if (el) el.style.display = "none";
+      }
+    });
+    window.addEventListener("drop", (e) => {
+      if (!e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
+      e.preventDefault();
+      depth = 0;
+      const el = overlay();
+      if (el) el.style.display = "none";
+      handleDroppedFiles(e.dataTransfer.files);
+    });
+  }
+
+  function buildContractorBidPacketHtml(opts) {
+    const r = _mcRoot();
+    const o = opts || {};
+    const prof = (o.profile) || (typeof r.getActivePropertyProfile === "function" ? r.getActivePropertyProfile() : {}) || {};
+    const sc = (o.scenario) || (typeof r.getActiveScenario === "function" ? r.getActiveScenario() : null);
+    const plan = (o.plan) || (typeof r.getWbsPlanData === "function" ? (r.getWbsPlanData() || {}).plan : null) || { work_packages: [] };
+    const wps = Array.isArray(plan.work_packages) ? plan.work_packages : [];
+    const elems = (sc && !sc.locked && Array.isArray(sc.elements)) ? sc.elements : [];
+    const today = new Date().toISOString().slice(0, 10);
+    const title = prof.name || "Active Property";
+    const addr = prof.address || "Address on file";
+    const snow = Number(prof.climateSnowPsf || 35);
+    const frost = Number(prof.climateFrostIn || 36);
+
+    const wpRows = wps.slice(0, 25).map((wp) => {
+      const opt = Array.isArray(wp.options) && wp.options[0] ? wp.options[0] : {};
+      return `<tr>
+        <td><strong>${_mcEsc(wp.project_code)}</strong></td>
+        <td>${_mcEsc(wp.project_title)}</td>
+        <td>${_mcEsc(wp.building_name || wp.structure_id || "")}</td>
+        <td>${_mcEsc(wp.trade_discipline || "")}</td>
+        <td style="text-align:right;">$${Math.round(Number(opt.total_mid || 0)).toLocaleString()}</td>
+      </tr>`;
+    }).join("") || `<tr><td colspan="5">Attach or add project items in ParcelCraft to populate scope rows.</td></tr>`;
+
+    const matRows = elems.map((el) => {
+      const tk = typeof r.computeElementTakeoff === "function" ? r.computeElementTakeoff(el) : { summary: "", matCost: 0 };
+      return `<tr>
+        <td>${_mcEsc(el.name || el.tool)}</td>
+        <td>${_mcEsc(el.spec || "")}</td>
+        <td>${_mcEsc(tk.summary || "")}</td>
+        <td style="text-align:right;">$${Math.round(Number(tk.matCost || 0)).toLocaleString()}</td>
+      </tr>`;
+    }).join("");
+
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Contractor Scope-of-Work &amp; Bid Packet — ${_mcEsc(title)}</title>
+<style>
+  @page { size: letter; margin: 0.6in; }
+  body { font-family: "Segoe UI", Arial, sans-serif; color: #0f172a; margin: 24px; line-height: 1.45; }
+  h1, h2 { margin: 0 0 8px 0; break-after: avoid; }
+  .print-hdr { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 16px; }
+  .print-btn { padding: 8px 14px; background: #2563eb; color: #fff; border: none; border-radius: 6px; font-weight: 700; cursor: pointer; }
+  .meta-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+  .card { border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; break-inside: avoid; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 18px; font-size: 12px; }
+  thead { display: table-header-group; }
+  th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #f1f5f9; font-weight: 700; }
+  tr { break-inside: avoid; }
+  .sig-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 20px; break-inside: avoid; }
+  .sig-line { border-bottom: 1px solid #334155; height: 28px; margin-bottom: 4px; }
+  @media print { .no-print { display: none !important; } body { margin: 0; } }
+</style>
+</head>
+<body>
+  <div class="print-hdr">
+    <div>
+      <h1>Contractor Scope-of-Work &amp; Bid Packet</h1>
+      <div>${_mcEsc(title)} &middot; ${_mcEsc(addr)} &middot; Prepared ${today}</div>
+    </div>
+    <button class="print-btn no-print" onclick="window.print()">Print / Save PDF</button>
+  </div>
+  <div class="meta-grid">
+    <div class="card"><strong>Ground Snow Load</strong><div>${snow} lbs/sq ft</div></div>
+    <div class="card"><strong>Code Frost Depth</strong><div>${frost} inches</div></div>
+    <div class="card"><strong>Active Plan</strong><div>${_mcEsc(sc && !sc.locked ? sc.name : "Full Property Scope")}</div></div>
+  </div>
+  <h2>1. Project Scope Summary</h2>
+  <table>
+    <thead><tr><th>Code</th><th>Scope Item</th><th>Location</th><th>Trade</th><th style="text-align:right;">Owner Est.</th></tr></thead>
+    <tbody>${wpRows}</tbody>
+  </table>
+  ${matRows ? `<h2>2. Planned 3D Material Quantities</h2>
+  <table>
+    <thead><tr><th>Item</th><th>Specification</th><th>Quantity Summary</th><th style="text-align:right;">Est. Material</th></tr></thead>
+    <tbody>${matRows}</tbody>
+  </table>` : ""}
+  <div class="card">
+    <h2>${matRows ? "3" : "2"}. Contractor Quote &amp; Signature Block</h2>
+    <p style="font-size:12px; color:#334155;">Please include permit fees, disposal, mobilization, materials, labor, and warranty terms in your itemized total below. Verify all field measurements on site prior to ordering materials.</p>
+    <div class="sig-grid">
+      <div><div class="sig-line"></div><div style="font-size:11px;">Company / Contractor Name &amp; License #</div></div>
+      <div><div class="sig-line"></div><div style="font-size:11px;">Total Quoted Price ($) &amp; Valid Until Date</div></div>
+      <div><div class="sig-line"></div><div style="font-size:11px;">Estimated Start &amp; Completion Dates</div></div>
+      <div><div class="sig-line"></div><div style="font-size:11px;">Contractor Signature &amp; Date</div></div>
+    </div>
+  </div>
+</body>
+</html>`;
+  }
+
+  function exportContractorBidPacketHtml() {
+    const r = _mcRoot();
+    const html = buildContractorBidPacketHtml();
+    const slug = typeof r.getActivePropertySlug === "function" ? r.getActivePropertySlug() : "Parcel";
+    const today = new Date().toISOString().slice(0, 10);
+    const fname = `${slug}_Contractor_Bid_Packet_${today}.html`;
+    if (typeof r.triggerTextDownload === "function") {
+      r.triggerTextDownload(fname, html, "text/html", "Bids");
+    }
+    if (typeof r.showDesktopToast === "function") {
+      r.showDesktopToast("Bid Packet Ready", fname, { hideFileActions: true });
+    }
+    return fname;
+  }
+
+  function acceptContractorQuoteToBudget(quoteId) {
+    const r = _mcRoot();
+    if (typeof r.getContractorQuotesList !== "function" || typeof r.saveContractorQuotesList !== "function") return false;
+    const prevQuotes = r.getContractorQuotesList().slice();
+    const q = prevQuotes.find((x) => x && x.id === quoteId);
+    if (!q) return false;
+    const prevSnap = JSON.parse(JSON.stringify(prevQuotes));
+    const nextQuotes = prevQuotes.map((x) => {
+      if (!x) return x;
+      if (x.id === quoteId) return { ...x, status: "Accepted" };
+      if (x.wpCode === q.wpCode && x.status === "Accepted") return { ...x, status: "Received" };
+      return x;
+    });
+    r.saveContractorQuotesList(nextQuotes);
+    if (typeof r.pushGlobalUndo === "function") {
+      r.pushGlobalUndo({
+        label: `Accepted bid from ${q.vendor}`,
+        undo: () => {
+          r.saveContractorQuotesList(prevSnap);
+          if (typeof r.renderEngCadModal === "function") r.renderEngCadModal();
+          if (typeof r.renderWbsPortfolioModal === "function") r.renderWbsPortfolioModal();
+        },
+        redo: () => {
+          r.saveContractorQuotesList(nextQuotes);
+          if (typeof r.renderEngCadModal === "function") r.renderEngCadModal();
+          if (typeof r.renderWbsPortfolioModal === "function") r.renderWbsPortfolioModal();
+        }
+      });
+    }
+    if (typeof r.renderEngCadModal === "function") r.renderEngCadModal();
+    if (typeof r.renderWbsPortfolioModal === "function") r.renderWbsPortfolioModal();
+    if (typeof r.showDesktopToast === "function") {
+      r.showDesktopToast("Bid Accepted", `${q.vendor} ($${Number(q.amountUsd || 0).toLocaleString()}) linked to ${q.wpCode}`, { hideFileActions: true });
+    }
+    return true;
+  }
+
+  const api = {
+    setBeforeAfterSplit,
+    onBeforeAfterFileChange,
+    renderBeforeAfterCompareHtml,
+    handleDroppedFiles,
+    buildContractorBidPacketHtml,
+    exportContractorBidPacketHtml,
+    acceptContractorQuoteToBudget
+  };
+
+  if (typeof globalThis !== "undefined") {
+    Object.assign(globalThis, api);
+    globalThis.__pcMediaContractorApi = api;
+  }
+  if (typeof window !== "undefined") {
+    Object.assign(window, api);
+    window.__pcMediaContractorApi = api;
+  }
+
+  if (typeof document !== "undefined") {
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", installWindowDropIntake);
+    } else {
+      installWindowDropIntake();
+    }
+  }
+})();

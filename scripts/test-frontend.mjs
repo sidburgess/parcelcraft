@@ -1725,4 +1725,65 @@ check("85. Right-click 3D context menu exists with Escape dismissal & drag guard
   assert.match(uxSrc, /if \(e\.key === "Escape"\) close3dContextMenu\(\)/);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 85 test groups passed.`);
+check("86. Modular 3D overlays: non-overlapping label decluttering & boundary stakes", () => {
+  const ovSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_3d_overlays.js"), "utf8");
+  const uxSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_ux_controller.js"), "utf8");
+  const sandbox = {};
+  vm.runInNewContext(ovSrc, sandbox);
+  const placed = sandbox.placeNonOverlappingLabelRect(100, 100, 80, 22, [{ x: 96, y: 98, w: 80, h: 22 }], false, 720);
+  assert.equal(placed.placed, true);
+  assert.equal(placed.nudged, true);
+  assert.notEqual(placed.y, 100);
+  assert.match(uxSrc, /placeNonOverlappingLabelRect\(/);
+  assert.match(uxSrc, /drawPropertyBoundaryStakesHUD\(/);
+  assert.match(uxSrc, /high-contrast/);
+});
+
+check("87. Drag-and-drop photo intake overlay & Before/After comparison slider", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const mcSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_media_contractor.js"), "utf8");
+  const fdSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_field_docs.js"), "utf8");
+  assert.match(html, /id="pc-drop-overlay"/);
+  assert.match(html, /id="fdoc-tab-compare"/);
+  assert.match(fdSrc, /renderBeforeAfterCompareHtml\(\)/);
+  const sandbox = { console, Date, encodeURIComponent };
+  vm.runInNewContext(mcSrc, sandbox);
+  const baHtml = sandbox.renderBeforeAfterCompareHtml();
+  assert.match(baHtml, /id="ba-split-slider"/);
+  assert.match(baHtml, /clip-path:inset\(/);
+  assert.equal(typeof sandbox.handleDroppedFiles, "function");
+});
+
+check("88. Contractor Scope-of-Work Bid Packet HTML & Accept-Bid workflow", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const mcSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_media_contractor.js"), "utf8");
+  const engSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_engineering_cad.js"), "utf8");
+  assert.match(html, /id="btn-wbs-bid-packet"/);
+  assert.match(engSrc, /acceptContractorQuoteToBudget\(/);
+  assert.match(engSrc, /exportContractorBidPacketHtml\(/);
+
+  const sandbox = { console, Date, encodeURIComponent };
+  vm.runInNewContext(mcSrc, sandbox);
+  const pkt = sandbox.buildContractorBidPacketHtml({
+    profile: { name: "Oak Meadow", address: "500 Oak Ln", climateSnowPsf: 45, climateFrostIn: 42 },
+    plan: { work_packages: [{ project_code: "WP-01", project_title: "Garage Panel Upgrade", building_name: "Garage", trade_discipline: "Electrical", options: [{ total_mid: 3200 }] }] }
+  });
+  assert.match(pkt, /@page \{ size: letter; margin: 0\.6in; \}/);
+  assert.match(pkt, /Contractor Scope-of-Work/);
+  assert.match(pkt, /45 lbs\/sq ft/);
+  assert.match(pkt, /42 inches/);
+  assert.match(pkt, /Contractor Signature/);
+  assert.match(pkt, /no-print/);
+});
+
+check("89. Rust EXIF date parser & modular build-web.mjs architecture", () => {
+  const buildSrc = fs.readFileSync(path.join(rootDir, "scripts", "build-web.mjs"), "utf8");
+  const libSrc = fs.readFileSync(path.join(rootDir, "src-tauri", "src", "lib.rs"), "utf8");
+  assert.ok(buildSrc.includes('"parcelcraft_history_undo.js"'));
+  assert.ok(buildSrc.includes('"parcelcraft_3d_overlays.js"'));
+  assert.ok(buildSrc.includes('"parcelcraft_media_contractor.js"'));
+  assert.match(libSrc, /pub fn extract_jpeg_exif_date_taken\(/);
+  assert.match(libSrc, /pub date_taken: Option<String>/);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 89 test groups passed.`);
