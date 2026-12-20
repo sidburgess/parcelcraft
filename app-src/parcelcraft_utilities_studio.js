@@ -670,7 +670,7 @@ function closeUtilitiesModal() {
 }
 
 function setUtilitiesTab(tab) {
-  _utilActiveTab = ["panels", "nec", "water", "accounts", "equipment"].includes(tab) ? tab : "panels";
+  _utilActiveTab = ["panels", "nec", "water", "accounts", "labs", "equipment"].includes(tab) ? tab : "panels";
   renderUtilitiesModal();
 }
 
@@ -859,7 +859,7 @@ function renderUtilitiesModal() {
 
   if (typeof restoreDockedPanels === "function") restoreDockedPanels();
 
-  ["panels", "nec", "water", "accounts", "equipment"].forEach(t => {
+  ["panels", "nec", "water", "accounts", "labs", "equipment"].forEach(t => {
     document.getElementById(`util-tab-${t}`)?.setAttribute("data-active", _utilActiveTab === t ? "true" : "false");
   });
 
@@ -1019,8 +1019,8 @@ function renderUtilitiesModal() {
       <div class="equip-row" style="border-color:var(--primary);">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <div>
-            <strong style="font-size:14px;">Utility Providers, Bills &amp; Water Tests</strong>
-            <div class="equip-meta">${accountsList.length} Providers · ${labsList.length} Lab Tests · Estimated Monthly Bills: <strong style="color:#38bdf8;">\$${monthlyTotal.toLocaleString()}/mo</strong></div>
+            <strong style="font-size:14px;">Utility Bills</strong>
+            <div class="equip-meta">${accountsList.length} Providers · Estimated Monthly Bills: <strong style="color:#38bdf8;">\$${monthlyTotal.toLocaleString()}/mo</strong></div>
           </div>
         </div>
       </div>
@@ -1057,9 +1057,17 @@ function renderUtilitiesModal() {
             <button class="btn-primary" onclick="saveNewAccountUI(this)">+ Add Provider</button>
           </div>
         </div>
-      </details>
-      <div class="equip-row" style="border-color:#10b981; margin-top:4px;">
-        <strong style="font-size:13px;">Water &amp; Soil Lab Reports (${labsList.length})</strong>
+      </details>`;
+    return;
+  }
+
+  if (_utilActiveTab === "labs") {
+    body.innerHTML = `
+      <div class="equip-row" style="border-color:#10b981;">
+        <div>
+          <strong style="font-size:14px;">Lab Tests</strong>
+          <div class="equip-meta">${labsList.length} water and soil test report(s) recorded</div>
+        </div>
       </div>
       ${labsList.map(l => `
         <div class="equip-row">
@@ -1109,7 +1117,7 @@ function renderUtilitiesModal() {
     <div class="equip-row" style="border-color:${wData.shallowFreezeRiskCount > 0 ? "#ef4444" : "#10b981"};">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
         <div>
-          <strong style="font-size:14px;">Outdoor Water Lines &amp; Winter Shutoff</strong>
+          <strong style="font-size:14px;">Water Lines</strong>
           <div id="water-summary-stat" class="equip-meta">${wData.winterizedCount} Winterized · ${wData.activeUnwinterizedCount} Active/Open · ${wData.isolatedCount} Isolated · <strong style="color:${wData.shallowFreezeRiskCount > 0 ? "#f87171" : "#10b981"};">${wData.shallowFreezeRiskCount} Shallow Freeze Risk (≤3.0')</strong></div>
         </div>
         <div style="display:flex; gap:5px; flex-wrap:wrap;">

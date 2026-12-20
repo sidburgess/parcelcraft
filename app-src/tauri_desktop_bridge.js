@@ -1024,7 +1024,7 @@
     if (!sumEl) return null;
     const diag = typeof window.getParcelCraftDiagnostics === "function"
       ? window.getParcelCraftDiagnostics()
-      : { version: "6.0.1", structureCount: 0, roomCount: 0, scenarioCount: 0, lastFrameMs: 0, frameCount: 0, renderErrors: 0 };
+      : { version: "6.1.0", structureCount: 0, roomCount: 0, scenarioCount: 0, lastFrameMs: 0, frameCount: 0, renderErrors: 0 };
     if (!hasTauri) {
       if (badgeEl) {
         badgeEl.textContent = diag.renderErrors === 0 ? "Healthy" : `${diag.renderErrors} Render Warn`;

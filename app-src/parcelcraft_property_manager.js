@@ -317,7 +317,7 @@ function renderPropertyHubModal() {
 
   if (typeof restoreDockedPanels === "function") restoreDockedPanels();
 
-  [["switch", "prop-tab-switch"], ["site", "prop-tab-site"], ["profile", "prop-tab-profile"], ["land", "prop-tab-land"], ["editors", "prop-tab-editors"]].forEach(([t, id]) => {
+  [["switch", "prop-tab-switch"], ["site", "prop-tab-site"], ["profile", "prop-tab-profile"], ["rooms", "prop-tab-rooms"], ["land", "prop-tab-land"], ["editors", "prop-tab-editors"]].forEach(([t, id]) => {
     const b = document.getElementById(id);
     if (b) b.setAttribute("data-active", _propActiveTab === t ? "true" : "false");
   });
@@ -356,6 +356,8 @@ function renderPropertyHubModal() {
     _renderPropSwitchTab(body, p);
   } else if (_propActiveTab === "site") {
     _renderPropSiteTab(body, p);
+  } else if (_propActiveTab === "rooms") {
+    _renderPropRoomsTab(body, p, structs);
   } else if (_propActiveTab === "land") {
     _renderPropLandTab(body, p, structs);
   } else {
@@ -596,7 +598,7 @@ function _renderPropProfileTab(body, prof) {
   `;
 }
 
-function _renderPropLandTab(body, prof, structs) {
+function _renderPropRoomsTab(body, prof, structs) {
   const rooms = getPropertyRoomsList();
   const features = getPropertySiteFeaturesList();
   const structOpts = (structs.length ? structs : DEFAULT_SAMPLE_STRUCTURES)
@@ -644,59 +646,81 @@ function _renderPropLandTab(body, prof, structs) {
       </div>`).join("");
 
   body.innerHTML = `
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-      <div style="display:flex; flex-direction:column; gap:8px;">
-        <div class="insp-card" style="margin:0; padding:10px;">
-          <div style="font-weight:700; font-size:12px; margin-bottom:6px;">Rooms &amp; Spaces (${rooms.length})</div>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:11px;">
-            <label>Building<select data-prop-role="rm-struct" class="build-select">${structOpts}</select></label>
-            <label>Level<select data-prop-role="rm-level" class="build-select"><option value="L1">L1 Main</option><option value="L2">L2 Upper</option><option value="B1">B1 Basement</option><option value="ATTIC">Attic</option><option value="GARAGE">Garage / Bay</option></select></label>
-            <label style="grid-column:span 2;">Room Name<input data-prop-role="rm-name" type="text" class="build-input" placeholder="e.g., Mudroom / Mechanical Room" /></label>
-            <label>Width (ft)<input data-prop-role="rm-w" type="number" class="build-input" value="12" /></label>
-            <label>Length (ft)<input data-prop-role="rm-l" type="number" class="build-input" value="14" /></label>
-            <label>Ceiling (ft)<input data-prop-role="rm-clg" type="number" step="0.5" class="build-input" value="8" /></label>
-            <label>Finish<input data-prop-role="rm-floor" type="text" class="build-input" value="Hardwood / Concrete" /></label>
-            <label style="grid-column:span 2;">Room Notes (outlets, plumbing, etc.)<input data-prop-role="rm-notes" type="text" class="build-input" placeholder="Floor drain, sub-panel, egress…" /></label>
-          </div>
-          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
-            <button class="ot-chip" data-active="true" onclick="submitAddPropertyRoomUI()">+ Add Room</button>
-            <button class="ot-chip" data-active="true" onclick="closePropertyHubModal(); if(typeof openFloorplanSketcherModal==='function') openFloorplanSketcherModal();" title="Draw rooms &amp; place doors/outlets on an interactive 2D grid">📐 Open 2D Floor Plan Sketcher</button>
-          </div>
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <div class="insp-card" style="margin:0; padding:10px;">
+        <div style="font-weight:700; font-size:13px; margin-bottom:6px;">Rooms (${rooms.length})</div>
+        <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; font-size:11px;">
+          <label>Building<select data-prop-role="rm-struct" class="build-select">${structOpts}</select></label>
+          <label>Level<select data-prop-role="rm-level" class="build-select"><option value="L1">L1 Main</option><option value="L2">L2 Upper</option><option value="B1">B1 Basement</option><option value="ATTIC">Attic</option><option value="GARAGE">Garage / Bay</option></select></label>
+          <label>Room Name<input data-prop-role="rm-name" type="text" class="build-input" placeholder="e.g., Mudroom / Mechanical Room" /></label>
+          <label>Width (ft)<input data-prop-role="rm-w" type="number" class="build-input" value="12" /></label>
+          <label>Length (ft)<input data-prop-role="rm-l" type="number" class="build-input" value="14" /></label>
+          <label>Ceiling (ft)<input data-prop-role="rm-clg" type="number" step="0.5" class="build-input" value="8" /></label>
+          <label>Finish<input data-prop-role="rm-floor" type="text" class="build-input" value="Hardwood / Concrete" /></label>
+          <label style="grid-column:span 2;">Room Notes (outlets, plumbing, etc.)<input data-prop-role="rm-notes" type="text" class="build-input" placeholder="Floor drain, sub-panel, egress…" /></label>
         </div>
-        <div style="display:flex; flex-direction:column; gap:5px; max-height:240px; overflow-y:auto;">${roomsHtml}</div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
+          <button class="ot-chip" data-active="true" onclick="submitAddPropertyRoomUI()">+ Add Room</button>
+          <button class="ot-chip" onclick="closePropertyHubModal(); if(typeof openFloorplanSketcherModal==='function') openFloorplanSketcherModal();" title="Draw rooms &amp; place doors/outlets on an interactive 2D grid">Open 2D Floor Plan Sketcher</button>
+        </div>
       </div>
+      <div style="display:flex; flex-direction:column; gap:5px;">${roomsHtml}</div>
+    </div>
+  `;
+}
 
-      <div style="display:flex; flex-direction:column; gap:8px;">
-        <div class="insp-card" style="margin:0; padding:8px 10px; border-color:#10b981;">
-          <div style="font-weight:700; font-size:12px; margin-bottom:5px;">✏️ Draw Paths Directly on 3D Land</div>
-          <div style="display:flex; gap:5px; flex-wrap:wrap;">
-            <button class="ot-chip" data-active="true" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('driveway')">🛣️ Driveway</button>
-            <button class="ot-chip" data-active="true" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('fence')">🚧 Fence Line</button>
-            <button class="ot-chip" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('water')">💧 Water Line</button>
-            <button class="ot-chip" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('electric')">⚡ Electric Line</button>
-            <button class="ot-chip" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('propane')">🔥 Propane Line</button>
+function _renderPropLandTab(body, prof, structs) {
+  const features = getPropertySiteFeaturesList();
+  const kindOpts = ["Paddock / Fence", "Driveway / Culvert", "Forestry / Trees", "Well / Septic / Tank", "Soil / Legal / GIS", "Photo Lens"]
+    .map((k) => `<option value="${k}">${k}</option>`)
+    .join("");
+  const featHtml = features.length === 0
+    ? `<div class="equip-meta">No site features recorded yet. Add paddocks, fences, driveways, wells, forestry blocks, or GIS zones above.</div>`
+    : features.map((f) => `
+      <div class="equip-row" style="padding:7px 9px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+          <div>
+            <span class="equip-badge ACTIVE">${_pmEsc(f.kind || "Site")}</span>
+            <strong>${_pmEsc(f.name)}</strong>
+            ${f.dimsOrQty ? `<span class="equip-meta"> · ${_pmEsc(f.dimsOrQty)}</span>` : ""}
           </div>
+          <button class="ot-chip" onclick="deletePropertySiteFeatureUI('${_pmEsc(f.id)}')">Delete</button>
         </div>
-        <div class="insp-card" style="margin:0; padding:10px;">
-          <div style="font-weight:700; font-size:12px; margin-bottom:6px;">Land, Paddocks, Drives, Utilities &amp; GIS (${features.length})</div>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:11px;">
-            <label>Feature Type<select data-prop-role="sf-kind" class="build-select">${kindOpts}</select></label>
-            <label>Dimensions / Qty<input data-prop-role="sf-dims" type="text" class="build-input" placeholder="e.g., 600 LF · 200' Radius" /></label>
-            <label style="grid-column:span 2;">Feature Name<input data-prop-role="sf-name" type="text" class="build-input" placeholder="e.g., North Paddock Fence" /></label>
-            <label>Details / Notes<input data-prop-role="sf-notes" type="text" class="build-input" placeholder="Material, setback rule, valve location…" /></label>
-            <label>Status<input data-prop-role="sf-status" type="text" class="build-input" value="Verified" /></label>
-            <label>Position West (ft)<input data-prop-role="sf-x" type="number" class="build-input" placeholder="0" /></label>
-            <label>Position North (ft)<input data-prop-role="sf-y" type="number" class="build-input" placeholder="0" /></label>
-            <label>Span W / L (ft)<input data-prop-role="sf-w" type="number" class="build-input" placeholder="Width" /></label>
-            <label>Depth L / Radius (ft)<input data-prop-role="sf-l" type="number" class="build-input" placeholder="Length or Radius" /></label>
-          </div>
-          <div style="display:flex; gap:6px; margin-top:8px;">
-            <button class="ot-chip" data-active="true" onclick="submitAddSiteFeatureUI()">+ Add Feature</button>
-            <button class="ot-chip" data-active="true" style="border-color:#10b981; background:#10b981;" onclick="startPlaceSiteFeatureFromFormUI()">📍 Place on Map</button>
-          </div>
+        <div class="equip-meta">${f.location ? `<strong>Loc:</strong> ${_pmEsc(f.location)} · ` : ""}${f.status ? `<strong>Status:</strong> ${_pmEsc(f.status)}` : ""}</div>
+        ${f.notes ? `<div class="equip-meta">${_pmEsc(f.notes)}</div>` : ""}
+      </div>`).join("");
+
+  body.innerHTML = `
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <div class="insp-card" style="margin:0; padding:8px 10px; border-color:#10b981;">
+        <div style="font-weight:700; font-size:12px; margin-bottom:5px;">Draw Paths Directly on 3D Land</div>
+        <div style="display:flex; gap:5px; flex-wrap:wrap;">
+          <button class="ot-chip" data-active="true" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('driveway')">Driveway</button>
+          <button class="ot-chip" data-active="true" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('fence')">Fence Line</button>
+          <button class="ot-chip" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('water')">Water Line</button>
+          <button class="ot-chip" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('electric')">Electric Line</button>
+          <button class="ot-chip" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('propane')">Propane Line</button>
         </div>
-        <div style="display:flex; flex-direction:column; gap:5px; max-height:240px; overflow-y:auto;">${featHtml}</div>
       </div>
+      <div class="insp-card" style="margin:0; padding:10px;">
+        <div style="font-weight:700; font-size:13px; margin-bottom:6px;">Land Features (${features.length})</div>
+        <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; font-size:11px;">
+          <label>Feature Type<select data-prop-role="sf-kind" class="build-select">${kindOpts}</select></label>
+          <label>Dimensions / Qty<input data-prop-role="sf-dims" type="text" class="build-input" placeholder="e.g., 600 LF · 200' Radius" /></label>
+          <label>Feature Name<input data-prop-role="sf-name" type="text" class="build-input" placeholder="e.g., North Paddock Fence" /></label>
+          <label>Details / Notes<input data-prop-role="sf-notes" type="text" class="build-input" placeholder="Material, setback rule, valve location…" /></label>
+          <label>Status<input data-prop-role="sf-status" type="text" class="build-input" value="Verified" /></label>
+          <label>Position West (ft)<input data-prop-role="sf-x" type="number" class="build-input" placeholder="0" /></label>
+          <label>Position North (ft)<input data-prop-role="sf-y" type="number" class="build-input" placeholder="0" /></label>
+          <label>Span W (ft)<input data-prop-role="sf-w" type="number" class="build-input" placeholder="Width" /></label>
+          <label>Depth L / Radius (ft)<input data-prop-role="sf-l" type="number" class="build-input" placeholder="Length or Radius" /></label>
+        </div>
+        <div style="display:flex; gap:6px; margin-top:8px;">
+          <button class="ot-chip" data-active="true" onclick="submitAddSiteFeatureUI()">+ Add Feature</button>
+          <button class="ot-chip" data-active="true" style="border-color:#10b981; background:#10b981;" onclick="startPlaceSiteFeatureFromFormUI()">Place on Map</button>
+        </div>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:5px;">${featHtml}</div>
     </div>
   `;
 }

@@ -2353,4 +2353,33 @@ check("113. Monthly budget uses direct numeric dollar input accepting values lik
   assert.equal(wbsApi.computeWbsPortfolioMetrics(plan, { monthlyBudgetUsd: 50000, workPackages: {} }).monthlyBudgetUsd, 50000);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 113 test groups passed.`);
+check("114. Workspace tabs are strictly single-purpose with zero combined '&' labels", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const modals = ["wbs-modal", "utilities-modal", "field-docs-modal", "property-modal"];
+  modals.forEach((mid) => {
+    const start = html.indexOf(`id="${mid}"`);
+    assert.ok(start > 0, `Missing #${mid}`);
+    const segStart = html.indexOf('<div class="seg-bar"', start);
+    const segEnd = html.indexOf("</div>", segStart);
+    const segHtml = html.slice(segStart, segEnd);
+    const labels = [...segHtml.matchAll(/<button[^>]*class="seg-btn"[^>]*>([\s\S]*?)<\/button>/g)]
+      .map((m) => m[1].replace(/<svg[\s\S]*?<\/svg>/g, "").trim());
+    assert.ok(labels.length >= 5, `Expected tabs inside #${mid}`);
+    labels.forEach((lbl) => {
+      assert.ok(!lbl.includes("&amp;") && !lbl.includes("&"), `Combined '&' label forbidden in #${mid} tab: "${lbl}"`);
+    });
+  });
+  assert.match(html, /id="util-tab-labs"/);
+  assert.match(html, /id="wbs-tab-history"/);
+  assert.match(html, /id="prop-tab-rooms"/);
+  utilApi.setUtilitiesTab("labs");
+  assert.equal(utilApi.getUtilitiesTab(), "labs");
+  wbsApi.setWbsPortfolioTab("history");
+  const wbsSrc2 = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_wbs_portfolio.js"), "utf8");
+  assert.match(wbsSrc2, /"ledger", "history", "shopping"/);
+  const pmSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_property_manager.js"), "utf8");
+  assert.match(pmSrc, /_propActiveTab === "rooms"/);
+  assert.match(pmSrc, /function _renderPropRoomsTab\(/);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 114 test groups passed.`);

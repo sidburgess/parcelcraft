@@ -775,7 +775,7 @@ function closeWbsPortfolioModal() {
 }
 
 function setWbsPortfolioTab(tab, subTool) {
-  const validTabs = ["packages", "cashflow", "zones", "audits", "ledger", "shopping", "tools"];
+  const validTabs = ["packages", "cashflow", "zones", "audits", "ledger", "history", "shopping", "tools"];
   _wbsActiveTab = validTabs.includes(tab) ? tab : "packages";
   if (subTool) {
     _wbsSubTool = subTool;
@@ -906,7 +906,7 @@ function renderWbsPortfolioModal() {
 
   if (typeof restoreDockedPanels === "function") restoreDockedPanels();
 
-  ["packages", "cashflow", "zones", "audits", "ledger", "shopping", "tools"].forEach(t => {
+  ["packages", "cashflow", "zones", "audits", "ledger", "history", "shopping", "tools"].forEach(t => {
     document.getElementById(`wbs-tab-${t}`)?.setAttribute("data-active", _wbsActiveTab === t ? "true" : "false");
   });
 
@@ -1193,7 +1193,7 @@ function renderWbsPortfolioModal() {
         <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; width:100%;">
           <div class="insp-card" style="margin:0;"><div class="insp-label">Home Improvements (Tax Basis)</div><div class="insp-val" style="color:#10b981;">\$${capBasisSum.toLocaleString(undefined, { maximumFractionDigits: 2 })}</div></div>
           <div class="insp-card" style="margin:0;"><div class="insp-label">Repairs &amp; Maintenance</div><div class="insp-val" style="color:#f59e0b;">\$${repairSum.toLocaleString(undefined, { maximumFractionDigits: 2 })}</div></div>
-          <div class="insp-card" style="margin:0;"><div class="insp-label">Saved Records</div><div class="insp-val">${expenses.length} Receipts · ${history.length} Events</div></div>
+          <div class="insp-card" style="margin:0;"><div class="insp-label">Saved Receipts</div><div class="insp-val">${expenses.length} Receipts</div></div>
         </div>
       </div>
       <div class="equip-row" style="border-color:#38bdf8;">
@@ -1233,9 +1233,18 @@ function renderWbsPortfolioModal() {
             <button class="btn-primary" onclick="saveNewExpenseUI(this)">+ Save Receipt</button>
           </div>
         </div>
-      </details>
-      <div class="equip-row" style="border-color:#10b981; margin-top:4px;">
-        <strong style="font-size:13px;">Property History &amp; Milestones (${history.length})</strong>
+      </details>`;
+    return;
+  }
+
+  if (_wbsActiveTab === "history") {
+    const history = getPropertyHistoryList();
+    body.innerHTML = `
+      <div class="equip-row" style="border-color:#10b981;">
+        <div>
+          <strong style="font-size:14px;">Property History</strong>
+          <div class="equip-meta">${history.length} milestone(s) — renovations, permits, deeds, and major events</div>
+        </div>
       </div>
       ${history.map(h => `
         <div class="equip-row">
