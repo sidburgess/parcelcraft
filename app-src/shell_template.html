@@ -1695,6 +1695,23 @@ __HEAD_EXTRA__
           <button id="btn-run-health-check" onclick="refreshWorkspaceHealthUI()" class="ot-chip">Run Health Check</button>
         </div>
       </div>
+      <div class="equip-row" style="border-color:rgba(56,189,248,0.45);">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
+          <label style="font-weight:700;">Offline Local AI Engine &amp; Models</label>
+          <span id="set-ai-engine-status" class="equip-badge MAINTENANCE">Built-In Copilot</span>
+        </div>
+        <div id="set-ai-hw-summary" style="font-size:11px; color:var(--muted-foreground); margin-bottom:6px;">Runs 100% locally on your PC (127.0.0.1 only). Click Detect Local AI to scan RAM and running engines.</div>
+        <div style="display:grid; grid-template-columns:1fr 160px; gap:6px; margin-bottom:6px;">
+          <label style="font-size:11px;">Loopback Endpoint<input id="set-ai-endpoint" type="text" class="build-input" style="margin-top:3px;" value="http://127.0.0.1:11434" /></label>
+          <label style="font-size:11px;">Active Model<input id="set-ai-model" type="text" class="build-input" style="margin-top:3px;" value="qwen3:8b" /></label>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
+          <button onclick="refreshLocalAiSettingsUI()" class="ot-chip" data-active="true">Detect Local AI</button>
+          <button onclick="openLocalAiModelsFolderUI()" class="ot-chip">Open Models Folder</button>
+          <button onclick="closeDesktopSettingsModal(); openAiAssistantModal();" class="ot-chip">Open Assistant (Ctrl+J)</button>
+        </div>
+        <div id="set-ai-model-list" style="display:flex; flex-direction:column; gap:4px; font-size:11px;"></div>
+      </div>
       <div class="equip-row" style="border-color:var(--primary);">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
           <div style="display:flex; align-items:center; gap:8px;">
@@ -2198,6 +2215,45 @@ __HEAD_EXTRA__
     <div style="font-size:13px; color:#cbd5e1; margin-top:4px;">Photos and PDFs open in Quick Add &middot; Property JSON imports safely with an automatic backup</div>
   </div>
 </div>
+<!-- Floating Offline Local AI Assistant Pill & Modal -->
+<button id="btn-ai-assistant-fab" type="button" onclick="toggleAiAssistantModal()" title="Open Offline Local AI Assistant (Ctrl+J)" style="position:fixed; right:14px; bottom:98px; z-index:48; display:inline-flex; align-items:center; gap:6px; padding:8px 13px; border-radius:999px; border:1px solid #38bdf8; background:rgba(15,23,42,0.92); color:#e0f2fe; font-size:12px; font-weight:700; cursor:pointer; box-shadow:0 8px 24px rgba(0,0,0,0.4);">
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"/></svg>
+  <span>AI Assistant</span>
+</button>
+
+<div id="ai-assistant-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="ParcelCraft Local AI Assistant" onclick="if(event.target===this)closeAiAssistantModal()">
+  <div class="equip-box" style="width:680px; max-width:96vw; height:82vh; max-height:680px; display:flex; flex-direction:column;">
+    <div class="equip-hdr">
+      <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+        <div class="ws-title" style="white-space:nowrap;">ParcelCraft Local AI Assistant</div>
+        <span id="ai-engine-badge" class="equip-badge ACTIVE">Offline Built-In Copilot</span>
+      </div>
+      <div style="display:flex; align-items:center; gap:6px;">
+        <button class="ot-chip" onclick="closeAiAssistantModal(); openDesktopSettingsModal();">Engine Settings</button>
+        <button class="ot-chip" onclick="clearAiAssistantChat()">Clear</button>
+        <button class="close-btn" onclick="closeAiAssistantModal()" title="Close Assistant (Esc)">&times;</button>
+      </div>
+    </div>
+    <div style="padding:8px 12px; border-bottom:1px solid var(--border); background:var(--card); display:flex; gap:5px; flex-wrap:wrap;">
+      <button class="ot-chip" onclick="askAiStarterPrompt('Summarize my property')">Summarize my property</button>
+      <button class="ot-chip" onclick="askAiStarterPrompt('Check setbacks & slope')">Check setbacks &amp; slope</button>
+      <button class="ot-chip" onclick="askAiStarterPrompt('Find missing details')">Find missing details</button>
+      <button class="ot-chip" onclick="askAiStarterPrompt('Analyze project budget')">Analyze project budget</button>
+      <button class="ot-chip" onclick="askAiStarterPrompt('Add a greenhouse')">Add a greenhouse</button>
+    </div>
+    <div id="ai-chat-thread" style="flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:8px; background:var(--background);"></div>
+    <div id="ai-vision-preview" style="display:none; padding:6px 12px; border-top:1px solid var(--border); background:var(--card); align-items:center; justify-content:space-between; font-size:11px;"></div>
+    <div style="padding:10px 12px; border-top:1px solid var(--border); background:var(--card); display:flex; gap:6px; align-items:center;">
+      <label class="ot-chip" style="cursor:pointer; flex-shrink:0;" title="Attach a photo of a breaker panel, furnace nameplate, well tag, or receipt for offline vision intake">
+        <input id="ai-vision-file" type="file" accept="image/*" style="display:none;" onchange="onAiVisionFileSelected(this)" />
+        <span>Attach Photo</span>
+      </label>
+      <input id="ai-chat-input" type="text" class="build-input" style="flex:1;" placeholder="Ask about your land, setbacks, slope, budget, or say 'add a pole barn'…" onkeydown="if(event.key==='Enter'){event.preventDefault();sendAiAssistantMessage();}" />
+      <button class="btn-primary" onclick="sendAiAssistantMessage()">Send</button>
+    </div>
+  </div>
+</div>
+
 <div id="ctx-menu-3d" class="ctx-menu-3d" role="menu" aria-label="3D Object Actions" style="display:none;"></div>
 <div id="a11y-live-region" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 <div id="a11y-alert-region" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>

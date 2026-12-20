@@ -2279,4 +2279,66 @@ check("109. 1-Click Permit Site Plan HTML renders scaled SVG, setbacks, North ar
   assert.match(doc, /Septic Drainfield/);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 109 test groups passed.`);
+check("110. Rust Local AI module enforces loopback URL guard, GGUF catalog & Settings UI", () => {
+  const aiRs = fs.readFileSync(path.join(rootDir, "src-tauri", "src", "local_ai.rs"), "utf8");
+  const libSrc = fs.readFileSync(path.join(rootDir, "src-tauri", "src", "lib.rs"), "utf8");
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  assert.match(aiRs, /pub fn is_loopback_endpoint\(/);
+  assert.match(aiRs, /pub fn detect_hardware_profile\(/);
+  assert.match(aiRs, /pub fn post_loopback_openai_chat\(/);
+  assert.match(aiRs, /pub fn is_valid_gguf_file\(/);
+  assert.match(libSrc, /pub mod local_ai;/);
+  assert.match(libSrc, /fn get_local_ai_status\(/);
+  assert.match(libSrc, /fn query_local_ai_chat\(/);
+  assert.match(libSrc, /fn delete_local_ai_model\(/);
+  assert.match(html, /id="set-ai-hw-summary"/);
+  assert.match(html, /id="set-ai-endpoint"/);
+  assert.match(html, /id="set-ai-model-list"/);
+});
+
+check("111. Sandboxed AI Assistant tools & undoable draft approval cards work safely", async () => {
+  const buildSrc = fs.readFileSync(path.join(rootDir, "scripts", "build-web.mjs"), "utf8");
+  const aiSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_ai_assistant.js"), "utf8");
+  const thSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_terrain_hydro.js"), "utf8");
+  assert.ok(buildSrc.includes('"parcelcraft_ai_assistant.js"'));
+
+  const added = [];
+  const sandbox = {
+    console, Math, Number, Array, JSON, Date, Set, Map,
+    document: { readyState: "loading", getElementById: () => null, addEventListener: () => {} },
+    getActivePropertyProfile: () => ({ name: "Meadow Lot", lotWidthFt: 200, lotDepthFt: 200, acreage: 0.92, climateSnowPsf: 45, climateFrostIn: 42 }),
+    getPropertyStructuresList: () => [{ id: "STR-1", name: "Main House", xFt: 100, yFt: 100, widthFt: 40, lengthFt: 30 }],
+    getPropertySiteFeaturesList: () => [],
+    quickDropLandStamp: (id) => { added.push(id); return { name: "Backyard Greenhouse" }; },
+    showDesktopToast: () => {},
+    setTimeout: (fn) => fn()
+  };
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(thSrc, sandbox);
+  vm.runInNewContext(aiSrc, sandbox);
+
+  const sum = sandbox.runLocalAiTool("property_summary");
+  assert.equal(sum.data.structures, 1);
+  assert.match(sum.summary, /Meadow Lot/);
+  const sb = sandbox.runLocalAiTool("setbacks_slope");
+  assert.equal(sb.data.conflicts.length, 0);
+
+  const msg = await sandbox.sendAiAssistantMessage("add a greenhouse");
+  assert.ok(msg && msg.draftId, "Expected pending draft card");
+  assert.equal(added.length, 0, "Draft must NOT mutate before Approve");
+  assert.equal(sandbox.approveAiDraftAction(msg.draftId), true);
+  assert.deepEqual(added, ["greenhouse"]);
+});
+
+check("112. Offline Vision intake UI shell & photo draft card classification", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  assert.match(html, /id="btn-ai-assistant-fab"/);
+  assert.match(html, /id="ai-assistant-modal"/);
+  assert.match(html, /id="ai-vision-file"/);
+  assert.match(html, /id="ai-chat-thread"/);
+  const aiSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_ai_assistant.js"), "utf8");
+  assert.match(aiSrc, /vision_intake/);
+  assert.match(aiSrc, /Breaker panel \/ electrical label/);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 112 test groups passed.`);

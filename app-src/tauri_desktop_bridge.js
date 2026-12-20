@@ -821,6 +821,9 @@
     if (typeof window.refreshWorkspaceHealthUI === "function") {
       window.refreshWorkspaceHealthUI();
     }
+    if (typeof window.refreshLocalAiSettingsUI === "function") {
+      window.refreshLocalAiSettingsUI();
+    }
   };
 
   window.closeDesktopSettingsModal = function () {
@@ -1021,7 +1024,7 @@
     if (!sumEl) return null;
     const diag = typeof window.getParcelCraftDiagnostics === "function"
       ? window.getParcelCraftDiagnostics()
-      : { version: "5.7.0", structureCount: 0, roomCount: 0, scenarioCount: 0, lastFrameMs: 0, frameCount: 0, renderErrors: 0 };
+      : { version: "6.0.0", structureCount: 0, roomCount: 0, scenarioCount: 0, lastFrameMs: 0, frameCount: 0, renderErrors: 0 };
     if (!hasTauri) {
       if (badgeEl) {
         badgeEl.textContent = diag.renderErrors === 0 ? "Healthy" : `${diag.renderErrors} Render Warn`;
@@ -1051,6 +1054,90 @@
 
   window.__getIndexedWorkspacePhotos = () => (Array.isArray(PV_STATE.photos) ? PV_STATE.photos.slice() : []);
   window.__readWorkspacePhotoDataUrl = readPhotoDataUrl;
+
+  window.refreshLocalAiSettingsUI = async function () {
+    const hwEl = document.getElementById("set-ai-hw-summary");
+    const stEl = document.getElementById("set-ai-engine-status");
+    const badgeEl = document.getElementById("ai-engine-badge");
+    const epEl = document.getElementById("set-ai-endpoint");
+    const listEl = document.getElementById("set-ai-model-list");
+    if (!hwEl || !listEl) return null;
+
+    const renderCatalog = (models, recId) => {
+      listEl.innerHTML = models.map((m) => {
+        const isRec = m.id === recId;
+        const statusTxt = m.installed
+          ? (m.validGguf ? `Installed (${m.sizeGb} GB)` : "Invalid GGUF")
+          : `${m.sizeGb} GB · min ${m.minRamGb} GB RAM`;
+        const delBtn = m.installed && hasTauri
+          ? `<button class="ot-chip" onclick="deleteLocalAiModelUI('${_escBackupHtml(m.filename)}')">Remove</button>`
+          : "";
+        return `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:5px 8px; border:1px solid var(--border); border-radius:6px; background:var(--background);">
+            <div style="min-width:0;">
+              <strong>${_escBackupHtml(m.name)}</strong>${isRec ? ' <span class="equip-badge ACTIVE">Best Fit</span>' : ""}${m.supportsVision ? ' <span class="gap-chip">Vision</span>' : ""}
+              <div style="color:var(--muted-foreground); font-size:10px;">${_escBackupHtml(m.filename)} · ${_escBackupHtml(statusTxt)}</div>
+            </div>
+            <div style="display:flex; gap:4px; flex-shrink:0;">${delBtn}</div>
+          </div>`;
+      }).join("");
+    };
+
+    if (!hasTauri) {
+      window.__localAiEngineOnline = false;
+      hwEl.textContent = "Browser Preview · Built-in offline copilot active (zero cloud calls). Open ParcelCraft Desktop to detect RAM, Ollama, LM Studio, or local GGUF models.";
+      if (stEl) { stEl.textContent = "Built-In Copilot"; stEl.className = "equip-badge ACTIVE"; }
+      if (badgeEl) badgeEl.textContent = "Offline Built-In Copilot";
+      renderCatalog([
+        { id: "qwen3-4b-q4", name: "Fast Laptop (Qwen3 4B Q4)", filename: "qwen3-4b-instruct-q4_k_m.gguf", sizeGb: 2.5, minRamGb: 8, supportsVision: false, installed: false, validGguf: false },
+        { id: "qwen3-8b-q4", name: "Recommended (Qwen3 8B Q4)", filename: "qwen3-8b-instruct-q4_k_m.gguf", sizeGb: 5.2, minRamGb: 12, supportsVision: false, installed: false, validGguf: false },
+        { id: "gemma3-12b-vision-q4", name: "Pro + Vision (Gemma 3 12B Q4)", filename: "gemma-3-12b-it-q4_k_m.gguf", sizeGb: 8.5, minRamGb: 24, supportsVision: true, installed: false, validGguf: false }
+      ], "qwen3-8b-q4");
+      return null;
+    }
+
+    try {
+      const rep = await invoke("get_local_ai_status");
+      const running = (rep.engines || []).find((e) => e.running);
+      window.__localAiEngineOnline = Boolean(running);
+      if (running && epEl) epEl.value = running.baseUrl;
+      hwEl.textContent = `${rep.hardware.summary} · Models folder: ${rep.modelsDir}`;
+      if (stEl) {
+        stEl.textContent = running ? `Connected: ${running.label}` : "Built-In Copilot";
+        stEl.className = `equip-badge ${running ? "ACTIVE" : "MAINTENANCE"}`;
+      }
+      if (badgeEl) badgeEl.textContent = running ? `Local AI: ${running.label}` : "Offline Built-In Copilot";
+      renderCatalog(rep.models || [], rep.hardware.recommendedModelId);
+      return rep;
+    } catch (err) {
+      hwEl.textContent = `Local AI status note: ${String(err || "Unavailable")}`;
+      return null;
+    }
+  };
+
+  window.openLocalAiModelsFolderUI = async function () {
+    if (!hasTauri) {
+      showDesktopToast("Desktop App Only", "Models folder (%LOCALAPPDATA%\\ParcelCraft\\models) opens in ParcelCraft Desktop.", { hideFileActions: true });
+      return;
+    }
+    try {
+      const dir = await invoke("open_local_ai_models_folder");
+      showDesktopToast("Models Folder Opened", dir, { hideFileActions: true });
+    } catch (err) {
+      showDesktopToast("Folder Error", String(err || "Could not open models folder"), { hideFileActions: true, urgent: true });
+    }
+  };
+
+  window.deleteLocalAiModelUI = async function (filename) {
+    if (!hasTauri || !filename) return;
+    try {
+      await invoke("delete_local_ai_model", { filename });
+      showDesktopToast("Model Removed", filename, { hideFileActions: true });
+      await window.refreshLocalAiSettingsUI();
+    } catch (err) {
+      showDesktopToast("Delete Error", String(err || "Could not delete model"), { hideFileActions: true, urgent: true });
+    }
+  };
 
   window.pruneWorkspaceBackupsUI = async function () {
     const statEl = document.getElementById("set-backup-status");

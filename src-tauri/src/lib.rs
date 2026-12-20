@@ -1,4 +1,5 @@
 pub mod db;
+pub mod local_ai;
 
 use db::{
     backup_property_db_snapshot, delete_structure_db, get_active_property_db, get_kv_blob_db,
@@ -2166,6 +2167,30 @@ struct UpdateCheckResult {
 }
 
 #[tauri::command]
+fn get_local_ai_status() -> local_ai::LocalAiStatusReport {
+    local_ai::get_local_ai_status_in_dir(&local_ai::models_dir_default())
+}
+
+#[tauri::command]
+fn query_local_ai_chat(request: local_ai::LocalChatRequest) -> Result<local_ai::LocalChatResponse, String> {
+    local_ai::post_loopback_openai_chat(&request)
+}
+
+#[tauri::command]
+fn delete_local_ai_model(filename: String) -> Result<(), String> {
+    local_ai::delete_model_file_in_dir(&local_ai::models_dir_default(), &filename)
+}
+
+#[tauri::command]
+fn open_local_ai_models_folder() -> Result<String, String> {
+    let dir = local_ai::models_dir_default();
+    fs::create_dir_all(&dir).map_err(|e| format!("Could not create models folder: {e}"))?;
+    let dir_str = dir.to_string_lossy().into_owned();
+    let _ = Command::new("explorer.exe").arg(&dir_str).spawn();
+    Ok(dir_str)
+}
+
+#[tauri::command]
 fn get_app_version(app: tauri::AppHandle) -> String {
     app.package_info().version.to_string()
 }
@@ -2326,6 +2351,10 @@ pub fn run() {
             save_property_history,
             load_maintenance_tasks,
             save_maintenance_tasks,
+            get_local_ai_status,
+            query_local_ai_chat,
+            delete_local_ai_model,
+            open_local_ai_models_folder,
             get_app_version,
             check_app_update,
             install_app_update
