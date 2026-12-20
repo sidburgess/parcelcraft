@@ -2427,6 +2427,11 @@ check("116. System-wide stacked label orientation, centered select padding & Lig
   assert.match(html, /class="pc-field">Map Overlay/);
   assert.match(html, /id="btn-open-guides"[^>]*grid-column:1 \/ -1/);
   assert.match(html, /<div class="ws-title">App Settings<\/div>/);
+  assert.match(html, /\.ot-search-input\s*\{[^}]*padding:\s*5px 26px 5px 9px/);
+  assert.match(html, /\.filter-input\s*\{[^}]*padding:\s*5px 9px/);
+  assert.match(html, /\.cmd-input\s*\{[^}]*padding:\s*10px 14px/);
+  const pmSrc116 = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_property_manager.js"), "utf8");
+  assert.match(pmSrc116, /\["gable", "Gable"\], \["shed", "Shed"\], \["flat", "Flat"\]/);
   const bridgeSrc = fs.readFileSync(path.join(rootDir, "app-src", "tauri_desktop_bridge.js"), "utf8");
   assert.match(bridgeSrc, /theme:\s*"light"/);
   assert.match(bridgeSrc, /getElementById\("btn-theme-toggle"\)/);

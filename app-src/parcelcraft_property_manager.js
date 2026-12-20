@@ -489,7 +489,7 @@ function _renderPropSiteTab(body, prof) {
             ${["Residence", "Outbuildings", "Workshop", "Barn", "Shed", "Utility", "Grounds"].map((c) => `<option value="${c}" ${editObj && editObj.category === c ? "selected" : ""}>${c}</option>`).join("")}
           </select></label>
           <label>Roof Style<select data-prop-role="st-roof" class="build-select">
-            ${["gable", "shed", "flat"].map((r) => `<option value="${r}" ${editObj && editObj.roofType === r ? "selected" : ""}>${r}</option>`).join("")}
+            ${[["gable", "Gable"], ["shed", "Shed"], ["flat", "Flat"]].map(([val, lbl]) => `<option value="${val}" ${editObj && editObj.roofType === val ? "selected" : ""}>${lbl}</option>`).join("")}
           </select></label>
           <label>Construction Type<select data-prop-role="st-const" class="build-select">${constOpts}</select></label>
           <label>Build / Phase Year(s)<input data-prop-role="st-year" type="text" class="build-input" value="${_pmEsc(editMeta.yearBuilt || "")}" placeholder="e.g., 1960 / 1990" /></label>
