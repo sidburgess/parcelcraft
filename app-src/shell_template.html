@@ -7,6 +7,12 @@
 __HEAD_EXTRA__
 <style>
   * { box-sizing: border-box; }
+  html { color-scheme: dark; }
+  html.light { color-scheme: light; }
+  select option, select optgroup {
+    background-color: var(--card, #111827);
+    color: var(--foreground, #f8fafc);
+  }
   html, body {
     margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; user-select: none;
     background: var(--background); color: var(--foreground); font-size: 14px; line-height: 1.45;
@@ -36,20 +42,54 @@ __HEAD_EXTRA__
   .top-left, .top-right { display: flex; align-items: center; gap: 5px; min-width: 0; }
   .bar-sep { width: 1px; height: 22px; background: var(--border); opacity: 0.72; margin: 0 2px; flex-shrink: 0; }
   .brand-pill {
-    font-size: 12px; font-weight: 700; padding: 3px 7px; border-radius: 6px;
-    background: var(--primary); color: var(--primary-foreground); letter-spacing: 0.02em; white-space: nowrap;
+    height: 30px; line-height: 30px; display: inline-block; vertical-align: middle;
+    font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 6px;
+    background: var(--primary); color: var(--primary-foreground); letter-spacing: 0.01em;
+    white-space: nowrap; max-width: 170px; overflow: hidden; text-overflow: ellipsis;
   }
-  .loc-select {
-    height: 30px; max-width: 134px; padding: 0 6px; border-radius: 6px; font-size: 12px; font-weight: 600;
-    background: var(--background); color: var(--foreground); border: 1px solid var(--border); outline: none; cursor: pointer;
+  .tb-dd-wrap { position: relative; display: inline-flex; align-items: center; flex-shrink: 0; }
+  .tb-dd-btn {
+    height: 30px; padding: 0 9px; gap: 6px; font-weight: 600; max-width: 172px;
+    justify-content: space-between;
+  }
+  .tb-dd-scen { border-color: #38bdf8; max-width: 168px; }
+  .tb-dd-lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .tb-dd-caret { font-size: 10px; opacity: 0.78; flex-shrink: 0; line-height: 1; }
+  .tb-dd-menu {
+    display: none; position: absolute; top: calc(100% + 5px); left: 0; z-index: 60;
+    min-width: 230px; max-width: 310px; max-height: 360px; overflow-y: auto;
+    padding: 5px; border-radius: 9px; border: 1px solid var(--border);
+    background: var(--card); color: var(--foreground);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.42);
+    flex-direction: column; gap: 2px;
+  }
+  .tb-dd-group {
+    font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
+    color: var(--muted-foreground); padding: 6px 8px 3px 8px;
+  }
+  .tb-dd-item {
+    width: 100%; display: flex; align-items: center; gap: 7px; padding: 6px 8px;
+    border: none; border-radius: 6px; background: transparent; color: var(--foreground);
+    font-size: 12.5px; font-weight: 500; text-align: left; cursor: pointer;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .tb-dd-item:hover { background: var(--background); }
+  .tb-dd-item[aria-selected="true"] {
+    background: rgba(37, 99, 235, 0.18); color: var(--foreground); font-weight: 700;
+  }
+  .tb-dd-chk { width: 13px; flex-shrink: 0; color: var(--primary); font-weight: 700; }
+  .loc-select {
+    height: 30px; max-width: 168px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 600;
+    line-height: normal; vertical-align: middle; white-space: nowrap; font-family: inherit;
+    background-color: var(--background); color: var(--foreground); border: 1px solid var(--border); outline: none; cursor: pointer;
   }
   .elev-select {
-    height: 30px; max-width: 96px; padding: 0 6px; border-radius: 6px; font-size: 12px; font-weight: 600;
-    background: var(--background); color: var(--foreground); border: 1px solid var(--border); outline: none; cursor: pointer;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    height: 30px; max-width: 158px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 600;
+    line-height: normal; vertical-align: middle; white-space: nowrap; font-family: inherit;
+    background-color: var(--background); color: var(--foreground); border: 1px solid var(--border); outline: none; cursor: pointer;
   }
-  .scen-select { max-width: 130px; border-color: #38bdf8; }
+  .scen-select { max-width: 158px; border-color: #38bdf8; }
+  .loc-select:hover, .elev-select:hover { border-color: var(--primary); }
   .search-trigger {
     height: 30px; display: flex; align-items: center; gap: 4px; padding: 0 7px; border-radius: 6px;
     background: var(--background); color: var(--muted-foreground); border: 1px solid var(--border);
@@ -405,8 +445,9 @@ __HEAD_EXTRA__
   .build-btn[data-active="true"] { background: var(--primary, #2563eb); color: #ffffff; border-color: var(--primary, #2563eb); font-weight: 600; }
   .build-input, .build-select {
     width: 100%; min-height: 34px; padding: 0 9px; border-radius: 6px; border: 1px solid var(--border, #334155);
-    background: var(--background, #0b1120); color: var(--foreground, #f8fafc); font-size: 13px; outline: none;
+    background-color: var(--background, #0b1120); color: var(--foreground, #f8fafc); font-size: 13px; outline: none;
   }
+  .build-select { padding: 0 8px; line-height: normal; white-space: nowrap; }
   .build-input:focus, .build-select:focus { border-color: var(--primary, #2563eb); }
   .cmp-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
   .cmp-table th, .cmp-table td {
@@ -622,9 +663,11 @@ __HEAD_EXTRA__
     .ws-crumb, .ws-sub, .save-pill { display: none !important; }
     .top-bar { padding: 0 6px; gap: 4px; }
     .top-left, .top-right { gap: 4px; }
-    .brand-pill { max-width: 106px; overflow: hidden; text-overflow: ellipsis; }
-    .loc-select { max-width: 92px; }
-    .elev-select, .scen-select { max-width: 88px; }
+    .brand-pill { max-width: 106px; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; }
+    #preset-picker-btn { max-width: 116px; }
+    #scenario-picker-btn { max-width: 146px; }
+    .loc-select { max-width: 116px; }
+    .elev-select, .scen-select { max-width: 140px; }
     .seg-btn, .hdr-btn { padding: 0 5px; font-size: 11.5px; }
     .search-trigger { padding: 0 6px; }
     .search-trigger .kbd-tag { display: none; }
@@ -752,9 +795,23 @@ __HEAD_EXTRA__
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 5h6v4H4zM14 10h6v4h-6zM14 17h6v4h-6zM7 9v10h7M7 12h7"/></svg>
         <span>Items</span>
       </button>
-      <select id="preset-select" class="loc-select only-3d" aria-label="Jump to view or building" onchange="applyPreset(this.value)" title="Jump to any building, room, or area"></select>
+      <div id="preset-picker-wrap" class="tb-dd-wrap only-3d">
+        <button id="preset-picker-btn" type="button" class="hdr-btn tb-dd-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Jump to view or building" onclick="toggleTopDropdown('preset')">
+          <span id="preset-picker-label" class="tb-dd-lbl">Overview</span>
+          <span class="tb-dd-caret" aria-hidden="true">▾</span>
+        </button>
+        <div id="preset-picker-menu" class="tb-dd-menu" role="listbox" aria-label="Views and buildings"></div>
+        <select id="preset-select" class="sr-only" aria-hidden="true" tabindex="-1" aria-label="Jump to view or building" onchange="applyPreset(this.value)"></select>
+      </div>
       <button id="btn-save-bookmark" onclick="openBookmarkModal()" class="hdr-btn hide-xl only-3d" title="Save or open your camera viewpoints">★ View</button>
-      <select id="scenario-select" class="elev-select scen-select only-3d" aria-label="Project plan selector" onchange="onScenarioSelectChange(this.value)" title="Switch between your existing property and project plans"></select>
+      <div id="scenario-picker-wrap" class="tb-dd-wrap only-3d">
+        <button id="scenario-picker-btn" type="button" class="hdr-btn tb-dd-btn tb-dd-scen" aria-haspopup="listbox" aria-expanded="false" aria-label="Project plan selector" onclick="toggleTopDropdown('scenario')">
+          <span id="scenario-picker-label" class="tb-dd-lbl">Existing Property</span>
+          <span class="tb-dd-caret" aria-hidden="true">▾</span>
+        </button>
+        <div id="scenario-picker-menu" class="tb-dd-menu" role="listbox" aria-label="Project plans"></div>
+        <select id="scenario-select" class="sr-only" aria-hidden="true" tabindex="-1" aria-label="Project plan selector" onchange="onScenarioSelectChange(this.value)"></select>
+      </div>
       <button id="btn-search" onclick="openSearchModal()" class="search-trigger" title="Search rooms, buildings, projects, or utilities (/ or Ctrl+K)">
         <span>Search</span>
         <span class="kbd-tag hide-sm">/</span>
@@ -782,7 +839,7 @@ __HEAD_EXTRA__
         <div id="pro-tools-menu" class="pro-tools-menu">
           <div style="font-weight:700; font-size:11px; color:var(--muted-foreground);">PRO TOOLS &amp; OVERLAYS</div>
           <label style="font-size:11px;">Building View / Section
-            <select id="elev-select" class="elev-select" style="width:100%; margin-top:3px;" onchange="setElevationView(this.value)" title="Switch between 3D view, top-down map, and side architectural views">
+            <select id="elev-select" class="elev-select" aria-label="Building view or section" style="width:100%; margin-top:3px;" onchange="setElevationView(this.value)">
               <option value="3d">3D View</option>
               <option value="plan">Top-Down Plan</option>
               <option value="east">East Side</option>
@@ -794,7 +851,7 @@ __HEAD_EXTRA__
             </select>
           </label>
           <label style="font-size:11px;">Map &amp; Site Overlay
-            <select id="gis-lens-select" class="elev-select" style="width:100%; margin-top:3px;" onchange="setGisLens(this.value)" title="Show elevation contours, soil maps, or easements over your land (O)">
+            <select id="gis-lens-select" class="elev-select" aria-label="Map overlay" style="width:100%; margin-top:3px;" onchange="setGisLens(this.value)">
               <option value="off">Overlay: Off</option>
               <option value="topo">Elevation Contours</option>
               <option value="soil">Soil Map</option>
@@ -1375,7 +1432,7 @@ __HEAD_EXTRA__
         <button class="sun-chip" onclick="setTimeOfDay(20.9)" title="Twilight + Warm Interior Lights">8:55p</button>
         <input id="tod-slider" type="range" min="6.0" max="21.2" step="0.05" value="19.65" oninput="setTimeOfDay(this.value)" style="width:92px; accent-color:var(--primary);" />
         <span id="tod-readout" style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-weight:600; min-width:64px;">7:39 PM</span>
-        <select id="photo-lens-select" class="loc-select" style="height:25px; max-width:175px;" onchange="activatePhotoLens(this.value)" title="Snap 3D eye to a verified field camera viewpoint"></select>
+        <select id="photo-lens-select" class="loc-select" aria-label="Field camera viewpoint" style="height:25px; max-width:175px;" onchange="activatePhotoLens(this.value)"></select>
         <label class="hide-sm" style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;" title="Show clickable green camera pins in 3D">
           <input type="checkbox" checked onchange="toggleLensPins(this.checked)" style="accent-color:var(--primary);" /><span>Pins</span>
         </label>

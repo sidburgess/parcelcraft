@@ -2382,4 +2382,34 @@ check("114. Workspace tabs are strictly single-purpose with zero combined '&' la
   assert.match(pmSrc, /function _renderPropRoomsTab\(/);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 114 test groups passed.`);
+check("115. Top-bar custom dropdowns, dark/light color-scheme, clean labels & land stamp placement fix", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const distHtml = fs.readFileSync(path.join(rootDir, "dist", "index.html"), "utf8");
+  [html, distHtml].forEach((doc) => {
+    assert.match(doc, /color-scheme:\s*dark/);
+    assert.match(doc, /html\.light\s*\{[^}]*color-scheme:\s*light/);
+    assert.match(doc, /select option,\s*select optgroup/);
+    assert.match(doc, /\.tb-dd-btn\s*\{/);
+    assert.match(doc, /\.tb-dd-menu\s*\{/);
+    assert.match(doc, /\.brand-pill\s*\{[^}]*height:\s*30px/);
+    assert.doesNotMatch(doc, /data:image\/svg\+xml[^"]*M1 1l4 4 4-4/, "No double-arrow SVG hack on native selects");
+  });
+  ["preset-picker-btn", "scenario-picker-btn", "preset-select", "scenario-select"].forEach((id) => {
+    const tag = html.match(new RegExp(`<(button|select)[^>]*id="${id}"[^>]*>`));
+    assert.ok(tag && !/\btitle=/.test(tag[0]) && /aria-label=/.test(tag[0]), `#${id} must have aria-label and no native title tooltip`);
+  });
+  assert.match(html, /id="preset-picker-menu"/);
+  assert.match(html, /id="scenario-picker-menu"/);
+  const pwSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_parametric_world.js"), "utf8");
+  assert.doesNotMatch(pwSrc, /group:\s*"Overview & Survey"/);
+  assert.doesNotMatch(pwSrc, /group:\s*"Structures"/);
+  assert.match(pwSrc, /group:\s*"Views"/);
+  assert.match(pwSrc, /group:\s*"Buildings"/);
+  assert.match(pwSrc, /id:\s*"overview"[\s\S]*?label:\s*"Overview"/);
+  const lsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_land_studio.js"), "utf8");
+  assert.match(lsSrc, /r\.setPropertyStructuresList\(arr\)/);
+  assert.match(lsSrc, /r\.startMapPlacementMode\(\{\s*kind:\s*"structure",\s*template:/);
+  assert.match(lsSrc, /r\.startMapPlacementMode\(\{\s*kind:\s*"siteFeature",\s*template:/);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 115 test groups passed.`);

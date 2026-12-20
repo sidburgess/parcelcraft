@@ -68,13 +68,23 @@
         metaJson: JSON.stringify({ grossSqFt: stamp.widthFt * stamp.lengthFt, confidence: "PLANNED" })
       };
       const next = [...prev, rec];
-      if (typeof r.savePropertyStructuresList === "function") r.savePropertyStructuresList(next, true);
-      else r.__activePropertyStructures = next;
+      const applyStructs = (arr) => {
+        if (typeof r.setPropertyStructuresList === "function") r.setPropertyStructuresList(arr);
+        else if (typeof r.savePropertyStructuresList === "function") r.savePropertyStructuresList(arr, true);
+        else {
+          r.__activePropertyStructures = arr;
+          if (typeof r.syncParametricPropertyRegistries === "function" && typeof r.getActivePropertyProfile === "function") {
+            r.syncParametricPropertyRegistries(r.getActivePropertyProfile(), arr);
+          }
+        }
+        if (typeof r.persistActivePropertyStructures === "function") r.persistActivePropertyStructures(arr);
+      };
+      applyStructs(next);
       if (typeof r.pushGlobalUndo === "function") {
         r.pushGlobalUndo({
           label: `Added ${stamp.name}`,
-          undo: () => { if (typeof r.savePropertyStructuresList === "function") r.savePropertyStructuresList(prev, true); },
-          redo: () => { if (typeof r.savePropertyStructuresList === "function") r.savePropertyStructuresList(next, true); }
+          undo: () => { applyStructs(prev); },
+          redo: () => { applyStructs(next); }
         });
       }
       if (typeof r.sceneDirty !== "undefined") r.sceneDirty = true;
@@ -120,24 +130,33 @@
     else if (typeof r.closePropertyHubModal === "function") r.closePropertyHubModal();
     if (typeof r.startMapPlacementMode === "function") {
       if (stamp.type === "structure") {
-        r.startMapPlacementMode("structure", {
-          name: stamp.name,
-          category: stamp.category,
-          widthFt: stamp.widthFt,
-          lengthFt: stamp.lengthFt,
-          eaveFt: stamp.eaveFt,
-          ridgeFt: stamp.ridgeFt,
-          roofType: stamp.roofType,
-          wallColor: stamp.wallColor,
-          roofColor: stamp.roofColor
+        r.startMapPlacementMode({
+          kind: "structure",
+          template: {
+            id: "",
+            code: "",
+            name: stamp.name,
+            category: stamp.category,
+            widthFt: stamp.widthFt,
+            lengthFt: stamp.lengthFt,
+            eaveFt: stamp.eaveFt,
+            ridgeFt: stamp.ridgeFt,
+            roofType: stamp.roofType,
+            wallColor: stamp.wallColor,
+            roofColor: stamp.roofColor
+          }
         });
       } else {
-        r.startMapPlacementMode("feature", {
-          name: stamp.name,
-          kind: stamp.kind,
-          widthFt: stamp.widthFt,
-          lengthFt: stamp.lengthFt,
-          dimsOrQty: stamp.dimsOrQty
+        r.startMapPlacementMode({
+          kind: "siteFeature",
+          template: {
+            id: "",
+            name: stamp.name,
+            kind: stamp.kind,
+            widthFt: stamp.widthFt,
+            lengthFt: stamp.lengthFt,
+            dimsOrQty: stamp.dimsOrQty
+          }
         });
       }
       if (typeof r.showDesktopToast === "function") {

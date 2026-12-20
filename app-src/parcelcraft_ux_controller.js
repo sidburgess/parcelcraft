@@ -443,18 +443,124 @@ function closePhotoLensCard() {
 // ============================================================================
 // Standard Workspace UI Actions
 // ============================================================================
+function closeAllTopDropdowns() {
+  ["preset", "scenario"].forEach((w) => {
+    const m = document.getElementById(`${w}-picker-menu`);
+    const b = document.getElementById(`${w}-picker-btn`);
+    if (m) m.style.display = "none";
+    if (b) {
+      b.setAttribute("aria-expanded", "false");
+      b.setAttribute("data-active", "false");
+    }
+  });
+}
+
+function toggleTopDropdown(which, force) {
+  const menu = document.getElementById(`${which}-picker-menu`);
+  const btn = document.getElementById(`${which}-picker-btn`);
+  if (!menu) return false;
+  const open = typeof force === "boolean" ? force : (menu.style.display !== "flex");
+  closeAllTopDropdowns();
+  if (open) {
+    if (typeof toggleProToolsMenu === "function") toggleProToolsMenu(false);
+    menu.style.display = "flex";
+    if (btn) {
+      btn.setAttribute("aria-expanded", "true");
+      btn.setAttribute("data-active", "true");
+    }
+  }
+  return open;
+}
+
+function syncTopDropdownLabels() {
+  const pSel = document.getElementById("preset-select");
+  const pLbl = document.getElementById("preset-picker-label");
+  const pMenu = document.getElementById("preset-picker-menu");
+  if (pSel && pLbl) {
+    const opt = pSel.options && pSel.selectedIndex >= 0 ? pSel.options[pSel.selectedIndex] : null;
+    pLbl.textContent = (opt && opt.textContent) ? opt.textContent.trim() : "Overview";
+  }
+  if (pSel && pMenu && pMenu.querySelectorAll) {
+    const curVal = pSel.value;
+    pMenu.querySelectorAll(".tb-dd-item").forEach((el) => {
+      const active = el.getAttribute("data-dd-val") === curVal;
+      el.setAttribute("aria-selected", active ? "true" : "false");
+      const chk = el.querySelector ? el.querySelector(".tb-dd-chk") : null;
+      if (chk) chk.textContent = active ? "✓" : "";
+    });
+  }
+  const sSel = document.getElementById("scenario-select");
+  const sLbl = document.getElementById("scenario-picker-label");
+  const sMenu = document.getElementById("scenario-picker-menu");
+  if (sSel && sLbl) {
+    const opt = sSel.options && sSel.selectedIndex >= 0 ? sSel.options[sSel.selectedIndex] : null;
+    sLbl.textContent = (opt && opt.textContent) ? opt.textContent.trim() : "Existing Property";
+  }
+  if (sSel && sMenu && sMenu.querySelectorAll) {
+    const curVal = sSel.value;
+    sMenu.querySelectorAll(".tb-dd-item").forEach((el) => {
+      const active = el.getAttribute("data-dd-val") === curVal;
+      el.setAttribute("aria-selected", active ? "true" : "false");
+      const chk = el.querySelector ? el.querySelector(".tb-dd-chk") : null;
+      if (chk) chk.textContent = active ? "✓" : "";
+    });
+  }
+}
+
+function selectTopPresetItem(val) {
+  closeAllTopDropdowns();
+  applyPreset(val);
+}
+
+function selectTopScenarioItem(id) {
+  closeAllTopDropdowns();
+  if (typeof onScenarioSelectChange === "function") onScenarioSelectChange(id);
+}
+
+if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+  document.addEventListener("mousedown", (e) => {
+    const pw = document.getElementById("preset-picker-wrap");
+    const sw = document.getElementById("scenario-picker-wrap");
+    if ((pw && pw.contains && pw.contains(e.target)) || (sw && sw.contains && sw.contains(e.target))) return;
+    closeAllTopDropdowns();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e && e.key === "Escape") closeAllTopDropdowns();
+  });
+}
+
 function populatePresetSelect() {
   const sel = document.getElementById("preset-select");
   if (!sel) return;
+  const prevVal = sel.value;
   const groups = {};
   VIEW_PRESETS.forEach(vp => { (groups[vp.group] = groups[vp.group] || []).push(vp); });
   const customBms = (typeof window !== "undefined" && Array.isArray(window.__customBookmarks)) ? window.__customBookmarks : [];
   const customOptGroup = customBms.length > 0
-    ? `<optgroup label="★ Saved Views">` + customBms.map(bm => `<option value="BM::${escHtml(bm.id)}">★ ${escHtml(bm.label)}</option>`).join("") + `</optgroup>`
+    ? `<optgroup label="Saved Views">` + customBms.map(bm => `<option value="BM::${escHtml(bm.id)}">★ ${escHtml(bm.label)}</option>`).join("") + `</optgroup>`
     : "";
   sel.innerHTML = customOptGroup + Object.entries(groups).map(([gName, list]) =>
-    `<optgroup label="${gName}">` + list.map(v => `<option value="${v.id}">${v.label}</option>`).join("") + `</optgroup>`
+    `<optgroup label="${escHtml(gName)}">` + list.map(v => `<option value="${escHtml(v.id)}">${escHtml(v.label)}</option>`).join("") + `</optgroup>`
   ).join("");
+  if (prevVal && Array.from(sel.options || []).some((o) => o.value === prevVal)) {
+    sel.value = prevVal;
+  }
+  const activeVal = sel.value || (VIEW_PRESETS[0] ? VIEW_PRESETS[0].id : "");
+  const menu = document.getElementById("preset-picker-menu");
+  if (menu) {
+    const renderItem = (val, label) => {
+      const act = val === activeVal;
+      return `<button type="button" class="tb-dd-item" role="option" aria-selected="${act ? "true" : "false"}" data-dd-val="${escHtml(val)}" onclick="selectTopPresetItem(this.getAttribute('data-dd-val'))"><span class="tb-dd-chk">${act ? "✓" : ""}</span><span class="tb-dd-lbl">${escHtml(label)}</span></button>`;
+    };
+    const bmHtml = customBms.length > 0
+      ? `<div class="tb-dd-group">Saved Views</div>` + customBms.map(bm => renderItem(`BM::${bm.id}`, `★ ${bm.label}`)).join("")
+      : "";
+    const grpHtml = Object.entries(groups).map(([gName, list]) =>
+      `<div class="tb-dd-group">${escHtml(gName)}</div>` + list.map(v => renderItem(String(v.id), String(v.label))).join("")
+    ).join("");
+    menu.innerHTML = bmHtml + grpHtml;
+  }
+  syncTopDropdownLabels();
 }
 
 function applyCustomBookmarkById(bmId) {
@@ -484,6 +590,7 @@ function applyCustomBookmarkById(bmId) {
   }
   const sel = document.getElementById("preset-select");
   if (sel) sel.value = "BM::" + bmId;
+  syncTopDropdownLabels();
 }
 
 function openBookmarkModal() {
@@ -589,6 +696,7 @@ function applyPreset(id) {
 
   const sel = document.getElementById("preset-select");
   if (sel) sel.value = id;
+  syncTopDropdownLabels();
   if (vp.lvl) setArchLevel(vp.lvl, true);
   else if (state.cutZ < 24.0 && !vp.sel?.startsWith("RM-")) setArchLevel("FULL", true);
 

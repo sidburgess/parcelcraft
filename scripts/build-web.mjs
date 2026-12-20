@@ -53,14 +53,17 @@ if (missingIds.length > 0) {
 
 const offlineVars = `<style>
   :root {
+    color-scheme: dark;
     --background: #0b1120; --foreground: #f8fafc; --card: #111827;
     --border: #334155; --muted-foreground: #cbd5e1; --primary: #2563eb; --primary-foreground: #ffffff;
   }
   html.light {
+    color-scheme: light;
     --background: #f1f5f9; --foreground: #0f172a; --card: #ffffff;
     --border: #cbd5e1; --muted-foreground: #334155; --primary: #2563eb; --primary-foreground: #ffffff;
   }
   html.high-contrast {
+    color-scheme: dark;
     --background: #000000; --foreground: #ffffff; --card: #0a0f1c;
     --border: #facc15; --muted-foreground: #f1f5f9; --primary: #38bdf8; --primary-foreground: #000000;
   }

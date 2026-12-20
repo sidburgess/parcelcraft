@@ -105,8 +105,8 @@ function syncParametricPropertyRegistries(profileInput, structuresInput) {
   const nextPresets = [
     {
       id: "overview",
-      group: "Overview & Survey",
-      label: `${prof.name || "Property"} — Overview`,
+      group: "Views",
+      label: "Overview",
       target: { w: -halfW, n: halfD, z: 4 },
       az: 0.35,
       el: 0.62,
@@ -116,8 +116,8 @@ function syncParametricPropertyRegistries(profileInput, structuresInput) {
     },
     {
       id: "siteL1",
-      group: "Overview & Survey",
-      label: "All Buildings — L1 Plan Cut (4' AFF)",
+      group: "Views",
+      label: "Floor Plan Cut (All Buildings)",
       target: { w: -halfW, n: halfD, z: 3 },
       az: 0.18,
       el: 0.92,
@@ -127,8 +127,8 @@ function syncParametricPropertyRegistries(profileInput, structuresInput) {
     },
     {
       id: "plan2d",
-      group: "Overview & Survey",
-      label: "2D Architectural Site Plan (North-Up)",
+      group: "Views",
+      label: "2D Site Plan (Top-Down)",
       target: { w: -halfW, n: halfD, z: 0 },
       az: 0.0,
       el: 1.568,
@@ -183,7 +183,7 @@ function syncParametricPropertyRegistries(profileInput, structuresInput) {
 
     nextPresets.push({
       id: `struct_${id}`,
-      group: "Structures",
+      group: "Buildings",
       label: s.name,
       target: { w: wCoord, n: y, z: eave * 0.4 },
       az: 0.65,

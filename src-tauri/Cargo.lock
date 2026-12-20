@@ -2186,7 +2186,7 @@ dependencies = [
 
 [[package]]
 name = "parcelcraft"
-version = "6.1.0"
+version = "6.1.1"
 dependencies = [
  "rusqlite",
  "serde",
