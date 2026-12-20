@@ -201,8 +201,10 @@ function syncParametricPropertyRegistries(profileInput, structuresInput) {
     let fx = Number(f.xFt || 0);
     let fy = Number(f.yFt || 0);
     if (pts) {
-      fx = pts.reduce((a, p) => a + Number(p[0] || 0), 0) / pts.length;
-      fy = pts.reduce((a, p) => a + Number(p[1] || 0), 0) / pts.length;
+      const _ptW = (p) => Array.isArray(p) ? Number(p[0] || 0) : Number((p && p.w) || 0);
+      const _ptN = (p) => Array.isArray(p) ? Number(p[1] || 0) : Number((p && p.n) || 0);
+      fx = pts.reduce((a, p) => a + _ptW(p), 0) / pts.length;
+      fy = pts.reduce((a, p) => a + _ptN(p), 0) / pts.length;
     }
     const depth = Number(f.depthFt || 0);
     nextItems[f.id] = {
@@ -653,8 +655,20 @@ function rebuildScene(catalogPass = false) {
     const kind = String(f.kind || "").toLowerCase();
 
     if (hasPolyline) {
-      const pts = f.points.map((p) => [Number(p[0] || 0), Number(p[1] || 0)]);
-      if (kind.includes("buried") || kind.includes("water") || kind.includes("electric") || kind.includes("propane") || kind.includes("gas") || kind.includes("sewer") || kind.includes("utility")) {
+      const pts = f.points.map((p) => Array.isArray(p) ? [Number(p[0] || 0), Number(p[1] || 0)] : [Number((p && p.w) || 0), Number((p && p.n) || 0)]);
+      if (kind.includes("boundary") || kind.includes("parcel") || kind.includes("deed") || kind.includes("legal")) {
+        const bCol = hexToRgba("#f97316", 0.96);
+        for (let i = 0; i < pts.length - 1; i++) {
+          const p0 = pts[i], p1 = pts[i + 1];
+          mb.addLine([-p0[0], p0[1], 0.25], [-p1[0], p1[1], 0.25], bCol);
+          mb.addLine([-p0[0], p0[1], 2.4], [-p1[0], p1[1], 2.4], bCol);
+          mb.addRotBoxWN(p0[0], p0[1], 0.55, 0.55, 0, 3.0, 0, "#f97316", 1.0, 0.5, null, 2, MAT.FLAT);
+        }
+        const pLast = pts[pts.length - 1];
+        if (Math.hypot(pLast[0] - pts[0][0], pLast[1] - pts[0][1]) > 0.5) {
+          mb.addRotBoxWN(pLast[0], pLast[1], 0.55, 0.55, 0, 3.0, 0, "#f97316", 1.0, 0.5, null, 2, MAT.FLAT);
+        }
+      } else if (kind.includes("buried") || kind.includes("water") || kind.includes("electric") || kind.includes("propane") || kind.includes("gas") || kind.includes("sewer") || kind.includes("utility")) {
         const uCol = kind.includes("electric") ? "#f59e0b" : ((kind.includes("propane") || kind.includes("gas")) ? "#f97316" : (kind.includes("sewer") || kind.includes("septic") ? "#10b981" : "#38bdf8"));
         const depthFt = Math.max(0.5, Math.abs(Number(f.depthFt || 3.0)));
         mb.addPipePath(

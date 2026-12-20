@@ -12,6 +12,7 @@ const jsOrder = [
   "parcelcraft_engine_textures.js",
   "parcelcraft_property_manager.js",
   "parcelcraft_gis_import.js",
+  "parcelcraft_deed_parser.js",
   "parcelcraft_land_studio.js",
   "parcelcraft_ai_assistant.js",
   "parcelcraft_parametric_world.js",

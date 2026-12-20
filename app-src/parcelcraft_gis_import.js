@@ -421,6 +421,7 @@
         <div id="gis-lookup-status" class="equip-meta" style="min-height:14px;">${lat ? `Current latitude: ${lat.toFixed(4)}° · Scale @ z18: ${computeWebMercatorFeetPerPixel(lat, 18)} ft/px` : "Tip: Enter decimal coordinates offline (e.g., 44.7631, -85.6206) or import a GPS track below."}</div>
         <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
           <label class="ot-chip" style="cursor:pointer;">Import GeoJSON / KML / GPX<input type="file" accept=".geojson,.json,.kml,.gpx" style="display:none;" onchange="triggerGisFileImportUI(this)" /></label>
+          <button class="ot-chip" data-active="true" onclick="setPropertyHubTab('land')">From Legal Description</button>
           <button class="ot-chip" onclick="importSampleGpxWalkUI()">Try Sample GPX Fence Walk</button>
           <button class="ot-chip" onclick="openSatCalibratorModal()">Trace Over Satellite</button>
         </div>

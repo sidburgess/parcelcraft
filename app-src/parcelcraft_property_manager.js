@@ -533,7 +533,7 @@ function _renderPropSiteTab(body, prof) {
       <div style="display:flex; flex-direction:column; gap:8px;">
         <div class="equip-row" style="background:var(--muted);">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-            <strong>Parcel Aerial Ortho &amp; Buildings (${structs.length})</strong>
+            <strong>Saved Buildings (${structs.length})</strong>
             <div style="display:inline-flex; gap:6px; flex-wrap:wrap;">
               <label class="ot-chip" style="cursor:pointer;">Upload Aerial (.png/.jpg)<input type="file" accept="image/*" style="display:none;" onchange="onPropAerialFileSelected(this)" /></label>
               <button class="ot-chip" onclick="closePropertyHubModal(); if(typeof openSatCalibratorModal==='function') openSatCalibratorModal();" title="Pick 2 points on a satellite/drone image to set exact real-world lot scale">🛰️ Calibrate Satellite</button>
@@ -692,6 +692,7 @@ function _renderPropLandTab(body, prof, structs) {
 
   body.innerHTML = `
     <div style="display:flex; flex-direction:column; gap:10px;">
+      ${typeof renderDeedImporterCardHtml === "function" ? renderDeedImporterCardHtml(prof) : ""}
       <div class="insp-card" style="margin:0; padding:8px 10px; border-color:#10b981;">
         <div style="font-weight:700; font-size:12px; margin-bottom:5px;">Draw Paths Directly on 3D Land</div>
         <div style="display:flex; gap:5px; flex-wrap:wrap;">

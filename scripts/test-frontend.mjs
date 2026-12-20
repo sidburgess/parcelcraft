@@ -2438,4 +2438,80 @@ check("116. System-wide stacked label orientation, centered select padding & Lig
   assert.match(bridgeSrc, /nextTheme = cur === "light" \? "dark" : "light"/);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 116 test groups passed.`);
+check("117. Legal Description to Base Parcel Map (Metes & Bounds, PLSS, Lot & Block & 3D Apply)", () => {
+  const buildSrc = fs.readFileSync(path.join(rootDir, "scripts", "build-web.mjs"), "utf8");
+  assert.match(buildSrc, /"parcelcraft_deed_parser\.js"/);
+  const dpSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_deed_parser.js"), "utf8");
+  let savedProf = { name: "Test Parcel", lotWidthFt: 200, lotDepthFt: 200, acreage: 0.92, legalDescription: "" };
+  let savedFeats = [];
+  const undoStack = [];
+  const sandbox = {
+    console, Math, Number, Array, JSON, Date, Set, Map, RegExp, String, Object, Boolean, Infinity, isFinite,
+    document: { getElementById: () => null, querySelector: () => null },
+    getActivePropertyProfile: () => savedProf,
+    setActivePropertyProfile: (p) => { savedProf = p; },
+    getPropertySiteFeaturesList: () => savedFeats,
+    savePropertySiteFeaturesList: (f) => { savedFeats = f; },
+    pushGlobalUndo: (e) => undoStack.push(e),
+    showDesktopToast: () => {},
+    requestRender: () => {},
+    sceneDirty: false
+  };
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(dpSrc, sandbox);
+
+  // Bearing & unit math
+  const b1 = sandbox.parseBearingToAzimuthDeg("N 89° 45' 12\" E");
+  assert.ok(b1 && Math.abs(b1.azimuthDeg - 89.753333) < 0.01);
+  const b2 = sandbox.parseBearingToAzimuthDeg("S 00° 14' 48\" E");
+  assert.ok(b2 && Math.abs(b2.azimuthDeg - 179.753333) < 0.01);
+  assert.ok(Math.abs(sandbox.parseBearingToAzimuthDeg("Due West").azimuthDeg - 270) < 0.001);
+  assert.equal(sandbox.convertSurveyDistanceToFeet(4, "rods"), 66);
+  assert.equal(sandbox.convertSurveyDistanceToFeet(10, "chains"), 660);
+  assert.ok(Math.abs(sandbox.convertSurveyDistanceToFeet(10, "meters") - 32.8084) < 0.01);
+
+  // Closed Metes & Bounds rectangle w/ Commencing lead-in
+  const metesText = "Commencing at SE corner Sec 14; thence N 0° E, 100 ft to the Point of Beginning; thence N 89° 45' 12\" E, 660 ft; thence S 00° 14' 48\" E, 330 ft; thence S 89° 45' 12\" W, 660 ft; thence N 00° 14' 48\" W, 330 ft to the Point of Beginning.";
+  const mp = sandbox.parseLegalDescriptionText(metesText);
+  assert.equal(mp.kind, "metes_and_bounds");
+  assert.equal(mp.calls.length, 4);
+  assert.equal(mp.traverse.closureStatus, "closed");
+  assert.ok(mp.traverse.closureErrorFt < 0.05);
+  assert.ok(Math.abs(mp.traverse.acreage - 5.0) < 0.05);
+
+  // Open traverse warning
+  const openP = sandbox.parseLegalDescriptionText("N 90° E, 200 ft; S 0° E, 200 ft; N 90° W, 120 ft;");
+  assert.equal(openP.kind, "metes_and_bounds");
+  assert.equal(openP.traverse.closureStatus, "open_warning");
+
+  // PLSS aliquot part: S 1/2 of NE 1/4 of NW 1/4 = 1320' x 660' = 20.00 ac
+  const plssP = sandbox.parseLegalDescriptionText("The S 1/2 of the NE 1/4 of the NW 1/4 of Section 14, T10N, R4W");
+  assert.equal(plssP.kind, "plss");
+  assert.equal(plssP.plss.widthFt, 1320);
+  assert.equal(plssP.plss.depthFt, 660);
+  assert.equal(plssP.plss.acreage, 20);
+
+  // Lot & Block detection
+  const lb = sandbox.parseLegalDescriptionText("Lot 14, Block 2, Whispering Pines Subdivision, Liber 12, Page 44");
+  assert.equal(lb.kind, "lot_and_block");
+
+  // SVG preview & 1-click apply + Undo
+  const svg = sandbox.buildDeedPreviewSvg(mp.traverse);
+  assert.match(svg, /<svg/);
+  assert.match(svg, /<polygon/);
+  assert.match(svg, /POB/);
+  sandbox.onDeedTextInputChangeUI(metesText);
+  const applied = sandbox.applyDeedToActivePropertyUI();
+  assert.equal(applied.ok, true);
+  assert.ok(Math.abs(savedProf.acreage - 5.0) < 0.05);
+  assert.ok(savedProf.lotWidthFt >= 660);
+  assert.ok(savedFeats.some((f) => f.id === "DEED-BOUNDARY-MAIN" && f.points.length >= 4));
+  assert.equal(undoStack.length, 1);
+  undoStack[0].undo();
+  assert.equal(savedFeats.length, 0);
+  const pwSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_parametric_world.js"), "utf8");
+  assert.match(pwSrc, /kind\.includes\("boundary"\)/);
+  assert.match(pwSrc, /#f97316/);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 117 test groups passed.`);
