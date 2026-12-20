@@ -101,6 +101,9 @@ __HEAD_EXTRA__
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .tb-dd-item:hover { background: var(--background); }
+  .tb-dd-item:focus, .tb-dd-item:focus-visible {
+    background: var(--background); outline: 2px solid var(--primary); outline-offset: -2px;
+  }
   .tb-dd-item[aria-selected="true"] {
     background: rgba(37, 99, 235, 0.18); color: var(--foreground); font-weight: 700;
   }
@@ -832,21 +835,21 @@ __HEAD_EXTRA__
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 5h6v4H4zM14 10h6v4h-6zM14 17h6v4h-6zM7 9v10h7M7 12h7"/></svg>
         <span>Items</span>
       </button>
-      <div id="preset-picker-wrap" class="tb-dd-wrap only-3d">
-        <button id="preset-picker-btn" type="button" class="hdr-btn tb-dd-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Jump to view or building" onclick="toggleTopDropdown('preset')">
+      <div id="preset-picker-wrap" class="tb-dd-wrap only-3d" onkeydown="handleTopDropdownKeydown(event, 'preset')">
+        <button id="preset-picker-btn" type="button" class="hdr-btn tb-dd-btn" aria-haspopup="listbox" aria-controls="preset-picker-menu" aria-expanded="false" aria-label="Jump to view or building" onclick="toggleTopDropdown('preset')">
           <span id="preset-picker-label" class="tb-dd-lbl">Overview</span>
           <span class="tb-dd-caret" aria-hidden="true">▾</span>
         </button>
-        <div id="preset-picker-menu" class="tb-dd-menu" role="listbox" aria-label="Views and buildings"></div>
+        <div id="preset-picker-menu" class="tb-dd-menu" role="listbox" tabindex="-1" aria-label="Views and buildings"></div>
         <select id="preset-select" class="sr-only" aria-hidden="true" tabindex="-1" aria-label="Jump to view or building" onchange="applyPreset(this.value)"></select>
       </div>
       <button id="btn-save-bookmark" onclick="openBookmarkModal()" class="hdr-btn hide-xl only-3d" title="Save or open your camera viewpoints">★ View</button>
-      <div id="scenario-picker-wrap" class="tb-dd-wrap only-3d">
-        <button id="scenario-picker-btn" type="button" class="hdr-btn tb-dd-btn tb-dd-scen" aria-haspopup="listbox" aria-expanded="false" aria-label="Project plan selector" onclick="toggleTopDropdown('scenario')">
+      <div id="scenario-picker-wrap" class="tb-dd-wrap only-3d" onkeydown="handleTopDropdownKeydown(event, 'scenario')">
+        <button id="scenario-picker-btn" type="button" class="hdr-btn tb-dd-btn tb-dd-scen" aria-haspopup="listbox" aria-controls="scenario-picker-menu" aria-expanded="false" aria-label="Project plan selector" onclick="toggleTopDropdown('scenario')">
           <span id="scenario-picker-label" class="tb-dd-lbl">Existing Property</span>
           <span class="tb-dd-caret" aria-hidden="true">▾</span>
         </button>
-        <div id="scenario-picker-menu" class="tb-dd-menu" role="listbox" aria-label="Project plans"></div>
+        <div id="scenario-picker-menu" class="tb-dd-menu" role="listbox" tabindex="-1" aria-label="Project plans"></div>
         <select id="scenario-select" class="sr-only" aria-hidden="true" tabindex="-1" aria-label="Project plan selector" onchange="onScenarioSelectChange(this.value)"></select>
       </div>
       <button id="btn-search" onclick="openSearchModal()" class="search-trigger" title="Search rooms, buildings, projects, or utilities (/ or Ctrl+K)">

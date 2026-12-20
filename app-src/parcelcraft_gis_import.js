@@ -230,9 +230,10 @@
       });
       const cx = localPts.length ? sumW / localPts.length : lotWidthFt * 0.5;
       const cy = localPts.length ? sumN / localPts.length : lotDepthFt * 0.5;
+      const isParcelPoly = f.geomType === "polygon" && /parcel|boundary|deed|\blot\b|property/i.test(String(f.name || ""));
       const kind = /well|septic|tank|lp|fuel/i.test(f.name)
         ? "Well / Septic / Tank"
-        : (f.geomType === "line" ? "Paddock / Fence" : (f.geomType === "polygon" ? "Paddock / Fence" : "Soil / Legal / GIS"));
+        : (isParcelPoly ? "Parcel Boundary (GIS)" : (f.geomType === "line" ? "Paddock / Fence" : (f.geomType === "polygon" ? "Paddock / Fence" : "Soil / Legal / GIS")));
       let lenFt = 0;
       for (let i = 1; i < localPts.length; i++) {
         lenFt += Math.hypot(localPts[i].w - localPts[i - 1].w, localPts[i].n - localPts[i - 1].n);

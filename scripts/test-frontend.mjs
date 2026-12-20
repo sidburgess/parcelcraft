@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
+import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -2535,4 +2536,279 @@ check("118. WCAG-AA Light Mode accent tokens, floating UI theming, 2D canvas & c
   assert.match(vsSrc, /const isLight = typeof document !== "undefined" && document\.documentElement\.classList\.contains\("light"\)/);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 118 test groups passed.`);
+check("119. Deed-shaped 3D polygon setbacks, rotated building footprint checks & Permit Site Plan PDF polygon rings", () => {
+  const thSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_terrain_hydro.js"), "utf8");
+  const lsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_land_studio.js"), "utf8");
+  const pwSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_parametric_world.js"), "utf8");
+
+  // Trapezoidal parcel in [westFt, northFt]: 300' wide South rear edge tapering to 200' wide North front edge at 220' depth
+  const trapDeedFeat = {
+    id: "DEED-BOUNDARY-MAIN",
+    name: "Deed Parcel Boundary",
+    kind: "Parcel Boundary (Deed)",
+    points: [[300, 0], [0, 0], [50, 220], [250, 220]]
+  };
+  const prof = {
+    name: "Angled Creek Parcel",
+    lotWidthFt: 300,
+    lotDepthFt: 220,
+    acreage: 1.26,
+    legalSetbacks: "Front 30, Side 15, Rear 15"
+  };
+
+  const sbSandbox = {
+    console, Math, Number, Array, Float32Array, Set, Date, JSON, RegExp, String, Object, Boolean, isFinite,
+    getActivePropertyProfile: () => prof,
+    __activePropertyStructures: [{ name: "Centered Cabin", category: "Residence", xFt: 150, yFt: 100, widthFt: 36, lengthFt: 28, ridgeFt: 17, rotDeg: 0 }],
+    __activePropertySiteFeatures: [trapDeedFeat]
+  };
+  sbSandbox.globalThis = sbSandbox;
+  vm.runInNewContext(thSrc, sbSandbox);
+  vm.runInNewContext(lsSrc, sbSandbox);
+
+  // 1. Centered building passes against inset trapezoid
+  const okEval = sbSandbox.evaluateSetbackAndBufferConflicts(prof, sbSandbox.__activePropertyStructures, [trapDeedFeat]);
+  assert.equal(okEval.hasCustomPolygon, true);
+  assert.equal(okEval.parcelPolygon.length, 4);
+  assert.equal(okEval.setbackPolygon.length, 4);
+  assert.equal(okEval.conflicts.length, 0);
+  assert.ok(okEval.buildableAreaSqFt > 10000 && okEval.buildableAreaSqFt < okEval.parcelAreaSqFt);
+  // Front Y inset = 220 - 30 = 190; Rear Y inset = 15
+  const ys = okEval.setbackPolygon.map((p) => p[1]);
+  assert.ok(Math.abs(Math.max(...ys) - 190) < 0.1, `Expected front inset Y=190, got ${Math.max(...ys)}`);
+  assert.ok(Math.abs(Math.min(...ys) - 15) < 0.1, `Expected rear inset Y=15, got ${Math.min(...ys)}`);
+
+  // 2. Building at xFt=35, yFt=175 would pass a naive 300x220 rectangle check (35-10=25 >= 15, 175+10=185 <= 190),
+  //    but violates the angled East deed line (which is already at westFt ~ 40.9 at y=180, plus 15' perpendicular setback!)
+  const angledConflict = sbSandbox.evaluateSetbackAndBufferConflicts(
+    prof,
+    [{ name: "Corner Shop", xFt: 35, yFt: 175, widthFt: 20, lengthFt: 20, rotDeg: 0 }],
+    [trapDeedFeat]
+  );
+  assert.ok(angledConflict.conflicts.some((c) => c.kind === "setback"), "Expected angled deed edge setback conflict");
+
+  // 3. Non-convex L-shaped parcel offsets all 6 edges and rejects building in missing notch
+  const lShapeFeat = {
+    id: "DEED-BOUNDARY-MAIN",
+    name: "L-Shaped Deed",
+    kind: "Parcel Boundary (Deed)",
+    points: [[200, 0], [0, 0], [0, 100], [100, 100], [100, 200], [200, 200]]
+  };
+  const lEval = sbSandbox.evaluateSetbackAndBufferConflicts(
+    { lotWidthFt: 200, lotDepthFt: 200, legalSetbacks: "Front 20, Side 15, Rear 15" },
+    [{ name: "Notch Shed", xFt: 45, yFt: 150, widthFt: 16, lengthFt: 16, rotDeg: 0 }],
+    [lShapeFeat]
+  );
+  assert.equal(lEval.setbackPolygon.length, 6);
+  assert.ok(lEval.conflicts.some((c) => c.kind === "setback"), "Expected L-shape notch setback conflict");
+
+  // 4. Permit Site Plan PDF renders both deed polygon and inset setback ring
+  const permitHtml = sbSandbox.buildPermitSitePlanHtml();
+  assert.match(permitHtml, /class="permit-deed-polygon"/);
+  assert.match(permitHtml, /class="permit-setback-polygon"/);
+  assert.match(permitHtml, /Buildable Envelope:/);
+  assert.match(pwSrc, /sb3d\.setbackPolygon/);
+});
+
+check("120. Setup Wizard legal description intake & single/multi-page PDF deed scan with deterministic survey math", () => {
+  const dpSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_deed_parser.js"), "utf8");
+  const onbSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_onboarding_ux.js"), "utf8");
+
+  // Build a genuine 2-page PDF: Page 1 uncompressed, Page 2 real zlib.deflateSync dynamic-Huffman stream with octal degree symbol \260
+  const page1Stream = Buffer.from(
+    "BT /F1 11 Tf 72 720 Td (Warranty Deed - Page 1) Tj 0 -16 Td (Commencing at the SE corner of Section 14, T10N, R4W; thence N 00\\260 00' 00\" E, 330.00 feet to the Point of Beginning (POB);) Tj ET",
+    "latin1"
+  );
+  const page2Plain = Buffer.from(
+    "BT /F1 11 Tf 72 700 Td [(thence N 89\\260 45' 12\" E, ) -220 (660.00 feet;)] TJ 0 -16 Td (thence S 00\\260 14' 48\" E, 330.00 feet;) Tj T* (thence S 89\\260 45' 12\" W, 660.00 feet; thence N 00\\260 14' 48\" W, 330.00 feet to the Point of Beginning.) Tj ET",
+    "latin1"
+  );
+  const page2Flate = zlib.deflateSync(page2Plain);
+  const pdfBuf = Buffer.concat([
+    Buffer.from("%PDF-1.4\n1 0 obj << /Type /Pages /Count 2 >> endobj\n", "latin1"),
+    Buffer.from("2 0 obj << /Type /Page /Parent 1 0 R /Contents 3 0 R >> endobj\n", "latin1"),
+    Buffer.from(`3 0 obj << /Length ${page1Stream.length} >>\nstream\n`, "latin1"),
+    page1Stream,
+    Buffer.from("\nendstream\nendobj\n", "latin1"),
+    Buffer.from("4 0 obj << /Type /Page /Parent 1 0 R /Contents 5 0 R >> endobj\n", "latin1"),
+    Buffer.from(`5 0 obj << /Filter /FlateDecode /Length ${page2Flate.length} >>\nstream\n`, "latin1"),
+    page2Flate,
+    Buffer.from("\nendstream\nendobj\n%%EOF", "latin1")
+  ]);
+
+  let wizProf = { code: "PROP-01", name: "New Property", lotWidthFt: 200, lotDepthFt: 200, acreage: 0.92 };
+  let wizStructs = [];
+  let wizFeats = [];
+  const domNodes = {
+    "onboarding-modal": { style: { display: "none" } },
+    "onb-step-indicator": { innerHTML: "" },
+    "onb-body": { innerHTML: "", querySelector: () => null },
+    "onb-footer": { innerHTML: "" }
+  };
+  const wizSb = {
+    console, Math, Number, Array, Uint8Array, ArrayBuffer, Map, Set, JSON, Date, RegExp, String, Object, Boolean, Infinity, isFinite, parseInt,
+    localStorage: { getItem: () => null, setItem: () => {} },
+    document: {
+      documentElement: { classList: { toggle: () => {}, contains: () => true } },
+      getElementById: (id) => domNodes[id] || null,
+      querySelector: () => null
+    },
+    getActivePropertyProfile: () => wizProf,
+    setActivePropertyProfile: (p) => { wizProf = p; },
+    setPropertyStructuresList: (s) => { wizStructs = s; },
+    getPropertySiteFeaturesList: () => wizFeats,
+    savePropertySiteFeaturesList: (f) => { wizFeats = f; },
+    showDesktopToast: () => {},
+    requestRender: () => {}
+  };
+  wizSb.window = wizSb;
+  wizSb.globalThis = wizSb;
+  vm.runInNewContext(dpSrc, wizSb);
+  vm.runInNewContext(onbSrc, wizSb);
+
+  const pdfRes = wizSb.extractPdfDeedContent(new Uint8Array(pdfBuf));
+  assert.equal(pdfRes.ok, true);
+  assert.equal(pdfRes.isPdf, true);
+  assert.equal(pdfRes.pageCount, 2);
+  assert.equal(pdfRes.pages.length, 2);
+  assert.match(pdfRes.fullText, /N 89° 45' 12" E, 660\.00 feet/);
+
+  // Welcome step offers 'Start from a Legal Description'
+  wizSb.openOnboardingWizard(0);
+  assert.match(domNodes["onb-body"].innerHTML, /Start from a Legal Description/);
+
+  // Step 1 offers pasted text, deed photo, or PDF upload + displays calculated acreage and closure status preview
+  wizSb.__pcOnboardingApi.startOnbLegalDescriptionSetupUI();
+  assert.match(domNodes["onb-body"].innerHTML, /onb-in-deed/);
+  assert.match(domNodes["onb-body"].innerHTML, /accept="image\/\*,\.pdf,application\/pdf"/);
+  wizSb.__pcOnboardingApi.onOnbDeedTextInputUI(pdfRes.fullText);
+  wizSb.setOnboardingStep(1);
+  assert.match(domNodes["onb-body"].innerHTML, /5\.00 ac/);
+  assert.match(domNodes["onb-body"].innerHTML, /Closed \(0\.00&#39; error\)|Closed \(0\.00' error\)/);
+
+  // Completing onboarding creates deterministic deed boundary & profile acreage
+  const created = wizSb.completeOnboardingWizard({
+    name: "Creekside Acreage",
+    landMode: "deed",
+    deedText: pdfRes.fullText,
+    buildings: ["house", "barn"]
+  });
+  assert.ok(Math.abs(created.profile.acreage - 5.0) < 0.05);
+  assert.ok(created.profile.lotWidthFt >= 660);
+  assert.ok(created.deedBoundary && created.deedBoundary.id === "DEED-BOUNDARY-MAIN");
+  assert.ok(wizFeats.some((f) => f.id === "DEED-BOUNDARY-MAIN" && f.points.length >= 4));
+  assert.equal(wizStructs.length, 2);
+});
+
+check("121. Keyboard arrow-key navigation & focus restoration for top-bar custom dropdowns + v6.5.0 version parity", () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, "package.json"), "utf8"));
+  const tauriConf = JSON.parse(fs.readFileSync(path.join(rootDir, "src-tauri", "tauri.conf.json"), "utf8"));
+  const cargoToml = fs.readFileSync(path.join(rootDir, "src-tauri", "Cargo.toml"), "utf8");
+  const bridgeSrc = fs.readFileSync(path.join(rootDir, "app-src", "tauri_desktop_bridge.js"), "utf8");
+  assert.equal(pkg.version, "6.5.0");
+  assert.equal(tauriConf.version, "6.5.0");
+  assert.match(cargoToml, /version\s*=\s*"6\.5\.0"/);
+  assert.match(bridgeSrc, /version:\s*"6\.5\.0"/);
+
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  assert.match(html, /id="preset-picker-wrap"[^>]*onkeydown="handleTopDropdownKeydown\(event, 'preset'\)"/);
+  assert.match(html, /id="scenario-picker-wrap"[^>]*onkeydown="handleTopDropdownKeydown\(event, 'scenario'\)"/);
+  assert.match(html, /\.tb-dd-item:focus,\s*\.tb-dd-item:focus-visible/);
+
+  const uxSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_ux_controller.js"), "utf8");
+  // Extract top-bar dropdown controller slice and test full WAI-ARIA keyboard state machine
+  const sliceStart = uxSrc.indexOf("function getOpenTopDropdownName()");
+  const sliceEnd = uxSrc.indexOf("function populatePresetSelect()");
+  assert.ok(sliceStart > 0 && sliceEnd > sliceStart, "Expected top dropdown functions in parcelcraft_ux_controller.js");
+  const ddCode = uxSrc.slice(sliceStart, sliceEnd);
+
+  let activeEl = null;
+  let appliedPreset = null;
+  let selectedScenario = null;
+  const makeItem = (val, selected = false) => {
+    const attrs = { "data-dd-val": val, "aria-selected": selected ? "true" : "false", tabindex: selected ? "0" : "-1" };
+    const item = {
+      disabled: false,
+      getAttribute: (k) => attrs[k] ?? null,
+      setAttribute: (k, v) => { attrs[k] = String(v); },
+      focus: () => { activeEl = item; },
+      scrollIntoView: () => {},
+      querySelector: () => ({ textContent: "" })
+    };
+    return item;
+  };
+  const presetItems = [makeItem("overview", true), makeItem("aerial", false), makeItem("house", false)];
+  const scenItems = [makeItem("as-built", true), makeItem("SCN-BARN", false)];
+
+  const makeBtn = (id) => {
+    const attrs = { "aria-expanded": "false", "data-active": "false" };
+    const btn = {
+      id,
+      getAttribute: (k) => attrs[k] ?? null,
+      setAttribute: (k, v) => { attrs[k] = String(v); },
+      focus: () => { activeEl = btn; }
+    };
+    return btn;
+  };
+  const presetBtn = makeBtn("preset-picker-btn");
+  const scenBtn = makeBtn("scenario-picker-btn");
+  const presetMenu = { style: { display: "none" }, querySelectorAll: () => presetItems };
+  const scenMenu = { style: { display: "none" }, querySelectorAll: () => scenItems };
+  const byId = {
+    "preset-picker-btn": presetBtn,
+    "preset-picker-menu": presetMenu,
+    "scenario-picker-btn": scenBtn,
+    "scenario-picker-menu": scenMenu
+  };
+  const ddSb = {
+    document: {
+      get activeElement() { return activeEl; },
+      getElementById: (id) => byId[id] || null,
+      addEventListener: () => {}
+    },
+    applyPreset: (v) => { appliedPreset = v; },
+    onScenarioSelectChange: (v) => { selectedScenario = v; }
+  };
+  vm.runInNewContext(ddCode, ddSb);
+
+  // Open preset dropdown with ArrowDown from trigger button -> focuses active item 0
+  activeEl = presetBtn;
+  ddSb.handleTopDropdownKeydown({ key: "ArrowDown", target: presetBtn, preventDefault: () => {} }, "preset");
+  assert.equal(presetMenu.style.display, "flex");
+  assert.equal(presetBtn.getAttribute("aria-expanded"), "true");
+  assert.equal(activeEl, presetItems[0]);
+
+  // ArrowDown -> item 1 -> item 2 -> wraps to item 0; End -> item 2; Home -> item 0; ArrowUp -> wraps to item 2
+  ddSb.handleTopDropdownKeydown({ key: "ArrowDown", target: activeEl, preventDefault: () => {} }, "preset");
+  assert.equal(activeEl, presetItems[1]);
+  assert.equal(presetItems[1].getAttribute("tabindex"), "0");
+  assert.equal(presetItems[0].getAttribute("tabindex"), "-1");
+  ddSb.handleTopDropdownKeydown({ key: "End", target: activeEl, preventDefault: () => {} }, "preset");
+  assert.equal(activeEl, presetItems[2]);
+  ddSb.handleTopDropdownKeydown({ key: "ArrowDown", target: activeEl, preventDefault: () => {} }, "preset");
+  assert.equal(activeEl, presetItems[0]);
+  ddSb.handleTopDropdownKeydown({ key: "ArrowUp", target: activeEl, preventDefault: () => {} }, "preset");
+  assert.equal(activeEl, presetItems[2]);
+  ddSb.handleTopDropdownKeydown({ key: "Home", target: activeEl, preventDefault: () => {} }, "preset");
+  assert.equal(activeEl, presetItems[0]);
+
+  // Escape closes menu and restores focus to #preset-picker-btn
+  ddSb.handleTopDropdownKeydown({ key: "Escape", target: activeEl, preventDefault: () => {}, stopPropagation: () => {} }, "preset");
+  assert.equal(presetMenu.style.display, "none");
+  assert.equal(presetBtn.getAttribute("aria-expanded"), "false");
+  assert.equal(activeEl, presetBtn);
+
+  // Scenario menu: ArrowDown opens, ArrowDown focuses SCN-BARN, Enter activates and restores focus to #scenario-picker-btn
+  activeEl = scenBtn;
+  ddSb.handleTopDropdownKeydown({ key: "ArrowDown", target: scenBtn, preventDefault: () => {} }, "scenario");
+  assert.equal(scenMenu.style.display, "flex");
+  ddSb.handleTopDropdownKeydown({ key: "ArrowDown", target: activeEl, preventDefault: () => {} }, "scenario");
+  assert.equal(activeEl, scenItems[1]);
+  ddSb.handleTopDropdownKeydown({ key: "Enter", target: activeEl, preventDefault: () => {} }, "scenario");
+  assert.equal(selectedScenario, "SCN-BARN");
+  assert.equal(scenMenu.style.display, "none");
+  assert.equal(activeEl, scenBtn);
+  assert.equal(appliedPreset, null);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 121 test groups passed.`);

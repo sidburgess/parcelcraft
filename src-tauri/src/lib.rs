@@ -2177,6 +2177,12 @@ fn query_local_ai_chat(request: local_ai::LocalChatRequest) -> Result<local_ai::
 }
 
 #[tauri::command]
+fn extract_pdf_deed_text(pdf_base64: String) -> Result<local_ai::PdfExtractReport, String> {
+    let raw = decode_base64(&pdf_base64)?;
+    local_ai::extract_pdf_text_from_bytes(&raw)
+}
+
+#[tauri::command]
 fn delete_local_ai_model(filename: String) -> Result<(), String> {
     local_ai::delete_model_file_in_dir(&local_ai::models_dir_default(), &filename)
 }
@@ -2353,6 +2359,7 @@ pub fn run() {
             save_maintenance_tasks,
             get_local_ai_status,
             query_local_ai_chat,
+            extract_pdf_deed_text,
             delete_local_ai_model,
             open_local_ai_models_folder,
             get_app_version,

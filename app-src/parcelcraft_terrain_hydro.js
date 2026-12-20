@@ -268,17 +268,365 @@
     return null;
   }
 
-  function evaluateSetbackAndBufferConflicts(prof, structs, siteFeats) {
-    const cfg = parseSetbackConfig(prof);
+  function _toGLPair(pt) {
+    if (Array.isArray(pt) && pt.length >= 2) {
+      const w = Number(pt[0]);
+      const n = Number(pt[1]);
+      return Number.isFinite(w) && Number.isFinite(n) ? [-w, n] : null;
+    }
+    if (pt && typeof pt === "object") {
+      if (pt.w !== undefined || pt.n !== undefined) {
+        const w = Number(pt.w || 0);
+        const n = Number(pt.n || 0);
+        return Number.isFinite(w) && Number.isFinite(n) ? [-w, n] : null;
+      }
+      if (pt.westFt !== undefined || pt.northFt !== undefined) {
+        const w = Number(pt.westFt || 0);
+        const n = Number(pt.northFt || 0);
+        return Number.isFinite(w) && Number.isFinite(n) ? [-w, n] : null;
+      }
+      if (pt.x !== undefined && pt.y !== undefined) {
+        const gx = Number(pt.x);
+        const gy = Number(pt.y);
+        return Number.isFinite(gx) && Number.isFinite(gy) ? [gx, gy] : null;
+      }
+    }
+    return null;
+  }
+
+  function polygonSignedAreaGL(ring) {
+    if (!Array.isArray(ring) || ring.length < 3) return 0;
+    let sum2 = 0;
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i];
+      const b = ring[(i + 1) % ring.length];
+      sum2 += a[0] * b[1] - b[0] * a[1];
+    }
+    return 0.5 * sum2;
+  }
+
+  function _cleanPolygonRingGL(rawPts) {
+    if (!Array.isArray(rawPts)) return [];
+    const dedup = [];
+    for (let i = 0; i < rawPts.length; i++) {
+      const p = _toGLPair(rawPts[i]);
+      if (!p) continue;
+      if (!dedup.length || Math.hypot(p[0] - dedup[dedup.length - 1][0], p[1] - dedup[dedup.length - 1][1]) >= 0.05) {
+        dedup.push(p);
+      }
+    }
+    while (dedup.length > 1 && Math.hypot(dedup[dedup.length - 1][0] - dedup[0][0], dedup[dedup.length - 1][1] - dedup[0][1]) < 0.05) {
+      dedup.pop();
+    }
+    if (dedup.length < 3) return [];
+
+    // Collapse strictly collinear consecutive segments so offset normals never divide by zero
+    const cleaned = [];
+    const n = dedup.length;
+    for (let i = 0; i < n; i++) {
+      const prev = dedup[(i - 1 + n) % n];
+      const cur = dedup[i];
+      const next = dedup[(i + 1) % n];
+      const ux = cur[0] - prev[0], uy = cur[1] - prev[1];
+      const vx = next[0] - cur[0], vy = next[1] - cur[1];
+      const l1 = Math.hypot(ux, uy), l2 = Math.hypot(vx, vy);
+      if (l1 < 0.05 || l2 < 0.05) continue;
+      const cross = ux * vy - uy * vx;
+      const dot = ux * vx + uy * vy;
+      if (Math.abs(cross) <= 1e-4 * l1 * l2 && dot > 0) continue;
+      cleaned.push(cur);
+    }
+    if (cleaned.length < 3) return [];
+    if (polygonSignedAreaGL(cleaned) < 0) cleaned.reverse();
+    return cleaned;
+  }
+
+  function resolveParcelPolygonGL(prof, siteFeats) {
     const lotW = Math.max(40, Number((prof && prof.lotWidthFt) || 200));
     const lotD = Math.max(40, Number((prof && prof.lotDepthFt) || 200));
-    // Parcel spans GL X in [-lotW, 0] (West: lotW..0) and GL Y in [0, lotD] (North: 0..lotD)
-    const setbackBox = {
-      minX: -lotW + cfg.sideFt,
-      maxX: -cfg.sideFt,
-      minY: cfg.rearFt,
-      maxY: lotD - cfg.frontFt
+    const listFeats = Array.isArray(siteFeats) ? siteFeats : [];
+
+    let chosenRaw = null;
+    const deedMain = listFeats.find((f) => f && f.id === "DEED-BOUNDARY-MAIN" && Array.isArray(f.points) && f.points.length >= 3);
+    if (deedMain) {
+      chosenRaw = deedMain.points;
+    } else {
+      let bestArea = 0;
+      listFeats.forEach((f) => {
+        if (!f || !Array.isArray(f.points) || f.points.length < 3) return;
+        const label = `${f.kind || ""} ${f.name || ""}`;
+        if (!/boundary|parcel|deed|legal|\blot\b/i.test(label)) return;
+        const cand = _cleanPolygonRingGL(f.points);
+        const area = Math.abs(polygonSignedAreaGL(cand));
+        if (cand.length >= 3 && area > bestArea) {
+          bestArea = area;
+          chosenRaw = f.points;
+        }
+      });
+    }
+    if (!chosenRaw && prof && Array.isArray(prof.parcelPolygon) && prof.parcelPolygon.length >= 3) {
+      chosenRaw = prof.parcelPolygon;
+    }
+
+    if (chosenRaw) {
+      const cleaned = _cleanPolygonRingGL(chosenRaw);
+      const area = Math.abs(polygonSignedAreaGL(cleaned));
+      if (cleaned.length >= 3 && area >= 25) {
+        return { polygon: cleaned, hasCustomPolygon: true, areaSqFt: area };
+      }
+    }
+
+    const rect = [[-lotW, 0], [0, 0], [0, lotD], [-lotW, lotD]];
+    return { polygon: rect, hasCustomPolygon: false, areaSqFt: lotW * lotD };
+  }
+
+  function computeInsetSetbackPolygonGL(parcelPolygon, cfg) {
+    const raw = Array.isArray(parcelPolygon) ? parcelPolygon.slice() : [];
+    if (raw.length < 3) return { polygon: [], edgeSpecs: [], areaSqFt: 0 };
+    const ring = polygonSignedAreaGL(raw) < 0 ? raw.slice().reverse() : raw.slice();
+    const frontFt = Math.max(0, Number((cfg && cfg.frontFt) !== undefined ? cfg.frontFt : 30));
+    const sideFt = Math.max(0, Number((cfg && cfg.sideFt) !== undefined ? cfg.sideFt : 15));
+    const rearFt = Math.max(0, Number((cfg && cfg.rearFt) !== undefined ? cfg.rearFt : 15));
+
+    const edgeSpecs = [];
+    for (let i = 0; i < ring.length; i++) {
+      const p0 = ring[i];
+      const p1 = ring[(i + 1) % ring.length];
+      const dx = p1[0] - p0[0];
+      const dy = p1[1] - p0[1];
+      const len = Math.hypot(dx, dy);
+      if (len < 1e-4) continue;
+      const tx = dx / len;
+      const ty = dy / len;
+      const outX = ty;
+      const outY = -tx;
+      const inX = -ty;
+      const inY = tx;
+      let role = "side";
+      let setbackFt = sideFt;
+      if (outY >= Math.abs(outX) - 1e-6) {
+        role = "front";
+        setbackFt = frontFt;
+      } else if (outY <= -Math.abs(outX) + 1e-6) {
+        role = "rear";
+        setbackFt = rearFt;
+      }
+      edgeSpecs.push({
+        p0,
+        p1,
+        tx,
+        ty,
+        inX,
+        inY,
+        outX,
+        outY,
+        role,
+        setbackFt,
+        qx: p0[0] + setbackFt * inX,
+        qy: p0[1] + setbackFt * inY,
+        qEndX: p1[0] + setbackFt * inX,
+        qEndY: p1[1] + setbackFt * inY
+      });
+    }
+    if (edgeSpecs.length < 3) return { polygon: [], edgeSpecs, areaSqFt: 0 };
+
+    let isConvex = true;
+    for (let i = 0; i < edgeSpecs.length; i++) {
+      const ePrev = edgeSpecs[(i - 1 + edgeSpecs.length) % edgeSpecs.length];
+      const eCur = edgeSpecs[i];
+      if (ePrev.tx * eCur.ty - ePrev.ty * eCur.tx < -1e-4) {
+        isConvex = false;
+        break;
+      }
+    }
+
+    const dedupTiny = (pts) => {
+      const out = [];
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        if (!out.length || Math.hypot(p[0] - out[out.length - 1][0], p[1] - out[out.length - 1][1]) >= 0.03) {
+          out.push([Number(p[0].toFixed(4)), Number(p[1].toFixed(4))]);
+        }
+      }
+      while (out.length > 1 && Math.hypot(out[out.length - 1][0] - out[0][0], out[out.length - 1][1] - out[0][1]) < 0.03) {
+        out.pop();
+      }
+      return out;
     };
+
+    if (isConvex) {
+      let clipped = ring.slice();
+      for (let i = 0; i < edgeSpecs.length && clipped.length >= 3; i++) {
+        const e = edgeSpecs[i];
+        const next = [];
+        const dist = (p) => (p[0] - e.qx) * e.inX + (p[1] - e.qy) * e.inY;
+        for (let j = 0; j < clipped.length; j++) {
+          const cur = clipped[j];
+          const prev = clipped[(j - 1 + clipped.length) % clipped.length];
+          const dCur = dist(cur);
+          const dPrev = dist(prev);
+          const curIn = dCur >= -1e-7;
+          const prevIn = dPrev >= -1e-7;
+          if (curIn !== prevIn) {
+            const denom = dPrev - dCur;
+            const t = Math.abs(denom) > 1e-12 ? dPrev / denom : 0.5;
+            next.push([prev[0] + t * (cur[0] - prev[0]), prev[1] + t * (cur[1] - prev[1])]);
+          }
+          if (curIn) next.push(cur);
+        }
+        clipped = dedupTiny(next);
+      }
+      const area = polygonSignedAreaGL(clipped);
+      if (clipped.length < 3 || area <= 1) return { polygon: [], edgeSpecs, areaSqFt: 0 };
+      return { polygon: clipped, edgeSpecs, areaSqFt: area };
+    }
+
+    // Non-convex (L-shape / flag parcel) offset line intersection with collapsed-edge pruning
+    let active = edgeSpecs.slice();
+    let insetPts = [];
+    for (let pass = 0; pass < edgeSpecs.length; pass++) {
+      if (active.length < 3) { insetPts = []; break; }
+      const m = active.length;
+      const cand = [];
+      for (let i = 0; i < m; i++) {
+        const ePrev = active[(i - 1 + m) % m];
+        const eCur = active[i];
+        const cross = ePrev.tx * eCur.ty - ePrev.ty * eCur.tx;
+        let ix, iy;
+        if (Math.abs(cross) < 1e-5) {
+          ix = 0.5 * (ePrev.qEndX + eCur.qx);
+          iy = 0.5 * (ePrev.qEndY + eCur.qy);
+        } else {
+          const s = ((eCur.qx - ePrev.qx) * eCur.ty - (eCur.qy - ePrev.qy) * eCur.tx) / cross;
+          ix = ePrev.qx + s * ePrev.tx;
+          iy = ePrev.qy + s * ePrev.ty;
+          const vx = eCur.p0[0], vy = eCur.p0[1];
+          const maxMiter = 3.0 * Math.max(1, ePrev.setbackFt, eCur.setbackFt);
+          const md = Math.hypot(ix - vx, iy - vy);
+          if (cross > 0 && md > maxMiter) {
+            const k = maxMiter / md;
+            ix = vx + (ix - vx) * k;
+            iy = vy + (iy - vy) * k;
+          }
+        }
+        cand.push([ix, iy]);
+      }
+      let worstIdx = -1;
+      let worstDot = -0.25;
+      if (m > 3) {
+        for (let i = 0; i < m; i++) {
+          const a = cand[i];
+          const b = cand[(i + 1) % m];
+          const eCur = active[i];
+          const proj = (b[0] - a[0]) * eCur.tx + (b[1] - a[1]) * eCur.ty;
+          if (proj < worstDot) {
+            worstDot = proj;
+            worstIdx = i;
+          }
+        }
+      }
+      if (worstIdx >= 0) {
+        active.splice(worstIdx, 1);
+      } else {
+        insetPts = dedupTiny(cand);
+        break;
+      }
+    }
+    const area = polygonSignedAreaGL(insetPts);
+    if (insetPts.length < 3 || area <= 1) return { polygon: [], edgeSpecs, areaSqFt: 0 };
+    return { polygon: insetPts, edgeSpecs, areaSqFt: area };
+  }
+
+  function _pointToSegmentDistGL(px, py, ax, ay, bx, by) {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const l2 = dx * dx + dy * dy;
+    if (l2 < 1e-10) return Math.hypot(px - ax, py - ay);
+    const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2));
+    return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+  }
+
+  function isPointInOrOnPolygonGL(pt, poly, tol = 0.08) {
+    if (!pt || !Array.isArray(poly) || poly.length < 3) return false;
+    const px = pt[0], py = pt[1];
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const xi = poly[i][0], yi = poly[i][1];
+      const xj = poly[j][0], yj = poly[j][1];
+      if (_pointToSegmentDistGL(px, py, xj, yj, xi, yi) <= tol) return true;
+      const intersect = ((yi > py) !== (yj > py)) && (px < ((xj - xi) * (py - yi)) / (yj - yi) + xi);
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  function _segmentsProperlyCrossGL(a1, a2, b1, b2) {
+    const orient = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+    const o1 = orient(a1, a2, b1);
+    const o2 = orient(a1, a2, b2);
+    const o3 = orient(b1, b2, a1);
+    const o4 = orient(b1, b2, a2);
+    const eps = 1e-4;
+    return ((o1 > eps && o2 < -eps) || (o1 < -eps && o2 > eps)) &&
+           ((o3 > eps && o4 < -eps) || (o3 < -eps && o4 > eps));
+  }
+
+  function getStructureFootprintCornersGL(s) {
+    const wxCenter = Number(s && s.xFt !== undefined ? s.xFt : ((s && s.x) || 0));
+    const nyCenter = Number(s && s.yFt !== undefined ? s.yFt : ((s && s.y) || 0));
+    const hw = Math.max(2, Number((s && s.widthFt) || 24) * 0.5);
+    const hl = Math.max(2, Number((s && s.lengthFt) || 24) * 0.5);
+    const rad = (Number((s && s.rotDeg) || 0) * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    const xf = (lx, ly) => [
+      -(wxCenter + lx * cos - ly * sin),
+      nyCenter + lx * sin + ly * cos
+    ];
+    return [xf(-hw, -hl), xf(hw, -hl), xf(hw, hl), xf(-hw, hl)];
+  }
+
+  function _isFootprintInsideSetbackPolygonGL(corners, centerPt, setbackPoly) {
+    if (!Array.isArray(setbackPoly) || setbackPoly.length < 3) return false;
+    if (!isPointInOrOnPolygonGL(centerPt, setbackPoly, 0.08)) return false;
+    for (let i = 0; i < corners.length; i++) {
+      if (!isPointInOrOnPolygonGL(corners[i], setbackPoly, 0.08)) return false;
+    }
+    for (let i = 0; i < corners.length; i++) {
+      const a1 = corners[i];
+      const a2 = corners[(i + 1) % corners.length];
+      for (let j = 0; j < setbackPoly.length; j++) {
+        const b1 = setbackPoly[j];
+        const b2 = setbackPoly[(j + 1) % setbackPoly.length];
+        if (_segmentsProperlyCrossGL(a1, a2, b1, b2)) return false;
+      }
+    }
+    return true;
+  }
+
+  function evaluateSetbackAndBufferConflicts(prof, structs, siteFeats) {
+    const cfg = parseSetbackConfig(prof);
+    const parcelInfo = resolveParcelPolygonGL(prof, siteFeats);
+    const parcelPolygon = parcelInfo.polygon;
+    const insetInfo = computeInsetSetbackPolygonGL(parcelPolygon, cfg);
+    const setbackPolygon = insetInfo.polygon;
+
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    setbackPolygon.forEach(([gx, gy]) => {
+      if (gx < minX) minX = gx;
+      if (gx > maxX) maxX = gx;
+      if (gy < minY) minY = gy;
+      if (gy > maxY) maxY = gy;
+    });
+    if (!Number.isFinite(minX)) {
+      const lotW = Math.max(40, Number((prof && prof.lotWidthFt) || 200));
+      const lotD = Math.max(40, Number((prof && prof.lotDepthFt) || 200));
+      minX = -lotW + cfg.sideFt;
+      maxX = -cfg.sideFt;
+      minY = cfg.rearFt;
+      maxY = lotD - cfg.frontFt;
+    }
+    const setbackBox = { minX, maxX, minY, maxY };
 
     const listFeats = Array.isArray(siteFeats) ? siteFeats : [];
     const wells = [];
@@ -302,12 +650,8 @@
       const sy = Number(s.yFt !== undefined ? s.yFt : (s.y || 0));
       const sw = Math.max(4, Number(s.widthFt || 24) * 0.5);
       const sl = Math.max(4, Number(s.lengthFt || 24) * 0.5);
-      if (
-        sx - sw < setbackBox.minX ||
-        sx + sw > setbackBox.maxX ||
-        sy - sl < setbackBox.minY ||
-        sy + sl > setbackBox.maxY
-      ) {
+      const corners = getStructureFootprintCornersGL(s);
+      if (!_isFootprintInsideSetbackPolygonGL(corners, [sx, sy], setbackPolygon)) {
         conflicts.push({
           severity: "WARN",
           kind: "setback",
@@ -347,7 +691,19 @@
       });
     });
 
-    return { conflicts, setbackBox, cfg, wells, septics };
+    return {
+      conflicts,
+      setbackBox,
+      parcelPolygon,
+      setbackPolygon,
+      hasCustomPolygon: parcelInfo.hasCustomPolygon,
+      parcelAreaSqFt: parcelInfo.areaSqFt,
+      buildableAreaSqFt: insetInfo.areaSqFt,
+      edgeSpecs: insetInfo.edgeSpecs,
+      cfg,
+      wells,
+      septics
+    };
   }
 
   function _drawProjectedRing(ctx, projectPt2D, cx, cy, radius, color, dash, prof, structs, elevEnabled) {
@@ -475,21 +831,36 @@
 
     if (wantSetbacks) {
       const sb = evaluateSetbackAndBufferConflicts(prof, structs, siteFeats);
-      const b = sb.setbackBox;
-      if (b.maxX > b.minX && b.maxY > b.minY) {
-        const corners = [
-          [b.minX, b.maxY], [b.maxX, b.maxY], [b.maxX, b.minY], [b.minX, b.minY]
-        ];
-        const pts = corners.map(([cx, cy]) => projectPt2D(cx, cy, elevOn ? evaluateTerrainElevationFt(cx, cy, prof, structs) + 0.25 : 0.25));
-        if (pts.every(Boolean)) {
+      const poly = Array.isArray(sb.setbackPolygon) ? sb.setbackPolygon : [];
+      if (poly.length >= 3) {
+        const sampleEdgePts = [];
+        for (let i = 0; i < poly.length; i++) {
+          const a = poly[i];
+          const b = poly[(i + 1) % poly.length];
+          const segLen = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          const steps = elevOn ? Math.max(1, Math.min(16, Math.ceil(segLen / 24))) : 1;
+          for (let k = 0; k < steps; k++) {
+            const t = k / steps;
+            sampleEdgePts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+          }
+        }
+        const pts = sampleEdgePts.map(([cx, cy]) => projectPt2D(cx, cy, elevOn ? evaluateTerrainElevationFt(cx, cy, prof, structs) + 0.25 : 0.25));
+        if (pts.filter(Boolean).length >= 3) {
           ctx.save();
-          ctx.strokeStyle = "rgba(250, 204, 21, 0.85)";
-          ctx.lineWidth = 1.6;
+          ctx.strokeStyle = "rgba(250, 204, 21, 0.9)";
+          ctx.lineWidth = 1.75;
           ctx.setLineDash([7, 5]);
           ctx.beginPath();
-          pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
-          ctx.closePath();
-          ctx.stroke();
+          let started = false;
+          pts.forEach((p) => {
+            if (!p) return;
+            if (!started) { ctx.moveTo(p.x, p.y); started = true; }
+            else ctx.lineTo(p.x, p.y);
+          });
+          if (started) {
+            ctx.closePath();
+            ctx.stroke();
+          }
           ctx.setLineDash([]);
           ctx.restore();
           drawn++;
@@ -525,6 +896,11 @@
 
   const api = {
     parseSetbackConfig,
+    polygonSignedAreaGL,
+    resolveParcelPolygonGL,
+    computeInsetSetbackPolygonGL,
+    isPointInOrOnPolygonGL,
+    getStructureFootprintCornersGL,
     evaluateTerrainElevationFt,
     evaluateTerrainSlope,
     computeTerrainStats,

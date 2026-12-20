@@ -14,10 +14,10 @@ function populateScenarioSelect() {
   sel.value = SCEN_STATE.activeId;
   const menu = document.getElementById("scenario-picker-menu");
   if (menu) {
-    menu.innerHTML = `<div class="tb-dd-group">Project Plans</div>` + SCEN_STATE.scenarios.map(s => {
+    menu.innerHTML = `<div class="tb-dd-group" role="presentation">Project Plans</div>` + SCEN_STATE.scenarios.map(s => {
       const lbl = s.id === AS_BUILT_SCENARIO_ID ? "Existing Property" : s.name;
       const act = s.id === SCEN_STATE.activeId;
-      return `<button type="button" class="tb-dd-item" role="option" aria-selected="${act ? "true" : "false"}" data-dd-val="${escHtml(s.id)}" onclick="selectTopScenarioItem(this.getAttribute('data-dd-val'))"><span class="tb-dd-chk">${act ? "✓" : ""}</span><span class="tb-dd-lbl">${escHtml(lbl)}</span></button>`;
+      return `<button type="button" class="tb-dd-item" role="option" tabindex="${act ? "0" : "-1"}" aria-selected="${act ? "true" : "false"}" data-dd-val="${escHtml(s.id)}" onclick="selectTopScenarioItem(this.getAttribute('data-dd-val'))"><span class="tb-dd-chk">${act ? "✓" : ""}</span><span class="tb-dd-lbl">${escHtml(lbl)}</span></button>`;
     }).join("");
   }
   if (typeof syncTopDropdownLabels === "function") syncTopDropdownLabels();

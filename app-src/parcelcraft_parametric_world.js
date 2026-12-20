@@ -644,6 +644,37 @@ function rebuildScene(catalogPass = false) {
 
   // Spatial Site Features (Paddocks, Fences, Drives, Forestry, Wells, Septic, Tanks, Polylines & GIS Rings)
   const siteFeats = Array.isArray(root.__activePropertySiteFeatures) ? root.__activePropertySiteFeatures : [];
+
+  // Deed-Shaped 3D Buildable Setback Envelope (dashed amber inset polygon following angled lot edges)
+  if (typeof evaluateSetbackAndBufferConflicts === "function") {
+    const sb3d = evaluateSetbackAndBufferConflicts(prof, structs, siteFeats);
+    const showSetback3d = Boolean((state.layers && state.layers.setbacks) || sb3d.hasCustomPolygon);
+    if (showSetback3d && Array.isArray(sb3d.setbackPolygon) && sb3d.setbackPolygon.length >= 3) {
+      const sbCol = hexToRgba(light ? "#d97706" : "#facc15", 0.92);
+      const elevAt3d = (gx, gy) => (state.terrain3D && typeof evaluateTerrainElevationFt === "function")
+        ? evaluateTerrainElevationFt(gx, gy, prof, structs) + 0.24
+        : 0.24;
+      const ring = sb3d.setbackPolygon;
+      for (let i = 0; i < ring.length; i++) {
+        const a = ring[i];
+        const b = ring[(i + 1) % ring.length];
+        const segLen = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (segLen < 0.5) continue;
+        const dashFt = 7.0;
+        const gapFt = 4.5;
+        const cycle = dashFt + gapFt;
+        for (let d = 0; d < segLen; d += cycle) {
+          const t0 = d / segLen;
+          const t1 = Math.min(1, (d + dashFt) / segLen);
+          const x0 = a[0] + (b[0] - a[0]) * t0;
+          const y0 = a[1] + (b[1] - a[1]) * t0;
+          const x1 = a[0] + (b[0] - a[0]) * t1;
+          const y1 = a[1] + (b[1] - a[1]) * t1;
+          mb.addLine([x0, y0, elevAt3d(x0, y0)], [x1, y1, elevAt3d(x1, y1)], sbCol);
+        }
+      }
+    }
+  }
   siteFeats.forEach((f) => {
     const hasPolyline = Array.isArray(f.points) && f.points.length >= 2;
     const fx = Number(f.xFt || 0);

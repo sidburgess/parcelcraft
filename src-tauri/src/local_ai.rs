@@ -69,6 +69,14 @@ pub struct LocalChatResponse {
     pub endpoint_url: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PdfExtractReport {
+    pub page_count: usize,
+    pub pages: Vec<String>,
+    pub full_text: String,
+}
+
 #[cfg(windows)]
 fn detect_total_ram_gb() -> u64 {
     #[repr(C)]
@@ -409,6 +417,474 @@ pub fn get_local_ai_status_in_dir(models_dir: &Path) -> LocalAiStatusReport {
     }
 }
 
+fn build_huffman_table(lengths: &[u8]) -> (u8, std::collections::HashMap<u32, u16>) {
+    let mut bl_count = [0u16; 16];
+    let mut max_bits = 0u8;
+    for &l in lengths {
+        if l > 0 && (l as usize) < 16 {
+            bl_count[l as usize] += 1;
+            if l > max_bits {
+                max_bits = l;
+            }
+        }
+    }
+    let mut map = std::collections::HashMap::new();
+    if max_bits == 0 {
+        return (1, map);
+    }
+    let mut next_code = [0u32; 16];
+    let mut code = 0u32;
+    for bits in 1..=15 {
+        code = (code + bl_count[bits - 1] as u32) << 1;
+        next_code[bits] = code;
+    }
+    for (sym, &l) in lengths.iter().enumerate() {
+        if l > 0 && (l as usize) < 16 {
+            let key = ((l as u32) << 16) | next_code[l as usize];
+            map.insert(key, sym as u16);
+            next_code[l as usize] += 1;
+        }
+    }
+    (max_bits, map)
+}
+
+pub fn inflate_raw_deflate(data: &[u8]) -> Result<Vec<u8>, String> {
+    const LEN_BASE: [usize; 29] = [
+        3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115,
+        131, 163, 195, 227, 258,
+    ];
+    const LEN_EXTRA: [u8; 29] = [
+        0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0,
+    ];
+    const DIST_BASE: [usize; 30] = [
+        1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537,
+        2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577,
+    ];
+    const DIST_EXTRA: [u8; 30] = [
+        0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12,
+        13, 13,
+    ];
+    const CL_ORDER: [usize; 19] = [
+        16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15,
+    ];
+
+    let mut bit_pos = 0usize;
+    let mut out = Vec::new();
+
+    let read_bits = |bit_pos: &mut usize, n: u8| -> Result<u32, String> {
+        let mut val = 0u32;
+        for i in 0..n {
+            let b_idx = *bit_pos >> 3;
+            if b_idx >= data.len() {
+                return Err("EOF in deflate stream".to_string());
+            }
+            let bit = ((data[b_idx] >> (*bit_pos & 7)) & 1) as u32;
+            val |= bit << i;
+            *bit_pos += 1;
+        }
+        Ok(val)
+    };
+
+    let decode_sym = |bit_pos: &mut usize, max_bits: u8, map: &std::collections::HashMap<u32, u16>| -> Result<u16, String> {
+        let mut code = 0u32;
+        for len in 1..=max_bits {
+            let b_idx = *bit_pos >> 3;
+            if b_idx >= data.len() {
+                return Err("EOF in Huffman stream".to_string());
+            }
+            let bit = ((data[b_idx] >> (*bit_pos & 7)) & 1) as u32;
+            *bit_pos += 1;
+            code = (code << 1) | bit;
+            if let Some(&sym) = map.get(&(((len as u32) << 16) | code)) {
+                return Ok(sym);
+            }
+        }
+        Err("Invalid Huffman code".to_string())
+    };
+
+    let mut bfinal = 0u32;
+    while bfinal == 0 {
+        bfinal = read_bits(&mut bit_pos, 1)?;
+        let btype = read_bits(&mut bit_pos, 2)?;
+        if btype == 0 {
+            bit_pos = (bit_pos + 7) & !7;
+            let byte_idx = bit_pos >> 3;
+            if byte_idx + 4 > data.len() {
+                return Err("EOF in stored block header".to_string());
+            }
+            let len = (data[byte_idx] as usize) | ((data[byte_idx + 1] as usize) << 8);
+            bit_pos += 32;
+            let start = bit_pos >> 3;
+            if start + len > data.len() {
+                return Err("EOF in stored block payload".to_string());
+            }
+            out.extend_from_slice(&data[start..start + len]);
+            bit_pos += len * 8;
+        } else if btype == 1 || btype == 2 {
+            let (lit_max, lit_map, dist_max, dist_map) = if btype == 1 {
+                let mut lit_lens = vec![0u8; 288];
+                for (i, slot) in lit_lens.iter_mut().enumerate() {
+                    *slot = if i <= 143 { 8 } else if i <= 255 { 9 } else if i <= 279 { 7 } else { 8 };
+                }
+                let dist_lens = vec![5u8; 32];
+                let (lm, lmap) = build_huffman_table(&lit_lens);
+                let (dm, dmap) = build_huffman_table(&dist_lens);
+                (lm, lmap, dm, dmap)
+            } else {
+                let hlit = read_bits(&mut bit_pos, 5)? as usize + 257;
+                let hdist = read_bits(&mut bit_pos, 5)? as usize + 1;
+                let hclen = read_bits(&mut bit_pos, 4)? as usize + 4;
+                let mut cl_lens = [0u8; 19];
+                for i in 0..hclen {
+                    cl_lens[CL_ORDER[i]] = read_bits(&mut bit_pos, 3)? as u8;
+                }
+                let (cl_max, cl_map) = build_huffman_table(&cl_lens);
+                let total = hlit + hdist;
+                let mut all_lens = Vec::with_capacity(total);
+                while all_lens.len() < total {
+                    let sym = decode_sym(&mut bit_pos, cl_max, &cl_map)?;
+                    if sym <= 15 {
+                        all_lens.push(sym as u8);
+                    } else if sym == 16 {
+                        let rep = read_bits(&mut bit_pos, 2)? as usize + 3;
+                        let prev = *all_lens.last().unwrap_or(&0);
+                        all_lens.extend(std::iter::repeat(prev).take(rep));
+                    } else if sym == 17 {
+                        let rep = read_bits(&mut bit_pos, 3)? as usize + 3;
+                        all_lens.extend(std::iter::repeat(0).take(rep));
+                    } else if sym == 18 {
+                        let rep = read_bits(&mut bit_pos, 7)? as usize + 11;
+                        all_lens.extend(std::iter::repeat(0).take(rep));
+                    }
+                }
+                all_lens.truncate(total);
+                let (lm, lmap) = build_huffman_table(&all_lens[..hlit]);
+                let (dm, dmap) = build_huffman_table(&all_lens[hlit..total]);
+                (lm, lmap, dm, dmap)
+            };
+
+            loop {
+                let sym = decode_sym(&mut bit_pos, lit_max, &lit_map)? as usize;
+                if sym == 256 {
+                    break;
+                }
+                if sym < 256 {
+                    out.push(sym as u8);
+                } else {
+                    let l_idx = sym.checked_sub(257).ok_or_else(|| "Bad len sym".to_string())?;
+                    if l_idx >= LEN_BASE.len() {
+                        return Err("Length code out of range".to_string());
+                    }
+                    let extra_l = if LEN_EXTRA[l_idx] > 0 {
+                        read_bits(&mut bit_pos, LEN_EXTRA[l_idx])? as usize
+                    } else {
+                        0
+                    };
+                    let length = LEN_BASE[l_idx] + extra_l;
+                    let d_sym = decode_sym(&mut bit_pos, dist_max, &dist_map)? as usize;
+                    if d_sym >= DIST_BASE.len() {
+                        return Err("Dist code out of range".to_string());
+                    }
+                    let extra_d = if DIST_EXTRA[d_sym] > 0 {
+                        read_bits(&mut bit_pos, DIST_EXTRA[d_sym])? as usize
+                    } else {
+                        0
+                    };
+                    let dist = DIST_BASE[d_sym] + extra_d;
+                    if dist == 0 || dist > out.len() {
+                        return Err("Invalid LZ77 distance".to_string());
+                    }
+                    for _ in 0..length {
+                        let b = out[out.len() - dist];
+                        out.push(b);
+                    }
+                }
+            }
+        } else {
+            return Err("Invalid deflate block type".to_string());
+        }
+    }
+    Ok(out)
+}
+
+fn decompress_flate_stream(raw: &[u8]) -> Result<Vec<u8>, String> {
+    if raw.len() >= 6 && (raw[0] & 0x0f) == 8 && (((raw[0] as u16) << 8 | raw[1] as u16) % 31 == 0) {
+        let fdict = if (raw[1] & 0x20) != 0 { 4 } else { 0 };
+        if let Ok(v) = inflate_raw_deflate(&raw[2 + fdict..]) {
+            return Ok(v);
+        }
+    }
+    inflate_raw_deflate(raw)
+}
+
+fn win_ansi_byte_to_char(b: u8) -> char {
+    match b {
+        0xb0 | 0xba => '°',
+        0x91 | 0x92 => '\'',
+        0x93 | 0x94 => '"',
+        0x96 | 0x97 => '-',
+        0x09 | 0x0a | 0x0d => b as char,
+        0x20..=0x7e | 0xa0..=0xff => b as char,
+        _ => ' ',
+    }
+}
+
+fn decode_pdf_literal(bytes: &[u8], start: usize) -> (String, usize) {
+    let mut depth = 0i32;
+    let mut i = start;
+    let mut out = String::new();
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b == b'(' {
+            if depth > 0 {
+                out.push('(');
+            }
+            depth += 1;
+            i += 1;
+        } else if b == b')' {
+            depth -= 1;
+            i += 1;
+            if depth <= 0 {
+                break;
+            }
+            out.push(')');
+        } else if b == b'\\' {
+            i += 1;
+            if i >= bytes.len() {
+                break;
+            }
+            let esc = bytes[i];
+            if (b'0'..=b'7').contains(&esc) {
+                let mut val = (esc - b'0') as u8;
+                if i + 1 < bytes.len() && (b'0'..=b'7').contains(&bytes[i + 1]) {
+                    i += 1;
+                    val = val.wrapping_mul(8).wrapping_add(bytes[i] - b'0');
+                }
+                if i + 1 < bytes.len() && (b'0'..=b'7').contains(&bytes[i + 1]) {
+                    i += 1;
+                    val = val.wrapping_mul(8).wrapping_add(bytes[i] - b'0');
+                }
+                out.push(win_ansi_byte_to_char(val));
+                i += 1;
+            } else {
+                match esc {
+                    b'n' => { out.push('\n'); i += 1; }
+                    b'r' => { out.push('\r'); i += 1; }
+                    b't' => { out.push('\t'); i += 1; }
+                    b'\r' => {
+                        i += 1;
+                        if i < bytes.len() && bytes[i] == b'\n' { i += 1; }
+                    }
+                    b'\n' => { i += 1; }
+                    other => { out.push(win_ansi_byte_to_char(other)); i += 1; }
+                }
+            }
+        } else {
+            out.push(win_ansi_byte_to_char(b));
+            i += 1;
+        }
+    }
+    (out, i)
+}
+
+fn extract_text_from_pdf_content(stream: &[u8]) -> String {
+    let latin: String = stream.iter().map(|&b| b as char).collect();
+    if latin.contains("begincmap") || latin.contains("%!PS-AdobeFont") {
+        return String::new();
+    }
+    let mut lines: Vec<String> = Vec::new();
+    let mut cur_line = String::new();
+    let mut pending = String::new();
+    let mut i = 0usize;
+    while i < stream.len() {
+        let b = stream[i];
+        if b == b'%' {
+            while i < stream.len() && stream[i] != b'\n' && stream[i] != b'\r' {
+                i += 1;
+            }
+            continue;
+        }
+        if b == b'(' {
+            let (txt, next) = decode_pdf_literal(stream, i);
+            pending = txt;
+            i = next;
+            continue;
+        }
+        if b == b'[' {
+            let mut arr = String::new();
+            i += 1;
+            while i < stream.len() && stream[i] != b']' {
+                if stream[i] == b'(' {
+                    let (txt, next) = decode_pdf_literal(stream, i);
+                    arr.push_str(&txt);
+                    i = next;
+                } else if stream[i] == b'-' || stream[i].is_ascii_digit() || stream[i] == b'.' {
+                    let s = i;
+                    while i < stream.len() && (stream[i] == b'-' || stream[i].is_ascii_digit() || stream[i] == b'.') {
+                        i += 1;
+                    }
+                    if let Ok(kern) = std::str::from_utf8(&stream[s..i]).unwrap_or("0").parse::<f64>() {
+                        if kern <= -180.0 && !arr.is_empty() && !arr.ends_with(' ') {
+                            arr.push(' ');
+                        }
+                    }
+                } else {
+                    i += 1;
+                }
+            }
+            if i < stream.len() && stream[i] == b']' {
+                i += 1;
+            }
+            pending = arr;
+            continue;
+        }
+        if b.is_ascii_alphabetic() || b == b'*' || b == b'\'' || b == b'"' {
+            let op_start = i;
+            if b == b'\'' || b == b'"' {
+                i += 1;
+            } else {
+                while i < stream.len() && (stream[i].is_ascii_alphanumeric() || stream[i] == b'*') {
+                    i += 1;
+                }
+            }
+            let op = std::str::from_utf8(&stream[op_start..i]).unwrap_or("");
+            match op {
+                "Tj" | "TJ" => {
+                    cur_line.push_str(&pending);
+                    pending.clear();
+                }
+                "'" | "\"" => {
+                    if !cur_line.trim().is_empty() {
+                        lines.push(cur_line.trim().to_string());
+                    }
+                    cur_line = std::mem::take(&mut pending);
+                }
+                "T*" | "TD" | "Td" => {
+                    if !cur_line.trim().is_empty() {
+                        lines.push(cur_line.trim().to_string());
+                        cur_line.clear();
+                    }
+                }
+                _ => {}
+            }
+            continue;
+        }
+        i += 1;
+    }
+    if !cur_line.trim().is_empty() {
+        lines.push(cur_line.trim().to_string());
+    }
+    lines.join("\n").trim().to_string()
+}
+
+pub fn extract_pdf_text_from_bytes(bytes: &[u8]) -> Result<PdfExtractReport, String> {
+    if bytes.len() < 16 {
+        return Err("PDF file is too short.".to_string());
+    }
+    let header_window = &bytes[..bytes.len().min(1024)];
+    if !header_window.windows(5).any(|w| w == b"%PDF-") {
+        return Err("Invalid PDF header (expected %PDF-).".to_string());
+    }
+    let latin: String = bytes.iter().map(|&b| b as char).collect();
+
+    let mut declared_pages = 0usize;
+    let mut p_idx = 0usize;
+    while let Some(rel) = latin[p_idx..].find("/Type") {
+        let pos = p_idx + rel + 5;
+        let rest = latin[pos..].trim_start();
+        if let Some(after_page) = rest.strip_prefix("/Page") {
+            let next_ch = after_page.chars().next().unwrap_or(' ');
+            if !next_ch.is_ascii_alphabetic() {
+                declared_pages += 1;
+            }
+        }
+        p_idx = pos;
+    }
+
+    let mut pages = Vec::new();
+    let mut cursor = 0usize;
+    while let Some(rel_stream) = latin[cursor..].find("stream") {
+        let stream_kw = cursor + rel_stream;
+        if stream_kw > 0 {
+            let prev = bytes[stream_kw - 1];
+            if prev.is_ascii_alphanumeric() || prev == b'/' {
+                cursor = stream_kw + 6;
+                continue;
+            }
+        }
+        let Some(dict_end) = latin[..stream_kw].rfind(">>") else {
+            cursor = stream_kw + 6;
+            continue;
+        };
+        if stream_kw - dict_end > 32 {
+            cursor = stream_kw + 6;
+            continue;
+        }
+        let search_back = dict_end.saturating_sub(4096);
+        let dict_start = latin[search_back..=dict_end]
+            .rfind("<<")
+            .map(|o| search_back + o)
+            .unwrap_or(search_back);
+        let dict_str = &latin[dict_start..dict_end + 2];
+
+        let mut data_start = stream_kw + 6;
+        if data_start + 1 < bytes.len() && bytes[data_start] == b'\r' && bytes[data_start + 1] == b'\n' {
+            data_start += 2;
+        } else if data_start < bytes.len() && (bytes[data_start] == b'\n' || bytes[data_start] == b'\r') {
+            data_start += 1;
+        }
+        let Some(rel_end) = latin[data_start..].find("endstream") else {
+            break;
+        };
+        let end_kw = data_start + rel_end;
+        let mut data_end = end_kw;
+        if data_end > data_start && bytes[data_end - 1] == b'\n' {
+            data_end -= 1;
+            if data_end > data_start && bytes[data_end - 1] == b'\r' {
+                data_end -= 1;
+            }
+        } else if data_end > data_start && bytes[data_end - 1] == b'\r' {
+            data_end -= 1;
+        }
+
+        let raw_slice = &bytes[data_start..data_end];
+        let lower_dict = dict_str.to_ascii_lowercase();
+        let is_skip = lower_dict.contains("/subtype /image")
+            || lower_dict.contains("/subtype/image")
+            || lower_dict.contains("/subtype /xml")
+            || lower_dict.contains("/subtype /metadata")
+            || lower_dict.contains("/type /xref")
+            || lower_dict.contains("/type /objstm")
+            || lower_dict.contains("/fontfile")
+            || lower_dict.contains("/length1");
+        let is_flate = (lower_dict.contains("/flatedecode") || lower_dict.contains("/fl "))
+            && !lower_dict.contains("/dctdecode");
+
+        if !is_skip && !raw_slice.is_empty() {
+            let decoded_opt = if is_flate {
+                decompress_flate_stream(raw_slice).ok()
+            } else {
+                Some(raw_slice.to_vec())
+            };
+            if let Some(content) = decoded_opt {
+                let txt = extract_text_from_pdf_content(&content);
+                if !txt.is_empty() {
+                    pages.push(txt);
+                }
+            }
+        }
+        cursor = end_kw + 9;
+    }
+
+    let full_text = pages.join("\n\n");
+    let page_count = declared_pages.max(pages.len()).max(1);
+    Ok(PdfExtractReport {
+        page_count,
+        pages,
+        full_text,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -502,5 +978,35 @@ mod tests {
         .unwrap();
         assert_eq!(res.reply, "All setbacks pass with 0 conflicts.");
         srv.join().unwrap();
+    }
+
+    #[test]
+    fn multi_page_pdf_deed_text_extractor_supports_uncompressed_and_stored_deflate() {
+        let p1 = b"BT /F1 11 Tf 72 720 Td (Warranty Deed - Page 1) Tj 0 -16 Td (Commencing at the SE corner of Section 14, T10N, R4W;) Tj ET";
+        let p2_plain = b"BT /F1 11 Tf 72 700 Td [(thence N 89\\260 45' 12\" E, ) -220 (660.00 feet;)] TJ ET";
+        // Wrap p2_plain in a valid zlib + RFC-1951 stored deflate block (CMF=0x78, FLG=0x01)
+        let len = p2_plain.len() as u16;
+        let nlen = !len;
+        let mut flate_p2 = vec![0x78, 0x01, 0x01];
+        flate_p2.extend_from_slice(&len.to_le_bytes());
+        flate_p2.extend_from_slice(&nlen.to_le_bytes());
+        flate_p2.extend_from_slice(p2_plain);
+
+        let mut pdf = Vec::new();
+        pdf.extend_from_slice(b"%PDF-1.4\n1 0 obj << /Type /Pages /Count 2 >> endobj\n");
+        pdf.extend_from_slice(b"2 0 obj << /Type /Page /Parent 1 0 R /Contents 3 0 R >> endobj\n");
+        pdf.extend_from_slice(format!("3 0 obj << /Length {} >>\nstream\n", p1.len()).as_bytes());
+        pdf.extend_from_slice(p1);
+        pdf.extend_from_slice(b"\nendstream\nendobj\n");
+        pdf.extend_from_slice(b"4 0 obj << /Type /Page /Parent 1 0 R /Contents 5 0 R >> endobj\n");
+        pdf.extend_from_slice(format!("5 0 obj << /Filter /FlateDecode /Length {} >>\nstream\n", flate_p2.len()).as_bytes());
+        pdf.extend_from_slice(&flate_p2);
+        pdf.extend_from_slice(b"\nendstream\nendobj\n%%EOF");
+
+        let rep = extract_pdf_text_from_bytes(&pdf).unwrap();
+        assert_eq!(rep.page_count, 2);
+        assert_eq!(rep.pages.len(), 2);
+        assert!(rep.full_text.contains("Section 14, T10N, R4W"));
+        assert!(rep.full_text.contains("N 89° 45' 12\" E, 660.00 feet;"));
     }
 }

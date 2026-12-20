@@ -94,6 +94,489 @@
     return "ft";
   }
 
+  // ---------- Pure Offline Single/Multi-Page PDF Deed Extractor (RFC-1951 FlateDecode + BT/ET + Scanned JPEGs) ----------
+  const _LEN_BASE = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
+  const _LEN_EXTRA = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
+  const _DIST_BASE = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577];
+  const _DIST_EXTRA = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
+  const _CL_ORDER = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+
+  function _buildHuffmanTable(lengths) {
+    const blCount = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    let maxBits = 0;
+    for (let i = 0; i < lengths.length; i++) {
+      const l = lengths[i] | 0;
+      if (l > 0) {
+        blCount[l]++;
+        if (l > maxBits) maxBits = l;
+      }
+    }
+    if (maxBits === 0) return { maxBits: 1, map: new Map() };
+    const nextCode = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    let code = 0;
+    for (let bits = 1; bits <= 15; bits++) {
+      code = (code + blCount[bits - 1]) << 1;
+      nextCode[bits] = code;
+    }
+    const map = new Map();
+    for (let sym = 0; sym < lengths.length; sym++) {
+      const l = lengths[sym] | 0;
+      if (l > 0) {
+        map.set((l << 16) | nextCode[l], sym);
+        nextCode[l]++;
+      }
+    }
+    return { maxBits, map };
+  }
+
+  function _inflateRawDeflate(data) {
+    let bitPos = 0;
+    const out = [];
+    const readBits = (n) => {
+      let val = 0;
+      for (let i = 0; i < n; i++) {
+        const bIdx = bitPos >> 3;
+        if (bIdx >= data.length) throw new Error("EOF in deflate");
+        val |= ((data[bIdx] >> (bitPos & 7)) & 1) << i;
+        bitPos++;
+      }
+      return val;
+    };
+    const decodeSym = (tbl) => {
+      let code = 0;
+      for (let len = 1; len <= tbl.maxBits; len++) {
+        const bIdx = bitPos >> 3;
+        if (bIdx >= data.length) throw new Error("EOF in Huffman");
+        const bit = (data[bIdx] >> (bitPos & 7)) & 1;
+        bitPos++;
+        code = (code << 1) | bit;
+        const sym = tbl.map.get((len << 16) | code);
+        if (sym !== undefined) return sym;
+      }
+      throw new Error("Invalid Huffman code");
+    };
+
+    let bfinal = 0;
+    while (!bfinal) {
+      bfinal = readBits(1);
+      const btype = readBits(2);
+      if (btype === 0) {
+        bitPos = (bitPos + 7) & ~7;
+        const byteIdx = bitPos >> 3;
+        if (byteIdx + 4 > data.length) throw new Error("EOF in stored block");
+        const len = data[byteIdx] | (data[byteIdx + 1] << 8);
+        bitPos += 32;
+        const start = bitPos >> 3;
+        if (start + len > data.length) throw new Error("EOF in stored payload");
+        for (let i = 0; i < len; i++) out.push(data[start + i]);
+        bitPos += len * 8;
+      } else if (btype === 1 || btype === 2) {
+        let litTbl, distTbl;
+        if (btype === 1) {
+          const litLens = [];
+          for (let i = 0; i <= 287; i++) {
+            litLens.push(i <= 143 ? 8 : (i <= 255 ? 9 : (i <= 279 ? 7 : 8)));
+          }
+          const distLens = [];
+          for (let i = 0; i < 32; i++) distLens.push(5);
+          litTbl = _buildHuffmanTable(litLens);
+          distTbl = _buildHuffmanTable(distLens);
+        } else {
+          const hlit = readBits(5) + 257;
+          const hdist = readBits(5) + 1;
+          const hclen = readBits(4) + 4;
+          const clLens = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+          for (let i = 0; i < hclen; i++) clLens[_CL_ORDER[i]] = readBits(3);
+          const clTbl = _buildHuffmanTable(clLens);
+          const allLens = [];
+          const total = hlit + hdist;
+          while (allLens.length < total) {
+            const sym = decodeSym(clTbl);
+            if (sym <= 15) {
+              allLens.push(sym);
+            } else if (sym === 16) {
+              const rep = readBits(2) + 3;
+              const prev = allLens.length ? allLens[allLens.length - 1] : 0;
+              for (let r = 0; r < rep; r++) allLens.push(prev);
+            } else if (sym === 17) {
+              const rep = readBits(3) + 3;
+              for (let r = 0; r < rep; r++) allLens.push(0);
+            } else if (sym === 18) {
+              const rep = readBits(7) + 11;
+              for (let r = 0; r < rep; r++) allLens.push(0);
+            }
+          }
+          litTbl = _buildHuffmanTable(allLens.slice(0, hlit));
+          distTbl = _buildHuffmanTable(allLens.slice(hlit, total));
+        }
+
+        while (true) {
+          const sym = decodeSym(litTbl);
+          if (sym === 256) break;
+          if (sym < 256) {
+            out.push(sym);
+          } else {
+            const lIdx = sym - 257;
+            if (lIdx < 0 || lIdx >= _LEN_BASE.length) throw new Error("Invalid length code");
+            const length = _LEN_BASE[lIdx] + (_LEN_EXTRA[lIdx] ? readBits(_LEN_EXTRA[lIdx]) : 0);
+            const dSym = decodeSym(distTbl);
+            if (dSym < 0 || dSym >= _DIST_BASE.length) throw new Error("Invalid dist code");
+            const dist = _DIST_BASE[dSym] + (_DIST_EXTRA[dSym] ? readBits(_DIST_EXTRA[dSym]) : 0);
+            if (dist > out.length) throw new Error("Back-reference before start");
+            for (let k = 0; k < length; k++) {
+              out.push(out[out.length - dist]);
+            }
+          }
+        }
+      } else {
+        throw new Error("Invalid deflate block type");
+      }
+    }
+    return typeof Uint8Array !== "undefined" ? new Uint8Array(out) : out;
+  }
+
+  function _decompressFlateStream(rawBytes) {
+    if (!rawBytes || !rawBytes.length) return rawBytes;
+    const len = rawBytes.length;
+    if (len >= 6 && (rawBytes[0] & 0x0f) === 8 && (((rawBytes[0] << 8) | rawBytes[1]) % 31 === 0)) {
+      const fdict = (rawBytes[1] & 0x20) ? 4 : 0;
+      try {
+        const sub = typeof rawBytes.subarray === "function" ? rawBytes.subarray(2 + fdict) : rawBytes.slice(2 + fdict);
+        return _inflateRawDeflate(sub);
+      } catch (_) {}
+    }
+    return _inflateRawDeflate(rawBytes);
+  }
+
+  function _winAnsiByteToChar(b) {
+    const code = b & 0xff;
+    if (code === 0xb0 || code === 0xba) return "°";
+    if (code === 0x91 || code === 0x92) return "'";
+    if (code === 0x93 || code === 0x94) return "\"";
+    if (code === 0x96 || code === 0x97) return "-";
+    if (code === 0x0a || code === 0x0d || code === 0x09) return String.fromCharCode(code);
+    if (code >= 0x20 && code <= 0x7e) return String.fromCharCode(code);
+    if (code >= 0xa0) return String.fromCharCode(code);
+    return " ";
+  }
+
+  function _bytesToLatin1(bytes) {
+    let s = "";
+    const chunk = 8192;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      const end = Math.min(bytes.length, i + chunk);
+      let part = "";
+      for (let j = i; j < end; j++) part += String.fromCharCode(bytes[j] & 0xff);
+      s += part;
+    }
+    return s;
+  }
+
+  function _bytesToBase64(bytes) {
+    const tbl = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let out = "";
+    for (let i = 0; i < bytes.length; i += 3) {
+      const b0 = bytes[i] & 0xff;
+      const b1 = i + 1 < bytes.length ? (bytes[i + 1] & 0xff) : 0;
+      const b2 = i + 2 < bytes.length ? (bytes[i + 2] & 0xff) : 0;
+      const trip = (b0 << 16) | (b1 << 8) | b2;
+      out += tbl[(trip >> 18) & 0x3f];
+      out += tbl[(trip >> 12) & 0x3f];
+      out += i + 1 < bytes.length ? tbl[(trip >> 6) & 0x3f] : "=";
+      out += i + 2 < bytes.length ? tbl[trip & 0x3f] : "=";
+    }
+    return out;
+  }
+
+  function _decodePdfLiteralAt(str, startParenIdx) {
+    let depth = 0;
+    let i = startParenIdx;
+    let out = "";
+    while (i < str.length) {
+      const ch = str[i];
+      if (ch === "(") {
+        if (depth > 0) out += "(";
+        depth++;
+        i++;
+      } else if (ch === ")") {
+        depth--;
+        i++;
+        if (depth <= 0) break;
+        out += ")";
+      } else if (ch === "\\") {
+        i++;
+        if (i >= str.length) break;
+        const esc = str[i];
+        if (esc >= "0" && esc <= "7") {
+          let oct = esc;
+          if (i + 1 < str.length && str[i + 1] >= "0" && str[i + 1] <= "7") { oct += str[++i]; }
+          if (i + 1 < str.length && str[i + 1] >= "0" && str[i + 1] <= "7") { oct += str[++i]; }
+          out += _winAnsiByteToChar(parseInt(oct, 8));
+          i++;
+        } else if (esc === "n") { out += "\n"; i++; }
+        else if (esc === "r") { out += "\r"; i++; }
+        else if (esc === "t") { out += "\t"; i++; }
+        else if (esc === "b" || esc === "f") { out += " "; i++; }
+        else if (esc === "\r") { i++; if (str[i] === "\n") i++; }
+        else if (esc === "\n") { i++; }
+        else { out += _winAnsiByteToChar(esc.charCodeAt(0)); i++; }
+      } else {
+        out += _winAnsiByteToChar(ch.charCodeAt(0));
+        i++;
+      }
+    }
+    return { text: out, nextIdx: i };
+  }
+
+  function _decodePdfHexString(hexRaw) {
+    const hex = String(hexRaw || "").replace(/\s+/g, "");
+    if (!hex) return "";
+    const padded = hex.length % 2 === 1 ? hex + "0" : hex;
+    if (/^feff/i.test(padded) && padded.length >= 8) {
+      let uOut = "";
+      for (let i = 4; i + 3 < padded.length; i += 4) {
+        const code = parseInt(padded.slice(i, i + 4), 16);
+        if (code === 0x2032) uOut += "'";
+        else if (code === 0x2033) uOut += "\"";
+        else if (code >= 0x20 || code === 0x0a || code === 0x09) uOut += String.fromCharCode(code);
+      }
+      return uOut;
+    }
+    let out = "";
+    for (let i = 0; i + 1 < padded.length; i += 2) {
+      out += _winAnsiByteToChar(parseInt(padded.slice(i, i + 2), 16));
+    }
+    return out;
+  }
+
+  function _extractTextFromPdfContentStream(contentStr) {
+    if (!contentStr || /begincmap|%!(?:PS-AdobeFont|FontType1)/i.test(contentStr)) return "";
+    const blocks = [];
+    const btRe = /\bBT\b([\s\S]*?)\bET\b/g;
+    let m;
+    while ((m = btRe.exec(contentStr)) !== null) {
+      blocks.push(m[1]);
+    }
+    const targets = blocks.length ? blocks : [contentStr];
+    const lines = [];
+
+    for (let b = 0; b < targets.length; b++) {
+      const src = targets[b];
+      let curLine = "";
+      let i = 0;
+      let lastPendingStr = "";
+
+      while (i < src.length) {
+        const ch = src[i];
+        if (ch === "%") {
+          while (i < src.length && src[i] !== "\n" && src[i] !== "\r") i++;
+          continue;
+        }
+        if (ch === "(") {
+          const lit = _decodePdfLiteralAt(src, i);
+          lastPendingStr = lit.text;
+          i = lit.nextIdx;
+          continue;
+        }
+        if (ch === "<" && src[i + 1] !== "<") {
+          const closeIdx = src.indexOf(">", i + 1);
+          if (closeIdx > i) {
+            lastPendingStr = _decodePdfHexString(src.slice(i + 1, closeIdx));
+            i = closeIdx + 1;
+            continue;
+          }
+        }
+        if (ch === "[") {
+          let arrText = "";
+          i++;
+          while (i < src.length && src[i] !== "]") {
+            if (src[i] === "(") {
+              const lit = _decodePdfLiteralAt(src, i);
+              arrText += lit.text;
+              i = lit.nextIdx;
+            } else if (src[i] === "<" && src[i + 1] !== "<") {
+              const cIdx = src.indexOf(">", i + 1);
+              if (cIdx > i) {
+                arrText += _decodePdfHexString(src.slice(i + 1, cIdx));
+                i = cIdx + 1;
+              } else i++;
+            } else if (src[i] === "-" || (src[i] >= "0" && src[i] <= "9") || src[i] === ".") {
+              let numS = "";
+              while (i < src.length && /[-0-9.]/.test(src[i])) numS += src[i++];
+              const kern = Number(numS);
+              if (Number.isFinite(kern) && kern <= -180 && arrText && !/\s$/.test(arrText)) {
+                arrText += " ";
+              }
+            } else {
+              i++;
+            }
+          }
+          if (src[i] === "]") i++;
+          lastPendingStr = arrText;
+          continue;
+        }
+        if (/[A-Za-z*'"']/.test(ch)) {
+          let op = "";
+          if (ch === "'" || ch === "\"") {
+            op = ch;
+            i++;
+          } else {
+            while (i < src.length && /[A-Za-z0-9*']/.test(src[i])) op += src[i++];
+          }
+          if (op === "Tj" || op === "TJ") {
+            curLine += lastPendingStr;
+            lastPendingStr = "";
+          } else if (op === "'" || op === "\"") {
+            if (curLine.trim()) lines.push(curLine.trim());
+            curLine = lastPendingStr;
+            lastPendingStr = "";
+          } else if (op === "T*" || op === "TD" || op === "Td") {
+            if (curLine.trim()) {
+              lines.push(curLine.trim());
+              curLine = "";
+            }
+          }
+          continue;
+        }
+        i++;
+      }
+      if (curLine.trim()) lines.push(curLine.trim());
+    }
+    return lines.join("\n").replace(/[ \t]{2,}/g, " ").trim();
+  }
+
+  function _normalizeInputToBytes(input) {
+    if (!input) return new Uint8Array(0);
+    if (typeof Uint8Array !== "undefined" && input instanceof Uint8Array) return input;
+    if (typeof ArrayBuffer !== "undefined" && input instanceof ArrayBuffer) return new Uint8Array(input);
+    if (Array.isArray(input)) return typeof Uint8Array !== "undefined" ? new Uint8Array(input) : input;
+    if (typeof input === "string") {
+      const b64M = input.match(/^data:[^;]+;base64,([\s\S]+)$/i);
+      if (b64M) {
+        const clean = b64M[1].replace(/\s+/g, "");
+        const tbl = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        const out = [];
+        for (let i = 0; i + 3 < clean.length; i += 4) {
+          const a = tbl.indexOf(clean[i]);
+          const b = tbl.indexOf(clean[i + 1]);
+          const padC = clean[i + 2] === "=";
+          const padD = clean[i + 3] === "=";
+          const c = padC ? 0 : tbl.indexOf(clean[i + 2]);
+          const d = padD ? 0 : tbl.indexOf(clean[i + 3]);
+          if (a < 0 || b < 0 || c < 0 || d < 0) continue;
+          const trip = (a << 18) | (b << 12) | (c << 6) | d;
+          out.push((trip >> 16) & 0xff);
+          if (!padC) out.push((trip >> 8) & 0xff);
+          if (!padD) out.push(trip & 0xff);
+        }
+        return typeof Uint8Array !== "undefined" ? new Uint8Array(out) : out;
+      }
+      const arr = typeof Uint8Array !== "undefined" ? new Uint8Array(input.length) : [];
+      for (let i = 0; i < input.length; i++) arr[i] = input.charCodeAt(i) & 0xff;
+      return arr;
+    }
+    return new Uint8Array(0);
+  }
+
+  function extractPdfDeedContent(pdfInput) {
+    const bytes = _normalizeInputToBytes(pdfInput);
+    if (!bytes || bytes.length < 16) {
+      return { ok: false, isPdf: false, pageCount: 0, pages: [], fullText: "", embeddedJpegDataUrls: [] };
+    }
+    const latin = _bytesToLatin1(bytes);
+    const hdrPos = latin.slice(0, 1024).indexOf("%PDF-");
+    if (hdrPos < 0) {
+      return { ok: false, isPdf: false, pageCount: 0, pages: [], fullText: "", embeddedJpegDataUrls: [] };
+    }
+
+    const pageMatches = latin.match(/\/Type\s*\/Page\b(?!s)/g);
+    const declaredPages = pageMatches ? pageMatches.length : 1;
+    const pages = [];
+    const embeddedJpegDataUrls = [];
+
+    let cursor = hdrPos;
+    while (cursor < latin.length) {
+      const streamKw = latin.indexOf("stream", cursor);
+      if (streamKw < 0) break;
+      const beforeChar = streamKw > 0 ? latin[streamKw - 1] : " ";
+      if (/[A-Za-z0-9\/]/.test(beforeChar)) {
+        cursor = streamKw + 6;
+        continue;
+      }
+      const dictEnd = latin.lastIndexOf(">>", streamKw);
+      if (dictEnd < 0 || streamKw - dictEnd > 32) {
+        cursor = streamKw + 6;
+        continue;
+      }
+      let dictStart = dictEnd;
+      let depth = 0;
+      for (let p = dictEnd; p >= Math.max(0, dictEnd - 4096); p--) {
+        if (latin[p] === ">" && latin[p + 1] === ">") depth++;
+        else if (latin[p] === "<" && latin[p + 1] === "<") {
+          depth--;
+          if (depth <= 0) { dictStart = p; break; }
+        }
+      }
+      const dictStr = latin.slice(dictStart, dictEnd + 2);
+
+      let dataStart = streamKw + 6;
+      if (bytes[dataStart] === 13 && bytes[dataStart + 1] === 10) dataStart += 2;
+      else if (bytes[dataStart] === 10 || bytes[dataStart] === 13) dataStart += 1;
+
+      const endKw = latin.indexOf("endstream", dataStart);
+      if (endKw < 0) break;
+      let dataEnd = endKw;
+      if (dataEnd > dataStart && bytes[dataEnd - 1] === 10) {
+        dataEnd--;
+        if (dataEnd > dataStart && bytes[dataEnd - 1] === 13) dataEnd--;
+      } else if (dataEnd > dataStart && bytes[dataEnd - 1] === 13) {
+        dataEnd--;
+      }
+
+      const rawSlice = typeof bytes.subarray === "function" ? bytes.subarray(dataStart, dataEnd) : bytes.slice(dataStart, dataEnd);
+      const isImage = /\/Subtype\s*\/Image\b/i.test(dictStr);
+      const isDct = /\/DCTDecode\b/i.test(dictStr);
+      const isSkipBinary = /\/Subtype\s*\/(?:XML|Metadata)\b|\/Type\s*\/(?:XRef|ObjStm)\b|\/FontFile\d*\b|\/Length1\b/i.test(dictStr);
+      const isFlate = /\/FlateDecode\b|\/Fl\b/i.test(dictStr) && !isDct && !/\/JPXDecode\b|\/LZWDecode\b/i.test(dictStr);
+
+      if (isImage && isDct && rawSlice.length > 16 && embeddedJpegDataUrls.length < 6) {
+        if (rawSlice[0] === 0xff && rawSlice[1] === 0xd8) {
+          embeddedJpegDataUrls.push(`data:image/jpeg;base64,${_bytesToBase64(rawSlice)}`);
+        }
+      } else if (!isImage && !isSkipBinary && rawSlice.length > 0) {
+        let contentBytes = rawSlice;
+        let decodedOk = true;
+        if (isFlate) {
+          try {
+            contentBytes = _decompressFlateStream(rawSlice);
+          } catch (_) {
+            decodedOk = false;
+          }
+        }
+        if (decodedOk && contentBytes && contentBytes.length > 0) {
+          const contentLatin = _bytesToLatin1(contentBytes);
+          const extracted = _extractTextFromPdfContentStream(contentLatin);
+          if (extracted) {
+            pages.push(extracted);
+          }
+        }
+      }
+
+      cursor = endKw + 9;
+    }
+
+    const fullText = pages.join("\n\n").trim();
+    const pageCount = Math.max(declaredPages, pages.length, embeddedJpegDataUrls.length, 1);
+    return {
+      ok: fullText.length > 0,
+      isPdf: true,
+      pageCount,
+      pages,
+      fullText,
+      embeddedJpegDataUrls
+    };
+  }
+
   function convertSurveyDistanceToFeet(value, unit = "ft") {
     const v = Number(value);
     if (!Number.isFinite(v) || v < 0) return 0;
@@ -749,63 +1232,200 @@
     _refreshDeedCardInPlace();
   }
 
-  async function scanDeedPhotoUI(inputEl) {
+  async function extractDeedTextFromFile(file) {
     const r = _dpRoot();
-    const file = inputEl && inputEl.files && inputEl.files[0];
-    if (!file || typeof FileReader === "undefined") return null;
-    _deedState.scanImageName = file.name || "deed-photo.jpg";
-    _deedState.scanStatus = `Reading ${_deedState.scanImageName}…`;
-    _refreshDeedCardInPlace();
+    if (!file) return { ok: false, reason: "no_file", fileName: "", pageCount: 0, extracted: "" };
+    const fileName = String(file.name || "deed-upload");
+    const mime = String(file.type || "").toLowerCase();
+    const isPdf = mime === "application/pdf" || /\.pdf$/i.test(fileName);
+    const hasTauri = Boolean(r.__TAURI__ && r.__TAURI__.core && typeof r.__TAURI__.core.invoke === "function");
 
-    return new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onload = async () => {
-        const dataUrl = String(reader.result || "");
-        _deedState.scanImageDataUrl = dataUrl;
-        const hasTauri = Boolean(r.__TAURI__ && r.__TAURI__.core && typeof r.__TAURI__.core.invoke === "function");
-        if (hasTauri && r.__localAiEngineOnline) {
-          try {
-            const prefs = (r.__desktopAppSettings && r.__desktopAppSettings.localAi) || {
-              endpointUrl: "http://127.0.0.1:11434",
-              model: "qwen2.5vl:7b"
-            };
+    const readAsBuffer = () => new Promise((resolve) => {
+      if (typeof file.arrayBuffer === "function") {
+        file.arrayBuffer().then((ab) => resolve(new Uint8Array(ab))).catch(() => resolve(new Uint8Array(0)));
+        return;
+      }
+      if (typeof FileReader !== "undefined") {
+        const fr = new FileReader();
+        fr.onload = () => resolve(_normalizeInputToBytes(fr.result));
+        fr.onerror = () => resolve(new Uint8Array(0));
+        fr.readAsArrayBuffer(file);
+        return;
+      }
+      resolve(new Uint8Array(0));
+    });
+
+    const readAsDataUrl = () => new Promise((resolve) => {
+      if (typeof FileReader !== "undefined") {
+        const fr = new FileReader();
+        fr.onload = () => resolve(String(fr.result || ""));
+        fr.onerror = () => resolve("");
+        fr.readAsDataURL(file);
+        return;
+      }
+      resolve("");
+    });
+
+    if (isPdf) {
+      const pdfBytes = await readAsBuffer();
+      const pdfInfo = extractPdfDeedContent(pdfBytes);
+      let extracted = String(pdfInfo.fullText || "").trim();
+      let pageCount = Math.max(1, Number(pdfInfo.pageCount || 1));
+
+      if (!extracted && hasTauri) {
+        try {
+          const rustPdf = await r.__TAURI__.core.invoke("extract_pdf_deed_text", {
+            pdfBase64: _bytesToBase64(pdfBytes)
+          });
+          if (rustPdf && rustPdf.fullText) {
+            extracted = String(rustPdf.fullText).trim();
+            pageCount = Math.max(pageCount, Number(rustPdf.pageCount || 1));
+          }
+        } catch (_) {}
+      }
+
+      if (extracted) {
+        return {
+          ok: true,
+          kind: "pdf_text",
+          fileName,
+          pageCount,
+          extracted,
+          message: `Extracted legal description from ${pageCount}-page PDF (${fileName}). Verify preview & closure status before applying.`
+        };
+      }
+
+      // Scanned image-only PDF: run loopback Local AI Vision across embedded page JPEGs when online
+      if (pdfInfo.embeddedJpegDataUrls.length > 0 && hasTauri && r.__localAiEngineOnline) {
+        try {
+          const prefs = (r.__desktopAppSettings && r.__desktopAppSettings.localAi) || {
+            endpointUrl: "http://127.0.0.1:11434",
+            model: "qwen2.5vl:7b"
+          };
+          const pageTexts = [];
+          for (let p = 0; p < pdfInfo.embeddedJpegDataUrls.length; p++) {
             const llmRes = await r.__TAURI__.core.invoke("query_local_ai_chat", {
               request: {
                 endpointUrl: prefs.endpointUrl || "http://127.0.0.1:11434",
                 model: prefs.model || "qwen2.5vl:7b",
-                systemPrompt: "Transcribe ONLY the verbatim property legal description text from this deed or survey image. Preserve all bearings, degrees, minutes, seconds, distances, units, sections, townships, and ranges exactly. Do not add commentary.",
-                userPrompt: "Extract the legal description verbatim.",
-                imageDataUrl: dataUrl
+                systemPrompt: "Transcribe ONLY the verbatim property legal description text from this scanned deed page. Preserve all bearings, degrees, minutes, seconds, distances, units, sections, townships, and ranges exactly. Do not add commentary.",
+                userPrompt: `Extract the legal description verbatim from page ${p + 1}.`,
+                imageDataUrl: pdfInfo.embeddedJpegDataUrls[p]
               }
             });
-            const extracted = String((llmRes && (llmRes.reply || llmRes.text)) || "").trim();
-            if (extracted) {
-              _deedState.rawText = extracted;
-              _deedState.manualCalls = null;
-              _deedState.parsed = parseLegalDescriptionText(extracted);
-              _deedState.scanStatus = `Extracted legal description from ${_deedState.scanImageName}. Verify the preview & call table before applying.`;
-              const ta = typeof document !== "undefined" ? document.querySelector("#deed-text-input") : null;
-              if (ta) ta.value = extracted;
-              _refreshDeedCardInPlace();
-              if (inputEl) inputEl.value = "";
-              resolve({ ok: true, extracted });
-              return;
-            }
-          } catch (err) {
-            _deedState.scanStatus = `Photo loaded (${_deedState.scanImageName}), but local AI vision returned an error. Paste or type the calls below.`;
-            _refreshDeedCardInPlace();
-            if (inputEl) inputEl.value = "";
-            resolve({ ok: false, error: String(err) });
-            return;
+            const chunk = String((llmRes && (llmRes.reply || llmRes.text)) || "").trim();
+            if (chunk) pageTexts.push(chunk);
           }
+          const combined = pageTexts.join("\n\n").trim();
+          if (combined) {
+            return {
+              ok: true,
+              kind: "pdf_vision",
+              fileName,
+              pageCount,
+              extracted: combined,
+              message: `Transcribed ${pageTexts.length} scanned page(s) from ${fileName} via Local AI Vision. Verify preview & closure status before applying.`
+            };
+          }
+        } catch (err) {
+          return {
+            ok: false,
+            reason: "pdf_vision_error",
+            fileName,
+            pageCount,
+            extracted: "",
+            error: String(err),
+            message: `Loaded ${pageCount}-page scanned PDF (${fileName}), but Local AI Vision returned an error. Paste or type the calls below.`
+          };
         }
-        _deedState.scanStatus = `Loaded ${_deedState.scanImageName}. Connect a local Vision model in Settings → Local AI to auto-transcribe photos offline, or type/paste the deed text below.`;
-        _refreshDeedCardInPlace();
-        if (inputEl) inputEl.value = "";
-        resolve({ ok: false, reason: "offline_no_vision" });
+      }
+
+      return {
+        ok: false,
+        reason: "pdf_no_text_layer",
+        fileName,
+        pageCount,
+        extracted: "",
+        message: `Loaded ${pageCount}-page scanned PDF (${fileName}) — no embedded text layer found. Connect a local Vision model in Settings → Local AI to transcribe image PDFs offline, or paste the deed text below.`
       };
-      reader.readAsDataURL(file);
-    });
+    }
+
+    // Image / photo deed scan
+    const dataUrl = await readAsDataUrl();
+    if (!dataUrl) {
+      return { ok: false, reason: "read_failed", fileName, pageCount: 0, extracted: "", message: `Could not read ${fileName}.` };
+    }
+    if (hasTauri && r.__localAiEngineOnline) {
+      try {
+        const prefs = (r.__desktopAppSettings && r.__desktopAppSettings.localAi) || {
+          endpointUrl: "http://127.0.0.1:11434",
+          model: "qwen2.5vl:7b"
+        };
+        const llmRes = await r.__TAURI__.core.invoke("query_local_ai_chat", {
+          request: {
+            endpointUrl: prefs.endpointUrl || "http://127.0.0.1:11434",
+            model: prefs.model || "qwen2.5vl:7b",
+            systemPrompt: "Transcribe ONLY the verbatim property legal description text from this deed or survey image. Preserve all bearings, degrees, minutes, seconds, distances, units, sections, townships, and ranges exactly. Do not add commentary.",
+            userPrompt: "Extract the legal description verbatim.",
+            imageDataUrl: dataUrl
+          }
+        });
+        const extracted = String((llmRes && (llmRes.reply || llmRes.text)) || "").trim();
+        if (extracted) {
+          return {
+            ok: true,
+            kind: "image_vision",
+            fileName,
+            pageCount: 1,
+            extracted,
+            dataUrl,
+            message: `Extracted legal description from ${fileName}. Verify the preview & call table before applying.`
+          };
+        }
+      } catch (err) {
+        return {
+          ok: false,
+          reason: "vision_error",
+          fileName,
+          pageCount: 1,
+          extracted: "",
+          dataUrl,
+          error: String(err),
+          message: `Photo loaded (${fileName}), but local AI vision returned an error. Paste or type the calls below.`
+        };
+      }
+    }
+    return {
+      ok: false,
+      reason: "offline_no_vision",
+      fileName,
+      pageCount: 1,
+      extracted: "",
+      dataUrl,
+      message: `Loaded ${fileName}. Connect a local Vision model in Settings → Local AI to auto-transcribe photos offline, or type/paste the deed text below.`
+    };
+  }
+
+  async function scanDeedPhotoUI(inputEl) {
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    if (!file) return null;
+    _deedState.scanImageName = file.name || "deed-document";
+    _deedState.scanStatus = `Reading ${_deedState.scanImageName}…`;
+    _refreshDeedCardInPlace();
+
+    const outcome = await extractDeedTextFromFile(file);
+    if (outcome.dataUrl) _deedState.scanImageDataUrl = outcome.dataUrl;
+    _deedState.scanStatus = outcome.message || "";
+    if (outcome.ok && outcome.extracted) {
+      _deedState.rawText = outcome.extracted;
+      _deedState.manualCalls = null;
+      _deedState.parsed = parseLegalDescriptionText(outcome.extracted);
+      const ta = typeof document !== "undefined" ? document.querySelector("#deed-text-input") : null;
+      if (ta) ta.value = outcome.extracted;
+    }
+    _refreshDeedCardInPlace();
+    if (inputEl) inputEl.value = "";
+    return outcome;
   }
 
   function applyDeedToActivePropertyUI() {
@@ -909,13 +1529,13 @@
         <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px;">
           <div>
             <strong style="font-size:13.5px;">Legal Description to Base Parcel Map</strong>
-            <div class="equip-meta">Paste a Metes &amp; Bounds deed, a PLSS aliquot description (e.g., S 1/2 of NE 1/4), or scan a photo of your deed to generate your 3D parcel boundary.</div>
+            <div class="equip-meta">Paste a Metes &amp; Bounds deed, a PLSS aliquot description (e.g., S 1/2 of NE 1/4), or upload a deed photo or multi-page PDF scan to generate your 3D parcel boundary.</div>
           </div>
           <span class="gap-chip">Survey Math</span>
         </div>
 
         <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-          <label class="ot-chip" data-active="true" style="cursor:pointer;">Scan Deed Photo<input id="deed-photo-input" type="file" accept="image/*" style="display:none;" onchange="scanDeedPhotoUI(this)" /></label>
+          <label class="ot-chip" data-active="true" style="cursor:pointer;">Scan Deed Photo or PDF<input id="deed-photo-input" type="file" accept="image/*,.pdf,application/pdf" style="display:none;" onchange="scanDeedPhotoUI(this)" /></label>
           <button type="button" class="ot-chip" onclick="loadSampleDeedUI('metes')">Sample Metes &amp; Bounds</button>
           <button type="button" class="ot-chip" onclick="loadSampleDeedUI('plss')">Sample PLSS (20 ac)</button>
           <button type="button" class="ot-chip" onclick="loadSampleDeedUI('clear')">Clear</button>
@@ -970,6 +1590,8 @@
     computeTraverseFromCalls,
     parseLegalDescriptionText,
     buildDeedPreviewSvg,
+    extractPdfDeedContent,
+    extractDeedTextFromFile,
     renderDeedImporterCardHtml,
     onDeedTextInputChangeUI,
     loadSampleDeedUI,

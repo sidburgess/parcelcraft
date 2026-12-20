@@ -178,11 +178,14 @@
     const feats = typeof r.getPropertySiteFeaturesList === "function" ? r.getPropertySiteFeaturesList() : (Array.isArray(r.__activePropertySiteFeatures) ? r.__activePropertySiteFeatures : []);
     const lotW = Math.max(40, Number(prof.lotWidthFt || 200));
     const lotD = Math.max(40, Number(prof.lotDepthFt || 200));
-    const lotArea = Math.round(lotW * lotD);
     const sbCfg = typeof r.parseSetbackConfig === "function" ? r.parseSetbackConfig(prof) : { frontFt: 30, sideFt: 15, rearFt: 15, wellSepticFt: 50, wellAdvisoryFt: 100 };
     const sbEval = typeof r.evaluateSetbackAndBufferConflicts === "function"
       ? r.evaluateSetbackAndBufferConflicts(prof, structs, feats)
-      : { conflicts: [], wells: [], septics: [] };
+      : { conflicts: [], wells: [], septics: [], parcelPolygon: [], setbackPolygon: [], hasCustomPolygon: false };
+    const lotArea = Math.round(Number(sbEval.parcelAreaSqFt) > 0 ? Number(sbEval.parcelAreaSqFt) : (lotW * lotD));
+    const buildableArea = Math.round(Number(sbEval.buildableAreaSqFt) > 0
+      ? Number(sbEval.buildableAreaSqFt)
+      : (Math.max(0, lotW - sbCfg.sideFt * 2) * Math.max(0, lotD - sbCfg.frontFt - sbCfg.rearFt)));
 
     const svgW = 680, svgH = 420, pad = 42;
     const scale = Math.min((svgW - pad * 2) / lotW, (svgH - pad * 2) / lotD);
@@ -229,6 +232,36 @@
     const sbY = oy + sbCfg.frontFt * scale;
     const sbW = Math.max(0, (lotW - sbCfg.sideFt * 2) * scale);
     const sbH = Math.max(0, (lotD - sbCfg.frontFt - sbCfg.rearFt) * scale);
+    const hasPoly = Boolean(sbEval.hasCustomPolygon && Array.isArray(sbEval.parcelPolygon) && sbEval.parcelPolygon.length >= 3);
+    const glToSvgPt = ([gx, gy]) => `${sx(-gx).toFixed(1)},${sy(gy).toFixed(1)}`;
+    const deedPolySvg = hasPoly
+      ? (() => {
+          const ptsAttr = sbEval.parcelPolygon.map(glToSvgPt).join(" ");
+          const edgeLbls = sbEval.parcelPolygon.map((p0, idx) => {
+            const p1 = sbEval.parcelPolygon[(idx + 1) % sbEval.parcelPolygon.length];
+            const lenFt = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+            if (lenFt < 12) return "";
+            const mx = (sx(-p0[0]) + sx(-p1[0])) * 0.5;
+            const my = (sy(p0[1]) + sy(p1[1])) * 0.5;
+            return `<text x="${mx.toFixed(1)}" y="${(my - 4).toFixed(1)}" text-anchor="middle" font-size="8.5" font-weight="700" fill="#334155">${Math.round(lenFt)}'</text>`;
+          }).join("");
+          const pins = sbEval.parcelPolygon.map(([gx, gy], idx) => (
+            `<circle cx="${sx(-gx).toFixed(1)}" cy="${sy(gy).toFixed(1)}" r="${idx === 0 ? "3.8" : "2.8"}" fill="${idx === 0 ? "#16a34a" : "#ea580c"}" stroke="#ffffff" stroke-width="0.9"/>`
+          )).join("");
+          return `<polygon class="permit-deed-polygon" points="${ptsAttr}" fill="#ffffff" stroke="#0f172a" stroke-width="2.2" stroke-linejoin="round"/>${pins}${edgeLbls}`;
+        })()
+      : `<rect x="${ox.toFixed(1)}" y="${oy.toFixed(1)}" width="${(lotW * scale).toFixed(1)}" height="${(lotD * scale).toFixed(1)}" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>`;
+    const setbackPolySvg = hasPoly
+      ? (Array.isArray(sbEval.setbackPolygon) && sbEval.setbackPolygon.length >= 3
+          ? `<polygon class="permit-setback-polygon" points="${sbEval.setbackPolygon.map(glToSvgPt).join(" ")}" fill="rgba(217,119,6,0.06)" stroke="#d97706" stroke-width="1.5" stroke-dasharray="6,4" stroke-linejoin="round"/>`
+          : "")
+      : `<rect x="${sbX.toFixed(1)}" y="${sbY.toFixed(1)}" width="${sbW.toFixed(1)}" height="${sbH.toFixed(1)}" fill="none" stroke="#d97706" stroke-width="1.4" stroke-dasharray="6,4"/>`;
+    const cornerLabelsSvg = hasPoly
+      ? `<text x="${(sx(-sbEval.parcelPolygon[0][0]) + 6).toFixed(1)}" y="${(sy(sbEval.parcelPolygon[0][1]) - 5).toFixed(1)}" font-size="9" font-weight="700" fill="#15803d">POB</text>`
+      : `<text x="${(ox + 6).toFixed(1)}" y="${(oy + 12).toFixed(1)}" font-size="9" font-weight="700" fill="#ea580c">NW</text>
+        <text x="${(ox + lotW * scale - 20).toFixed(1)}" y="${(oy + 12).toFixed(1)}" font-size="9" font-weight="700" fill="#ea580c">NE</text>
+        <text x="${(ox + 6).toFixed(1)}" y="${(oy + lotD * scale - 5).toFixed(1)}" font-size="9" font-weight="700" fill="#ea580c">SW</text>
+        <text x="${(ox + lotW * scale - 20).toFixed(1)}" y="${(oy + lotD * scale - 5).toFixed(1)}" font-size="9" font-weight="700" fill="#ea580c">SE</text>`;
     const today = new Date().toISOString().slice(0, 10);
 
     const rows = structs.map((s) => `<tr><td>${_lsEsc(s.name)}</td><td>${_lsEsc(s.category || "Building")}</td><td>${Math.round(s.widthFt || 0)}' × ${Math.round(s.lengthFt || 0)}'</td><td style="text-align:right;">${Math.round((s.widthFt || 0) * (s.lengthFt || 0)).toLocaleString()} sq ft</td><td>${Math.round(s.ridgeFt || 0)}'</td></tr>`).join("");
@@ -261,14 +294,11 @@
   <div class="grid">
     <div style="border:1.5px solid #0f172a; border-radius:6px; background:#f8fafc; padding:6px;">
       <svg viewBox="0 0 ${svgW} ${svgH}" width="100%" role="img" aria-label="Scaled Site Plan">
-        <rect x="${ox.toFixed(1)}" y="${oy.toFixed(1)}" width="${(lotW * scale).toFixed(1)}" height="${(lotD * scale).toFixed(1)}" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
-        <rect x="${sbX.toFixed(1)}" y="${sbY.toFixed(1)}" width="${sbW.toFixed(1)}" height="${sbH.toFixed(1)}" fill="none" stroke="#d97706" stroke-width="1.4" stroke-dasharray="6,4"/>
+        ${deedPolySvg}
+        ${setbackPolySvg}
         ${ringSvg}
         ${bldgSvg}
-        <text x="${(ox + 6).toFixed(1)}" y="${(oy + 12).toFixed(1)}" font-size="9" font-weight="700" fill="#ea580c">NW</text>
-        <text x="${(ox + lotW * scale - 20).toFixed(1)}" y="${(oy + 12).toFixed(1)}" font-size="9" font-weight="700" fill="#ea580c">NE</text>
-        <text x="${(ox + 6).toFixed(1)}" y="${(oy + lotD * scale - 5).toFixed(1)}" font-size="9" font-weight="700" fill="#ea580c">SW</text>
-        <text x="${(ox + lotW * scale - 20).toFixed(1)}" y="${(oy + lotD * scale - 5).toFixed(1)}" font-size="9" font-weight="700" fill="#ea580c">SE</text>
+        ${cornerLabelsSvg}
         <!-- North Arrow -->
         <g transform="translate(${svgW - 34}, 38)">
           <polygon points="0,-16 6,6 0,2 -6,6" fill="#0f172a"/>
@@ -287,6 +317,7 @@
       <div class="card">
         <strong>Lot Coverage &amp; Zoning Check</strong>
         <div style="margin-top:4px;">Lot Area: <strong>${lotArea.toLocaleString()} sq ft</strong></div>
+        <div>Buildable Envelope: <strong>${buildableArea.toLocaleString()} sq ft</strong></div>
         <div>Building Footprint: <strong>${Math.round(totalFootprint).toLocaleString()} sq ft</strong></div>
         <div>Lot Coverage: <strong>${coveragePct}%</strong></div>
         <div>Setbacks: Front ${sbCfg.frontFt}' / Side ${sbCfg.sideFt}' / Rear ${sbCfg.rearFt}'</div>

@@ -116,13 +116,26 @@ let _onbStep = 0; // 0: Welcome, 1: Land & Climate, 2: Buildings, 3: Launch Summ
 let _onbChecklistExpanded = false;
 let _onbDraft = {
   mode: "new",
+  landMode: "preset",
   name: "",
   address: "",
   owners: "",
   lotKey: "5ac",
   climateKey: "moderate",
-  buildings: ["house", "garage"]
+  buildings: ["house", "garage"],
+  deedText: "",
+  deedScanStatus: ""
 };
+
+const _ONB_SAMPLE_METES = [
+  "Commencing at the Southeast corner of Section 14, T10N, R4W; thence N 00° 00' 00\" E, 330.00 feet to the Point of Beginning (POB);",
+  "thence N 89° 45' 12\" E, 660.00 feet;",
+  "thence S 00° 14' 48\" E, 330.00 feet;",
+  "thence S 89° 45' 12\" W, 660.00 feet;",
+  "thence N 00° 14' 48\" W, 330.00 feet to the Point of Beginning."
+].join("\n");
+
+const _ONB_SAMPLE_PLSS = "The South 1/2 of the Northeast 1/4 of the Northwest 1/4 of Section 14, T10N, R4W, containing 20.00 acres, more or less.";
 
 function _onbRoot() {
   if (typeof window !== "undefined") return window;
@@ -346,8 +359,111 @@ function setOnboardingStep(step) {
 
 function selectOnbLotPresetUI(lotKey) {
   _saveOnbStepInputs();
-  if (LOT_SIZE_PRESETS[lotKey]) _onbDraft.lotKey = lotKey;
+  if (LOT_SIZE_PRESETS[lotKey]) {
+    _onbDraft.lotKey = lotKey;
+    _onbDraft.landMode = "preset";
+  }
   renderOnboardingWizard();
+}
+
+function startOnbLegalDescriptionSetupUI() {
+  _saveOnbStepInputs();
+  _onbDraft.landMode = "deed";
+  _onbStep = 1;
+  renderOnboardingWizard();
+}
+
+function setOnbLandModeUI(mode) {
+  _saveOnbStepInputs();
+  _onbDraft.landMode = mode === "deed" ? "deed" : "preset";
+  renderOnboardingWizard();
+}
+
+function _parseOnbDeedDraft(rawText) {
+  const root = _onbRoot();
+  const txt = String(rawText !== undefined ? rawText : (_onbDraft.deedText || "")).trim();
+  if (typeof root.parseLegalDescriptionText === "function") {
+    return root.parseLegalDescriptionText(txt);
+  }
+  return { kind: "empty", calls: [], traverse: { localPoints: [], acreage: 0, areaSqFt: 0, closureErrorFt: 0, closureStatus: "empty", lotWidthFt: 0, lotDepthFt: 0, spanWFt: 0, spanNFt: 0, perimeterFt: 0 }, summary: "Paste a legal description or upload a deed photo / PDF scan." };
+}
+
+function _renderOnbDeedPreviewHtml(parsed) {
+  const root = _onbRoot();
+  const trav = parsed && parsed.traverse;
+  const hasPoly = Boolean(trav && Array.isArray(trav.localPoints) && trav.localPoints.length >= 3);
+  const svgHtml = typeof root.buildDeedPreviewSvg === "function"
+    ? root.buildDeedPreviewSvg(hasPoly ? trav : null, 280, 142)
+    : `<div class="equip-meta" style="padding:20px; text-align:center; border:1px solid var(--border); border-radius:8px;">Enter deed calls to preview boundary</div>`;
+  if (!hasPoly) {
+    return `
+      <div class="onb-deed-svg">${svgHtml}</div>
+      <div class="onb-deed-metrics" style="display:flex; flex-wrap:wrap; gap:5px; margin-top:5px;">
+        <span class="gap-chip">Awaiting deed calls or PLSS description</span>
+      </div>
+      <div class="equip-meta onb-deed-summary" style="margin-top:3px;">${_onbEsc((parsed && parsed.summary) || "Paste bearings/distances or upload a deed photo or multi-page PDF.")}</div>`;
+  }
+  const cLabel = trav.closureStatus === "closed"
+    ? `Closed (${trav.closureErrorFt.toFixed(2)}' error)`
+    : (trav.closureStatus === "minor_gap" ? `Minor Gap (${trav.closureErrorFt.toFixed(2)}')` : `Open Traverse (${trav.closureErrorFt.toFixed(2)}' gap)`);
+  const cColor = trav.closureStatus === "closed" ? "var(--accent-green)" : (trav.closureStatus === "minor_gap" ? "var(--accent-amber)" : "var(--accent-red)");
+  return `
+    <div class="onb-deed-svg">${svgHtml}</div>
+    <div class="onb-deed-metrics" style="display:flex; flex-wrap:wrap; gap:5px; margin-top:5px;">
+      <span class="gap-chip"><strong>Acreage:</strong> ${trav.acreage.toFixed(2)} ac (${trav.areaSqFt.toLocaleString()} sq ft)</span>
+      <span class="gap-chip" style="border-color:${cColor}; color:${cColor}; font-weight:700;"><strong>Closure:</strong> ${_onbEsc(cLabel)}</span>
+      <span class="gap-chip">${Math.round(trav.spanWFt).toLocaleString()}' × ${Math.round(trav.spanNFt).toLocaleString()}'</span>
+    </div>
+    <div class="equip-meta onb-deed-summary" style="margin-top:3px;">${_onbEsc(parsed.summary)}</div>`;
+}
+
+function onOnbDeedTextInputUI(val) {
+  _onbDraft.deedText = String(val || "");
+  if (_onbDraft.deedText.trim()) _onbDraft.landMode = "deed";
+  const parsed = _parseOnbDeedDraft(_onbDraft.deedText);
+  const host = typeof document !== "undefined" ? document.querySelector("#onb-body .onb-deed-preview-host") : null;
+  if (host) {
+    host.innerHTML = _renderOnbDeedPreviewHtml(parsed);
+  }
+  const card = typeof document !== "undefined" ? document.querySelector("#onb-body .onb-deed-intake-card") : null;
+  if (card && card.setAttribute) {
+    card.setAttribute("data-selected", _onbDraft.landMode === "deed" ? "true" : "false");
+  }
+  return parsed;
+}
+
+function loadOnbSampleDeedUI(kind) {
+  _saveOnbStepInputs();
+  _onbDraft.landMode = "deed";
+  _onbDraft.deedScanStatus = "";
+  _onbDraft.deedText = kind === "plss" ? _ONB_SAMPLE_PLSS : _ONB_SAMPLE_METES;
+  renderOnboardingWizard();
+}
+
+async function scanOnbDeedFileUI(inputEl) {
+  _saveOnbStepInputs();
+  const root = _onbRoot();
+  const file = inputEl && inputEl.files && inputEl.files[0];
+  if (!file) return null;
+  _onbDraft.landMode = "deed";
+  _onbDraft.deedScanStatus = `Reading ${file.name || "deed document"}…`;
+  const statusNode = typeof document !== "undefined" ? document.querySelector("#onb-body .onb-deed-scan-status") : null;
+  if (statusNode) statusNode.textContent = _onbDraft.deedScanStatus;
+
+  if (typeof root.extractDeedTextFromFile === "function") {
+    const res = await root.extractDeedTextFromFile(file);
+    _onbDraft.deedScanStatus = res.message || "";
+    if (res.ok && res.extracted) {
+      _onbDraft.deedText = res.extracted;
+    }
+    if (inputEl) inputEl.value = "";
+    renderOnboardingWizard();
+    return res;
+  }
+  _onbDraft.deedScanStatus = "Deed scanner unavailable.";
+  if (inputEl) inputEl.value = "";
+  renderOnboardingWizard();
+  return { ok: false };
 }
 
 function selectOnbClimatePresetUI(climateKey) {
@@ -389,9 +505,11 @@ function _saveOnbStepInputs() {
   const nEl = body.querySelector(".onb-in-name");
   const aEl = body.querySelector(".onb-in-addr");
   const oEl = body.querySelector(".onb-in-owners");
+  const dEl = body.querySelector(".onb-in-deed");
   if (nEl) _onbDraft.name = nEl.value.trim();
   if (aEl) _onbDraft.address = aEl.value.trim();
   if (oEl) _onbDraft.owners = oEl.value.trim();
+  if (dEl) _onbDraft.deedText = dEl.value;
 }
 
 function exploreSamplePropertyUI() {
@@ -407,12 +525,24 @@ function exploreSamplePropertyUI() {
 
 function completeOnboardingWizard(overrideDraft = null) {
   _saveOnbStepInputs();
+  const root = _onbRoot();
   const d = overrideDraft ? { ..._onbDraft, ...overrideDraft } : _onbDraft;
   const lot = LOT_SIZE_PRESETS[d.lotKey] || LOT_SIZE_PRESETS["5ac"];
   const clim = CLIMATE_PRESETS[d.climateKey] || CLIMATE_PRESETS.moderate;
   const propName = (d.name || "").trim() || "My Homestead";
   const slug = propName.replace(/[^A-Za-z0-9]/g, "").slice(0, 4).toUpperCase() || "HOME";
   const profCode = `${slug}-01`;
+
+  const deedRaw = String(d.deedText || "").trim();
+  const useDeed = Boolean(deedRaw && (d.landMode === "deed" || (overrideDraft && overrideDraft.deedText)));
+  const deedParsed = useDeed ? _parseOnbDeedDraft(deedRaw) : null;
+  const deedTrav = deedParsed && deedParsed.traverse && Array.isArray(deedParsed.traverse.localPoints) && deedParsed.traverse.localPoints.length >= 3
+    ? deedParsed.traverse
+    : null;
+
+  const finalWidthFt = deedTrav ? deedTrav.lotWidthFt : lot.widthFt;
+  const finalDepthFt = deedTrav ? deedTrav.lotDepthFt : lot.depthFt;
+  const finalAcreage = deedTrav ? deedTrav.acreage : lot.acreage;
 
   const baseProf = typeof getActivePropertyProfile === "function" ? getActivePropertyProfile() : {};
   const nextProf = {
@@ -421,9 +551,10 @@ function completeOnboardingWizard(overrideDraft = null) {
     name: propName,
     address: d.address || "",
     owners: d.owners || "",
-    acreage: lot.acreage,
-    lotWidthFt: lot.widthFt,
-    lotDepthFt: lot.depthFt,
+    acreage: finalAcreage,
+    lotWidthFt: finalWidthFt,
+    lotDepthFt: finalDepthFt,
+    legalDescription: deedTrav ? deedRaw : (baseProf.legalDescription || ""),
     climateSnowPsf: clim.snowPsf,
     climateFrostIn: clim.frostIn,
     frostFreeStartMonth: clim.frostFreeStartMonth,
@@ -435,9 +566,42 @@ function completeOnboardingWizard(overrideDraft = null) {
     setActivePropertyProfile(nextProf, true);
   }
 
+  let deedFeat = null;
+  if (deedTrav) {
+    deedFeat = {
+      id: "DEED-BOUNDARY-MAIN",
+      name: "Deed Parcel Boundary",
+      kind: "Parcel Boundary (Deed)",
+      xFt: Number((deedTrav.lotWidthFt * 0.5).toFixed(1)),
+      yFt: Number((deedTrav.lotDepthFt * 0.5).toFixed(1)),
+      widthFt: Number(deedTrav.spanWFt.toFixed(1)),
+      lengthFt: Number(deedTrav.spanNFt.toFixed(1)),
+      points: deedTrav.localPoints,
+      dimsOrQty: `${deedTrav.acreage.toFixed(2)} ac · ${Math.round(deedTrav.perimeterFt)}' perim`,
+      location: `${Math.round(deedTrav.spanWFt)}' × ${Math.round(deedTrav.spanNFt)}'`,
+      status: deedTrav.closureStatus === "closed" ? "Deed Closed" : "Needs Review",
+      notes: deedParsed.summary
+    };
+    const prevFeats = typeof getPropertySiteFeaturesList === "function"
+      ? (getPropertySiteFeaturesList() || []).filter((f) => f && f.id !== "DEED-BOUNDARY-MAIN")
+      : [];
+    const nextFeats = [...prevFeats, deedFeat];
+    if (typeof savePropertySiteFeaturesList === "function") {
+      savePropertySiteFeaturesList(nextFeats, true);
+    } else {
+      root.__activePropertySiteFeatures = nextFeats;
+    }
+  }
+
   const chosen = Array.isArray(d.buildings) && d.buildings.length ? d.buildings : ["house"];
-  const cx = lot.widthFt * 0.45;
-  const cy = lot.depthFt * 0.45;
+  let cx = finalWidthFt * 0.45;
+  let cy = finalDepthFt * 0.45;
+  if (deedTrav && deedTrav.localPoints.length >= 3) {
+    let sumW = 0, sumN = 0;
+    deedTrav.localPoints.forEach(([pw, pn]) => { sumW += pw; sumN += pn; });
+    cx = sumW / deedTrav.localPoints.length;
+    cy = sumN / deedTrav.localPoints.length;
+  }
   const offsets = [
     [0, 0],
     [-68, -22],
@@ -477,14 +641,13 @@ function completeOnboardingWizard(overrideDraft = null) {
   if (typeof setPropertyStructuresList === "function") {
     setPropertyStructuresList(createdStructs);
   }
-  const root = _onbRoot();
   if (typeof root.__savePropertyStructureRemote === "function") {
     createdStructs.forEach((s) => root.__savePropertyStructureRemote(s));
   }
   if (typeof state !== "undefined" && state && state.target) {
     state.target.x = -cx;
     state.target.y = cy;
-    state.dist = Math.max(180, Math.max(lot.widthFt, lot.depthFt) * 0.55);
+    state.dist = Math.max(180, Math.max(finalWidthFt, finalDepthFt) * 0.55);
   }
   if (typeof syncParametricPropertyRegistries === "function") {
     syncParametricPropertyRegistries(nextProf, createdStructs);
@@ -503,9 +666,15 @@ function completeOnboardingWizard(overrideDraft = null) {
     renderDashboardModal();
   }
   if (typeof showDesktopToast === "function") {
-    showDesktopToast("Property Ready", `${propName} created with ${createdStructs.length} starter building(s).`, { hideFileActions: true });
+    showDesktopToast(
+      "Property Ready",
+      deedFeat
+        ? `${propName} created from ${finalAcreage.toFixed(2)} ac legal description with ${createdStructs.length} starter building(s).`
+        : `${propName} created with ${createdStructs.length} starter building(s).`,
+      { hideFileActions: true }
+    );
   }
-  return { profile: nextProf, structures: createdStructs };
+  return { profile: nextProf, structures: createdStructs, deedBoundary: deedFeat };
 }
 
 function renderOnboardingWizard() {
@@ -524,11 +693,16 @@ function renderOnboardingWizard() {
       <div style="font-size:13px; color:var(--muted-foreground);">
         Build a clear 3D map of your home, outbuildings, land, utilities, and projects — in under a minute.
       </div>
-      <div class="onb-grid">
-        <button class="onb-card" data-selected="true" onclick="setOnboardingStep(1)">
+      <div class="onb-grid-2">
+        <button type="button" class="onb-card" data-selected="${_onbDraft.landMode !== 'deed'}" onclick="_onbDraft.landMode='preset'; setOnboardingStep(1)">
           <span style="font-size:22px;">🏡</span>
           <strong>Set Up My Property</strong>
           <span style="font-size:11.5px; color:var(--muted-foreground);">Enter your property name, land size, and starter buildings in 60 seconds.</span>
+        </button>
+        <button type="button" class="onb-card" data-selected="${_onbDraft.landMode === 'deed'}" onclick="startOnbLegalDescriptionSetupUI()">
+          <span style="font-size:22px;">🧭</span>
+          <strong>Start from a Legal Description</strong>
+          <span style="font-size:11.5px; color:var(--muted-foreground);">Paste deed calls or upload a deed photo or multi-page PDF scan with deterministic survey math.</span>
         </button>
         <button type="button" class="onb-card" onclick="triggerOnbSeedButtonUI(this)">
           <span style="font-size:22px;">📂</span>
@@ -536,7 +710,7 @@ function renderOnboardingWizard() {
           <span style="font-size:11.5px; color:var(--muted-foreground);">Loads immediately after selecting your saved .json file — no extra step.</span>
         </button>
         <input type="file" accept=".json" style="display:none;" class="onb-seed-file" onchange="triggerOnbSeedUploadUI(this)" />
-        <button class="onb-card" onclick="exploreSamplePropertyUI()">
+        <button type="button" class="onb-card" onclick="exploreSamplePropertyUI()">
           <span style="font-size:22px;">✨</span>
           <strong>Explore Sample Homestead</strong>
           <span style="font-size:11.5px; color:var(--muted-foreground);">Jump straight into a 5-acre homestead with house, garage, and barn.</span>
@@ -549,8 +723,10 @@ function renderOnboardingWizard() {
   }
 
   if (_onbStep === 1) {
+    const isDeedMode = _onbDraft.landMode === "deed";
+    const deedParsed = _parseOnbDeedDraft(_onbDraft.deedText);
     const lotCards = Object.values(LOT_SIZE_PRESETS).map((l) => `
-      <button type="button" class="onb-card" data-selected="${_onbDraft.lotKey === l.id}" onclick="selectOnbLotPresetUI('${l.id}')">
+      <button type="button" class="onb-card" data-selected="${!isDeedMode && _onbDraft.lotKey === l.id}" onclick="selectOnbLotPresetUI('${l.id}')">
         <strong>${_onbEsc(l.label)}</strong>
         <span style="font-size:11px; color:var(--muted-foreground);">${_onbEsc(l.sub)}</span>
       </button>`).join("");
@@ -572,8 +748,34 @@ function renderOnboardingWizard() {
         </label>
       </div>
       <div>
-        <div style="font-size:12px; font-weight:700; margin-bottom:6px;">How big is your land?</div>
-        <div class="onb-grid-2" style="grid-template-columns:repeat(4,1fr);">${lotCards}</div>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+          <div style="font-size:12px; font-weight:700;">How big is your land?</div>
+          <div style="display:flex; gap:5px;">
+            <button type="button" class="ot-chip" data-active="${!isDeedMode}" onclick="setOnbLandModeUI('preset')">Lot Size Presets</button>
+            <button type="button" class="ot-chip" data-active="${isDeedMode}" onclick="setOnbLandModeUI('deed')">Start from a Legal Description</button>
+          </div>
+        </div>
+        <div class="onb-grid-2" style="grid-template-columns:repeat(4,1fr); margin-bottom:8px;">${lotCards}</div>
+        <div class="equip-row onb-deed-intake-card" data-selected="${isDeedMode}" style="gap:8px; border-color:${isDeedMode ? "#10b981" : "var(--border)"};">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+            <div>
+              <strong style="font-size:12.5px;">Start from a Legal Description (Text, Deed Photo, or PDF)</strong>
+              <div class="equip-meta">Paste Metes &amp; Bounds or PLSS calls, or upload a deed photo or single/multi-page PDF scan. Deterministic survey math previews acreage and closure before creation.</div>
+            </div>
+            <div style="display:flex; gap:5px; flex-wrap:wrap;">
+              <label class="ot-chip" data-active="true" style="cursor:pointer;">Upload Deed Photo or PDF<input type="file" class="onb-deed-file" accept="image/*,.pdf,application/pdf" style="display:none;" onchange="scanOnbDeedFileUI(this)" /></label>
+              <button type="button" class="ot-chip" onclick="loadOnbSampleDeedUI('metes')">Sample Metes</button>
+              <button type="button" class="ot-chip" onclick="loadOnbSampleDeedUI('plss')">Sample PLSS</button>
+            </div>
+          </div>
+          <div class="equip-meta onb-deed-scan-status" style="min-height:12px;">${_onbEsc(_onbDraft.deedScanStatus || "")}</div>
+          <div style="display:grid; grid-template-columns:minmax(220px, 1.05fr) minmax(220px, 1fr); gap:10px; align-items:start;">
+            <label class="pc-field">Legal Description Text
+              <textarea class="build-input onb-in-deed" rows="4" style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:11.5px; resize:vertical;" placeholder="Paste deed legal description (e.g., thence N 89° 45' 12&quot; E, 660.00 feet...)" oninput="onOnbDeedTextInputUI(this.value)">${_onbEsc(_onbDraft.deedText)}</textarea>
+            </label>
+            <div class="onb-deed-preview-host">${_renderOnbDeedPreviewHtml(deedParsed)}</div>
+          </div>
+        </div>
       </div>
       <div>
         <div style="font-size:12px; font-weight:700; margin-bottom:6px;">What are your winters like?</div>
@@ -617,6 +819,16 @@ function renderOnboardingWizard() {
 
   const lot = LOT_SIZE_PRESETS[_onbDraft.lotKey] || LOT_SIZE_PRESETS["5ac"];
   const clim = CLIMATE_PRESETS[_onbDraft.climateKey] || CLIMATE_PRESETS.moderate;
+  const revDeed = _onbDraft.landMode === "deed" && _onbDraft.deedText.trim() ? _parseOnbDeedDraft(_onbDraft.deedText) : null;
+  const revTrav = revDeed && revDeed.traverse && Array.isArray(revDeed.traverse.localPoints) && revDeed.traverse.localPoints.length >= 3
+    ? revDeed.traverse
+    : null;
+  const revClosure = revTrav
+    ? (revTrav.closureStatus === "closed" ? `Closed (${revTrav.closureErrorFt.toFixed(2)}' error)` : (revTrav.closureStatus === "minor_gap" ? `Minor Gap (${revTrav.closureErrorFt.toFixed(2)}')` : `Open Traverse (${revTrav.closureErrorFt.toFixed(2)}' gap)`))
+    : "";
+  const landSummaryHtml = revTrav
+    ? `Deed Parcel (${revTrav.acreage.toFixed(2)} ac · ${revTrav.lotWidthFt}' × ${revTrav.lotDepthFt}' · ${_onbEsc(revClosure)})`
+    : `${_onbEsc(lot.label)} (${lot.widthFt}' × ${lot.depthFt}')`;
   const bNames = (_onbDraft.buildings.length ? _onbDraft.buildings : ["house"])
     .map((k) => (STARTER_BUILDING_TEMPLATES[k] ? STARTER_BUILDING_TEMPLATES[k].name : k))
     .join(", ");
@@ -625,10 +837,14 @@ function renderOnboardingWizard() {
       <strong style="font-size:14px;">Ready to create your interactive property!</strong>
       <div style="font-size:12.5px; margin-top:4px; line-height:1.5;">
         <strong>Name:</strong> ${_onbEsc(_onbDraft.name || "My Homestead")}<br/>
-        <strong>Lot &amp; Weather:</strong> ${_onbEsc(lot.label)} (${lot.widthFt}' × ${lot.depthFt}') · ${_onbEsc(clim.label)}<br/>
+        <strong>Lot &amp; Weather:</strong> ${landSummaryHtml} · ${_onbEsc(clim.label)}<br/>
         <strong>Starter Buildings:</strong> ${_onbEsc(bNames)}
       </div>
-    </div>
+    </div>`;
+  if (revTrav) {
+    bodyEl.innerHTML += `<div class="equip-row">${_renderOnbDeedPreviewHtml(revDeed)}</div>`;
+  }
+  bodyEl.innerHTML += `
     <div class="equip-row">
       <strong style="font-size:12.5px;">Quick Navigation Tips</strong>
       <div style="font-size:12px; color:var(--muted-foreground); line-height:1.55;">
@@ -1004,6 +1220,11 @@ if (typeof window !== "undefined") {
     openOnboardingWizard,
     closeOnboardingWizard,
     setOnboardingStep,
+    startOnbLegalDescriptionSetupUI,
+    setOnbLandModeUI,
+    onOnbDeedTextInputUI,
+    loadOnbSampleDeedUI,
+    scanOnbDeedFileUI,
     completeOnboardingWizard,
     computeOnboardingProgress,
     renderSetupChecklistUI,

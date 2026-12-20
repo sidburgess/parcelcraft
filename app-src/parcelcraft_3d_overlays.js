@@ -40,19 +40,23 @@
     return { x: rx, y: ry, w, h, placed: false, nudged: false };
   }
 
-  function drawPropertyBoundaryStakesHUD(ctx, projectPt2D, prof, W, H) {
+  function drawPropertyBoundaryStakesHUD(ctx, projectPt2D, prof, W, H, siteFeatsOpt) {
     if (!ctx || typeof projectPt2D !== "function") return 0;
     const lw = Number((prof && prof.lotWidthFt) || 0);
     const ld = Number((prof && prof.lotDepthFt) || 0);
     if (lw < 10 || ld < 10) return 0;
-    const hw = lw * 0.5;
-    const hd = ld * 0.5;
-    const corners = [
-      { label: "NW", x: -lw, y: ld },
-      { label: "NE", x: 0, y: ld },
-      { label: "SE", x: 0, y: 0 },
-      { label: "SW", x: -lw, y: 0 }
-    ];
+    const root = typeof window !== "undefined" ? window : (typeof globalThis !== "undefined" ? globalThis : {});
+    const feats = Array.isArray(siteFeatsOpt) ? siteFeatsOpt : (Array.isArray(root.__activePropertySiteFeatures) ? root.__activePropertySiteFeatures : []);
+    const customInfo = typeof root.resolveParcelPolygonGL === "function" ? root.resolveParcelPolygonGL(prof, feats) : null;
+
+    const corners = (customInfo && customInfo.hasCustomPolygon && Array.isArray(customInfo.polygon) && customInfo.polygon.length >= 3)
+      ? customInfo.polygon.map(([gx, gy], idx) => ({ label: idx === 0 ? "POB" : `C${idx + 1}`, x: gx, y: gy }))
+      : [
+          { label: "NW", x: -lw, y: ld },
+          { label: "NE", x: 0, y: ld },
+          { label: "SE", x: 0, y: 0 },
+          { label: "SW", x: -lw, y: 0 }
+        ];
     const proj = corners.map((c) => {
       const p = projectPt2D(c.x, c.y, 0.25);
       return p ? { ...c, px: p.x, py: p.y } : null;
