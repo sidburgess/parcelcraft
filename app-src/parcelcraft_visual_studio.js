@@ -201,6 +201,9 @@ function getDirectEditHandles2D() {
   return {
     struct: s,
     center: { wx: cx, wy: cy, scr: projectPt2D(-cx, cy, Math.max(1.5, Number(s.eaveFt || 8) * 0.5)) },
+    rotHandle: rotPt(0, hl + 12),
+    frontMid: rotPt(0, -hl),
+    sideMid: rotPt(hw, 0),
     corners: [rotPt(-hw, -hl), rotPt(hw, -hl), rotPt(hw, hl), rotPt(-hw, hl)]
   };
 }
@@ -210,6 +213,17 @@ function handleDirectEditMouseDown(sx, sy, shiftKey) {
   if (!st || !st.active || !st.structId || typeof screenToGround !== "function") return false;
   const handles = getDirectEditHandles2D();
   if (!handles) return false;
+  if (handles.rotHandle && handles.rotHandle.scr && Math.hypot(handles.rotHandle.scr.x - sx, handles.rotHandle.scr.y - sy) <= 15) {
+    const gpt = screenToGround(sx, sy);
+    if (!gpt) return false;
+    st.dragMode = "rotate";
+    st.cornerIdx = -1;
+    st.startPt = { w: -gpt.x, n: gpt.y };
+    st.origStruct = JSON.parse(JSON.stringify(handles.struct));
+    st.undoStack.push(JSON.parse(JSON.stringify(handles.struct)));
+    if (typeof glCanvas !== "undefined" && glCanvas) glCanvas.style.cursor = "grabbing";
+    return true;
+  }
   for (let i = 0; i < handles.corners.length; i++) {
     const c = handles.corners[i];
     if (c.scr && Math.hypot(c.scr.x - sx, c.scr.y - sy) <= 14) {
@@ -254,6 +268,13 @@ function handleDirectEditMouseMove(sx, sy, shiftKey) {
       xFt: Number(orig.xFt || 0) + dw,
       yFt: Number(orig.yFt || 0) + dn
     }, false);
+  } else if (st.dragMode === "rotate") {
+    const dx = curW - Number(orig.xFt || 0);
+    const dy = curN - Number(orig.yFt || 0);
+    const angDeg = (Math.atan2(-dx, dy) * 180) / Math.PI;
+    const step = shiftKey ? 5 : 15;
+    const snapped = (((Math.round(angDeg / step) * step) % 360) + 360) % 360;
+    applyDirectStructureTransform(orig.id, { rotDeg: snapped }, false);
   } else if (st.dragMode === "resize") {
     const rad = ((Number(orig.rotDeg || 0)) * Math.PI) / 180;
     const dx = curW - Number(orig.xFt || 0);
@@ -304,6 +325,48 @@ function drawDirectEditHUD(W, H, light) {
       ctx.stroke();
     });
   }
+  if (handles.rotHandle && handles.rotHandle.scr && handles.center.scr) {
+    const rp = handles.rotHandle.scr;
+    const topMid = (handles.corners[2] && handles.corners[2].scr && handles.corners[3] && handles.corners[3].scr)
+      ? { x: 0.5 * (handles.corners[2].scr.x + handles.corners[3].scr.x), y: 0.5 * (handles.corners[2].scr.y + handles.corners[3].scr.y) }
+      : handles.center.scr;
+    ctx.strokeStyle = "#a855f7";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(topMid.x, topMid.y);
+    ctx.lineTo(rp.x, rp.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = "#a855f7";
+    ctx.strokeStyle = "#0f172a";
+    ctx.beginPath();
+    ctx.arc(rp.x, rp.y, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  const drawPill = (pt, text, fg, bg) => {
+    if (!pt) return;
+    ctx.font = "700 10px ui-monospace, Consolas, monospace";
+    const tw = ctx.measureText(text).width + 10;
+    ctx.fillStyle = bg || "rgba(15, 23, 42, 0.9)";
+    ctx.fillRect(pt.x - tw * 0.5, pt.y - 9, tw, 17);
+    ctx.fillStyle = fg || "#f8fafc";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, pt.x, pt.y);
+  };
+  const s = handles.struct;
+  const wVal = Math.round(Number(s.widthFt || 0));
+  const lVal = Math.round(Number(s.lengthFt || 0));
+  const sqFt = Math.round(wVal * lVal);
+  const rotDeg = Math.round(Number(s.rotDeg || 0));
+  if (handles.frontMid && handles.frontMid.scr) {
+    drawPill({ x: handles.frontMid.scr.x, y: handles.frontMid.scr.y + 14 }, `${wVal}'-0"`, "#7dd3fc");
+  }
+  if (handles.sideMid && handles.sideMid.scr) {
+    drawPill({ x: handles.sideMid.scr.x + 22, y: handles.sideMid.scr.y }, `${lVal}'-0"`, "#7dd3fc");
+  }
   if (handles.center.scr) {
     const cp = handles.center.scr;
     ctx.fillStyle = "#f59e0b";
@@ -313,6 +376,7 @@ function drawDirectEditHUD(W, H, light) {
     ctx.arc(cp.x, cp.y, 8, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+    drawPill({ x: cp.x, y: cp.y - 20 }, `${wVal}' × ${lVal}' · ${sqFt.toLocaleString()} sq ft · Rot ${rotDeg}°`, "#fde68a");
   }
   ctx.restore();
 }

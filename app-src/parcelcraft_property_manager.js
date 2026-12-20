@@ -477,6 +477,7 @@ function _renderPropSiteTab(body, prof) {
   ].map(([lbl, v]) => `<option value="${v}" ${(editMeta.constructionType === v || editMeta.constructionType === lbl) ? "selected" : ""}>${lbl}</option>`).join("");
 
   body.innerHTML = `
+    ${typeof renderLandStampLibraryHtml === "function" ? renderLandStampLibraryHtml() : ""}
     <div style="display:grid; grid-template-columns:390px 1fr; gap:10px;">
       <div class="insp-card" style="margin:0; padding:10px; max-height:430px; overflow-y:auto;">
         <div style="font-weight:700; font-size:13px; margin-bottom:6px;">${editObj ? "Edit Building" : "+ Add Building"}</div>

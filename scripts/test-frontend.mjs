@@ -2217,4 +2217,66 @@ check("106. Address/Lat-Lon parser, latitude climate defaults & Web Mercator sca
   assert.match(card, /Try Sample GPX Fence Walk/);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 106 test groups passed.`);
+check("107. On-canvas 3D direct edit handles include rotation handle & live sq ft callout", () => {
+  const vsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_visual_studio.js"), "utf8");
+  const uxSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_ux_controller.js"), "utf8");
+  assert.match(vsSrc, /rotHandle:\s*rotPt\(/);
+  assert.match(vsSrc, /st\.dragMode\s*=\s*"rotate"/);
+  assert.match(vsSrc, /sq ft · Rot/);
+  assert.match(uxSrc, /startDirectEditStructure3D\(state\.selectedId\)/);
+});
+
+check("108. Land Stamp Library has 10 stamps & drops structures and site features cleanly", () => {
+  const buildSrc = fs.readFileSync(path.join(rootDir, "scripts", "build-web.mjs"), "utf8");
+  const lsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_land_studio.js"), "utf8");
+  assert.ok(buildSrc.includes('"parcelcraft_land_studio.js"'));
+  const sandbox = {
+    console, Math, Number, Array, JSON, Date,
+    __activePropertyStructures: [],
+    __activePropertySiteFeatures: [],
+    getActivePropertyProfile: () => ({ lotWidthFt: 240, lotDepthFt: 240 }),
+    getPropertyStructuresList: function () { return this.__activePropertyStructures; },
+    savePropertyStructuresList: function (arr) { this.__activePropertyStructures = arr; },
+    getPropertySiteFeaturesList: function () { return this.__activePropertySiteFeatures; },
+    savePropertySiteFeaturesList: function (arr) { this.__activePropertySiteFeatures = arr; },
+    pushGlobalUndo: () => {},
+    requestRender: () => {}
+  };
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(lsSrc, sandbox);
+  assert.ok(sandbox.LAND_STAMP_CATALOG.length >= 10);
+  const s1 = sandbox.quickDropLandStamp("greenhouse", 80, 90);
+  assert.equal(s1.name, "Backyard Greenhouse");
+  assert.equal(sandbox.__activePropertyStructures.length, 1);
+  const f1 = sandbox.quickDropLandStamp("wellhead", 40, 40);
+  assert.equal(f1.name, "Drilled Wellhead");
+  assert.equal(sandbox.__activePropertySiteFeatures.length, 1);
+  const html = sandbox.renderLandStampLibraryHtml();
+  assert.match(html, /Permit Site Plan \(PDF\)/);
+  assert.match(html, /data-stamp-id="pole-barn"/);
+});
+
+check("109. 1-Click Permit Site Plan HTML renders scaled SVG, setbacks, North arrow & coverage %", () => {
+  const lsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_land_studio.js"), "utf8");
+  const thSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_terrain_hydro.js"), "utf8");
+  const sandbox = {
+    console, Math, Number, Array, JSON, Date, Set,
+    getActivePropertyProfile: () => ({ name: "Oak Ridge Lot", address: "100 Oak Rd", lotWidthFt: 200, lotDepthFt: 200, acreage: 0.92, climateSnowPsf: 45, climateFrostIn: 42 }),
+    __activePropertyStructures: [{ name: "Main House", category: "Residence", xFt: 100, yFt: 100, widthFt: 40, lengthFt: 30, ridgeFt: 18, rotDeg: 0 }],
+    __activePropertySiteFeatures: [{ name: "Drilled Well", kind: "Well / Septic / Tank", xFt: 40, yFt: 50 }, { name: "Septic Drainfield", kind: "Well / Septic / Tank", xFt: 160, yFt: 140 }]
+  };
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(thSrc, sandbox);
+  vm.runInNewContext(lsSrc, sandbox);
+  const doc = sandbox.buildPermitSitePlanHtml();
+  assert.match(doc, /@page\s*\{\s*size:\s*letter landscape/);
+  assert.match(doc, /<svg viewBox=/);
+  assert.match(doc, /Lot Coverage:/);
+  assert.match(doc, /3\.0%/);
+  assert.match(doc, /PASS \(No Conflicts\)/);
+  assert.match(doc, /Main House/);
+  assert.match(doc, /Drilled Well/);
+  assert.match(doc, /Septic Drainfield/);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 109 test groups passed.`);
