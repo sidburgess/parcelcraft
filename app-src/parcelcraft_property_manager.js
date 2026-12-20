@@ -389,6 +389,7 @@ function _renderPropSwitchTab(body, prof) {
     `).join("");
 
   body.innerHTML = `
+    ${typeof renderGisOnboardingCardHtml === "function" ? renderGisOnboardingCardHtml(prof) : ""}
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
       <div class="insp-card" style="margin:0; padding:10px;">
         <div style="font-weight:700; font-size:12px; margin-bottom:6px;">+ Start New Property Workspace</div>

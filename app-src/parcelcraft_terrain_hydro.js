@@ -284,13 +284,14 @@
     const wells = [];
     const septics = [];
     listFeats.forEach((f) => {
-      const txt = `${(f && f.name) || ""} ${(f && f.kind) || ""}`.toLowerCase();
+      const nm = String((f && f.name) || "").toLowerCase();
+      const kd = String((f && f.kind) || "").toLowerCase();
       const pt = _resolveFeatureXY(f);
       if (!pt) return;
-      if (txt.includes("well")) wells.push({ name: f.name || "Well", x: pt.x, y: pt.y });
-      if (txt.includes("septic") || txt.includes("leach") || txt.includes("drainfield")) {
-        septics.push({ name: f.name || "Septic", x: pt.x, y: pt.y });
-      }
+      const isWell = /\bwell\b|wellhead/.test(nm) || (!/septic|leach|drainfield/.test(nm) && /\bwell\b/.test(kd) && !/septic/.test(kd));
+      const isSeptic = /septic|leach|drainfield/.test(nm) || (!/\bwell\b|wellhead/.test(nm) && /septic|leach|drainfield/.test(kd) && !/\bwell\b/.test(kd));
+      if (isWell) wells.push({ name: f.name || "Well", x: pt.x, y: pt.y });
+      if (isSeptic) septics.push({ name: f.name || "Septic", x: pt.x, y: pt.y });
     });
 
     const conflicts = [];

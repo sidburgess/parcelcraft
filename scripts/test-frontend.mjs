@@ -2154,9 +2154,67 @@ check("104. Setback & well/septic buffer conflict detector + Layers UI wiring", 
   const clean = sandbox.evaluateSetbackAndBufferConflicts(
     { lotWidthFt: 200, lotDepthFt: 200 },
     [{ name: "Center House", xFt: 100, yFt: 100, widthFt: 30, lengthFt: 24 }],
-    [{ name: "Drilled Well", xFt: 40, yFt: 50 }, { name: "Septic Drainfield", xFt: 160, yFt: 140 }]
+    [{ name: "Drilled Well", kind: "Well / Septic / Tank", xFt: 40, yFt: 50 }, { name: "Septic Drainfield", kind: "Well / Septic / Tank", xFt: 160, yFt: 140 }]
   );
+  assert.equal(clean.wells.length, 1);
+  assert.equal(clean.septics.length, 1);
   assert.equal(clean.conflicts.length, 0);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 104 test groups passed.`);
+check("105. GeoJSON, KML & GPX parsers project WGS84 features to local parcel feet", () => {
+  const giSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_gis_import.js"), "utf8");
+  const sandbox = { console, Math, Number, Array, JSON, Date, RegExp };
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(giSrc, sandbox);
+
+  const gj = JSON.stringify({
+    type: "FeatureCollection",
+    features: [{
+      type: "Feature",
+      properties: { name: "North Parcel" },
+      geometry: { type: "Polygon", coordinates: [[[-85.621, 44.763], [-85.620, 44.763], [-85.620, 44.764], [-85.621, 44.764], [-85.621, 44.763]]] }
+    }]
+  });
+  const p1 = sandbox.parseGisTextToFeatures(gj, "parcel.geojson");
+  assert.equal(p1.format, "geojson");
+  assert.equal(p1.features.length, 1);
+  assert.equal(p1.features[0].geomType, "polygon");
+
+  const kml = `<kml><Document><Placemark><name>Driveway</name><LineString><coordinates>-85.621,44.763,0 -85.6205,44.7635,0</coordinates></LineString></Placemark></Document></kml>`;
+  const p2 = sandbox.parseGisTextToFeatures(kml, "drive.kml");
+  assert.equal(p2.format, "kml");
+  assert.equal(p2.features.length, 1);
+  assert.equal(p2.features[0].geomType, "line");
+
+  const gpx = `<gpx><trk><name>Fence Loop</name><trkseg><trkpt lat="44.7630" lon="-85.6210"/><trkpt lat="44.7630" lon="-85.6203"/><trkpt lat="44.7635" lon="-85.6203"/><trkpt lat="44.7635" lon="-85.6210"/><trkpt lat="44.7630" lon="-85.6210"/></trkseg></trk><wpt lat="44.7632" lon="-85.6206"><name>Drilled Well</name></wpt></gpx>`;
+  const p3 = sandbox.parseGisTextToFeatures(gpx, "walk.gpx");
+  assert.equal(p3.format, "gpx");
+  assert.equal(p3.features.length, 2);
+  const proj = sandbox.projectWgs84FeaturesToLocalFeet(p3.features);
+  assert.ok(proj.lotWidthFt > 100 && proj.lotDepthFt > 100 && proj.acreage > 0.3);
+  assert.equal(proj.siteFeatures.length, 2);
+  assert.equal(proj.siteFeatures[1].kind, "Well / Septic / Tank");
+});
+
+check("106. Address/Lat-Lon parser, latitude climate defaults & Web Mercator scale", () => {
+  const buildSrc = fs.readFileSync(path.join(rootDir, "scripts", "build-web.mjs"), "utf8");
+  const giSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_gis_import.js"), "utf8");
+  assert.ok(buildSrc.includes('"parcelcraft_gis_import.js"'));
+  const sandbox = { console, Math, Number, Array, JSON, Date, RegExp };
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(giSrc, sandbox);
+  const ll = sandbox.parseLatLonInput("44.7631, -85.6206");
+  assert.ok(ll && Math.abs(ll.lat - 44.7631) < 1e-4 && Math.abs(ll.lon + 85.6206) < 1e-4);
+  assert.equal(sandbox.parseLatLonInput("not coords"), null);
+  const cNorth = sandbox.deriveClimateFromLatitude(45.0);
+  const cSouth = sandbox.deriveClimateFromLatitude(30.0);
+  assert.ok(cNorth.snowLoadPsf > cSouth.snowLoadPsf);
+  assert.ok(cNorth.frostDepthIn > cSouth.frostDepthIn);
+  const fpp = sandbox.computeWebMercatorFeetPerPixel(44.76, 18);
+  assert.ok(fpp > 0.5 && fpp < 2.5, `Unexpected z18 ft/px: ${fpp}`);
+  const card = sandbox.renderGisOnboardingCardHtml({ latitudeDeg: 44.76 });
+  assert.match(card, /gis-addr-input/);
+  assert.match(card, /Try Sample GPX Fence Walk/);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 106 test groups passed.`);
