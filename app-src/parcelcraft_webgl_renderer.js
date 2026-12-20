@@ -66,7 +66,8 @@ let state = {
   layers: {
     satGround: true, xrayGround: false, fences: true, furniture: true,
     waterBlue: true, waterRed: true, septicLp: true, electrical: true,
-    interiorMep: true, mepXray: false
+    interiorMep: true, mepXray: false,
+    contours: false, runoff: false, setbacks: false
   },
   leftTab: null,
   inspectorOpen: false,
@@ -1716,6 +1717,12 @@ function renderLoop(now) {
   if (state.layers.parcel !== false && typeof drawPropertyBoundaryStakesHUD === "function") {
     const _profHud = typeof getActivePropertyProfile === "function" ? getActivePropertyProfile() : null;
     drawPropertyBoundaryStakesHUD(ctx, projectPt2D, _profHud, W, H);
+  }
+  if (typeof drawTerrainAndSetbacksHUD === "function") {
+    const _profHud2 = typeof getActivePropertyProfile === "function" ? getActivePropertyProfile() : null;
+    const _structsHud = Array.isArray(window.__activePropertyStructures) ? window.__activePropertyStructures : [];
+    const _featsHud = Array.isArray(window.__activePropertySiteFeatures) ? window.__activePropertySiteFeatures : [];
+    drawTerrainAndSetbacksHUD(ctx, projectPt2D, _profHud2, _structsHud, _featsHud, state, W, H);
   }
 
   // Multi-Point Survey Measure Tape

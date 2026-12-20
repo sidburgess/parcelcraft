@@ -2101,4 +2101,62 @@ check("101. Viewport input split keeps ux_controller under 90 KB right before vi
   assert.ok(uxSizeKb < 90, `Expected parcelcraft_ux_controller.js < 90 KB, got ${uxSizeKb.toFixed(1)} KB`);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 101 test groups passed.`);
+check("102. 3D terrain mesh subdivides cleanly & IDW elevation points interpolate", () => {
+  const thSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_terrain_hydro.js"), "utf8");
+  const sandbox = { console, Math, Number, Array, Float32Array, Set };
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(thSrc, sandbox);
+  const flat = sandbox.buildSubdividedGroundMesh(-100, 100, -100, 100, { lotWidthFt: 200, lotDepthFt: 200 }, [], false, 24);
+  assert.equal(flat.vertexCount, 6);
+  const mesh3d = sandbox.buildSubdividedGroundMesh(-100, 100, -100, 100, { lotWidthFt: 200, lotDepthFt: 200 }, [], true, 24);
+  assert.equal(mesh3d.vertexCount, 24 * 24 * 6);
+  const stats = sandbox.computeTerrainStats({ lotWidthFt: 200, lotDepthFt: 200 }, []);
+  assert.ok(stats.reliefFt > 0.5, `Expected positive terrain relief, got ${stats.reliefFt}`);
+  assert.ok(stats.maxSlopePct > 0.5, `Expected positive max slope, got ${stats.maxSlopePct}`);
+  const idwProf = { elevationPoints: [{ x: 0, y: 0, zFt: 10 }, { x: 100, y: 0, zFt: 0 }] };
+  assert.equal(sandbox.evaluateTerrainElevationFt(0, 0, idwProf, []), 10);
+  const mid = sandbox.evaluateTerrainElevationFt(50, 0, idwProf, []);
+  assert.ok(Math.abs(mid - 5) < 0.01, `Expected IDW midpoint ~5, got ${mid}`);
+});
+
+check("103. Marching-squares 2ft contours & unit downhill runoff vectors compute accurately", () => {
+  const thSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_terrain_hydro.js"), "utf8");
+  const sandbox = { console, Math, Number, Array, Float32Array, Set };
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(thSrc, sandbox);
+  const segs = sandbox.extractContourSegments(-100, 100, -100, 100, { lotWidthFt: 200, lotDepthFt: 200 }, [], 2.0, 16);
+  assert.ok(segs.length > 5, `Expected contour segments, got ${segs.length}`);
+  const sl = sandbox.evaluateTerrainSlope(20, 30, { lotWidthFt: 200, lotDepthFt: 200 }, []);
+  const norm = Math.hypot(sl.downX, sl.downY);
+  assert.ok(Math.abs(norm - 1.0) < 1e-4, `Expected unit downhill vector, got ${norm}`);
+});
+
+check("104. Setback & well/septic buffer conflict detector + Layers UI wiring", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const buildSrc = fs.readFileSync(path.join(rootDir, "scripts", "build-web.mjs"), "utf8");
+  const thSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_terrain_hydro.js"), "utf8");
+  assert.ok(buildSrc.includes('"parcelcraft_terrain_hydro.js"'));
+  assert.match(html, /id="chk-layer-contours"/);
+  assert.match(html, /id="chk-layer-runoff"/);
+  assert.match(html, /id="chk-layer-setbacks"/);
+  assert.match(html, /id="terrain-hydro-summary"/);
+
+  const sandbox = { console, Math, Number, Array, Float32Array, Set };
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(thSrc, sandbox);
+  const bad = sandbox.evaluateSetbackAndBufferConflicts(
+    { lotWidthFt: 200, lotDepthFt: 200, legalSetbacks: "Front 30, Side 15, Rear 15" },
+    [{ name: "Edge Shed", xFt: 10, yFt: 100, widthFt: 20, lengthFt: 20 }],
+    [{ name: "Drilled Well", xFt: 80, yFt: 100 }, { name: "Septic Drainfield", xFt: 110, yFt: 100 }]
+  );
+  assert.ok(bad.conflicts.some((c) => c.kind === "setback"), "Expected setback conflict");
+  assert.ok(bad.conflicts.some((c) => c.kind === "well-septic"), "Expected well-septic conflict");
+  const clean = sandbox.evaluateSetbackAndBufferConflicts(
+    { lotWidthFt: 200, lotDepthFt: 200 },
+    [{ name: "Center House", xFt: 100, yFt: 100, widthFt: 30, lengthFt: 24 }],
+    [{ name: "Drilled Well", xFt: 40, yFt: 50 }, { name: "Septic Drainfield", xFt: 160, yFt: 140 }]
+  );
+  assert.equal(clean.conflicts.length, 0);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 104 test groups passed.`);

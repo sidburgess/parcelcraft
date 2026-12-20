@@ -1046,6 +1046,10 @@ __HEAD_EXTRA__
               <button id="gis-btn-climate" onclick="setGisLens('climate')" style="grid-column: span 2;">Wind, Snow &amp; Solar PV</button>
             </div>
             <label class="chk-line"><span>3D Terrain Hills</span><input id="chk-terrain-3d" type="checkbox" onchange="toggleTerrain3D(this.checked)" /></label>
+            <label class="chk-line"><span>Contour Lines (2 ft)</span><input id="chk-layer-contours" type="checkbox" onchange="toggleLayer('contours', this.checked)" /></label>
+            <label class="chk-line"><span>Rainwater Flow Arrows</span><input id="chk-layer-runoff" type="checkbox" onchange="toggleLayer('runoff', this.checked)" /></label>
+            <label class="chk-line"><span>Setbacks &amp; Well/Septic Rings</span><input id="chk-layer-setbacks" type="checkbox" onchange="toggleLayer('setbacks', this.checked)" /></label>
+            <div id="terrain-hydro-summary" style="font-size:11px; color:var(--muted-foreground); margin-top:4px; line-height:1.35;">Terrain &amp; setbacks ready</div>
           </div>
 
           <div class="ctrl-sec">

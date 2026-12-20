@@ -752,6 +752,7 @@ function toggleTerrain3D(checked) {
   sceneDirty = true;
   shadowDirty = true;
   syncGisLegendUI();
+  if (typeof refreshTerrainHydroSummaryUI === "function") refreshTerrainHydroSummaryUI();
   requestRender();
 }
 
@@ -833,6 +834,8 @@ function toggleLayer(key, checked) {
   } else if (key === "interiorMep") {
     const chk = document.getElementById("chk-int-mep");
     if (chk) chk.checked = checked;
+  } else if (key === "contours" || key === "runoff" || key === "setbacks") {
+    if (typeof refreshTerrainHydroSummaryUI === "function") refreshTerrainHydroSummaryUI();
   }
   sceneDirty = true;
   shadowDirty = true;

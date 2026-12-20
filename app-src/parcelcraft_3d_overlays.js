@@ -48,10 +48,10 @@
     const hw = lw * 0.5;
     const hd = ld * 0.5;
     const corners = [
-      { label: "NW", x: -hw, y: hd },
-      { label: "NE", x: hw, y: hd },
-      { label: "SE", x: hw, y: -hd },
-      { label: "SW", x: -hw, y: -hd }
+      { label: "NW", x: -lw, y: ld },
+      { label: "NE", x: 0, y: ld },
+      { label: "SE", x: 0, y: 0 },
+      { label: "SW", x: -lw, y: 0 }
     ];
     const proj = corners.map((c) => {
       const p = projectPt2D(c.x, c.y, 0.25);

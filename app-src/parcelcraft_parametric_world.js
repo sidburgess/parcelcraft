@@ -809,20 +809,27 @@ function rebuildScene(catalogPass = false) {
     return mb;
   }
 
-  // Update Ground Mesh Buffer whenever Lot dimensions or Aerial texture change
-  const lotSig = `${lotW}x${lotD}:${prof.aerialB64 ? prof.aerialB64.length : 0}:${state.terrain3D ? 1 : 0}`;
+  // Update Ground Mesh Buffer whenever Lot dimensions, Terrain mode, or Aerial texture change
+  const structCountSig = Array.isArray(structs) ? structs.length : 0;
+  const elevPtsSig = (prof && Array.isArray(prof.elevationPoints)) ? prof.elevationPoints.length : 0;
+  const lotSig = `${lotW}x${lotD}:${prof.aerialB64 ? prof.aerialB64.length : 0}:${state.terrain3D ? 1 : 0}:${structCountSig}:${elevPtsSig}`;
   if (_lastGroundTerrainKey !== lotSig) {
     _lastGroundTerrainKey = lotSig;
-    const gPos = [
-      -xMin, yMin, -0.05,  -xMax, yMin, -0.05,  -xMax, yMax, -0.05,
-      -xMin, yMin, -0.05,  -xMax, yMax, -0.05,  -xMin, yMax, -0.05
-    ];
-    const gUV = [0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0];
+    const gMesh = (typeof buildSubdividedGroundMesh === "function")
+      ? buildSubdividedGroundMesh(xMin, xMax, yMin, yMax, prof, structs, Boolean(state.terrain3D), 24)
+      : {
+          positions: new Float32Array([
+            -xMin, yMin, -0.05,  -xMax, yMin, -0.05,  -xMax, yMax, -0.05,
+            -xMin, yMin, -0.05,  -xMax, yMax, -0.05,  -xMin, yMax, -0.05
+          ]),
+          uvs: new Float32Array([0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0]),
+          vertexCount: 6
+        };
     gl.bindBuffer(gl.ARRAY_BUFFER, glBufs.groundPos);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(gPos), gl.STATIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, gMesh.positions, gl.STATIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER, glBufs.groundUV);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(gUV), gl.STATIC_DRAW);
-    glBufs.groundCount = 6;
+    gl.bufferData(gl.ARRAY_BUFFER, gMesh.uvs, gl.STATIC_DRAW);
+    glBufs.groundCount = gMesh.vertexCount;
   }
 
   // Upload TypedArray Geometry Arena to WebGL
