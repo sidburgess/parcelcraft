@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="light">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -79,13 +79,13 @@ __HEAD_EXTRA__
   }
   .tb-dd-chk { width: 13px; flex-shrink: 0; color: var(--primary); font-weight: 700; }
   .loc-select {
-    height: 30px; max-width: 168px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 600;
-    line-height: normal; vertical-align: middle; white-space: nowrap; font-family: inherit;
+    height: auto; min-height: 32px; max-width: 168px; padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: 600;
+    line-height: 1.3; vertical-align: middle; white-space: nowrap; font-family: inherit;
     background-color: var(--background); color: var(--foreground); border: 1px solid var(--border); outline: none; cursor: pointer;
   }
   .elev-select {
-    height: 30px; max-width: 158px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 600;
-    line-height: normal; vertical-align: middle; white-space: nowrap; font-family: inherit;
+    height: auto; min-height: 32px; max-width: 158px; padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: 600;
+    line-height: 1.3; vertical-align: middle; white-space: nowrap; font-family: inherit;
     background-color: var(--background); color: var(--foreground); border: 1px solid var(--border); outline: none; cursor: pointer;
   }
   .scen-select { max-width: 158px; border-color: #38bdf8; }
@@ -444,10 +444,10 @@ __HEAD_EXTRA__
   .build-btn:hover { border-color: var(--primary, #2563eb); }
   .build-btn[data-active="true"] { background: var(--primary, #2563eb); color: #ffffff; border-color: var(--primary, #2563eb); font-weight: 600; }
   .build-input, .build-select {
-    width: 100%; min-height: 34px; padding: 0 9px; border-radius: 6px; border: 1px solid var(--border, #334155);
-    background-color: var(--background, #0b1120); color: var(--foreground, #f8fafc); font-size: 13px; outline: none;
+    width: 100%; height: auto; min-height: 34px; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--border, #334155);
+    background-color: var(--background, #0b1120); color: var(--foreground, #f8fafc); font-size: 13px; line-height: 1.35; outline: none;
   }
-  .build-select { padding: 0 8px; line-height: normal; white-space: nowrap; }
+  .build-select { white-space: nowrap; cursor: pointer; }
   .build-input:focus, .build-select:focus { border-color: var(--primary, #2563eb); }
   .cmp-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
   .cmp-table th, .cmp-table td {
@@ -726,6 +726,16 @@ __HEAD_EXTRA__
     display: flex; flex-direction: column; gap: 3px; font-size: 11.5px;
     color: var(--muted-foreground); font-weight: 600;
   }
+  label:has(> .build-input, > .build-select, > .elev-select, > .loc-select, > textarea) {
+    display: flex; flex-direction: column; gap: 4px;
+    font-size: 11.5px; font-weight: 600; color: var(--muted-foreground); min-width: 0;
+  }
+  label[style*="inline-flex"], label[style*="align-items:center"], label.chk-line, label.ot-chip {
+    flex-direction: row; align-items: center;
+  }
+  .pro-tools-menu .elev-select, .pro-tools-menu .loc-select, .pro-tools-menu .build-select {
+    width: 100%; max-width: none;
+  }
   .pc-form-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
 
   .viewport-dock {
@@ -837,9 +847,9 @@ __HEAD_EXTRA__
       <div id="pro-tools-wrap" class="pro-only pro-tools-wrap only-3d">
         <button id="btn-pro-tools" onclick="toggleProToolsMenu()" class="hdr-btn" title="Advanced Views, Map Overlays, Height Ruler, Equipment &amp; Tape Tools">Pro Tools ▾</button>
         <div id="pro-tools-menu" class="pro-tools-menu">
-          <div style="font-weight:700; font-size:11px; color:var(--muted-foreground);">PRO TOOLS &amp; OVERLAYS</div>
-          <label style="font-size:11px;">Building View / Section
-            <select id="elev-select" class="elev-select" aria-label="Building view or section" style="width:100%; margin-top:3px;" onchange="setElevationView(this.value)">
+          <div style="font-weight:700; font-size:11px; color:var(--muted-foreground);">PRO TOOLS</div>
+          <label class="pc-field">Building View
+            <select id="elev-select" class="elev-select" aria-label="Building view" onchange="setElevationView(this.value)">
               <option value="3d">3D View</option>
               <option value="plan">Top-Down Plan</option>
               <option value="east">East Side</option>
@@ -850,8 +860,8 @@ __HEAD_EXTRA__
               <option value="secNS">North–South Slice</option>
             </select>
           </label>
-          <label style="font-size:11px;">Map &amp; Site Overlay
-            <select id="gis-lens-select" class="elev-select" aria-label="Map overlay" style="width:100%; margin-top:3px;" onchange="setGisLens(this.value)">
+          <label class="pc-field">Map Overlay
+            <select id="gis-lens-select" class="elev-select" aria-label="Map overlay" onchange="setGisLens(this.value)">
               <option value="off">Overlay: Off</option>
               <option value="topo">Elevation Contours</option>
               <option value="soil">Soil Map</option>
@@ -866,7 +876,7 @@ __HEAD_EXTRA__
             <button id="btn-measure" onclick="toggleMeasure(); toggleProToolsMenu(false)" class="hdr-btn" title="Measure distances across your yard or buildings (Shortcut: M)">Tape</button>
             <button id="btn-draw-path-top" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('fence'); toggleProToolsMenu(false)" class="hdr-btn" title="Click points on your yard to draw a driveway, fence, or buried utility run">Draw Path</button>
             <button id="btn-capture-snap" onclick="captureViewportSnapshotPng(); toggleProToolsMenu(false)" class="hdr-btn" title="Save an image snapshot of your current 3D view (Shortcut: C)">Snap</button>
-            <button id="btn-open-guides" onclick="openGuidesModal(); toggleProToolsMenu(false)" class="hdr-btn" title="Step-by-step interactive tutorials and keyboard shortcuts (?)" style="border-color:var(--primary);">? Guides</button>
+            <button id="btn-open-guides" onclick="openGuidesModal(); toggleProToolsMenu(false)" class="hdr-btn" title="Step-by-step interactive tutorials and keyboard shortcuts (?)" style="grid-column:1 / -1; border-color:var(--primary);">? Guides</button>
           </div>
         </div>
       </div>
@@ -1432,7 +1442,7 @@ __HEAD_EXTRA__
         <button class="sun-chip" onclick="setTimeOfDay(20.9)" title="Twilight + Warm Interior Lights">8:55p</button>
         <input id="tod-slider" type="range" min="6.0" max="21.2" step="0.05" value="19.65" oninput="setTimeOfDay(this.value)" style="width:92px; accent-color:var(--primary);" />
         <span id="tod-readout" style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-weight:600; min-width:64px;">7:39 PM</span>
-        <select id="photo-lens-select" class="loc-select" aria-label="Field camera viewpoint" style="height:25px; max-width:175px;" onchange="activatePhotoLens(this.value)"></select>
+        <select id="photo-lens-select" class="loc-select" aria-label="Field camera viewpoint" style="height:auto; min-height:26px; padding:2px 8px; line-height:1.25; max-width:175px;" onchange="activatePhotoLens(this.value)"></select>
         <label class="hide-sm" style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;" title="Show clickable green camera pins in 3D">
           <input type="checkbox" checked onchange="toggleLensPins(this.checked)" style="accent-color:var(--primary);" /><span>Pins</span>
         </label>
@@ -1654,13 +1664,13 @@ __HEAD_EXTRA__
 <div id="settings-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="App Settings" onclick="if(event.target===this)closeDesktopSettingsModal()">
   <div class="equip-box" style="width:650px;">
     <div class="equip-hdr">
-      <div class="ws-title">App Settings, Folders &amp; Backups</div>
+      <div class="ws-title">App Settings</div>
       <button class="close-btn" aria-label="Close" onclick="closeDesktopSettingsModal()" title="Close Settings (Esc)">&times;</button>
     </div>
     <div class="equip-list" style="gap:10px;">
       <div class="equip-row">
         <div style="font-weight:700; margin-bottom:6px;">Owner &amp; Report Contact Info (Used on Printable Reports)</div>
-        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; align-items:end;">
           <label style="font-size:11px;">Owner / Prepared By<input id="set-owner-name" type="text" class="build-input" placeholder="e.g., Alex Rivera" /></label>
           <label style="font-size:11px;">Contact Email<input id="set-owner-email" type="email" class="build-input" placeholder="owner@example.com" /></label>
           <label style="font-size:11px;">Contact Phone<input id="set-owner-phone" type="text" class="build-input" placeholder="(555) 555-0100" /></label>
@@ -1677,7 +1687,7 @@ __HEAD_EXTRA__
         </div>
         <label style="font-size:11px; display:block;">Default Properties Library Folder (Wizard Default)<input id="set-default-props-dir" type="text" class="build-input" style="margin-top:3px;" placeholder="e.g., C:\Users\Name\Documents\ParcelCraft" /></label>
       </div>
-      <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:8px;">
+      <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px;">
         <div class="equip-row">
           <label style="font-weight:700; margin-bottom:4px; font-size:11px;">UI Theme</label>
           <select id="set-theme" class="build-select">
@@ -1758,7 +1768,7 @@ __HEAD_EXTRA__
           <span id="set-ai-engine-status" class="equip-badge MAINTENANCE">Built-In Copilot</span>
         </div>
         <div id="set-ai-hw-summary" style="font-size:11px; color:var(--muted-foreground); margin-bottom:6px;">Runs 100% locally on your PC (127.0.0.1 only). Click Detect Local AI to scan RAM and running engines.</div>
-        <div style="display:grid; grid-template-columns:1fr 160px; gap:6px; margin-bottom:6px;">
+        <div style="display:grid; grid-template-columns:1fr 160px; gap:6px; margin-bottom:6px; align-items:end;">
           <label style="font-size:11px;">Loopback Endpoint<input id="set-ai-endpoint" type="text" class="build-input" style="margin-top:3px;" value="http://127.0.0.1:11434" /></label>
           <label style="font-size:11px;">Active Model<input id="set-ai-model" type="text" class="build-input" style="margin-top:3px;" value="qwen3:8b" /></label>
         </div>
@@ -2134,7 +2144,7 @@ __HEAD_EXTRA__
     <div id="pd-sub" style="font-size:11px; color:#a7f3d0;">Click points on yard · Double-click or Enter to Finish · Esc to Cancel</div>
   </div>
   <div style="display:flex; gap:5px; align-items:center; margin-left:6px;">
-    <select id="pd-preset-select" class="build-select" style="height:24px; width:142px; font-size:11px;" onchange="setPathDrawPresetUI(this.value)">
+    <select id="pd-preset-select" class="build-select" style="height:auto; min-height:26px; padding:2px 8px; line-height:1.25; width:142px; font-size:11px;" onchange="setPathDrawPresetUI(this.value)">
       <option value="driveway">Driveway / Access</option>
       <option value="fence">Paddock / Fence</option>
       <option value="water">Buried Water Line</option>
@@ -2172,8 +2182,8 @@ __HEAD_EXTRA__
     <div class="equip-tools" style="justify-content:space-between; flex-wrap:wrap;">
       <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
         <label class="ot-chip" style="cursor:pointer;" data-active="true">Choose Satellite / Drone Photo<input type="file" accept="image/*" style="display:none;" onchange="onSatCalFileSelected(this)" /></label>
-        <label style="font-size:11.5px;">Known Span (ft): <input id="sat-cal-dist" type="number" step="1" min="5" value="100" class="build-input" style="width:82px;" oninput="renderSatCalCanvas()" /></label>
-        <label style="font-size:11.5px;">Opacity: <input id="sat-cal-opacity" type="range" min="20" max="100" value="85" style="width:90px; accent-color:var(--primary);" /></label>
+        <label style="font-size:11.5px; display:inline-flex; align-items:center; gap:6px;">Known Span (ft): <input id="sat-cal-dist" type="number" step="1" min="5" value="100" class="build-input" style="width:82px;" oninput="renderSatCalCanvas()" /></label>
+        <label style="font-size:11.5px; display:inline-flex; align-items:center; gap:6px;">Opacity: <input id="sat-cal-opacity" type="range" min="20" max="100" value="85" style="width:90px; accent-color:var(--primary);" /></label>
       </div>
       <button class="ot-chip" onclick="resetSatCalPoints()">Reset Points</button>
     </div>

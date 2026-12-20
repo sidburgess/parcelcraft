@@ -45,8 +45,11 @@ const fullJs = jsOrder
   .map((f) => fs.readFileSync(path.join(srcDir, f), "utf8"))
   .join("\n");
 
+const themeBtn = `<button onclick="if(window.openDriveWorkspaceFolder){window.openDriveWorkspaceFolder();}" class="hdr-btn hide-md" title="Open Active Property Workspace Folder">Folder</button><button id="btn-theme-toggle" onclick="if(window.toggleDesktopTheme){window.toggleDesktopTheme();}else{const isL=document.documentElement.classList.toggle('light');this.textContent=isL?'Dark':'Light';sceneDirty=true;requestRender();}" class="hdr-btn hide-sm" title="Switch between Light and Dark theme">Dark</button>`;
+
 const idMatches = [...fullJs.matchAll(/getElementById\("([a-zA-Z0-9_-]+)"\)/g)].map((m) => m[1]);
-const missingIds = idMatches.filter((id) => !shell.includes(`id="${id}"`));
+const shellPlusInjected = shell.replace("__THEME_BTN__", themeBtn);
+const missingIds = idMatches.filter((id) => !shellPlusInjected.includes(`id="${id}"`));
 if (missingIds.length > 0) {
   throw new Error(`Missing HTML IDs referenced in JS: ${[...new Set(missingIds)].join(", ")}`);
 }
@@ -59,8 +62,8 @@ const offlineVars = `<style>
   }
   html.light {
     color-scheme: light;
-    --background: #f1f5f9; --foreground: #0f172a; --card: #ffffff;
-    --border: #cbd5e1; --muted-foreground: #334155; --primary: #2563eb; --primary-foreground: #ffffff;
+    --background: #f8fafc; --foreground: #0f172a; --card: #ffffff;
+    --border: #cbd5e1; --muted-foreground: #475569; --primary: #2563eb; --primary-foreground: #ffffff;
   }
   html.high-contrast {
     color-scheme: dark;
@@ -68,8 +71,6 @@ const offlineVars = `<style>
     --border: #facc15; --muted-foreground: #f1f5f9; --primary: #38bdf8; --primary-foreground: #000000;
   }
 </style>`;
-
-const themeBtn = `<button onclick="if(window.openDriveWorkspaceFolder){window.openDriveWorkspaceFolder();}" class="hdr-btn hide-md" title="Open Active Property Workspace Folder">Folder</button><button onclick="if(window.toggleDesktopTheme){window.toggleDesktopTheme();}else{document.documentElement.classList.toggle('light');sceneDirty=true;requestRender();}" class="hdr-btn hide-sm" title="Switch Light / Dark Theme">Theme</button>`;
 
 const outHtml = shell
   .replace("__HEAD_EXTRA__", offlineVars + `<script>window.__PARCELCRAFT_BUILD_VERSION=${JSON.stringify(appVersion)};</script>`)

@@ -125,7 +125,7 @@ pub struct AppSettings {
     pub backup_retention: usize,
 }
 
-fn default_theme_str() -> String { "dark".to_string() }
+fn default_theme_str() -> String { "light".to_string() }
 fn default_contingency() -> f64 { 15.0 }
 fn default_auto_watch() -> bool { true }
 fn default_units_str() -> String { "imperial".to_string() }
@@ -226,12 +226,12 @@ pub fn sanitize_cost_book(mut cb: CostBookData) -> CostBookData {
 
 pub fn sanitize_app_settings(mut s: AppSettings) -> AppSettings {
     s.workspace_path = s.workspace_path.trim().to_string();
-    s.theme = if s.theme.trim().eq_ignore_ascii_case("light") {
-        "light".to_string()
+    s.theme = if s.theme.trim().eq_ignore_ascii_case("dark") {
+        "dark".to_string()
     } else if s.theme.trim().eq_ignore_ascii_case("high-contrast") {
         "high-contrast".to_string()
     } else {
-        "dark".to_string()
+        "light".to_string()
     };
     s.contingency_pct = if s.contingency_pct.is_finite() {
         s.contingency_pct.clamp(0.0, 100.0)
@@ -268,7 +268,7 @@ pub fn load_app_settings_from_registry(reg_path: &Path) -> AppSettings {
     let theme = get_pref_db(&conn, "theme")
         .ok()
         .flatten()
-        .unwrap_or_else(|| "dark".to_string());
+        .unwrap_or_else(|| "light".to_string());
     let contingency_pct = get_pref_db(&conn, "contingency_pct")
         .ok()
         .flatten()

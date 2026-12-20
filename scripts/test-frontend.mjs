@@ -2412,4 +2412,25 @@ check("115. Top-bar custom dropdowns, dark/light color-scheme, clean labels & la
   assert.match(lsSrc, /r\.startMapPlacementMode\(\{\s*kind:\s*"siteFeature",\s*template:/);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 115 test groups passed.`);
+check("116. System-wide stacked label orientation, centered select padding & Light Mode default", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const distHtml = fs.readFileSync(path.join(rootDir, "dist", "index.html"), "utf8");
+  [html, distHtml].forEach((doc) => {
+    assert.match(doc, /<html lang="en" class="light">/);
+    assert.match(doc, /label:has\(>\s*\.build-input,\s*>\s*\.build-select,\s*>\s*\.elev-select/);
+    assert.match(doc, /\.pro-tools-menu\s+\.elev-select[\s\S]*?max-width:\s*none/);
+    assert.match(doc, /\.build-input,\s*\.build-select\s*\{[^}]*padding:\s*6px 10px/);
+    assert.match(doc, /\.elev-select\s*\{[^}]*padding:\s*6px 10px/);
+  });
+  assert.match(html, />PRO TOOLS<\/div>/);
+  assert.match(html, /class="pc-field">Building View/);
+  assert.match(html, /class="pc-field">Map Overlay/);
+  assert.match(html, /id="btn-open-guides"[^>]*grid-column:1 \/ -1/);
+  assert.match(html, /<div class="ws-title">App Settings<\/div>/);
+  const bridgeSrc = fs.readFileSync(path.join(rootDir, "app-src", "tauri_desktop_bridge.js"), "utf8");
+  assert.match(bridgeSrc, /theme:\s*"light"/);
+  assert.match(bridgeSrc, /getElementById\("btn-theme-toggle"\)/);
+  assert.match(bridgeSrc, /nextTheme = cur === "light" \? "dark" : "light"/);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 116 test groups passed.`);

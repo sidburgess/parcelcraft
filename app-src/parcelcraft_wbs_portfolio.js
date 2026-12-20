@@ -1085,14 +1085,14 @@ function renderWbsPortfolioModal() {
           <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:4px; padding-top:6px; border-top:1px solid var(--border);">
             <label style="display:flex; align-items:center; gap:4px;">
               <span class="equip-meta">Status:</span>
-              <select class="build-select" style="width:124px; height:25px;" onchange="onWbsStatusChange('${escWbs(wp.project_code)}', this.value)">
+              <select class="build-select" style="width:124px; height:auto; min-height:26px; padding:3px 8px; line-height:1.25;" onchange="onWbsStatusChange('${escWbs(wp.project_code)}', this.value)">
                 ${["Not Started", "In Progress", "Done", "Deferred"].map(s => `<option value="${s}" ${r.status === s ? "selected" : ""}>${s}</option>`).join("")}
               </select>
             </label>
             ${opts.length ? `
               <label style="display:flex; align-items:center; gap:4px; flex:1; min-width:220px;">
                 <span class="equip-meta">Option:</span>
-                <select class="build-select" style="height:25px;" onchange="onWbsOptionChange('${escWbs(wp.project_code)}', this.value)">
+                <select class="build-select" style="height:auto; min-height:26px; padding:3px 8px; line-height:1.25;" onchange="onWbsOptionChange('${escWbs(wp.project_code)}', this.value)">
                   ${opts.map(o => `<option value="${escWbs(o.opt_id)}" ${r.activeOpt && r.activeOpt.opt_id === o.opt_id ? "selected" : ""}>${escWbs(isSimple ? o.name : `${o.opt_id}: ${o.name}`)} (\$${Number(o.total_mid || 0).toLocaleString()})</option>`).join("")}
                 </select>
               </label>` : ""}

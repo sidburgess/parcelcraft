@@ -712,7 +712,7 @@
   window.__desktopAppSettings = Object.assign(
     {
       workspacePath: DEFAULT_WORKSPACE_PATH,
-      theme: "dark",
+      theme: "light",
       contingencyPct: 15,
       autoWatchDrive: true,
       ownerName: "",
@@ -726,21 +726,24 @@
     _lsAppSettings,
     window.__desktopAppSettings || {}
   );
-  if (window.__desktopAppSettings.theme === "light" || window.__desktopAppSettings.theme === "high-contrast") {
-    applyThemeFromSettings(window.__desktopAppSettings.theme);
-  }
+  applyThemeFromSettings(window.__desktopAppSettings.theme);
 
   function normalizeThemeName(theme) {
     const t = String(theme || "").trim().toLowerCase();
-    if (t === "light") return "light";
+    if (t === "dark") return "dark";
     if (t === "high-contrast") return "high-contrast";
-    return "dark";
+    return "light";
   }
 
   function applyThemeFromSettings(theme) {
     const norm = normalizeThemeName(theme);
     document.documentElement.classList.toggle("light", norm === "light");
     document.documentElement.classList.toggle("high-contrast", norm === "high-contrast");
+    const tBtn = document.getElementById("btn-theme-toggle");
+    if (tBtn) {
+      tBtn.textContent = norm === "light" ? "Dark" : "Light";
+      tBtn.setAttribute("aria-label", norm === "light" ? "Switch to Dark theme" : "Switch to Light theme");
+    }
     if (typeof sceneDirty !== "undefined") sceneDirty = true;
     if (typeof requestRender === "function") requestRender();
   }
@@ -751,12 +754,12 @@
         ? "high-contrast"
         : (document.documentElement.classList.contains("light") ? "light" : "dark")
     );
-    const nextTheme = cur === "dark" ? "light" : (cur === "light" ? "high-contrast" : "dark");
+    const nextTheme = cur === "light" ? "dark" : "light";
     window.__desktopAppSettings.theme = nextTheme;
     try { localStorage.setItem(APP_SETTINGS_LS_KEY, JSON.stringify(window.__desktopAppSettings)); } catch (e) {}
     applyThemeFromSettings(nextTheme);
     if (typeof window.announceStatus === "function") {
-      const label = nextTheme === "high-contrast" ? "High Contrast" : (nextTheme === "light" ? "Light Paper" : "Dark Blueprint");
+      const label = nextTheme === "light" ? "Light Paper" : "Dark Blueprint";
       window.announceStatus(`Theme changed to ${label}`);
     }
     if (hasTauri) {
@@ -856,7 +859,7 @@
     const retNum = parseInt(retEl ? retEl.value : "20", 10);
     const nextCfg = {
       workspacePath: (pathEl && pathEl.value.trim()) || "",
-      theme: normalizeThemeName(themeEl ? themeEl.value : "dark"),
+      theme: normalizeThemeName(themeEl ? themeEl.value : "light"),
       contingencyPct: Number.isFinite(contNum) ? Math.max(0, Math.min(100, contNum)) : 15,
       autoWatchDrive: watchEl ? Boolean(watchEl.checked) : true,
       ownerName: (ownerEl && ownerEl.value.trim()) || "",
@@ -1024,7 +1027,7 @@
     if (!sumEl) return null;
     const diag = typeof window.getParcelCraftDiagnostics === "function"
       ? window.getParcelCraftDiagnostics()
-      : { version: "6.1.1", structureCount: 0, roomCount: 0, scenarioCount: 0, lastFrameMs: 0, frameCount: 0, renderErrors: 0 };
+      : { version: "6.2.0", structureCount: 0, roomCount: 0, scenarioCount: 0, lastFrameMs: 0, frameCount: 0, renderErrors: 0 };
     if (!hasTauri) {
       if (badgeEl) {
         badgeEl.textContent = diag.renderErrors === 0 ? "Healthy" : `${diag.renderErrors} Render Warn`;
