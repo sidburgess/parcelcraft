@@ -462,7 +462,7 @@ function deleteWbsWorkPackageUI(code) {
 
 function normalizeWbsState(raw) {
   const mRaw = Number(raw && raw.monthlyBudgetUsd);
-  const monthlyBudgetUsd = Number.isFinite(mRaw) && mRaw >= 250 ? Math.min(25000, mRaw) : 2500;
+  const monthlyBudgetUsd = Number.isFinite(mRaw) && mRaw >= 1 ? Math.min(1000000, Math.round(mRaw)) : 2500;
   const workPackages = {};
   if (raw && raw.workPackages && typeof raw.workPackages === "object") {
     for (const [code, rec] of Object.entries(raw.workPackages)) {
@@ -843,7 +843,7 @@ function onWbsMonthlyBudgetChange(val) {
   const num = parseFloat(val);
   if (!Number.isFinite(num)) return;
   const cur = getWbsState();
-  cur.monthlyBudgetUsd = Math.max(250, Math.min(25000, Math.round(num)));
+  cur.monthlyBudgetUsd = Math.max(1, Math.min(1000000, Math.round(num)));
   setWbsState(cur, true, true);
   renderWbsPortfolioModal();
 }
@@ -1142,10 +1142,11 @@ function renderWbsPortfolioModal() {
             <strong>${isSimple ? "Monthly Project Savings Planner" : "Monthly Self-Funding Budget Simulation"}</strong>
             <div class="equip-meta">${isSimple ? "Set your monthly project budget to see how long it will take to fund everything." : "Adjust monthly cash-flow allocation to project total funding timeline &amp; capital basis vs repair split."}</div>
           </div>
-          <div style="display:flex; align-items:center; gap:8px;">
-            <input id="wbs-budget-slider" type="range" min="500" max="15000" step="250" value="${metrics.monthlyBudgetUsd}" oninput="onWbsMonthlyBudgetChange(this.value)" style="width:180px; accent-color:var(--primary);" />
-            <strong id="wbs-budget-val" style="min-width:96px; color:#10b981;">\$${metrics.monthlyBudgetUsd.toLocaleString()}/mo</strong>
-          </div>
+          <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700;">
+            <span>\$</span>
+            <input id="wbs-budget-input" type="number" min="1" max="1000000" step="1" inputmode="numeric" value="${metrics.monthlyBudgetUsd}" onchange="onWbsMonthlyBudgetChange(this.value)" onkeydown="if(event.key==='Enter'){this.blur();}" aria-label="Monthly budget in US dollars" class="build-input" style="width:120px; font-weight:700; color:#10b981;" />
+            <span style="color:var(--muted-foreground);">/ mo</span>
+          </label>
         </div>
         <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-top:6px;">
           <div class="insp-card" style="margin:0;"><div class="insp-label">${isSimple ? "Time to Save at " : "Runway at "}\$${metrics.monthlyBudgetUsd.toLocaleString()}/mo</div><div class="insp-val" id="wbs-runway-val">${metrics.monthsToFund} months (${(metrics.monthsToFund / 12).toFixed(1)} yrs)</div></div>

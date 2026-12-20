@@ -2341,4 +2341,16 @@ check("112. Offline Vision intake UI shell & photo draft card classification", (
   assert.match(aiSrc, /Breaker panel \/ electrical label/);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 112 test groups passed.`);
+check("113. Monthly budget uses direct numeric dollar input accepting values like $499", () => {
+  const wbsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_wbs_portfolio.js"), "utf8");
+  const engSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_engineering_cad.js"), "utf8");
+  assert.doesNotMatch(wbsSrc, /id="wbs-budget-slider"/);
+  assert.match(wbsSrc, /id="wbs-budget-input"\s+type="number"/);
+  assert.doesNotMatch(engSrc, /Math\.max\(500,\s*Number\(st\.monthlyBudgetUsd/);
+  const { plan } = wbsApi.getWbsPlanData();
+  assert.equal(wbsApi.computeWbsPortfolioMetrics(plan, { monthlyBudgetUsd: 499, workPackages: {} }).monthlyBudgetUsd, 499);
+  assert.equal(wbsApi.computeWbsPortfolioMetrics(plan, { monthlyBudgetUsd: 50, workPackages: {} }).monthlyBudgetUsd, 50);
+  assert.equal(wbsApi.computeWbsPortfolioMetrics(plan, { monthlyBudgetUsd: 50000, workPackages: {} }).monthlyBudgetUsd, 50000);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 113 test groups passed.`);

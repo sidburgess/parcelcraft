@@ -494,7 +494,7 @@ function computeWbsGanttSchedule(planData, wbsStateInput, opts) {
   const o = opts && typeof opts === "object" ? opts : {};
   const includeDone = o.includeDone !== false;
   const startCalMonth = Math.max(1, Math.min(12, Number(o.startCalendarMonth || 4) || 4));
-  const monthlyBudget = Math.max(500, Number(st.monthlyBudgetUsd || 2500) || 2500);
+  const monthlyBudget = Math.max(1, Number(st.monthlyBudgetUsd || 2500) || 2500);
   const wps = Array.isArray(plan.work_packages) ? plan.work_packages : [];
   const byCode = new Map();
   wps.forEach((wp) => byCode.set(wp.project_code, wp));
