@@ -2,14 +2,14 @@ pub mod db;
 
 use db::{
     backup_property_db_snapshot, delete_structure_db, get_active_property_db, get_kv_blob_db,
-    get_pref_db, get_profile_db, get_property_db_health, list_properties_db,
-    list_property_db_backups, list_structures_db, load_collection_records_db, load_scenarios_db,
-    maybe_run_daily_auto_backup, open_property_db, open_registry_db, prune_old_db_backups,
-    put_kv_blob_db, register_property_db,
+    get_pref_db, get_profile_db, get_property_db_health, inspect_property_db_backup_diff,
+    list_properties_db, list_property_db_backups, list_structures_db, load_collection_records_db,
+    load_scenarios_db, maybe_run_daily_auto_backup, open_property_db, open_registry_db,
+    prune_old_db_backups, put_kv_blob_db, register_property_db,
     registry_db_path_default, remove_property_db, restore_property_db_snapshot,
     save_collection_records_db, save_profile_db, save_structure_db, set_active_property_db,
-    set_pref_db, sync_scenarios_db, BackupSnapshotInfo, DbHealthReport, PropertyProfile,
-    PropertyStructure, RegisteredProperty,
+    set_pref_db, sync_scenarios_db, BackupDiffSummary, BackupSnapshotInfo, DbHealthReport,
+    PropertyProfile, PropertyStructure, RegisteredProperty,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -1691,6 +1691,12 @@ fn list_workspace_backups() -> Result<Vec<BackupSnapshotInfo>, String> {
 }
 
 #[tauri::command]
+fn preview_workspace_backup_diff(filename: String) -> Result<BackupDiffSummary, String> {
+    let (root, db) = resolve_active_workspace_and_db()?;
+    inspect_property_db_backup_diff(&db, &backups_dir_for(&root), &filename)
+}
+
+#[tauri::command]
 fn restore_workspace_backup(filename: String) -> Result<BackupResult, String> {
     let (root, db) = resolve_active_workspace_and_db()?;
     let (pre_restore_path, restored_bytes) =
@@ -2093,6 +2099,7 @@ pub fn run() {
             save_workspace_cost_book,
             backup_workspace_metadata,
             list_workspace_backups,
+            preview_workspace_backup_diff,
             restore_workspace_backup,
             get_workspace_health,
             ensure_daily_auto_backup,

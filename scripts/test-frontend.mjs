@@ -1265,6 +1265,7 @@ check("59. Unified 8-button sidebar rail, #left-drawer .drawer-tabs & plain-Engl
 
   const uxSrc = [
     "parcelcraft_ux_controller.js",
+    "parcelcraft_scenario_ui.js",
     "parcelcraft_equipment_search.js",
     "parcelcraft_scenario_tools.js"
   ].map((f) => fs.readFileSync(path.join(rootDir, "app-src", f), "utf8")).join("\n");
@@ -1362,6 +1363,7 @@ check("65. Plain-English 3D Layers/Renovate drawer & Right Inspector labels", ()
 
   const uxSrc = [
     "parcelcraft_ux_controller.js",
+    "parcelcraft_scenario_ui.js",
     "parcelcraft_equipment_search.js",
     "parcelcraft_scenario_tools.js"
   ].map((f) => fs.readFileSync(path.join(rootDir, "app-src", f), "utf8")).join("\n");
@@ -1464,6 +1466,7 @@ check("73. Workspace consolidation docks 7 secondary popups into Projects & Syst
   const utilSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_utilities_studio.js"), "utf8");
   const uxSrc = [
     "parcelcraft_ux_controller.js",
+    "parcelcraft_scenario_ui.js",
     "parcelcraft_equipment_search.js",
     "parcelcraft_scenario_tools.js"
   ].map((f) => fs.readFileSync(path.join(rootDir, "app-src", f), "utf8")).join("\n");
@@ -1529,6 +1532,7 @@ check("76. 3D trade authoring polish: cursor readout pill, plain-English nudge, 
   const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
   const uxSrc = [
     "parcelcraft_ux_controller.js",
+    "parcelcraft_scenario_ui.js",
     "parcelcraft_equipment_search.js",
     "parcelcraft_scenario_tools.js"
   ].map((f) => fs.readFileSync(path.join(rootDir, "app-src", f), "utf8")).join("\n");
@@ -1567,6 +1571,7 @@ check("77. Final workspace consolidation docks engcad, floorplan, sat-cal & inta
   const vsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_visual_studio.js"), "utf8");
   const uxSrc = [
     "parcelcraft_ux_controller.js",
+    "parcelcraft_scenario_ui.js",
     "parcelcraft_equipment_search.js",
     "parcelcraft_scenario_tools.js"
   ].map((f) => fs.readFileSync(path.join(rootDir, "app-src", f), "utf8")).join("\n");
@@ -1710,6 +1715,7 @@ check("84. 3D magnetic wall-surface snap & live clash warning hints on trade pla
   const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
   const uxSrc = [
     "parcelcraft_ux_controller.js",
+    "parcelcraft_scenario_ui.js",
     "parcelcraft_equipment_search.js",
     "parcelcraft_scenario_tools.js"
   ].map((f) => fs.readFileSync(path.join(rootDir, "app-src", f), "utf8")).join("\n");
@@ -1742,6 +1748,7 @@ check("85. Right-click 3D context menu exists with Escape dismissal & drag guard
   const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
   const uxSrc = [
     "parcelcraft_ux_controller.js",
+    "parcelcraft_scenario_ui.js",
     "parcelcraft_equipment_search.js",
     "parcelcraft_scenario_tools.js"
   ].map((f) => fs.readFileSync(path.join(rootDir, "app-src", f), "utf8")).join("\n");
@@ -1907,4 +1914,101 @@ check("95. WebGL renderer split keeps ux_controller under 220 KB in strict load 
   assert.ok(uxSizeKb < 220, `Expected parcelcraft_ux_controller.js < 220 KB, got ${uxSizeKb.toFixed(1)} KB`);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 95 test groups passed.`);
+check("96. Backup restore preview & diff commands, HTML panel & formatter", () => {
+  const dbSrc = fs.readFileSync(path.join(rootDir, "src-tauri", "src", "db.rs"), "utf8");
+  const libSrc = fs.readFileSync(path.join(rootDir, "src-tauri", "src", "lib.rs"), "utf8");
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const bridgeSrc = fs.readFileSync(path.join(rootDir, "app-src", "tauri_desktop_bridge.js"), "utf8");
+  assert.match(dbSrc, /pub struct BackupDiffSummary/);
+  assert.match(dbSrc, /pub fn inspect_property_db_backup_diff\(/);
+  assert.match(libSrc, /fn preview_workspace_backup_diff\(/);
+  assert.match(html, /id="set-backup-diff-preview"/);
+  assert.match(bridgeSrc, /window\.formatBackupDiffSummaryHtml\s*=/);
+  assert.match(bridgeSrc, /window\.previewWorkspaceBackupDiffUI\s*=/);
+  assert.match(bridgeSrc, /preview_workspace_backup_diff/);
+  const fnMatch = bridgeSrc.match(/window\.formatBackupDiffSummaryHtml\s*=\s*(function\s*\(diff\)\s*\{[\s\S]*?\n  \});/);
+  assert.ok(fnMatch, "Expected formatBackupDiffSummaryHtml definition");
+  const helper = vm.runInNewContext(
+    `const _escBackupHtml = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+     const _formatBackupBytes = (b) => Math.round(Number(b || 0) / 1024) + " KB";
+     (${fnMatch[1]})`,
+    {}
+  );
+  const out = helper({
+    filename: "parcelcraft_auto_123.db",
+    backupSizeBytes: 81920,
+    integrityOk: true,
+    backupProfileName: "Original Lot",
+    liveProfileName: "Updated Lot",
+    backupStructures: 3, liveStructures: 2, deltaStructures: 1,
+    backupScenarios: 2, liveScenarios: 4, deltaScenarios: -2,
+    backupRooms: 5, liveRooms: 5, deltaRooms: 0,
+    backupRecords: 12, liveRecords: 10, deltaRecords: 2
+  });
+  assert.match(out, /Integrity OK/);
+  assert.match(out, /Original Lot/);
+  assert.match(out, /\+1/);
+  assert.match(out, /-2/);
+  assert.match(out, /No change/);
+  assert.match(out, /Safety Copy/);
+});
+
+check("97. Photo Timeline lightbox navigation & batch tagging update filters cleanly", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const mcSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_media_contractor.js"), "utf8");
+  assert.match(html, /id="pt-lightbox-modal"/);
+  assert.match(html, /id="pt-lb-title"/);
+  assert.match(html, /id="pt-lb-visual"/);
+  assert.match(html, /id="pt-lb-details"/);
+
+  const els = {
+    "pt-lightbox-modal": { style: { display: "none" } },
+    "pt-lb-title": { textContent: "" },
+    "pt-lb-meta": { textContent: "" },
+    "pt-lb-visual": { innerHTML: "" },
+    "pt-lb-details": { innerHTML: "" }
+  };
+  const store = {};
+  const sandbox = {
+    console, Date, encodeURIComponent, Map, Set, JSON, Number, Math,
+    localStorage: { getItem: (k) => store[k] || null, setItem: (k, v) => { store[k] = v; } },
+    document: {
+      readyState: "loading",
+      getElementById: (id) => els[id] || null,
+      querySelector: () => null,
+      addEventListener: () => {}
+    },
+    renderFieldDocsModal: () => {},
+    showDesktopToast: () => {},
+    pushGlobalUndo: () => {}
+  };
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(mcSrc, sandbox);
+
+  assert.equal(sandbox.toggleTimelinePhotoSelection("Sample_Main_House_Front.jpg", true), 1);
+  assert.equal(sandbox.applyTimelineBatchTags("Electrical", "Pole Barn"), 1);
+  const ov = sandbox.getPhotoTagOverrides();
+  assert.equal(ov["Sample_Main_House_Front.jpg"].category, "Electrical");
+  assert.equal(ov["Sample_Main_House_Front.jpg"].structTag, "Pole Barn");
+
+  assert.equal(sandbox.openPhotoTimelineLightbox(0), true);
+  assert.equal(els["pt-lightbox-modal"].style.display, "flex");
+  assert.ok(els["pt-lb-title"].textContent.length > 0);
+  const nextIdx = sandbox.stepPhotoTimelineLightbox(1);
+  assert.equal(nextIdx, 1);
+  sandbox.closePhotoTimelineLightbox();
+  assert.equal(els["pt-lightbox-modal"].style.display, "none");
+});
+
+check("98. Scenario UI split keeps ux_controller under 150 KB right before scenario_ui", () => {
+  const buildSrc = fs.readFileSync(path.join(rootDir, "scripts", "build-web.mjs"), "utf8");
+  const scPath = path.join(rootDir, "app-src", "parcelcraft_scenario_ui.js");
+  assert.ok(fs.existsSync(scPath), "Missing parcelcraft_scenario_ui.js");
+  const uxIdx = buildSrc.indexOf('"parcelcraft_ux_controller.js"');
+  const scIdx = buildSrc.indexOf('"parcelcraft_scenario_ui.js"');
+  assert.ok(uxIdx > 0 && scIdx > uxIdx, "Expected parcelcraft_scenario_ui.js right after parcelcraft_ux_controller.js");
+  const uxSizeKb = fs.statSync(path.join(rootDir, "app-src", "parcelcraft_ux_controller.js")).size / 1024;
+  assert.ok(uxSizeKb < 150, `Expected parcelcraft_ux_controller.js < 150 KB, got ${uxSizeKb.toFixed(1)} KB`);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 98 test groups passed.`);

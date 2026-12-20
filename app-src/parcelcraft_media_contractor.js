@@ -331,7 +331,64 @@
     return true;
   }
 
+  const PHOTO_TAG_OVERRIDES_KEY = "parcelcraft_photo_tag_overrides_v1";
   let _ptFilters = { year: "ALL", category: "ALL", query: "" };
+  let _ptSelectedKeys = new Set();
+  let _ptLightboxItems = [];
+  let _ptLightboxIdx = -1;
+  let _ptKeyListenerBound = false;
+
+  function _photoKey(p) {
+    return String((p && (p.relPath || p.fileName)) || "");
+  }
+
+  function getPhotoTagOverrides() {
+    const r = _mcRoot();
+    try {
+      if (typeof localStorage !== "undefined" && localStorage.getItem) {
+        const raw = localStorage.getItem(PHOTO_TAG_OVERRIDES_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") {
+            r.__photoTagOverrides = parsed;
+            return parsed;
+          }
+        }
+      }
+    } catch (_) {}
+    if (r.__photoTagOverrides && typeof r.__photoTagOverrides === "object") {
+      return r.__photoTagOverrides;
+    }
+    return {};
+  }
+
+  function savePhotoTagOverrides(map) {
+    const clean = map && typeof map === "object" ? map : {};
+    const r = _mcRoot();
+    r.__photoTagOverrides = clean;
+    try {
+      if (typeof localStorage !== "undefined" && localStorage.setItem) {
+        localStorage.setItem(PHOTO_TAG_OVERRIDES_KEY, JSON.stringify(clean));
+      }
+    } catch (_) {}
+    return clean;
+  }
+
+  function _mergePhotoOverride(p, overrides) {
+    const key = _photoKey(p);
+    const ov = key && overrides ? overrides[key] : null;
+    if (!ov || typeof ov !== "object") return { ...p, _photoKey: key };
+    return {
+      ...p,
+      _photoKey: key,
+      category: ov.category || p.category || "General",
+      structTag: ov.structTag !== undefined ? ov.structTag : (p.structTag || "")
+    };
+  }
+
+  function _jsArgEsc(s) {
+    return _mcEsc(String(s == null ? "" : s).replace(/\\/g, "\\\\").replace(/'/g, "\\'"));
+  }
 
   function groupPhotosByExifMonth(photos, filters) {
     const flt = filters || {};
@@ -346,7 +403,7 @@
         try { isoDate = new Date(Number(p.modifiedSecs) * 1000).toISOString().slice(0, 10); } catch (_) {}
       }
       const monthKey = isoDate ? isoDate.slice(0, 7) : "Undated";
-      return { ...p, _isoDate: isoDate, _monthKey: monthKey, _year: isoDate ? isoDate.slice(0, 4) : "Undated" };
+      return { ...p, _photoKey: _photoKey(p), _isoDate: isoDate, _monthKey: monthKey, _year: isoDate ? isoDate.slice(0, 4) : "Undated" };
     }).filter((p) => {
       if (yr !== "ALL" && p._year !== yr) return false;
       if (cat !== "ALL" && String(p.category || "General") !== cat) return false;
@@ -372,16 +429,236 @@
 
   function _getTimelineSourcePhotos() {
     const r = _mcRoot();
+    const overrides = getPhotoTagOverrides();
     const live = typeof r.__getIndexedWorkspacePhotos === "function" ? r.__getIndexedWorkspacePhotos() : [];
-    if (Array.isArray(live) && live.length > 0) return { photos: live, isSample: false };
+    if (Array.isArray(live) && live.length > 0) {
+      return { photos: live.map((p) => _mergePhotoOverride(p, overrides)), isSample: false };
+    }
+    const samples = [
+      { fileName: "Sample_Main_House_Front.jpg", folder: "Photos/Exterior", category: "Exterior", structTag: "Main House", dateTaken: "2026-08-19", sizeBytes: 1840000 },
+      { fileName: "Sample_Garage_Subpanel.jpg", folder: "Photos/Electrical", category: "Electrical", structTag: "Garage", dateTaken: "2026-08-04", sizeBytes: 1320000 },
+      { fileName: "Sample_Yard_Drainage.jpg", folder: "Photos/Site", category: "Site", structTag: "Yard", dateTaken: "2026-07-12", sizeBytes: 2150000 }
+    ];
     return {
       isSample: true,
-      photos: [
-        { fileName: "Sample_Main_House_Front.jpg", folder: "Photos/Exterior", category: "Exterior", structTag: "Main House", dateTaken: "2026-08-19", sizeBytes: 1840000 },
-        { fileName: "Sample_Garage_Subpanel.jpg", folder: "Photos/Electrical", category: "Electrical", structTag: "Garage", dateTaken: "2026-08-04", sizeBytes: 1320000 },
-        { fileName: "Sample_Yard_Drainage.jpg", folder: "Photos/Site", category: "Site", structTag: "Yard", dateTaken: "2026-07-12", sizeBytes: 2150000 }
-      ]
+      photos: samples.map((p) => _mergePhotoOverride(p, overrides))
     };
+  }
+
+  function _getFlatVisibleTimelinePhotos() {
+    const { photos } = _getTimelineSourcePhotos();
+    const groups = groupPhotosByExifMonth(photos, _ptFilters);
+    const flat = [];
+    groups.forEach((g) => g.items.forEach((p) => flat.push(p)));
+    return flat;
+  }
+
+  function toggleTimelinePhotoSelection(key, checked) {
+    const k = String(key || "");
+    if (!k) return _ptSelectedKeys.size;
+    if (checked === undefined) {
+      if (_ptSelectedKeys.has(k)) _ptSelectedKeys.delete(k);
+      else _ptSelectedKeys.add(k);
+    } else if (checked) {
+      _ptSelectedKeys.add(k);
+    } else {
+      _ptSelectedKeys.delete(k);
+    }
+    if (typeof renderFieldDocsModal === "function") renderFieldDocsModal();
+    return _ptSelectedKeys.size;
+  }
+
+  function selectAllVisibleTimelinePhotos(selectAll) {
+    if (selectAll === false) {
+      _ptSelectedKeys.clear();
+    } else {
+      const visible = _getFlatVisibleTimelinePhotos();
+      visible.forEach((p) => {
+        const k = _photoKey(p);
+        if (k) _ptSelectedKeys.add(k);
+      });
+    }
+    if (typeof renderFieldDocsModal === "function") renderFieldDocsModal();
+    return _ptSelectedKeys.size;
+  }
+
+  function applyTimelineBatchTags(categoryOverride, structTagOverride) {
+    const r = _mcRoot();
+    if (_ptSelectedKeys.size === 0) {
+      if (typeof r.showDesktopToast === "function") {
+        r.showDesktopToast("Select Photos First", "Check one or more timeline photos before applying tags.", { hideFileActions: true });
+      }
+      return 0;
+    }
+    let nextCat = categoryOverride;
+    let nextStruct = structTagOverride;
+    if (typeof document !== "undefined") {
+      if (nextCat === undefined) nextCat = document.querySelector("#pt-batch-cat")?.value || "";
+      if (nextStruct === undefined) nextStruct = document.querySelector("#pt-batch-struct")?.value || "";
+    }
+    const cleanCat = String(nextCat || "").trim();
+    const cleanStruct = String(nextStruct || "").trim();
+    if (!cleanCat && !cleanStruct) {
+      if (typeof r.showDesktopToast === "function") {
+        r.showDesktopToast("Choose a Tag", "Pick a category or enter a building/room tag to apply.", { hideFileActions: true });
+      }
+      return 0;
+    }
+    const prevSnap = JSON.parse(JSON.stringify(getPhotoTagOverrides()));
+    const nextMap = JSON.parse(JSON.stringify(prevSnap));
+    let count = 0;
+    _ptSelectedKeys.forEach((k) => {
+      const cur = nextMap[k] && typeof nextMap[k] === "object" ? { ...nextMap[k] } : {};
+      if (cleanCat) cur.category = cleanCat;
+      if (cleanStruct) cur.structTag = cleanStruct;
+      nextMap[k] = cur;
+      count++;
+    });
+    savePhotoTagOverrides(nextMap);
+    _ptSelectedKeys.clear();
+    if (typeof r.pushGlobalUndo === "function") {
+      r.pushGlobalUndo({
+        label: `Tagged ${count} timeline photo${count === 1 ? "" : "s"}`,
+        undo: () => {
+          savePhotoTagOverrides(prevSnap);
+          if (typeof renderFieldDocsModal === "function") renderFieldDocsModal();
+        },
+        redo: () => {
+          savePhotoTagOverrides(nextMap);
+          if (typeof renderFieldDocsModal === "function") renderFieldDocsModal();
+        }
+      });
+    }
+    if (typeof renderFieldDocsModal === "function") renderFieldDocsModal();
+    if (typeof r.showDesktopToast === "function") {
+      r.showDesktopToast("Tags Updated", `Updated ${count} photo${count === 1 ? "" : "s"}.`, { hideFileActions: true });
+    }
+    return count;
+  }
+
+  function _buildTimelineFallbackSvg(p) {
+    const title = _mcEsc(p.fileName || "Photo");
+    const cat = _mcEsc(p.category || "General");
+    const dt = _mcEsc(p._isoDate || "Undated");
+    return `<svg viewBox="0 0 640 240" width="100%" style="max-height:260px; display:block; background:#0f172a;" role="img" aria-label="${title}">
+      <defs><linearGradient id="ptg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#0b1120"/></linearGradient></defs>
+      <rect width="640" height="240" fill="url(#ptg)"/>
+      <g stroke="#334155" stroke-width="1" opacity="0.55">
+        <line x1="0" y1="185" x2="640" y2="185"/><line x1="120" y1="0" x2="120" y2="240"/><line x1="520" y1="0" x2="520" y2="240"/>
+      </g>
+      <polygon points="210,130 320,66 430,130" fill="#1d4ed8" opacity="0.45" stroke="#60a5fa" stroke-width="2"/>
+      <rect x="230" y="130" width="180" height="55" fill="#1e293b" stroke="#60a5fa" stroke-width="2"/>
+      <rect x="302" y="148" width="36" height="37" fill="#38bdf8" opacity="0.35" stroke="#93c5fd" stroke-width="1.5"/>
+      <text x="320" y="212" text-anchor="middle" fill="#e2e8f0" font-size="14" font-family="system-ui,sans-serif" font-weight="600">${cat} · ${dt}</text>
+      <text x="320" y="229" text-anchor="middle" fill="#94a3b8" font-size="11" font-family="system-ui,sans-serif">Sample preview card — open your property folder in ParcelCraft Desktop for full-resolution photos</text>
+    </svg>`;
+  }
+
+  function _renderTimelineLightboxActive() {
+    if (typeof document === "undefined") return false;
+    const modal = document.getElementById("pt-lightbox-modal");
+    const titleEl = document.getElementById("pt-lb-title");
+    const metaEl = document.getElementById("pt-lb-meta");
+    const visEl = document.getElementById("pt-lb-visual");
+    const detEl = document.getElementById("pt-lb-details");
+    if (!modal || _ptLightboxIdx < 0 || _ptLightboxIdx >= _ptLightboxItems.length) return false;
+
+    const p = _ptLightboxItems[_ptLightboxIdx];
+    const activeIdx = _ptLightboxIdx;
+    if (titleEl) titleEl.textContent = p.fileName || "Timeline Photo";
+    if (metaEl) metaEl.textContent = `${activeIdx + 1} of ${_ptLightboxItems.length} · ${p._isoDate || "Undated"} · ${p.category || "General"}`;
+    if (detEl) {
+      const cells = [
+        ["Date Taken", p._isoDate || "Undated"],
+        ["Category", p.category || "General"],
+        ["Building / Room", p.structTag || "Untagged"],
+        ["Size", `${Math.round(Number(p.sizeBytes || 0) / 1024)} KB`],
+        ["Folder", p.folder || "Photos"],
+        ["Timeline Position", `${activeIdx + 1} of ${_ptLightboxItems.length}`]
+      ];
+      detEl.innerHTML = cells.map(([k, v]) => `
+        <div style="padding:6px 8px; border:1px solid var(--border); border-radius:6px; background:var(--card);">
+          <div style="font-size:10px; color:var(--muted-foreground); text-transform:uppercase;">${_mcEsc(k)}</div>
+          <div style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_mcEsc(v)}</div>
+        </div>`).join("");
+    }
+    if (visEl) {
+      visEl.innerHTML = _buildTimelineFallbackSvg(p);
+      const r = _mcRoot();
+      if (p.relPath && typeof r.__readWorkspacePhotoDataUrl === "function") {
+        r.__readWorkspacePhotoDataUrl(p.relPath)
+          .then((url) => {
+            if (_ptLightboxIdx !== activeIdx || !url) return;
+            visEl.innerHTML = `<img src="${_mcEsc(url)}" alt="${_mcEsc(p.fileName || "Timeline Photo")}" class="pv-lightbox-img" />`;
+          })
+          .catch(() => {});
+      }
+    }
+    modal.style.display = "flex";
+    return true;
+  }
+
+  function _bindTimelineLightboxKeys() {
+    if (_ptKeyListenerBound || typeof document === "undefined" || !document.addEventListener) return;
+    _ptKeyListenerBound = true;
+    document.addEventListener("keydown", (e) => {
+      const modal = document.getElementById("pt-lightbox-modal");
+      if (!modal || modal.style.display !== "flex") return;
+      const tag = e.target && e.target.tagName ? String(e.target.tagName).toUpperCase() : "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        stepPhotoTimelineLightbox(-1);
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        stepPhotoTimelineLightbox(1);
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        closePhotoTimelineLightbox();
+      }
+    });
+  }
+
+  function openPhotoTimelineLightbox(keyOrIndex) {
+    _bindTimelineLightboxKeys();
+    const flat = _getFlatVisibleTimelinePhotos();
+    if (!flat.length) return false;
+    _ptLightboxItems = flat;
+    let idx = -1;
+    if (typeof keyOrIndex === "number" && Number.isFinite(keyOrIndex)) {
+      idx = Math.max(0, Math.min(flat.length - 1, Math.floor(keyOrIndex)));
+    } else {
+      const needle = String(keyOrIndex || "");
+      idx = flat.findIndex((p) => _photoKey(p) === needle || String(p.fileName || "") === needle);
+      if (idx < 0) idx = 0;
+    }
+    _ptLightboxIdx = idx;
+    _renderTimelineLightboxActive();
+    return true;
+  }
+
+  function stepPhotoTimelineLightbox(delta) {
+    if (!_ptLightboxItems.length) return -1;
+    const step = Number(delta || 0);
+    _ptLightboxIdx = (_ptLightboxIdx + step + _ptLightboxItems.length) % _ptLightboxItems.length;
+    _renderTimelineLightboxActive();
+    return _ptLightboxIdx;
+  }
+
+  function closePhotoTimelineLightbox() {
+    _ptLightboxIdx = -1;
+    if (typeof document !== "undefined") {
+      const modal = document.getElementById("pt-lightbox-modal");
+      if (modal) modal.style.display = "none";
+    }
+  }
+
+  function sendActiveTimelineLightboxToBeforeAfter(side) {
+    if (_ptLightboxIdx < 0 || _ptLightboxIdx >= _ptLightboxItems.length) return false;
+    const active = _ptLightboxItems[_ptLightboxIdx];
+    sendPhotoToBeforeAfter(side, active.fileName || "Photo");
+    closePhotoTimelineLightbox();
+    return true;
   }
 
   function onPhotoTimelineFilterChange() {
@@ -410,9 +687,11 @@
       if (Number(p.modifiedSecs) > 0) return new Date(Number(p.modifiedSecs) * 1000).toISOString().slice(0, 4);
       return "Undated";
     }))).sort().reverse();
-    const cats = Array.from(new Set(photos.map((p) => String(p.category || "General")))).sort();
+    const baseCats = ["Exterior", "Interior", "Electrical", "Plumbing", "HVAC", "Framing", "Roofing", "Site", "General"];
+    const cats = Array.from(new Set([...baseCats, ...photos.map((p) => String(p.category || "General"))])).sort();
     const groups = groupPhotosByExifMonth(photos, _ptFilters);
     const totalShown = groups.reduce((acc, g) => acc + g.items.length, 0);
+    const selCount = _ptSelectedKeys.size;
 
     const groupsHtml = groups.length ? groups.map((g) => `
       <div class="equip-row" style="gap:6px;">
@@ -420,17 +699,27 @@
           <strong style="color:#38bdf8; font-size:13px;">${_mcEsc(g.monthKey)}</strong>
           <span class="gap-chip">${g.items.length} photo${g.items.length === 1 ? "" : "s"}</span>
         </div>
-        ${g.items.map((p) => `
+        ${g.items.map((p) => {
+          const pk = _photoKey(p);
+          const pkArg = _jsArgEsc(pk);
+          const fnArg = _jsArgEsc(p.fileName);
+          const checked = _ptSelectedKeys.has(pk) ? "checked" : "";
+          return `
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding:5px 0; border-top:1px solid var(--border); font-size:12px;">
-            <div style="min-width:0; flex:1;">
-              <strong>${_mcEsc(p.fileName)}</strong>
-              <div class="equip-meta">${_mcEsc(p._isoDate || "Undated")} · ${_mcEsc(p.category || "General")}${p.structTag ? ` · ${_mcEsc(p.structTag)}` : ""} · ${Math.round(Number(p.sizeBytes || 0) / 1024)} KB</div>
+            <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
+              <input type="checkbox" ${checked} aria-label="Select ${_mcEsc(p.fileName)}" onchange="toggleTimelinePhotoSelection('${pkArg}', this.checked)" />
+              <div style="min-width:0; flex:1;">
+                <button type="button" onclick="openPhotoTimelineLightbox('${pkArg}')" style="background:none; border:none; padding:0; color:var(--foreground); font:inherit; font-weight:700; cursor:pointer; text-align:left;">${_mcEsc(p.fileName)}</button>
+                <div class="equip-meta">${_mcEsc(p._isoDate || "Undated")} · ${_mcEsc(p.category || "General")}${p.structTag ? ` · ${_mcEsc(p.structTag)}` : ""} · ${Math.round(Number(p.sizeBytes || 0) / 1024)} KB</div>
+              </div>
             </div>
             <div style="display:flex; gap:4px; flex-shrink:0;">
-              <button class="ot-chip" onclick="sendPhotoToBeforeAfter('before', '${_mcEsc(p.fileName)}')">Set Before</button>
-              <button class="ot-chip" onclick="sendPhotoToBeforeAfter('after', '${_mcEsc(p.fileName)}')">Set After</button>
+              <button class="ot-chip" onclick="openPhotoTimelineLightbox('${pkArg}')">View</button>
+              <button class="ot-chip" onclick="sendPhotoToBeforeAfter('before', '${fnArg}')">Set Before</button>
+              <button class="ot-chip" onclick="sendPhotoToBeforeAfter('after', '${fnArg}')">Set After</button>
             </div>
-          </div>`).join("")}
+          </div>`;
+        }).join("")}
       </div>`).join("") : `<div class="pc-empty-state">No photos match your current timeline filters.</div>`;
 
     return `
@@ -453,6 +742,17 @@
           </select>
           <input id="pt-flt-query" type="text" class="build-input" style="flex:1; min-width:150px;" value="${_mcEsc(_ptFilters.query)}" placeholder="Search by filename, building, or date…" oninput="onPhotoTimelineFilterChange()" />
         </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; padding-top:6px; border-top:1px solid var(--border); font-size:12px;">
+          <button class="ot-chip" onclick="selectAllVisibleTimelinePhotos(true)">Select All</button>
+          <button class="ot-chip" onclick="selectAllVisibleTimelinePhotos(false)">Clear</button>
+          <span class="gap-chip">${selCount} selected</span>
+          <select id="pt-batch-cat" class="build-select" style="width:135px;">
+            <option value="">Keep Category</option>
+            ${baseCats.map((c) => `<option value="${_mcEsc(c)}">${_mcEsc(c)}</option>`).join("")}
+          </select>
+          <input id="pt-batch-struct" type="text" class="build-input" style="flex:1; min-width:140px;" placeholder="Building or room tag (e.g., Pole Barn)" />
+          <button class="ot-chip" data-active="true" onclick="applyTimelineBatchTags()">Apply Tags</button>
+        </div>
       </div>
       ${groupsHtml}`;
   }
@@ -466,6 +766,14 @@
     exportContractorBidPacketHtml,
     acceptContractorQuoteToBudget,
     groupPhotosByExifMonth,
+    getPhotoTagOverrides,
+    toggleTimelinePhotoSelection,
+    selectAllVisibleTimelinePhotos,
+    applyTimelineBatchTags,
+    openPhotoTimelineLightbox,
+    stepPhotoTimelineLightbox,
+    closePhotoTimelineLightbox,
+    sendActiveTimelineLightboxToBeforeAfter,
     onPhotoTimelineFilterChange,
     sendPhotoToBeforeAfter,
     renderPhotoTimelineHtml

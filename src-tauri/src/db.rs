@@ -1210,6 +1210,109 @@ pub struct DbHealthReport {
     pub backup_count: usize,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupDiffSummary {
+    pub filename: String,
+    pub backup_size_bytes: u64,
+    pub integrity_ok: bool,
+    pub backup_profile_name: String,
+    pub live_profile_name: String,
+    pub backup_structures: usize,
+    pub live_structures: usize,
+    pub delta_structures: i64,
+    pub backup_scenarios: usize,
+    pub live_scenarios: usize,
+    pub delta_scenarios: i64,
+    pub backup_rooms: usize,
+    pub live_rooms: usize,
+    pub delta_rooms: i64,
+    pub backup_records: usize,
+    pub live_records: usize,
+    pub delta_records: i64,
+}
+
+fn read_db_counts(conn: &Connection) -> (String, usize, usize, usize, usize) {
+    let profile_name: String = conn
+        .query_row("SELECT name FROM property_profile WHERE id = 1", [], |r| r.get(0))
+        .optional()
+        .ok()
+        .flatten()
+        .filter(|s: &String| !s.trim().is_empty())
+        .unwrap_or_else(|| "Unnamed Property".to_string());
+    let structures: usize = conn
+        .query_row("SELECT COUNT(*) FROM structures;", [], |r| r.get::<_, i64>(0))
+        .unwrap_or(0)
+        .max(0) as usize;
+    let scenarios: usize = conn
+        .query_row("SELECT COUNT(*) FROM scenarios;", [], |r| r.get::<_, i64>(0))
+        .unwrap_or(0)
+        .max(0) as usize;
+    let rooms: usize = conn
+        .query_row("SELECT COUNT(*) FROM kv_collections WHERE ns = 'rooms';", [], |r| r.get::<_, i64>(0))
+        .unwrap_or(0)
+        .max(0) as usize;
+    let records: usize = conn
+        .query_row("SELECT COUNT(*) FROM kv_collections;", [], |r| r.get::<_, i64>(0))
+        .unwrap_or(0)
+        .max(0) as usize;
+    (profile_name, structures, scenarios, rooms, records)
+}
+
+pub fn inspect_property_db_backup_diff(
+    db_path: &Path,
+    backup_dir: &Path,
+    filename: &str,
+) -> Result<BackupDiffSummary, String> {
+    let clean = filename.trim();
+    if clean.is_empty()
+        || clean.contains('/')
+        || clean.contains('\\')
+        || clean.contains("..")
+        || !clean.to_ascii_lowercase().ends_with(".db")
+    {
+        return Err("Invalid backup filename.".to_string());
+    }
+    let src = backup_dir.join(clean);
+    if !src.is_file() {
+        return Err(format!("Backup snapshot not found: {clean}"));
+    }
+    let backup_size_bytes = fs::metadata(&src).map(|m| m.len()).unwrap_or(0);
+    let ro_conn = Connection::open_with_flags(&src, OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .map_err(|e| format!("Failed opening backup snapshot read-only: {e}"))?;
+    let check: String = ro_conn
+        .query_row("PRAGMA quick_check;", [], |r| r.get(0))
+        .unwrap_or_else(|_| "error".to_string());
+    let integrity_ok = check.eq_ignore_ascii_case("ok");
+    let (backup_profile_name, backup_structures, backup_scenarios, backup_rooms, backup_records) =
+        read_db_counts(&ro_conn);
+    drop(ro_conn);
+
+    let live_conn = open_property_db(db_path)?;
+    let (live_profile_name, live_structures, live_scenarios, live_rooms, live_records) =
+        read_db_counts(&live_conn);
+
+    Ok(BackupDiffSummary {
+        filename: clean.to_string(),
+        backup_size_bytes,
+        integrity_ok,
+        backup_profile_name,
+        live_profile_name,
+        backup_structures,
+        live_structures,
+        delta_structures: backup_structures as i64 - live_structures as i64,
+        backup_scenarios,
+        live_scenarios,
+        delta_scenarios: backup_scenarios as i64 - live_scenarios as i64,
+        backup_rooms,
+        live_rooms,
+        delta_rooms: backup_rooms as i64 - live_rooms as i64,
+        backup_records,
+        live_records,
+        delta_records: backup_records as i64 - live_records as i64,
+    })
+}
+
 pub fn get_property_db_health(db_path: &Path, backup_dir: &Path) -> Result<DbHealthReport, String> {
     let conn = open_property_db(db_path)?;
     let check: String = conn
@@ -1480,6 +1583,92 @@ mod tests {
         assert_eq!(before - pruned, 3);
         let after = list_property_db_backups(&tmp, &backups).unwrap().len();
         assert_eq!(after, 3);
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn backup_diff_preview_reports_deltas_and_guards_path() {
+        let tmp = std::env::temp_dir().join(format!("parcelcraft_diff_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let db = tmp.join("parcelcraft.db");
+        let backups = tmp.join("Backups");
+
+        let mut prof = PropertyProfile::default();
+        prof.name = "Original Lot".to_string();
+        save_profile_db(&db, &prof).unwrap();
+
+        let st = PropertyStructure {
+            id: "STR-1".to_string(),
+            code: "B1".to_string(),
+            name: "Main House".to_string(),
+            category: "Residence".to_string(),
+            x_ft: 0.0,
+            y_ft: 0.0,
+            z_ft: 0.0,
+            width_ft: 40.0,
+            length_ft: 30.0,
+            eave_ft: 9.0,
+            ridge_ft: 16.0,
+            rot_deg: 0.0,
+            roof_type: "gable".to_string(),
+            wall_color: "#e2e8f0".to_string(),
+            roof_color: "#334155".to_string(),
+            floor_type: "slab".to_string(),
+            has_basement: false,
+            basement_depth_ft: 0.0,
+            notes: "".to_string(),
+            meta_json: "{}".to_string(),
+        };
+        save_structure_db(&db, &st).unwrap();
+        sync_scenarios_db(&db, &[json!({ "id": "SCEN-1", "name": "Deck Plan" })]).unwrap();
+        save_collection_records_db(
+            &db,
+            "rooms",
+            &[
+                json!({ "id": "RM-1", "name": "Kitchen" }),
+                json!({ "id": "RM-2", "name": "Living Room" }),
+            ],
+            &["id", "name"],
+        )
+        .unwrap();
+
+        let (snap_path, _) = backup_property_db_snapshot(&db, &backups).unwrap();
+        let snap_name = snap_path.file_name().unwrap().to_string_lossy().to_string();
+
+        // Mutate live DB after snapshot
+        prof.name = "Updated Lot".to_string();
+        save_profile_db(&db, &prof).unwrap();
+        delete_structure_db(&db, "STR-1").unwrap();
+        sync_scenarios_db(
+            &db,
+            &[
+                json!({ "id": "SCEN-1", "name": "Deck Plan" }),
+                json!({ "id": "SCEN-2", "name": "Fence Plan" }),
+            ],
+        )
+        .unwrap();
+        save_collection_records_db(
+            &db,
+            "rooms",
+            &[json!({ "id": "RM-1", "name": "Kitchen" })],
+            &["id", "name"],
+        )
+        .unwrap();
+
+        // Path guards
+        assert!(inspect_property_db_backup_diff(&db, &backups, "../evil.db").is_err());
+        assert!(inspect_property_db_backup_diff(&db, &backups, "a/b.db").is_err());
+        assert!(inspect_property_db_backup_diff(&db, &backups, "bad.txt").is_err());
+
+        let diff = inspect_property_db_backup_diff(&db, &backups, &snap_name).unwrap();
+        assert!(diff.integrity_ok);
+        assert_eq!(diff.backup_profile_name, "Original Lot");
+        assert_eq!(diff.live_profile_name, "Updated Lot");
+        assert_eq!(diff.delta_structures, 1);
+        assert_eq!(diff.delta_scenarios, -1);
+        assert_eq!(diff.delta_rooms, 1);
+        assert_eq!(diff.delta_records, 1);
 
         let _ = fs::remove_dir_all(&tmp);
     }

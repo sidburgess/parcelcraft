@@ -906,6 +906,76 @@
     if (Array.isArray(window.__lastWorkspaceBackups)) {
       _renderWorkspaceBackupsList(window.__lastWorkspaceBackups);
     }
+    if (filename) {
+      if (typeof window.previewWorkspaceBackupDiffUI === "function") {
+        window.previewWorkspaceBackupDiffUI(filename);
+      }
+    } else if (typeof window.closeBackupDiffPreviewUI === "function") {
+      window.closeBackupDiffPreviewUI();
+    }
+  };
+
+  window.formatBackupDiffSummaryHtml = function (diff) {
+    const d = diff || {};
+    const fmtDelta = (val) => {
+      const n = Number(val || 0);
+      if (n > 0) return `<span class="equip-badge ACTIVE">+${n}</span>`;
+      if (n < 0) return `<span class="equip-badge MAINTENANCE">${n}</span>`;
+      return `<span class="gap-chip">No change</span>`;
+    };
+    const row = (label, liveVal, bkVal, deltaVal) => `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:4px 0; border-top:1px solid var(--border);">
+        <span>${_escBackupHtml(label)}</span>
+        <span style="display:inline-flex; align-items:center; gap:6px;">
+          <span style="color:var(--muted-foreground);">${Number(liveVal || 0)} &rarr; <strong>${Number(bkVal || 0)}</strong></span>
+          ${fmtDelta(deltaVal)}
+        </span>
+      </div>`;
+    const renamed = String(d.backupProfileName || "") !== String(d.liveProfileName || "");
+    const intOk = Boolean(d.integrityOk);
+    return `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:5px;">
+        <div style="min-width:0;">
+          <strong>Preview Diff: ${_escBackupHtml(d.filename || "Snapshot")}</strong>
+          <div style="color:var(--muted-foreground);">${_escBackupHtml(_formatBackupBytes(d.backupSizeBytes))} · Property: ${renamed ? `<span>${_escBackupHtml(d.liveProfileName || "")} &rarr; <strong>${_escBackupHtml(d.backupProfileName || "")}</strong></span>` : `<strong>${_escBackupHtml(d.backupProfileName || "")}</strong>`}</div>
+        </div>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <span class="equip-badge ${intOk ? "ACTIVE" : "SAFETY"}">${intOk ? "Integrity OK" : "Check Failed"}</span>
+          <button class="ot-chip" onclick="closeBackupDiffPreviewUI()">Close Preview</button>
+        </div>
+      </div>
+      ${row("Buildings", d.liveStructures, d.backupStructures, d.deltaStructures)}
+      ${row("Plans", d.liveScenarios, d.backupScenarios, d.deltaScenarios)}
+      ${row("Rooms", d.liveRooms, d.backupRooms, d.deltaRooms)}
+      ${row("Saved Records", d.liveRecords, d.backupRecords, d.deltaRecords)}
+      <div style="margin-top:6px; color:var(--muted-foreground);">Restoring automatically saves a Safety Copy of your current database before replacing anything.</div>`;
+  };
+
+  window.closeBackupDiffPreviewUI = function () {
+    const el = document.getElementById("set-backup-diff-preview");
+    if (el) {
+      el.style.display = "none";
+      el.innerHTML = "";
+    }
+  };
+
+  window.previewWorkspaceBackupDiffUI = async function (filename) {
+    const el = document.getElementById("set-backup-diff-preview");
+    if (!el || !filename) return null;
+    el.style.display = "block";
+    if (!hasTauri) {
+      el.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px;"><span>Live SQLite backup diff preview runs in ParcelCraft Desktop.</span><button class="ot-chip" onclick="closeBackupDiffPreviewUI()">Close Preview</button></div>`;
+      return null;
+    }
+    el.innerHTML = `<div style="color:var(--muted-foreground);">Inspecting snapshot ${_escBackupHtml(filename)} (read-only)…</div>`;
+    try {
+      const diff = await invoke("preview_workspace_backup_diff", { filename });
+      el.innerHTML = window.formatBackupDiffSummaryHtml(diff);
+      return diff;
+    } catch (err) {
+      el.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px;"><span style="color:#f87171;">Could not inspect backup: ${_escBackupHtml(err)}</span><button class="ot-chip" onclick="closeBackupDiffPreviewUI()">Close Preview</button></div>`;
+      return null;
+    }
   };
 
   function _renderWorkspaceBackupsList(items) {
@@ -929,6 +999,7 @@
             <div style="color:var(--muted-foreground);">${_escBackupHtml(dt)} · ${_escBackupHtml(sizeStr)}</div>
           </div>
           <div style="display:flex; gap:4px; flex-shrink:0;">
+            <button class="ot-chip" onclick="previewWorkspaceBackupDiffUI('${_escBackupHtml(fn)}')">Preview Diff</button>
             ${isPending
               ? `<button class="ot-chip" style="background:#ef4444; border-color:#ef4444; color:#fff;" onclick="restoreWorkspaceBackupUI('${_escBackupHtml(fn)}')">Confirm Restore</button><button class="ot-chip" onclick="promptRestoreBackupUI(null)">Cancel</button>`
               : `<button class="ot-chip" onclick="promptRestoreBackupUI('${_escBackupHtml(fn)}')">Restore</button>`}
@@ -943,7 +1014,7 @@
     if (!sumEl) return null;
     const diag = typeof window.getParcelCraftDiagnostics === "function"
       ? window.getParcelCraftDiagnostics()
-      : { version: "5.1.0", structureCount: 0, roomCount: 0, scenarioCount: 0, lastFrameMs: 0, frameCount: 0, renderErrors: 0 };
+      : { version: "5.3.0", structureCount: 0, roomCount: 0, scenarioCount: 0, lastFrameMs: 0, frameCount: 0, renderErrors: 0 };
     if (!hasTauri) {
       if (badgeEl) {
         badgeEl.textContent = diag.renderErrors === 0 ? "Healthy" : `${diag.renderErrors} Render Warn`;
@@ -972,6 +1043,7 @@
   };
 
   window.__getIndexedWorkspacePhotos = () => (Array.isArray(PV_STATE.photos) ? PV_STATE.photos.slice() : []);
+  window.__readWorkspacePhotoDataUrl = readPhotoDataUrl;
 
   window.pruneWorkspaceBackupsUI = async function () {
     const statEl = document.getElementById("set-backup-status");

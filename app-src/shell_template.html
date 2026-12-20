@@ -1544,6 +1544,33 @@ __HEAD_EXTRA__
   </div>
 </div>
 
+<!-- Photo Timeline Lightbox Modal -->
+<div id="pt-lightbox-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="Timeline Photo Viewer" onclick="if(event.target===this)closePhotoTimelineLightbox()">
+  <div class="equip-box" style="width:860px; max-width:96vw;">
+    <div class="equip-hdr">
+      <div style="min-width:0;">
+        <div id="pt-lb-title" class="ws-title" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Timeline Photo</div>
+        <div id="pt-lb-meta" style="font-size:12px; color:var(--muted-foreground);"></div>
+      </div>
+      <button class="close-btn" onclick="closePhotoTimelineLightbox()" title="Close Photo Viewer (Esc)">&times;</button>
+    </div>
+    <div style="padding:12px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; background:var(--background); min-height:240px;">
+      <div id="pt-lb-visual" style="width:100%; display:flex; align-items:center; justify-content:center; min-height:190px; border-radius:8px; background:var(--card); border:1px solid var(--border); overflow:hidden;"></div>
+      <div id="pt-lb-details" style="width:100%; display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; font-size:12px;"></div>
+    </div>
+    <div style="padding:10px 14px; border-top:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; background:var(--card);">
+      <div style="display:flex; gap:6px;">
+        <button class="ot-chip" onclick="stepPhotoTimelineLightbox(-1)">&larr; Prev</button>
+        <button class="ot-chip" onclick="stepPhotoTimelineLightbox(1)">Next &rarr;</button>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:6px;">
+        <button class="ot-chip" onclick="sendActiveTimelineLightboxToBeforeAfter('before')">Set Before</button>
+        <button class="ot-chip" data-active="true" onclick="sendActiveTimelineLightboxToBeforeAfter('after')">Set After</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- Master Project Roadmap & Budget Roll-Up Modal -->
 <div id="roadmap-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="Project Roadmap" onclick="if(event.target===this)closeRoadmapModal()">
   <div class="equip-box" style="width:880px;">
@@ -1651,6 +1678,7 @@ __HEAD_EXTRA__
           <label style="font-size:11px; display:inline-flex; align-items:center; gap:5px; margin-left:auto;">Keep Latest:<input id="set-backup-retention" type="number" min="3" max="200" step="1" value="20" class="build-input" style="width:66px;" /></label>
         </div>
         <div id="set-backup-list" style="margin-top:8px; display:flex; flex-direction:column; gap:5px; max-height:165px; overflow-y:auto;"></div>
+        <div id="set-backup-diff-preview" style="display:none; margin-top:8px; padding:8px 10px; border:1px solid var(--border); border-radius:7px; background:var(--background); font-size:11px;"></div>
       </div>
       <div class="equip-row">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
