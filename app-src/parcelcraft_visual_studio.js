@@ -995,12 +995,13 @@ function renderFloorplanCanvas() {
   const c2 = cv.getContext("2d");
   if (!c2) return;
   const { sw, sl, scale, ox, oy, W, H } = m;
+  const isLight = typeof document !== "undefined" && document.documentElement.classList.contains("light");
   c2.clearRect(0, 0, W, H);
-  c2.fillStyle = "#0b1120";
+  c2.fillStyle = isLight ? "#f8fafc" : "#0b1120";
   c2.fillRect(0, 0, W, H);
 
   // Exterior shell + 2-ft grid
-  c2.strokeStyle = "#1e293b";
+  c2.strokeStyle = isLight ? "rgba(15,23,42,0.08)" : "#1e293b";
   c2.lineWidth = 1;
   for (let gx = 0; gx <= sw; gx += 4) {
     const px = ox + gx * scale;
@@ -1010,12 +1011,12 @@ function renderFloorplanCanvas() {
     const py = oy + gy * scale;
     c2.beginPath(); c2.moveTo(ox, py); c2.lineTo(ox + sw * scale, py); c2.stroke();
   }
-  c2.strokeStyle = "#94a3b8";
+  c2.strokeStyle = isLight ? "#475569" : "#94a3b8";
   c2.lineWidth = 2.5;
   c2.strokeRect(ox, oy, sw * scale, sl * scale);
 
   // Exterior building dimension labels
-  c2.fillStyle = "#94a3b8";
+  c2.fillStyle = isLight ? "#334155" : "#94a3b8";
   c2.font = "600 11px ui-monospace, Consolas, monospace";
   c2.textAlign = "center";
   c2.fillText(`${sw} ft`, ox + sw * scale * 0.5, Math.max(12, oy - 7));
@@ -1035,19 +1036,19 @@ function renderFloorplanCanvas() {
     const x0 = ox + (rx + sw * 0.5 - rw * 0.5) * scale;
     const y0 = oy + (ry + sl * 0.5 - rl * 0.5) * scale;
     const sel = r.id === _fpState.selectedRoomId;
-    c2.fillStyle = sel ? "rgba(56, 189, 248, 0.25)" : "rgba(16, 185, 129, 0.16)";
-    c2.strokeStyle = sel ? "#38bdf8" : "#10b981";
+    c2.fillStyle = sel ? (isLight ? "rgba(3, 105, 161, 0.16)" : "rgba(56, 189, 248, 0.25)") : "rgba(16, 185, 129, 0.16)";
+    c2.strokeStyle = sel ? (isLight ? "#0369a1" : "#38bdf8") : (isLight ? "#047857" : "#10b981");
     c2.lineWidth = sel ? 2.4 : 1.6;
     c2.fillRect(x0, y0, rw * scale, rl * scale);
     c2.strokeRect(x0, y0, rw * scale, rl * scale);
-    c2.fillStyle = "#f8fafc";
+    c2.fillStyle = isLight ? "#0f172a" : "#f8fafc";
     c2.font = "700 11px -apple-system, sans-serif";
     c2.textAlign = "center";
     c2.fillText(`${r.name} (${rw}'×${rl}')`, x0 + rw * scale * 0.5, y0 + rl * scale * 0.5);
 
     if (sel && _fpState.tool === "select") {
-      c2.fillStyle = "#38bdf8";
-      c2.strokeStyle = "#0b1120";
+      c2.fillStyle = isLight ? "#0369a1" : "#38bdf8";
+      c2.strokeStyle = isLight ? "#ffffff" : "#0b1120";
       c2.lineWidth = 1.5;
       [[x0, y0], [x0 + rw * scale, y0], [x0, y0 + rl * scale], [x0 + rw * scale, y0 + rl * scale]].forEach(([hx, hy]) => {
         c2.fillRect(hx - 4.5, hy - 4.5, 9, 9);
@@ -1091,9 +1092,9 @@ function renderFloorplanCanvas() {
     const tw = c2.measureText(lbl).width + 10;
     const lx = rx0 + w * scale * 0.5;
     const ly = ry0 + l * scale * 0.5;
-    c2.fillStyle = "rgba(15,23,42,0.92)";
+    c2.fillStyle = isLight ? "rgba(255,255,255,0.94)" : "rgba(15,23,42,0.92)";
     c2.fillRect(lx - tw * 0.5, ly - 9, tw, 18);
-    c2.fillStyle = "#fde68a";
+    c2.fillStyle = isLight ? "#0f172a" : "#fde68a";
     c2.textAlign = "center";
     c2.fillText(lbl, lx, ly + 4);
   }

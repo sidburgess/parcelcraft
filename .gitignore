@@ -2,3 +2,4 @@ node_modules/
 dist/
 src-tauri/target/
 *.log
+.agents/rules/local-admin-path.md

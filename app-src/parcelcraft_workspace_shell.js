@@ -27,7 +27,7 @@
     projects: {
       id: "projects",
       label: "Projects",
-      title: "Projects & Estimates",
+      title: "Projects",
       modalId: "wbs-modal",
       railBtnId: "tab-btn-portfolio",
       renderFnName: "renderWbsPortfolioModal"
@@ -35,7 +35,7 @@
     utilities: {
       id: "utilities",
       label: "Utilities",
-      title: "Systems & Utilities",
+      title: "Utilities",
       modalId: "utilities-modal",
       railBtnId: "tab-btn-utilities",
       renderFnName: "renderUtilitiesModal"
@@ -51,7 +51,7 @@
     properties: {
       id: "properties",
       label: "Properties",
-      title: "Properties & Setup",
+      title: "Properties",
       modalId: "property-modal",
       railBtnId: "tab-btn-property",
       renderFnName: "renderPropertyHubModal"

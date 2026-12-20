@@ -166,8 +166,8 @@ function applyUxModeToDom(mode) {
   const btn = document.getElementById("btn-ux-mode");
   if (btn) {
     btn.textContent = isSimple ? "Simple" : "Pro";
-    btn.style.borderColor = isSimple ? "#10b981" : "#38bdf8";
-    btn.style.color = isSimple ? "#10b981" : "#38bdf8";
+    btn.style.borderColor = isSimple ? "var(--accent-green)" : "var(--accent-sky)";
+    btn.style.color = isSimple ? "var(--accent-green)" : "var(--accent-sky)";
   }
   const sel = document.getElementById("set-ux-mode");
   if (sel) sel.value = cleanMode;

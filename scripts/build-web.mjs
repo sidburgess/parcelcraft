@@ -60,16 +60,19 @@ const offlineVars = `<style>
     color-scheme: dark;
     --background: #0b1120; --foreground: #f8fafc; --card: #111827;
     --border: #334155; --muted-foreground: #cbd5e1; --primary: #2563eb; --primary-foreground: #ffffff;
+    --accent-sky: #38bdf8; --accent-green: #34d399; --accent-amber: #fbbf24; --accent-red: #f87171;
   }
   html.light {
     color-scheme: light;
     --background: #f8fafc; --foreground: #0f172a; --card: #ffffff;
     --border: #cbd5e1; --muted-foreground: #475569; --primary: #2563eb; --primary-foreground: #ffffff;
+    --accent-sky: #0369a1; --accent-green: #047857; --accent-amber: #b45309; --accent-red: #b91c1c;
   }
   html.high-contrast {
     color-scheme: dark;
     --background: #000000; --foreground: #ffffff; --card: #0a0f1c;
     --border: #facc15; --muted-foreground: #f1f5f9; --primary: #38bdf8; --primary-foreground: #000000;
+    --accent-sky: #38bdf8; --accent-green: #4ade80; --accent-amber: #facc15; --accent-red: #f87171;
   }
 </style>`;
 

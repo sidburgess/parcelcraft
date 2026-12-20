@@ -1408,7 +1408,7 @@ check("67. Plain-English Help Guides reflect v4.x 5-workspace shell without lega
 
 check("68. Remaining pop-up tool dialogs use .ws-title and .btn-primary/.btn-secondary hierarchy", () => {
   const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
-  ["Compare Project Plans", "Project Roadmap &amp; Combined Budget", "Safety &amp; Fit Checks", "Hardware Store Shopping List", "Permits &amp; Inspection Checklist"].forEach((title) => {
+  ["Compare Project Plans", "Project Roadmap", "Safety Checks", "Hardware Store Shopping List", "Inspection Checklist"].forEach((title) => {
     assert.match(html, new RegExp(`<div class="ws-title">${title}</div>`), `Expected .ws-title for "${title}"`);
   });
   assert.match(html, /id="btn-save-settings"[^>]*class="btn-primary"/);
@@ -2514,4 +2514,25 @@ check("117. Legal Description to Base Parcel Map (Metes & Bounds, PLSS, Lot & Bl
   assert.match(pwSrc, /#f97316/);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 117 test groups passed.`);
+check("118. WCAG-AA Light Mode accent tokens, floating UI theming, 2D canvas & clean workspace titles", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const distHtml = fs.readFileSync(path.join(rootDir, "dist", "index.html"), "utf8");
+  assert.match(distHtml, /html\.light\s*\{[\s\S]*?--accent-sky:\s*#0369a1;[\s\S]*?--accent-green:\s*#047857;[\s\S]*?--accent-amber:\s*#b45309;[\s\S]*?--accent-red:\s*#b91c1c;/);
+  [html, distHtml].forEach((doc) => {
+    assert.match(doc, /\.ai-fab\s*\{/);
+    assert.match(doc, /html\.light\s+\.ai-fab\s*\{/);
+    assert.match(doc, /html\.light\s+\.map-place-banner\s*\{/);
+    assert.match(doc, /html\.light\s+\[style\*="color:#38bdf8"\]/);
+  });
+  const wsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_workspace_shell.js"), "utf8");
+  assert.match(wsSrc, /projects:\s*\{[\s\S]*?title:\s*"Projects"/);
+  assert.match(wsSrc, /utilities:\s*\{[\s\S]*?title:\s*"Utilities"/);
+  assert.match(wsSrc, /properties:\s*\{[\s\S]*?title:\s*"Properties"/);
+  ["Projects", "Help Guides", "Equipment", "Project Roadmap", "Safety Checks", "Inspection Checklist", "Price Book", "2D Floor Plan Editor"].forEach((t) => {
+    assert.ok(html.includes(`>${t}<`), `Expected clean title "${t}" in shell_template.html`);
+  });
+  const vsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_visual_studio.js"), "utf8");
+  assert.match(vsSrc, /const isLight = typeof document !== "undefined" && document\.documentElement\.classList\.contains\("light"\)/);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 118 test groups passed.`);

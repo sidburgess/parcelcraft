@@ -9,6 +9,33 @@ __HEAD_EXTRA__
   * { box-sizing: border-box; }
   html { color-scheme: dark; }
   html.light { color-scheme: light; }
+  html.light [style*="color:#38bdf8"], html.light [style*="color: #38bdf8"] { color: var(--accent-sky) !important; }
+  html.light [style*="color:#10b981"], html.light [style*="color: #10b981"] { color: var(--accent-green) !important; }
+  html.light [style*="color:#f59e0b"], html.light [style*="color: #f59e0b"] { color: var(--accent-amber) !important; }
+  html.light [style*="color:#facc15"], html.light [style*="color: #facc15"] { color: var(--accent-amber) !important; }
+  html.light [style*="border-color:#38bdf8"], html.light [style*="border-color: #38bdf8"] { border-color: var(--accent-sky) !important; }
+  html.light .map-place-banner {
+    background: rgba(255, 255, 255, 0.97); color: #0f172a;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
+  }
+  html.light #pd-sub { color: var(--accent-green) !important; }
+  html.light #update-banner > div > div { color: var(--muted-foreground) !important; }
+  html.light .build-measure-pill {
+    background: rgba(255, 255, 255, 0.97); color: #0f172a;
+    border-color: var(--primary); box-shadow: 0 6px 18px rgba(15, 23, 42, 0.16);
+  }
+  .ai-fab {
+    position: fixed; right: 14px; bottom: 98px; z-index: 48;
+    display: inline-flex; align-items: center; gap: 6px; padding: 8px 13px; border-radius: 999px;
+    border: 1px solid #38bdf8; background: rgba(15, 23, 42, 0.92); color: #e0f2fe;
+    font-size: 12px; font-weight: 700; cursor: pointer; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  }
+  .ai-fab svg { stroke: #38bdf8; }
+  html.light .ai-fab {
+    background: #ffffff; color: #0f172a; border: 1px solid #2563eb;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14);
+  }
+  html.light .ai-fab svg { stroke: #2563eb; }
   select option, select optgroup {
     background-color: var(--card, #111827);
     color: var(--foreground, #f8fafc);
@@ -52,7 +79,7 @@ __HEAD_EXTRA__
     height: 30px; padding: 0 9px; gap: 6px; font-weight: 600; max-width: 172px;
     justify-content: space-between;
   }
-  .tb-dd-scen { border-color: #38bdf8; max-width: 168px; }
+  .tb-dd-scen { border-color: var(--accent-sky); max-width: 168px; }
   .tb-dd-lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .tb-dd-caret { font-size: 10px; opacity: 0.78; flex-shrink: 0; line-height: 1; }
   .tb-dd-menu {
@@ -88,7 +115,7 @@ __HEAD_EXTRA__
     line-height: 1.3; vertical-align: middle; white-space: nowrap; font-family: inherit;
     background-color: var(--background); color: var(--foreground); border: 1px solid var(--border); outline: none; cursor: pointer;
   }
-  .scen-select { max-width: 158px; border-color: #38bdf8; }
+  .scen-select { max-width: 158px; border-color: var(--accent-sky); }
   .loc-select:hover, .elev-select:hover { border-color: var(--primary); }
   .search-trigger {
     height: 30px; display: flex; align-items: center; gap: 4px; padding: 0 7px; border-radius: 6px;
@@ -222,7 +249,7 @@ __HEAD_EXTRA__
   .ot-chev.exp:hover { color: var(--foreground); background: rgba(128,128,128,0.16); }
   .ot-pip { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; display: inline-block; }
   .ot-pip.round { border-radius: 999px; }
-  .ot-rel-tag { font-size: 12px; color: #38bdf8; font-weight: 700; flex-shrink: 0; margin-right: 1px; }
+  .ot-rel-tag { font-size: 12px; color: var(--accent-sky); font-weight: 700; flex-shrink: 0; margin-right: 1px; }
   .ot-lbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
   .ot-qty {
     font-size: 12px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
@@ -428,7 +455,7 @@ __HEAD_EXTRA__
     background: var(--background, #0b1120); margin-bottom: 6px; cursor: pointer; font-size: 12px;
   }
   .scen-card:hover { border-color: var(--primary, #2563eb); }
-  .scen-card.active { border-color: #38bdf8; box-shadow: inset 3px 0 0 #38bdf8; background: rgba(56, 189, 248, 0.10); }
+  .scen-card.active { border-color: var(--accent-sky); box-shadow: inset 3px 0 0 var(--accent-sky); background: rgba(56, 189, 248, 0.10); }
   .scen-pill {
     display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 12px;
     font-weight: 700; background: var(--card, #111827); border: 1px solid var(--border, #334155);
@@ -642,10 +669,10 @@ __HEAD_EXTRA__
   .save-pill {
     display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 7px; border-radius: 999px;
     font-size: 11px; font-weight: 600; border: 1px solid var(--border); background: var(--background);
-    color: #10b981; white-space: nowrap; flex-shrink: 0;
+    color: var(--accent-green); white-space: nowrap; flex-shrink: 0;
   }
-  .save-pill[data-state="saving"] { color: #f59e0b; border-color: #f59e0b; }
-  .save-pill[data-state="error"] { color: #ef4444; border-color: #ef4444; }
+  .save-pill[data-state="saving"] { color: var(--accent-amber); border-color: var(--accent-amber); }
+  .save-pill[data-state="error"] { color: var(--accent-red); border-color: var(--accent-red); }
   .build-measure-pill {
     position: fixed; pointer-events: none; z-index: 45; display: none; padding: 5px 9px; border-radius: 7px;
     background: rgba(15, 23, 42, 0.94); color: #f8fafc; border: 1px solid #38bdf8;
@@ -890,7 +917,7 @@ __HEAD_EXTRA__
       </button>
 
       <button id="btn-inspector-toggle" onclick="toggleInspector()" class="hdr-btn only-3d" title="Show or hide details for whatever you clicked in 3D (Shortcut: ])">Info</button>
-      <button id="btn-ux-mode" onclick="toggleUxModeUI()" class="hdr-btn" title="Switch between clean Simple Mode (plain English) and Pro / Engineering Mode" style="border-color:#10b981; color:#10b981; font-weight:700;">Simple</button>
+      <button id="btn-ux-mode" onclick="toggleUxModeUI()" class="hdr-btn" title="Switch between clean Simple Mode (plain English) and Pro / Engineering Mode" style="border-color:var(--accent-green); color:var(--accent-green); font-weight:700;">Simple</button>
       __THEME_BTN__
     </div>
   </header>
@@ -1194,7 +1221,7 @@ __HEAD_EXTRA__
               <button id="btn-scen-shop" onclick="openShoppingListModal('active')" class="studio-card-btn" title="Materials shopping list for this plan"><span>🛒</span><span>Shopping List</span></button>
               <button id="btn-scen-checklist" onclick="openInspectionChecklistModal()" class="studio-card-btn" title="Permits and inspection checklist"><span>📋</span><span>Permit Checklist</span></button>
               <button id="btn-scen-costbook" onclick="openCostBookModal()" class="studio-card-btn" title="Adjust local material prices and labor rates"><span>💲</span><span>Material Prices</span></button>
-              <button id="btn-scen-portfolio" onclick="openWbsPortfolioModal()" class="studio-card-btn" style="grid-column:span 2; justify-content:center; border-color:#38bdf8;" title="Open all projects, budget, and receipts"><span>📊</span><span>All Projects &amp; Budget</span></button>
+              <button id="btn-scen-portfolio" onclick="openWbsPortfolioModal()" class="studio-card-btn" style="grid-column:span 2; justify-content:center; border-color:var(--accent-sky);" title="Open all projects, budget, and receipts"><span>📊</span><span>All Projects</span></button>
               <button id="btn-scen-engcad" onclick="openEngCadModal('cad')" class="studio-card-btn pro-only" style="grid-column:span 2; justify-content:center; border-color:#10b981;" title="Export 2D Floor Plans, Site Calculators, Schedule &amp; Bids"><span>📐</span><span>2D Floor Plans, Calculators, Schedule &amp; Bids</span></button>
             </div>
 
@@ -1544,7 +1571,7 @@ __HEAD_EXTRA__
 <div id="equip-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="Equipment and Safety Register" onclick="if(event.target===this)closeEquipmentRegister()">
   <div class="equip-box">
     <div class="equip-hdr">
-      <div class="ws-title">Equipment &amp; Safety List</div>
+      <div class="ws-title">Equipment</div>
       <div style="display:flex; align-items:center; gap:6px;">
         <button id="btn-equip-export" onclick="exportEquipmentRegisterCsv()" class="btn-secondary" title="Download Equipment List as CSV">Export CSV</button>
         <button class="close-btn" onclick="closeEquipmentRegister()" title="Close Equipment List">&times;</button>
@@ -1647,7 +1674,7 @@ __HEAD_EXTRA__
 <div id="roadmap-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="Project Roadmap" onclick="if(event.target===this)closeRoadmapModal()">
   <div class="equip-box" style="width:880px;">
     <div class="equip-hdr">
-      <div class="ws-title">Project Roadmap &amp; Combined Budget</div>
+      <div class="ws-title">Project Roadmap</div>
       <div style="display:flex; align-items:center; gap:6px;">
         <button id="btn-roadmap-shop" onclick="openShoppingListModal('roadmap')" class="btn-secondary" title="Build combined shopping list for checked plans">Shopping List</button>
         <button id="btn-roadmap-csv" onclick="exportRoadmapCsv()" class="btn-secondary">Export CSV</button>
@@ -1820,7 +1847,7 @@ __HEAD_EXTRA__
 <div id="preflight-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="Project Checks" onclick="if(event.target===this)closePreflightQaModal()">
   <div class="equip-box" style="width:820px;">
     <div class="equip-hdr">
-      <div class="ws-title">Safety &amp; Fit Checks</div>
+      <div class="ws-title">Safety Checks</div>
       <div style="display:flex; align-items:center; gap:6px;">
         <button id="btn-qa-export" onclick="exportPreflightQaCsv()" class="btn-secondary">Export CSV</button>
         <button class="close-btn" onclick="closePreflightQaModal()" title="Close Safety Checks (Esc)">&times;</button>
@@ -1864,7 +1891,7 @@ __HEAD_EXTRA__
 <div id="checklist-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="Inspection Checklist" onclick="if(event.target===this)closeInspectionChecklistModal()">
   <div class="equip-box" style="width:820px;">
     <div class="equip-hdr">
-      <div class="ws-title">Permits &amp; Inspection Checklist</div>
+      <div class="ws-title">Inspection Checklist</div>
       <div style="display:flex; align-items:center; gap:6px;">
         <button id="btn-chk-export" onclick="exportInspectionChecklistCsv()" class="btn-secondary">Export CSV</button>
         <button class="close-btn" onclick="closeInspectionChecklistModal()" title="Close Checklist (Esc)">&times;</button>
@@ -1879,7 +1906,7 @@ __HEAD_EXTRA__
 <div id="costbook-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="Material and Labor Price Book" onclick="if(event.target===this)closeCostBookModal()">
   <div class="equip-box" style="width:840px;">
     <div class="equip-hdr">
-      <div class="ws-title">Material &amp; Labor Price Book</div>
+      <div class="ws-title">Price Book</div>
       <div style="display:flex; align-items:center; gap:6px;">
         <button id="btn-cb-reset" onclick="resetCostBookDefaultsUI()" class="btn-secondary">Reset Defaults</button>
         <button id="btn-cb-save" onclick="saveCostBookModalUI()" class="btn-primary">Save Prices</button>
@@ -1900,7 +1927,7 @@ __HEAD_EXTRA__
   <div class="equip-box">
     <div class="equip-hdr">
       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; min-width:0; flex:1;">
-        <span class="ws-title">Projects &amp; Budget Planner</span>
+        <span class="ws-title">Projects</span>
         <span class="ws-sub hide-md">Track improvements, receipts, shopping lists, and seasonal steps</span>
         <span id="wbs-source-badge" class="equip-badge ACTIVE">Saved</span>
       </div>
@@ -2061,7 +2088,7 @@ __HEAD_EXTRA__
 <div id="guide-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="Help Guides and Workflows" onclick="if(event.target===this)closeGuidesModal()">
   <div class="equip-box" style="width:920px; height:640px;">
     <div class="equip-hdr">
-      <div class="ws-title">ParcelCraft &mdash; Help &amp; How-To Guides</div>
+      <div class="ws-title">Help Guides</div>
       <div style="display:flex; align-items:center; gap:8px;">
         <span id="guide-tour-progress" class="equip-badge MAINTENANCE">Quick Tour: 0 / 5 Complete</span>
         <button id="btn-start-spotlight" class="btn-primary" onclick="startSpotlightTour(0)">Start Interactive Tour</button>
@@ -2176,7 +2203,7 @@ __HEAD_EXTRA__
 <div id="sat-cal-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="Satellite Map Overlay and Scale Tool" onclick="if(event.target===this)closeSatCalibratorModal()">
   <div class="equip-box" style="width:860px; max-height:90vh;">
     <div class="equip-hdr">
-      <div class="ws-title">Satellite Map Overlay &amp; Scale Tool</div>
+      <div class="ws-title">Satellite Scale Tool</div>
       <button class="close-btn" aria-label="Close" onclick="closeSatCalibratorModal()" title="Close Scale Tool (Esc)">&times;</button>
     </div>
     <div class="equip-tools" style="justify-content:space-between; flex-wrap:wrap;">
@@ -2202,7 +2229,7 @@ __HEAD_EXTRA__
 <div id="floorplan-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="2D Room and Floor Plan Editor" onclick="if(event.target===this)closeFloorplanSketcherModal()">
   <div class="equip-box" style="width:960px; max-height:90vh;">
     <div class="equip-hdr">
-      <div class="ws-title">2D Room &amp; Floor Plan Editor</div>
+      <div class="ws-title">2D Floor Plan Editor</div>
       <button class="close-btn" aria-label="Close" onclick="closeFloorplanSketcherModal()" title="Close Room Editor (Esc)">&times;</button>
     </div>
     <div class="equip-tools" style="justify-content:space-between; flex-wrap:wrap; gap:6px;">
@@ -2228,7 +2255,7 @@ __HEAD_EXTRA__
       <button class="btn-primary" onclick="syncFloorplanTo3dUI()">Save &amp; Sync to 3D</button>
     </div>
     <div style="display:grid; grid-template-columns:1fr 270px; gap:10px; padding:10px 14px; background:var(--background); overflow:auto;">
-      <canvas id="fp-sketch-canvas" width="630" height="440" style="width:100%; border:1px solid var(--border); border-radius:8px; background:#0b1120; cursor:crosshair;"></canvas>
+      <canvas id="fp-sketch-canvas" width="630" height="440" style="width:100%; border:1px solid var(--border); border-radius:8px; background:var(--background); cursor:crosshair;"></canvas>
       <div id="fp-room-inspector" class="equip-list" style="padding:0; max-height:440px;"></div>
     </div>
   </div>
@@ -2286,8 +2313,8 @@ __HEAD_EXTRA__
   </div>
 </div>
 <!-- Floating Offline Local AI Assistant Pill & Modal -->
-<button id="btn-ai-assistant-fab" type="button" onclick="toggleAiAssistantModal()" title="Open Offline Local AI Assistant (Ctrl+J)" style="position:fixed; right:14px; bottom:98px; z-index:48; display:inline-flex; align-items:center; gap:6px; padding:8px 13px; border-radius:999px; border:1px solid #38bdf8; background:rgba(15,23,42,0.92); color:#e0f2fe; font-size:12px; font-weight:700; cursor:pointer; box-shadow:0 8px 24px rgba(0,0,0,0.4);">
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"/></svg>
+<button id="btn-ai-assistant-fab" type="button" class="ai-fab" onclick="toggleAiAssistantModal()" title="Open Offline Local AI Assistant (Ctrl+J)">
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2.2"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"/></svg>
   <span>AI Assistant</span>
 </button>
 
