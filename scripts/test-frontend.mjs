@@ -1266,6 +1266,7 @@ check("59. Unified 8-button sidebar rail, #left-drawer .drawer-tabs & plain-Engl
   const uxSrc = [
     "parcelcraft_ux_controller.js",
     "parcelcraft_scenario_ui.js",
+    "parcelcraft_viewport_input.js",
     "parcelcraft_equipment_search.js",
     "parcelcraft_scenario_tools.js"
   ].map((f) => fs.readFileSync(path.join(rootDir, "app-src", f), "utf8")).join("\n");
@@ -1364,6 +1365,7 @@ check("65. Plain-English 3D Layers/Renovate drawer & Right Inspector labels", ()
   const uxSrc = [
     "parcelcraft_ux_controller.js",
     "parcelcraft_scenario_ui.js",
+    "parcelcraft_viewport_input.js",
     "parcelcraft_equipment_search.js",
     "parcelcraft_scenario_tools.js"
   ].map((f) => fs.readFileSync(path.join(rootDir, "app-src", f), "utf8")).join("\n");
@@ -1467,6 +1469,7 @@ check("73. Workspace consolidation docks 7 secondary popups into Projects & Syst
   const uxSrc = [
     "parcelcraft_ux_controller.js",
     "parcelcraft_scenario_ui.js",
+    "parcelcraft_viewport_input.js",
     "parcelcraft_equipment_search.js",
     "parcelcraft_scenario_tools.js"
   ].map((f) => fs.readFileSync(path.join(rootDir, "app-src", f), "utf8")).join("\n");
@@ -1533,6 +1536,7 @@ check("76. 3D trade authoring polish: cursor readout pill, plain-English nudge, 
   const uxSrc = [
     "parcelcraft_ux_controller.js",
     "parcelcraft_scenario_ui.js",
+    "parcelcraft_viewport_input.js",
     "parcelcraft_equipment_search.js",
     "parcelcraft_scenario_tools.js"
   ].map((f) => fs.readFileSync(path.join(rootDir, "app-src", f), "utf8")).join("\n");
@@ -1572,6 +1576,7 @@ check("77. Final workspace consolidation docks engcad, floorplan, sat-cal & inta
   const uxSrc = [
     "parcelcraft_ux_controller.js",
     "parcelcraft_scenario_ui.js",
+    "parcelcraft_viewport_input.js",
     "parcelcraft_equipment_search.js",
     "parcelcraft_scenario_tools.js"
   ].map((f) => fs.readFileSync(path.join(rootDir, "app-src", f), "utf8")).join("\n");
@@ -1716,6 +1721,7 @@ check("84. 3D magnetic wall-surface snap & live clash warning hints on trade pla
   const uxSrc = [
     "parcelcraft_ux_controller.js",
     "parcelcraft_scenario_ui.js",
+    "parcelcraft_viewport_input.js",
     "parcelcraft_equipment_search.js",
     "parcelcraft_scenario_tools.js"
   ].map((f) => fs.readFileSync(path.join(rootDir, "app-src", f), "utf8")).join("\n");
@@ -1749,6 +1755,7 @@ check("85. Right-click 3D context menu exists with Escape dismissal & drag guard
   const uxSrc = [
     "parcelcraft_ux_controller.js",
     "parcelcraft_scenario_ui.js",
+    "parcelcraft_viewport_input.js",
     "parcelcraft_equipment_search.js",
     "parcelcraft_scenario_tools.js"
   ].map((f) => fs.readFileSync(path.join(rootDir, "app-src", f), "utf8")).join("\n");
@@ -2011,4 +2018,87 @@ check("98. Scenario UI split keeps ux_controller under 150 KB right before scena
   assert.ok(uxSizeKb < 150, `Expected parcelcraft_ux_controller.js < 150 KB, got ${uxSizeKb.toFixed(1)} KB`);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 98 test groups passed.`);
+check("99. SQLite photo tag overrides sync through Rust commands & desktop bridge", () => {
+  const libSrc = fs.readFileSync(path.join(rootDir, "src-tauri", "src", "lib.rs"), "utf8");
+  const bridgeSrc = fs.readFileSync(path.join(rootDir, "app-src", "tauri_desktop_bridge.js"), "utf8");
+  const mcSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_media_contractor.js"), "utf8");
+  assert.match(libSrc, /fn load_workspace_photo_tags\(/);
+  assert.match(libSrc, /fn save_workspace_photo_tags\(/);
+  assert.match(bridgeSrc, /window\.__persistPhotoTagOverrides\s*=/);
+  assert.match(bridgeSrc, /load_workspace_photo_tags/);
+
+  let persisted = null;
+  const store = {};
+  const sandbox = {
+    console, Date, encodeURIComponent, Map, Set, JSON, Number, Math,
+    localStorage: { getItem: (k) => store[k] || null, setItem: (k, v) => { store[k] = v; } },
+    document: { readyState: "loading", getElementById: () => null, querySelector: () => null, addEventListener: () => {} },
+    __persistPhotoTagOverrides: (m) => { persisted = JSON.parse(JSON.stringify(m)); },
+    renderFieldDocsModal: () => {},
+    showDesktopToast: () => {},
+    pushGlobalUndo: () => {}
+  };
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(mcSrc, sandbox);
+  sandbox.setPhotoTagOverrides({ "a.jpg": { category: "Roofing", structTag: "Barn" } }, false);
+  assert.equal(persisted, null, "Hydration call must not bounce back to SQLite");
+  assert.equal(sandbox.toggleTimelinePhotoSelection("b.jpg", true), 1);
+  assert.equal(sandbox.applyTimelineBatchTags("Plumbing", "House"), 1);
+  assert.equal(persisted["b.jpg"].category, "Plumbing");
+  assert.equal(persisted["b.jpg"].structTag, "House");
+});
+
+check("100. EXIF GPS parser & 1-click Plot on 3D Land create anchored pins", () => {
+  const libSrc = fs.readFileSync(path.join(rootDir, "src-tauri", "src", "lib.rs"), "utf8");
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const mcSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_media_contractor.js"), "utf8");
+  assert.match(libSrc, /pub fn extract_jpeg_exif_gps\(/);
+  assert.match(libSrc, /pub gps_lat: Option<f64>/);
+  assert.match(libSrc, /pub gps_lon: Option<f64>/);
+  assert.match(html, /plotActiveTimelinePhotoOn3D\(\)/);
+
+  let pinsSaved = 0;
+  let switchedTo = null;
+  const els = {
+    "pt-lightbox-modal": { style: { display: "none" } },
+    "pt-lb-title": { textContent: "" },
+    "pt-lb-meta": { textContent: "" },
+    "pt-lb-visual": { innerHTML: "" },
+    "pt-lb-details": { innerHTML: "" }
+  };
+  const sandbox = {
+    console, Date, encodeURIComponent, Map, Set, JSON, Number, Math,
+    localStorage: { getItem: () => null, setItem: () => {} },
+    document: { readyState: "loading", getElementById: (id) => els[id] || null, querySelector: () => null, addEventListener: () => {} },
+    __customPhotoPins: [],
+    __persistPhotoPins: () => { pinsSaved++; },
+    switchWorkspace: (w) => { switchedTo = w; },
+    setActiveWorkspace: (w) => { switchedTo = w; },
+    startFlight: () => {},
+    requestRender: () => {},
+    showDesktopToast: () => {}
+  };
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(mcSrc, sandbox);
+  assert.equal(sandbox.formatGpsCoordPair(42.3601, -83.1204), "42.3601° N, 83.1204° W");
+  assert.equal(sandbox.formatGpsCoordPair(null, null), "");
+  assert.equal(sandbox.openPhotoTimelineLightbox(0), true);
+  const pin = sandbox.plotActiveTimelinePhotoOn3D();
+  assert.ok(pin && pin.fileName === "Sample_Main_House_Front.jpg");
+  assert.equal(sandbox.__customPhotoPins.length, 1);
+  assert.equal(pinsSaved, 1);
+  assert.equal(switchedTo, "3d");
+});
+
+check("101. Viewport input split keeps ux_controller under 90 KB right before viewport_input", () => {
+  const buildSrc = fs.readFileSync(path.join(rootDir, "scripts", "build-web.mjs"), "utf8");
+  const vpPath = path.join(rootDir, "app-src", "parcelcraft_viewport_input.js");
+  assert.ok(fs.existsSync(vpPath), "Missing parcelcraft_viewport_input.js");
+  const scIdx = buildSrc.indexOf('"parcelcraft_scenario_ui.js"');
+  const vpIdx = buildSrc.indexOf('"parcelcraft_viewport_input.js"');
+  assert.ok(scIdx > 0 && vpIdx > scIdx, "Expected parcelcraft_viewport_input.js right after parcelcraft_scenario_ui.js");
+  const uxSizeKb = fs.statSync(path.join(rootDir, "app-src", "parcelcraft_ux_controller.js")).size / 1024;
+  assert.ok(uxSizeKb < 90, `Expected parcelcraft_ux_controller.js < 90 KB, got ${uxSizeKb.toFixed(1)} KB`);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 101 test groups passed.`);

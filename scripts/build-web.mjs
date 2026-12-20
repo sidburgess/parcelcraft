@@ -28,6 +28,7 @@ const jsOrder = [
   "parcelcraft_webgl_renderer.js",
   "parcelcraft_ux_controller.js",
   "parcelcraft_scenario_ui.js",
+  "parcelcraft_viewport_input.js",
   "parcelcraft_object_tree.js",
   "parcelcraft_clash_verify.js",
   "parcelcraft_equipment_search.js",

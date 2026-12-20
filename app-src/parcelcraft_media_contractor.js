@@ -362,7 +362,7 @@
     return {};
   }
 
-  function savePhotoTagOverrides(map) {
+  function savePhotoTagOverrides(map, persistDesktop = true) {
     const clean = map && typeof map === "object" ? map : {};
     const r = _mcRoot();
     r.__photoTagOverrides = clean;
@@ -371,7 +371,26 @@
         localStorage.setItem(PHOTO_TAG_OVERRIDES_KEY, JSON.stringify(clean));
       }
     } catch (_) {}
+    if (persistDesktop !== false && typeof r.__persistPhotoTagOverrides === "function") {
+      try { r.__persistPhotoTagOverrides(clean); } catch (_) {}
+    }
     return clean;
+  }
+
+  function setPhotoTagOverrides(map, persistDesktop = false) {
+    const clean = savePhotoTagOverrides(map, persistDesktop);
+    if (typeof renderFieldDocsModal === "function") renderFieldDocsModal();
+    return clean;
+  }
+
+  function formatGpsCoordPair(lat, lon) {
+    if (lat === null || lat === undefined || lon === null || lon === undefined || lat === "" || lon === "") return "";
+    const la = Number(lat);
+    const lo = Number(lon);
+    if (!Number.isFinite(la) || !Number.isFinite(lo) || la < -90 || la > 90 || lo < -180 || lo > 180) return "";
+    const latHem = la >= 0 ? "N" : "S";
+    const lonHem = lo >= 0 ? "E" : "W";
+    return `${Math.abs(la).toFixed(4)}° ${latHem}, ${Math.abs(lo).toFixed(4)}° ${lonHem}`;
   }
 
   function _mergePhotoOverride(p, overrides) {
@@ -435,8 +454,8 @@
       return { photos: live.map((p) => _mergePhotoOverride(p, overrides)), isSample: false };
     }
     const samples = [
-      { fileName: "Sample_Main_House_Front.jpg", folder: "Photos/Exterior", category: "Exterior", structTag: "Main House", dateTaken: "2026-08-19", sizeBytes: 1840000 },
-      { fileName: "Sample_Garage_Subpanel.jpg", folder: "Photos/Electrical", category: "Electrical", structTag: "Garage", dateTaken: "2026-08-04", sizeBytes: 1320000 },
+      { fileName: "Sample_Main_House_Front.jpg", folder: "Photos/Exterior", category: "Exterior", structTag: "Main House", dateTaken: "2026-08-19", sizeBytes: 1840000, gpsLat: 42.3601, gpsLon: -83.1204 },
+      { fileName: "Sample_Garage_Subpanel.jpg", folder: "Photos/Electrical", category: "Electrical", structTag: "Garage", dateTaken: "2026-08-04", sizeBytes: 1320000, gpsLat: 42.3603, gpsLon: -83.1201 },
       { fileName: "Sample_Yard_Drainage.jpg", folder: "Photos/Site", category: "Site", structTag: "Yard", dateTaken: "2026-07-12", sizeBytes: 2150000 }
     ];
     return {
@@ -572,6 +591,7 @@
         ["Date Taken", p._isoDate || "Undated"],
         ["Category", p.category || "General"],
         ["Building / Room", p.structTag || "Untagged"],
+        ["GPS Coordinates", formatGpsCoordPair(p.gpsLat, p.gpsLon) || "No GPS in EXIF"],
         ["Size", `${Math.round(Number(p.sizeBytes || 0) / 1024)} KB`],
         ["Folder", p.folder || "Photos"],
         ["Timeline Position", `${activeIdx + 1} of ${_ptLightboxItems.length}`]
@@ -661,6 +681,70 @@
     return true;
   }
 
+  function plotActiveTimelinePhotoOn3D() {
+    if (_ptLightboxIdx < 0 || _ptLightboxIdx >= _ptLightboxItems.length) return null;
+    const p = _ptLightboxItems[_ptLightboxIdx];
+    const r = _mcRoot();
+    const curTarget = (typeof r.state !== "undefined" && r.state && r.state.target)
+      ? { x: Number(r.state.target.x || 0), y: Number(r.state.target.y || 0), z: 4 }
+      : { x: 0, y: 0, z: 4 };
+    let target = curTarget;
+    const gpsStr = formatGpsCoordPair(p.gpsLat, p.gpsLon);
+    if (gpsStr) {
+      const origin = _ptLightboxItems.find((it) => formatGpsCoordPair(it.gpsLat, it.gpsLon));
+      if (origin) {
+        const dLatFt = (Number(p.gpsLat) - Number(origin.gpsLat)) * 364000;
+        const cosLat = Math.cos((Number(origin.gpsLat) * Math.PI) / 180) || 1;
+        const dLonFt = (Number(p.gpsLon) - Number(origin.gpsLon)) * 364000 * cosLat;
+        const x = Math.max(-120, Math.min(120, dLonFt));
+        const y = Math.max(-120, Math.min(120, dLatFt));
+        target = { x: Number(x.toFixed(2)), y: Number(y.toFixed(2)), z: 4 };
+      }
+    }
+    const relKey = String(p.relPath || p.fileName || "");
+    const existingList = Array.isArray(r.__customPhotoPins) ? r.__customPhotoPins.slice() : [];
+    const pin = {
+      id: "PIN-" + Date.now().toString(36).toUpperCase(),
+      relPath: relKey,
+      fileName: p.fileName || "Photo",
+      label: String(p.fileName || "Photo").replace(/\.[^.]+$/, ""),
+      w: Number((-target.x).toFixed(2)),
+      n: Number(target.y.toFixed(2)),
+      z: target.z,
+      target,
+      gpsLat: p.gpsLat !== undefined ? p.gpsLat : null,
+      gpsLon: p.gpsLon !== undefined ? p.gpsLon : null,
+      az: (r.state && Number.isFinite(r.state.az)) ? r.state.az : 0.6,
+      el: (r.state && Number.isFinite(r.state.el)) ? r.state.el : 0.48,
+      dist: 75,
+      ortho: false,
+      archLevel: "FULL"
+    };
+    const prevIdx = existingList.findIndex((x) => x && x.relPath === relKey);
+    if (prevIdx >= 0) existingList[prevIdx] = { ...existingList[prevIdx], ...pin, id: existingList[prevIdx].id || pin.id };
+    else existingList.push(pin);
+    r.__customPhotoPins = existingList;
+    if (typeof r.__persistPhotoPins === "function") {
+      try { r.__persistPhotoPins(); } catch (_) {}
+    }
+    closePhotoTimelineLightbox();
+    if (typeof r.setActiveWorkspace === "function") {
+      try { r.setActiveWorkspace("3d"); } catch (_) {}
+    } else if (typeof r.closeFieldDocsModal === "function") {
+      try { r.closeFieldDocsModal(); } catch (_) {}
+    }
+    if (typeof r.startFlight === "function") {
+      try { r.startFlight({ target: pin.target, az: pin.az, el: pin.el, dist: pin.dist, ortho: false }, 420); } catch (_) {}
+    }
+    if (typeof r.requestRender === "function") {
+      try { r.requestRender(); } catch (_) {}
+    }
+    if (typeof r.showDesktopToast === "function") {
+      r.showDesktopToast("Plotted on 3D Land", `${pin.fileName}${gpsStr ? ` · ${gpsStr}` : ""}`, { hideFileActions: true });
+    }
+    return prevIdx >= 0 ? existingList[prevIdx] : pin;
+  }
+
   function onPhotoTimelineFilterChange() {
     if (typeof document === "undefined") return;
     _ptFilters.year = document.querySelector("#pt-flt-year")?.value || "ALL";
@@ -709,7 +793,7 @@
             <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
               <input type="checkbox" ${checked} aria-label="Select ${_mcEsc(p.fileName)}" onchange="toggleTimelinePhotoSelection('${pkArg}', this.checked)" />
               <div style="min-width:0; flex:1;">
-                <button type="button" onclick="openPhotoTimelineLightbox('${pkArg}')" style="background:none; border:none; padding:0; color:var(--foreground); font:inherit; font-weight:700; cursor:pointer; text-align:left;">${_mcEsc(p.fileName)}</button>
+                <button type="button" onclick="openPhotoTimelineLightbox('${pkArg}')" style="background:none; border:none; padding:0; color:var(--foreground); font:inherit; font-weight:700; cursor:pointer; text-align:left;">${_mcEsc(p.fileName)}</button>${formatGpsCoordPair(p.gpsLat, p.gpsLon) ? ` <span class="gap-chip" title="${_mcEsc(formatGpsCoordPair(p.gpsLat, p.gpsLon))}">GPS</span>` : ""}
                 <div class="equip-meta">${_mcEsc(p._isoDate || "Undated")} · ${_mcEsc(p.category || "General")}${p.structTag ? ` · ${_mcEsc(p.structTag)}` : ""} · ${Math.round(Number(p.sizeBytes || 0) / 1024)} KB</div>
               </div>
             </div>
@@ -767,6 +851,9 @@
     acceptContractorQuoteToBudget,
     groupPhotosByExifMonth,
     getPhotoTagOverrides,
+    setPhotoTagOverrides,
+    formatGpsCoordPair,
+    plotActiveTimelinePhotoOn3D,
     toggleTimelinePhotoSelection,
     selectAllVisibleTimelinePhotos,
     applyTimelineBatchTags,

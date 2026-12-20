@@ -167,6 +167,13 @@
     return invoke("save_workspace_photo_pins", { pins: window.__customPhotoPins || [] }).catch(() => 0);
   }
 
+  window.__persistPhotoPins = persistPhotoPins;
+  window.__persistPhotoTagOverrides = function (tagMap) {
+    if (!hasTauri) return Promise.resolve();
+    _lastLocalSaveTs = Date.now();
+    return invoke("save_workspace_photo_tags", { tags: tagMap && typeof tagMap === "object" ? tagMap : {} }).catch(() => {});
+  };
+
   // --------------------------------------------------------------------------
   // 2. Drive Photo Vault + Lazy Thumbnail LRU Cache + Lightbox + 3D Overlay
   // --------------------------------------------------------------------------
@@ -1014,7 +1021,7 @@
     if (!sumEl) return null;
     const diag = typeof window.getParcelCraftDiagnostics === "function"
       ? window.getParcelCraftDiagnostics()
-      : { version: "5.3.0", structureCount: 0, roomCount: 0, scenarioCount: 0, lastFrameMs: 0, frameCount: 0, renderErrors: 0 };
+      : { version: "5.4.0", structureCount: 0, roomCount: 0, scenarioCount: 0, lastFrameMs: 0, frameCount: 0, renderErrors: 0 };
     if (!hasTauri) {
       if (badgeEl) {
         badgeEl.textContent = diag.renderErrors === 0 ? "Healthy" : `${diag.renderErrors} Render Warn`;
@@ -1694,6 +1701,7 @@
         window.__propertyLabTests = [];
         window.__propertyExpenses = [];
         window.__propertyHistory = [];
+        window.__photoTagOverrides = {};
         window.__parcelCraftActiveRichPack = null;
         if (typeof SCEN_STATE !== "undefined") {
           SCEN_STATE.scenarios = createDefaultScenarios();
@@ -1793,6 +1801,14 @@
       const drivePins = await invoke("load_workspace_photo_pins").catch(() => []);
       if (Array.isArray(drivePins)) {
         window.__customPhotoPins = drivePins;
+      }
+      const drivePhotoTags = await invoke("load_workspace_photo_tags").catch(() => null);
+      if (drivePhotoTags && typeof drivePhotoTags === "object" && !Array.isArray(drivePhotoTags)) {
+        if (typeof setPhotoTagOverrides === "function") {
+          setPhotoTagOverrides(drivePhotoTags, false);
+        } else {
+          window.__photoTagOverrides = drivePhotoTags;
+        }
       }
       const driveBookmarks = await invoke("load_workspace_bookmarks").catch(() => []);
       if (Array.isArray(driveBookmarks)) {

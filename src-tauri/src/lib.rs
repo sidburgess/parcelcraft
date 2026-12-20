@@ -71,6 +71,10 @@ pub struct WorkspacePhoto {
     pub modified_secs: u64,
     #[serde(default)]
     pub date_taken: Option<String>,
+    #[serde(default)]
+    pub gps_lat: Option<f64>,
+    #[serde(default)]
+    pub gps_lon: Option<f64>,
 }
 
 #[derive(Serialize)]
@@ -656,17 +660,184 @@ pub fn extract_jpeg_exif_date_taken(bytes: &[u8]) -> Option<String> {
     None
 }
 
-fn read_jpeg_exif_date_from_path(path: &Path) -> Option<String> {
-    let ext = path.extension().and_then(|e| e.to_str())?.to_ascii_lowercase();
-    if ext != "jpg" && ext != "jpeg" {
+pub fn extract_jpeg_exif_gps(bytes: &[u8]) -> Option<(f64, f64)> {
+    if bytes.len() < 16 || bytes[0] != 0xFF || bytes[1] != 0xD8 {
         return None;
     }
+    // Locate APP1 (0xFF 0xE1) EXIF segment
+    let mut pos = 2usize;
+    let mut app1_range: Option<(usize, usize)> = None;
+    while pos + 4 <= bytes.len() {
+        if bytes[pos] != 0xFF {
+            break;
+        }
+        while pos < bytes.len() && bytes[pos] == 0xFF {
+            pos += 1;
+        }
+        if pos >= bytes.len() {
+            break;
+        }
+        let marker = bytes[pos];
+        pos += 1;
+        if marker == 0xDA || marker == 0xD9 {
+            break;
+        }
+        if marker == 0x01 || (0xD0..=0xD7).contains(&marker) {
+            continue;
+        }
+        if pos + 2 > bytes.len() {
+            break;
+        }
+        let seg_len = u16::from_be_bytes([bytes[pos], bytes[pos + 1]]) as usize;
+        if seg_len < 2 || pos + seg_len > bytes.len() {
+            break;
+        }
+        let payload_start = pos + 2;
+        let payload_end = pos + seg_len;
+        if marker == 0xE1
+            && payload_end.saturating_sub(payload_start) >= 14
+            && &bytes[payload_start..payload_start + 6] == b"Exif\0\0"
+        {
+            app1_range = Some((payload_start + 6, payload_end));
+            break;
+        }
+        pos = payload_end;
+    }
+
+    let (tiff_start, app1_end) = app1_range?;
+    if tiff_start + 8 > app1_end {
+        return None;
+    }
+    let little = match &bytes[tiff_start..tiff_start + 2] {
+        b"II" => true,
+        b"MM" => false,
+        _ => return None,
+    };
+    let read_u16 = |rel: usize| -> Option<u16> {
+        let s = tiff_start.checked_add(rel)?;
+        let e = s.checked_add(2)?;
+        if e > app1_end {
+            return None;
+        }
+        Some(if little {
+            u16::from_le_bytes([bytes[s], bytes[s + 1]])
+        } else {
+            u16::from_be_bytes([bytes[s], bytes[s + 1]])
+        })
+    };
+    let read_u32 = |rel: usize| -> Option<u32> {
+        let s = tiff_start.checked_add(rel)?;
+        let e = s.checked_add(4)?;
+        if e > app1_end {
+            return None;
+        }
+        Some(if little {
+            u32::from_le_bytes([bytes[s], bytes[s + 1], bytes[s + 2], bytes[s + 3]])
+        } else {
+            u32::from_be_bytes([bytes[s], bytes[s + 1], bytes[s + 2], bytes[s + 3]])
+        })
+    };
+    let read_dms = |rel: usize| -> Option<f64> {
+        let mut vals = [0.0f64; 3];
+        for (i, slot) in vals.iter_mut().enumerate() {
+            let num = read_u32(rel.checked_add(i * 8)?)?;
+            let den = read_u32(rel.checked_add(i * 8 + 4)?)?;
+            if den == 0 {
+                return None;
+            }
+            *slot = (num as f64) / (den as f64);
+        }
+        Some(vals[0] + vals[1] / 60.0 + vals[2] / 3600.0)
+    };
+
+    if read_u16(2)? != 42 {
+        return None;
+    }
+    let ifd0_off = read_u32(4)? as usize;
+    let ifd0_count = read_u16(ifd0_off)? as usize;
+    let mut gps_ifd_off: Option<usize> = None;
+    for i in 0..ifd0_count {
+        let entry = ifd0_off.checked_add(2)?.checked_add(i.checked_mul(12)?)?;
+        if read_u16(entry)? == 0x8825 {
+            gps_ifd_off = Some(read_u32(entry + 8)? as usize);
+            break;
+        }
+    }
+    let gps_off = gps_ifd_off?;
+    let gps_count = read_u16(gps_off)? as usize;
+    let mut lat_ref: Option<char> = None;
+    let mut lon_ref: Option<char> = None;
+    let mut lat_dms: Option<f64> = None;
+    let mut lon_dms: Option<f64> = None;
+    for i in 0..gps_count {
+        let entry = gps_off.checked_add(2)?.checked_add(i.checked_mul(12)?)?;
+        let tag = read_u16(entry)?;
+        let count = read_u32(entry + 4)?;
+        match tag {
+            0x0001 => {
+                let b = *bytes.get(tiff_start.checked_add(entry + 8)?)?;
+                let ch = (b as char).to_ascii_uppercase();
+                if ch == 'N' || ch == 'S' {
+                    lat_ref = Some(ch);
+                }
+            }
+            0x0002 if count >= 3 => {
+                let val_off = read_u32(entry + 8)? as usize;
+                lat_dms = read_dms(val_off);
+            }
+            0x0003 => {
+                let b = *bytes.get(tiff_start.checked_add(entry + 8)?)?;
+                let ch = (b as char).to_ascii_uppercase();
+                if ch == 'E' || ch == 'W' {
+                    lon_ref = Some(ch);
+                }
+            }
+            0x0004 if count >= 3 => {
+                let val_off = read_u32(entry + 8)? as usize;
+                lon_dms = read_dms(val_off);
+            }
+            _ => {}
+        }
+    }
+    let mut lat = lat_dms?;
+    let mut lon = lon_dms?;
+    if lat_ref == Some('S') {
+        lat = -lat;
+    }
+    if lon_ref == Some('W') {
+        lon = -lon;
+    }
+    if !lat.is_finite() || !lon.is_finite() || !(-90.0..=90.0).contains(&lat) || !(-180.0..=180.0).contains(&lon) {
+        return None;
+    }
+    Some((lat, lon))
+}
+
+fn read_jpeg_exif_from_path(path: &Path) -> (Option<String>, Option<f64>, Option<f64>) {
+    let ext = match path.extension().and_then(|e| e.to_str()) {
+        Some(e) => e.to_ascii_lowercase(),
+        None => return (None, None, None),
+    };
+    if ext != "jpg" && ext != "jpeg" {
+        return (None, None, None);
+    }
     use std::io::Read;
-    let mut f = fs::File::open(path).ok()?;
+    let mut f = match fs::File::open(path) {
+        Ok(f) => f,
+        Err(_) => return (None, None, None),
+    };
     let mut buf = vec![0u8; 65536];
-    let n = f.read(&mut buf).ok()?;
+    let n = match f.read(&mut buf) {
+        Ok(n) => n,
+        Err(_) => return (None, None, None),
+    };
     buf.truncate(n);
-    extract_jpeg_exif_date_taken(&buf)
+    let dt = extract_jpeg_exif_date_taken(&buf);
+    let (gps_lat, gps_lon) = match extract_jpeg_exif_gps(&buf) {
+        Some((la, lo)) => (Some(la), Some(lo)),
+        None => (None, None),
+    };
+    (dt, gps_lat, gps_lon)
 }
 
 pub fn index_photos_in_dir(root: &Path) -> Result<Vec<WorkspacePhoto>, String> {
@@ -679,7 +850,7 @@ pub fn index_photos_in_dir(root: &Path) -> Result<Vec<WorkspacePhoto>, String> {
         .into_iter()
         .map(|f| {
             let (category, struct_tag) = infer_photo_category_and_tag(&f.rel_path);
-            let date_taken = read_jpeg_exif_date_from_path(&root.join(&f.rel_path));
+            let (date_taken, gps_lat, gps_lon) = read_jpeg_exif_from_path(&root.join(&f.rel_path));
             WorkspacePhoto {
                 rel_path: f.rel_path,
                 file_name: f.file_name,
@@ -689,6 +860,8 @@ pub fn index_photos_in_dir(root: &Path) -> Result<Vec<WorkspacePhoto>, String> {
                 size_bytes: f.size_bytes,
                 modified_secs: f.modified_secs,
                 date_taken,
+                gps_lat,
+                gps_lon,
             }
         })
         .collect())
@@ -1597,6 +1770,18 @@ fn save_workspace_photo_pins(pins: Vec<Value>) -> Result<usize, String> {
 }
 
 #[tauri::command]
+fn load_workspace_photo_tags() -> Result<Option<Value>, String> {
+    let Some((_, _, db)) = resolve_active_property_context() else { return Ok(None); };
+    get_kv_blob_db(&db, "photo_tags", "default")
+}
+
+#[tauri::command]
+fn save_workspace_photo_tags(tags: Value) -> Result<(), String> {
+    let (_, db) = resolve_active_workspace_and_db()?;
+    put_kv_blob_db(&db, "photo_tags", "default", &tags)
+}
+
+#[tauri::command]
 fn load_workspace_bookmarks() -> Result<Vec<Value>, String> {
     let Some((_, _, db)) = resolve_active_property_context() else { return Ok(Vec::new()); };
     load_collection_records_db(&db, "bookmarks")
@@ -2081,6 +2266,8 @@ pub fn run() {
             export_workspace_png,
             load_workspace_photo_pins,
             save_workspace_photo_pins,
+            load_workspace_photo_tags,
+            save_workspace_photo_tags,
             get_workspace_digest,
             get_app_settings,
             save_app_settings,
@@ -2651,5 +2838,70 @@ mod tests {
         assert_eq!(photos[0].date_taken, Some("2026-08-19".to_string()));
 
         let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn jpeg_exif_gps_parser_extracts_dms_coordinates() {
+        assert_eq!(extract_jpeg_exif_gps(b"not a jpeg"), None);
+        // Build little-endian TIFF/EXIF payload inside JPEG APP1 segment
+        // Encoding: 42° 21' 36.0" N (42.36), 83° 7' 12.0" W (-83.12)
+        let mut tiff = Vec::<u8>::new();
+        // Header (8 bytes)
+        tiff.extend_from_slice(b"II");
+        tiff.extend_from_slice(&42u16.to_le_bytes());
+        tiff.extend_from_slice(&8u32.to_le_bytes()); // IFD0 offset = 8
+        // IFD0 at offset 8: 1 entry (2 + 12 + 4 = 18 bytes -> ends at 26)
+        tiff.extend_from_slice(&1u16.to_le_bytes());
+        tiff.extend_from_slice(&0x8825u16.to_le_bytes()); // GPSInfoIFDPointer
+        tiff.extend_from_slice(&4u16.to_le_bytes());      // LONG
+        tiff.extend_from_slice(&1u32.to_le_bytes());      // count
+        tiff.extend_from_slice(&26u32.to_le_bytes());     // GPS IFD offset = 26
+        tiff.extend_from_slice(&0u32.to_le_bytes());      // next IFD = 0
+        // GPS IFD at offset 26: 4 entries (2 + 4*12 + 4 = 54 bytes -> ends at 80)
+        tiff.extend_from_slice(&4u16.to_le_bytes());
+        // Entry 1: GPSLatitudeRef = 'N'
+        tiff.extend_from_slice(&0x0001u16.to_le_bytes());
+        tiff.extend_from_slice(&2u16.to_le_bytes());
+        tiff.extend_from_slice(&2u32.to_le_bytes());
+        tiff.extend_from_slice(&[b'N', 0, 0, 0]);
+        // Entry 2: GPSLatitude (3 rationals at offset 80)
+        tiff.extend_from_slice(&0x0002u16.to_le_bytes());
+        tiff.extend_from_slice(&5u16.to_le_bytes());
+        tiff.extend_from_slice(&3u32.to_le_bytes());
+        tiff.extend_from_slice(&80u32.to_le_bytes());
+        // Entry 3: GPSLongitudeRef = 'W'
+        tiff.extend_from_slice(&0x0003u16.to_le_bytes());
+        tiff.extend_from_slice(&2u16.to_le_bytes());
+        tiff.extend_from_slice(&2u32.to_le_bytes());
+        tiff.extend_from_slice(&[b'W', 0, 0, 0]);
+        // Entry 4: GPSLongitude (3 rationals at offset 104)
+        tiff.extend_from_slice(&0x0004u16.to_le_bytes());
+        tiff.extend_from_slice(&5u16.to_le_bytes());
+        tiff.extend_from_slice(&3u32.to_le_bytes());
+        tiff.extend_from_slice(&104u32.to_le_bytes());
+        tiff.extend_from_slice(&0u32.to_le_bytes()); // next IFD = 0
+        // Latitude DMS at offset 80: 42/1, 21/1, 36/1
+        for (n, d) in [(42u32, 1u32), (21, 1), (36, 1)] {
+            tiff.extend_from_slice(&n.to_le_bytes());
+            tiff.extend_from_slice(&d.to_le_bytes());
+        }
+        // Longitude DMS at offset 104: 83/1, 7/1, 12/1
+        for (n, d) in [(83u32, 1u32), (7, 1), (12, 1)] {
+            tiff.extend_from_slice(&n.to_le_bytes());
+            tiff.extend_from_slice(&d.to_le_bytes());
+        }
+
+        let mut app1 = Vec::new();
+        app1.extend_from_slice(b"Exif\0\0");
+        app1.extend_from_slice(&tiff);
+        let seg_len = (app1.len() + 2) as u16;
+        let mut jpg = vec![0xFFu8, 0xD8, 0xFF, 0xE1];
+        jpg.extend_from_slice(&seg_len.to_be_bytes());
+        jpg.extend_from_slice(&app1);
+        jpg.extend_from_slice(&[0xFF, 0xD9]);
+
+        let (lat, lon) = extract_jpeg_exif_gps(&jpg).expect("expected GPS tuple");
+        assert!((lat - 42.36).abs() < 1e-4, "lat was {lat}");
+        assert!((lon + 83.12).abs() < 1e-4, "lon was {lon}");
     }
 }
