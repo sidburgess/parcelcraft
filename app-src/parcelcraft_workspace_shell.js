@@ -55,10 +55,62 @@
       modalId: "property-modal",
       railBtnId: "tab-btn-property",
       renderFnName: "renderPropertyHubModal"
+    },
+    help: {
+      id: "help",
+      label: "Help",
+      title: "Help Guides",
+      modalId: "guide-modal",
+      railBtnId: "tab-btn-guides",
+      renderFnName: null
+    },
+    settings: {
+      id: "settings",
+      label: "Settings",
+      title: "App Settings",
+      modalId: "settings-modal",
+      railBtnId: "tab-btn-settings",
+      renderFnName: null
+    },
+    setup: {
+      id: "setup",
+      label: "Setup",
+      title: "Property Setup",
+      modalId: "onboarding-modal",
+      railBtnId: null,
+      renderFnName: null
+    },
+    assistant: {
+      id: "assistant",
+      label: "Assistant",
+      title: "Local AI Assistant",
+      modalId: "ai-assistant-modal",
+      railBtnId: null,
+      renderFnName: null
+    },
+    views: {
+      id: "views",
+      label: "Saved Views",
+      title: "Saved 3D Views",
+      modalId: "bookmark-modal",
+      railBtnId: "ws-btn-3d",
+      renderFnName: null
+    },
+    search: {
+      id: "search",
+      label: "Search",
+      title: "Search",
+      modalId: "cmd-modal",
+      railBtnId: null,
+      renderFnName: null
     }
   };
 
+  const SIDEBAR_COLLAPSED_KEY = "parcelcraft_sidebar_collapsed_v1";
   let activeWorkspaceId = "3d";
+  const _navHistory = [];
+  let _crumbCallbacks = [];
+  let _sidebarCollapsed = false;
   const _dockedPanels = new Map();
   const _focusTrapStack = [];
   let _trapListenerInstalled = false;
@@ -222,6 +274,89 @@
     return activeWorkspaceId;
   }
 
+  function _escCrumb(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function setWorkspaceBreadcrumb(segments) {
+    if (typeof document === "undefined") return;
+    const crumb = document.getElementById("ws-breadcrumb");
+    if (!crumb) return;
+    _crumbCallbacks = [];
+    if (!Array.isArray(segments) || segments.length === 0) {
+      const ws = WORKSPACES[activeWorkspaceId] || WORKSPACES["3d"];
+      crumb.textContent = ws.title;
+      return;
+    }
+    const parts = segments.map((seg, idx) => {
+      const isLast = idx === segments.length - 1;
+      const label = typeof seg === "string" ? seg : (seg && seg.label ? seg.label : "");
+      const hasClick = !isLast && seg && typeof seg.onClick === "function";
+      const sep = idx > 0 ? `<span class="pc-crumb-sep" aria-hidden="true">›</span>` : "";
+      if (hasClick) {
+        const cbIdx = _crumbCallbacks.length;
+        _crumbCallbacks.push(seg.onClick);
+        return `${sep}<button type="button" class="pc-crumb-link" onclick="window.__pcWorkspaceApi && window.__pcWorkspaceApi._invokeCrumb(${cbIdx})">${_escCrumb(label)}</button>`;
+      }
+      return `${sep}<span class="${isLast ? "pc-crumb-cur" : "pc-crumb-link"}" ${isLast ? 'aria-current="page"' : ""}>${_escCrumb(label)}</span>`;
+    });
+    crumb.innerHTML = parts.join("");
+  }
+
+  function _invokeCrumb(idx) {
+    const fn = _crumbCallbacks[idx];
+    if (typeof fn === "function") fn();
+  }
+
+  function isSidebarCollapsed() {
+    return _sidebarCollapsed;
+  }
+
+  function toggleSidebarCollapsed(force) {
+    _sidebarCollapsed = typeof force === "boolean" ? force : !_sidebarCollapsed;
+    try {
+      if (typeof localStorage !== "undefined" && localStorage.setItem) {
+        localStorage.setItem(SIDEBAR_COLLAPSED_KEY, _sidebarCollapsed ? "1" : "0");
+      }
+    } catch (_) {}
+    if (typeof document !== "undefined") {
+      if (document.body && document.body.classList && typeof document.body.classList.toggle === "function") {
+        document.body.classList.toggle("sidebar-collapsed", _sidebarCollapsed);
+      }
+      const btn = document.getElementById("btn-sidebar-toggle");
+      if (btn && typeof btn.setAttribute === "function") {
+        btn.setAttribute("aria-expanded", _sidebarCollapsed ? "false" : "true");
+        btn.setAttribute("title", _sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar");
+      }
+    }
+    if (typeof window !== "undefined" && typeof window.dispatchEvent === "function" && typeof Event === "function") {
+      try { window.dispatchEvent(new Event("resize")); } catch (_) {}
+    }
+    if (typeof requestRender === "function") requestRender();
+    return _sidebarCollapsed;
+  }
+
+  function _restoreSidebarPreference() {
+    try {
+      if (typeof localStorage !== "undefined" && localStorage.getItem) {
+        if (localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1") {
+          _sidebarCollapsed = true;
+          if (document.body && document.body.classList && typeof document.body.classList.toggle === "function") {
+            document.body.classList.toggle("sidebar-collapsed", true);
+          }
+          const btn = document.getElementById("btn-sidebar-toggle");
+          if (btn && typeof btn.setAttribute === "function") {
+            btn.setAttribute("aria-expanded", "false");
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
   function syncWorkspaceChrome(ws) {
     if (typeof document === "undefined") return;
     const isNot3d = ws.id !== "3d";
@@ -236,21 +371,30 @@
     if (panelsBtn) {
       panelsBtn.style.display = isNot3d ? "none" : "inline-flex";
     }
+    const seenRailBtns = new Set();
     Object.keys(WORKSPACES).forEach((key) => {
       const item = WORKSPACES[key];
+      if (!item.railBtnId || seenRailBtns.has(item.railBtnId)) return;
+      seenRailBtns.add(item.railBtnId);
       const btn = document.getElementById(item.railBtnId);
       if (btn && typeof btn.setAttribute === "function") {
-        btn.setAttribute("data-active", item.id === ws.id ? "true" : "false");
+        btn.setAttribute("data-active", item.railBtnId === ws.railBtnId ? "true" : "false");
       }
     });
   }
 
   function setActiveWorkspace(wsId, opts) {
     const targetId = WORKSPACES[wsId] ? wsId : "3d";
+    const prevId = activeWorkspaceId;
     const ws = WORKSPACES[targetId];
-    activeWorkspaceId = targetId;
     const options = opts || {};
 
+    if (!options.replace && !options.fromBack && prevId && prevId !== targetId && WORKSPACES[prevId]) {
+      _navHistory.push(prevId);
+      if (_navHistory.length > 24) _navHistory.shift();
+    }
+
+    activeWorkspaceId = targetId;
     restoreDockedPanels();
 
     if (typeof document !== "undefined") {
@@ -263,7 +407,15 @@
 
       if (ws.modalId) {
         const targetModal = document.getElementById(ws.modalId);
-        if (targetModal) targetModal.style.display = "flex";
+        if (targetModal) {
+          targetModal.style.display = "flex";
+          try {
+            const scroller = typeof targetModal.querySelector === "function"
+              ? (targetModal.querySelector(".pc-wbs-scroll") || targetModal.querySelector(".equip-list"))
+              : null;
+            if (scroller) scroller.scrollTop = 0;
+          } catch (_) {}
+        }
         if (targetId !== "3d" && typeof setLeftTab === "function" && typeof state !== "undefined" && state.leftTab) {
           setLeftTab(null);
         }
@@ -291,6 +443,17 @@
     }
 
     return targetId;
+  }
+
+  function goBackWorkspace(fallback) {
+    const fb = WORKSPACES[fallback] ? fallback : "3d";
+    while (_navHistory.length > 0) {
+      const prev = _navHistory.pop();
+      if (prev && prev !== activeWorkspaceId && WORKSPACES[prev]) {
+        return setActiveWorkspace(prev, { fromBack: true });
+      }
+    }
+    return setActiveWorkspace(fb, { fromBack: true });
   }
 
   function toggle3dPanelDrawer(tab) {
@@ -382,6 +545,11 @@
     WORKSPACES,
     getActiveWorkspace,
     setActiveWorkspace,
+    goBackWorkspace,
+    setWorkspaceBreadcrumb,
+    _invokeCrumb,
+    toggleSidebarCollapsed,
+    isSidebarCollapsed,
     toggle3dPanelDrawer,
     focusItemIn3DWorkspace,
     dockModalIntoHost,
@@ -397,6 +565,10 @@
     globalThis.WORKSPACES = WORKSPACES;
     globalThis.getActiveWorkspace = getActiveWorkspace;
     globalThis.setActiveWorkspace = setActiveWorkspace;
+    globalThis.goBackWorkspace = goBackWorkspace;
+    globalThis.setWorkspaceBreadcrumb = setWorkspaceBreadcrumb;
+    globalThis.toggleSidebarCollapsed = toggleSidebarCollapsed;
+    globalThis.isSidebarCollapsed = isSidebarCollapsed;
     globalThis.toggle3dPanelDrawer = toggle3dPanelDrawer;
     globalThis.focusItemIn3DWorkspace = focusItemIn3DWorkspace;
     globalThis.dockModalIntoHost = dockModalIntoHost;
@@ -412,6 +584,10 @@
     window.WORKSPACES = WORKSPACES;
     window.getActiveWorkspace = getActiveWorkspace;
     window.setActiveWorkspace = setActiveWorkspace;
+    window.goBackWorkspace = goBackWorkspace;
+    window.setWorkspaceBreadcrumb = setWorkspaceBreadcrumb;
+    window.toggleSidebarCollapsed = toggleSidebarCollapsed;
+    window.isSidebarCollapsed = isSidebarCollapsed;
     window.toggle3dPanelDrawer = toggle3dPanelDrawer;
     window.focusItemIn3DWorkspace = focusItemIn3DWorkspace;
     window.dockModalIntoHost = dockModalIntoHost;
@@ -425,6 +601,7 @@
   }
 
   if (typeof document !== "undefined") {
+    _restoreSidebarPreference();
     syncWorkspaceChrome(WORKSPACES["3d"]);
     if (document.readyState === "loading" && typeof document.addEventListener === "function") {
       document.addEventListener("DOMContentLoaded", setupOverlayFocusTrapObservers);

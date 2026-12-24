@@ -61,18 +61,27 @@ const offlineVars = `<style>
     --background: #0b1120; --foreground: #f8fafc; --card: #111827;
     --border: #334155; --muted-foreground: #cbd5e1; --primary: #2563eb; --primary-foreground: #ffffff;
     --accent-sky: #38bdf8; --accent-green: #34d399; --accent-amber: #fbbf24; --accent-red: #f87171;
+    --surface-page: #0d1117; --surface-card: #161b22; --surface-subtle: #1c2128;
+    --surface-hover: rgba(148, 163, 184, 0.10); --border-subtle: #30363d;
+    --primary-soft: rgba(56, 189, 248, 0.14); --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28);
   }
   html.light {
     color-scheme: light;
     --background: #f8fafc; --foreground: #0f172a; --card: #ffffff;
     --border: #cbd5e1; --muted-foreground: #475569; --primary: #2563eb; --primary-foreground: #ffffff;
     --accent-sky: #0369a1; --accent-green: #047857; --accent-amber: #b45309; --accent-red: #b91c1c;
+    --surface-page: #f6f8fa; --surface-card: #ffffff; --surface-subtle: #f1f5f9;
+    --surface-hover: rgba(15, 23, 42, 0.05); --border-subtle: #d8dee4;
+    --primary-soft: rgba(37, 99, 235, 0.10); --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05);
   }
   html.high-contrast {
     color-scheme: dark;
     --background: #000000; --foreground: #ffffff; --card: #0a0f1c;
     --border: #facc15; --muted-foreground: #f1f5f9; --primary: #38bdf8; --primary-foreground: #000000;
     --accent-sky: #38bdf8; --accent-green: #4ade80; --accent-amber: #facc15; --accent-red: #f87171;
+    --surface-page: #000000; --surface-card: #0a0f1c; --surface-subtle: #111827;
+    --surface-hover: rgba(250, 204, 21, 0.16); --border-subtle: #facc15;
+    --primary-soft: rgba(56, 189, 248, 0.22); --shadow-card: none;
   }
 </style>`;
 

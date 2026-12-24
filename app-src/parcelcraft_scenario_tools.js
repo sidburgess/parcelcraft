@@ -258,7 +258,7 @@ function renderRoadmapModal() {
     .join("");
 
   const conflictHtml = r.demolishedOverlaps.length > 0
-    ? `<div class="equip-row" style="border-color:#f59e0b;">
+    ? `<div class="equip-row pc-card-accent-amber">
         <div style="font-weight:700; color:#f59e0b;">Shared Demolition Targets (${r.demolishedOverlaps.length})</div>
         ${r.demolishedOverlaps.map(o => `<div class="equip-meta"><code>${escHtml(o.partId)}</code> marked in: ${escHtml(o.owners.join(", "))}</div>`).join("")}
       </div>`
@@ -470,7 +470,7 @@ function renderPreflightQaModal() {
     <span class="equip-badge ACTIVE">${qa.passedCount} / ${sc.elements.length} Clear</span>`;
 
   if (!qa.findings.length) {
-    body.innerHTML = `<div class="equip-row" style="border-color:#10b981;"><div style="font-weight:700;color:#10b981;">All Clear — Zero Code or Opening Clashes Found</div><div class="equip-meta">All ${sc.elements.length} elements in ${escHtml(sc.name)} passed geometry, opening clearance, NEC height, frost depth, and scope note checks.</div></div>`;
+    body.innerHTML = `<div class="equip-row pc-card-accent-green"><div style="font-weight:700;color:var(--accent-green);">All Clear — Zero Code or Opening Clashes Found</div><div class="equip-meta">All ${sc.elements.length} elements in ${escHtml(sc.name)} passed geometry, opening clearance, NEC height, frost depth, and scope note checks.</div></div>`;
     return;
   }
   const sevBadge = { ERROR: "SAFETY", WARN: "MAINTENANCE", INFO: "RETIRED" };

@@ -1103,7 +1103,7 @@ function renderFloorplanCanvas() {
     const selRm = rooms.find((r) => r.id === _fpState.selectedRoomId) || rooms[0] || null;
     if (selRm && !_fpState.selectedRoomId) _fpState.selectedRoomId = selRm.id;
     insp.innerHTML = `
-      <div class="equip-row" style="border-color:var(--primary);">
+      <div class="equip-row pc-card-accent-blue">
         <strong>${_vsEsc(_fpState.level)} Rooms (${rooms.length})</strong>
         <div class="equip-meta">Drag on canvas in <strong>Draw Room</strong> mode to sketch walls; click a room with <strong>+ Door / Outlet / Plumbing</strong> to place fixtures.</div>
       </div>

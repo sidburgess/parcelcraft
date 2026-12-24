@@ -368,21 +368,21 @@
         if (draft.status === "pending") {
           draftHtml = `
             <div style="margin-top:8px; padding:8px; border:1px solid #38bdf8; border-radius:7px; background:rgba(56,189,248,0.08);">
-              <div style="font-weight:700; font-size:12px;">Draft Action: ${_aiEsc(draft.title)}</div>
-              <div style="font-size:11px; color:var(--muted-foreground); margin:3px 0 6px 0;">${_aiEsc(draft.detail)}</div>
-              <div style="display:flex; gap:6px;">
+              <div style="font-weight:700; font-size:0.933rem;">Draft Action: ${_aiEsc(draft.title)}</div>
+              <div style="font-size:0.867rem; color:var(--muted-foreground); margin:4px 0 8px 0;">${_aiEsc(draft.detail)}</div>
+              <div style="display:flex; gap:8px;">
                 <button class="ot-chip" data-active="true" onclick="approveAiDraftAction('${_aiEsc(draft.id)}')">Approve</button>
                 <button class="ot-chip" onclick="dismissAiDraftAction('${_aiEsc(draft.id)}')">Cancel</button>
               </div>
             </div>`;
         } else {
-          draftHtml = `<div style="margin-top:6px; font-size:11px; color:${draft.status === "approved" ? "#10b981" : "var(--muted-foreground)"};">${draft.status === "approved" ? "✓ Approved & Applied (Ctrl+Z to undo)" : "Canceled"}</div>`;
+          draftHtml = `<div style="margin-top:6px; font-size:0.85rem; color:${draft.status === "approved" ? "var(--accent-green)" : "var(--muted-foreground)"};">${draft.status === "approved" ? "✓ Approved & Applied (Ctrl+Z to undo)" : "Canceled"}</div>`;
         }
       }
       return `
-        <div style="align-self:${isUser ? "flex-end" : "flex-start"}; max-width:90%; padding:8px 10px; border-radius:9px; border:1px solid ${isUser ? "var(--primary)" : "var(--border)"}; background:${isUser ? "rgba(37,99,235,0.16)" : "var(--card)"}; font-size:12px; line-height:1.42; white-space:pre-line;">
-          ${!isUser && m.source ? `<div style="font-size:10px; color:#38bdf8; font-weight:700; margin-bottom:2px;">${_aiEsc(m.source)}</div>` : ""}
-          ${m.imageName ? `<div style="font-size:10px; color:var(--muted-foreground); margin-bottom:2px;">Photo: ${_aiEsc(m.imageName)}</div>` : ""}
+        <div style="align-self:${isUser ? "flex-end" : "flex-start"}; max-width:86%; padding:12px 14px; border-radius:10px; border:1px solid ${isUser ? "var(--primary)" : "var(--border-subtle, var(--border))"}; background:${isUser ? "var(--primary-soft)" : "var(--surface-subtle, var(--card))"}; font-size:0.967rem; line-height:1.5; white-space:pre-line;">
+          ${!isUser && m.source ? `<div style="font-size:0.78rem; color:var(--accent-sky); font-weight:700; margin-bottom:3px;">${_aiEsc(m.source)}</div>` : ""}
+          ${m.imageName ? `<div style="font-size:0.78rem; color:var(--muted-foreground); margin-bottom:3px;">Photo: ${_aiEsc(m.imageName)}</div>` : ""}
           <div>${_aiEsc(m.text)}</div>
           ${draftHtml}
         </div>`;
@@ -409,13 +409,24 @@
     if (typeof document === "undefined") return;
     const m = document.getElementById("ai-assistant-modal");
     if (!m) return;
-    m.style.display = "flex";
+    if (typeof setActiveWorkspace === "function") {
+      setActiveWorkspace("assistant", { silent: true });
+    } else {
+      m.style.display = "flex";
+    }
+    if (typeof setWorkspaceBreadcrumb === "function") {
+      setWorkspaceBreadcrumb([{ label: "Local AI Assistant" }]);
+    }
     renderAiAssistantChat();
     const inp = document.getElementById("ai-chat-input");
     if (inp && inp.focus) setTimeout(() => inp.focus(), 60);
   }
 
   function closeAiAssistantModal() {
+    if (typeof goBackWorkspace === "function" && typeof getActiveWorkspace === "function" && getActiveWorkspace() === "assistant") {
+      goBackWorkspace("3d");
+      return;
+    }
     if (typeof document === "undefined") return;
     const m = document.getElementById("ai-assistant-modal");
     if (m) m.style.display = "none";
@@ -423,6 +434,10 @@
 
   function toggleAiAssistantModal() {
     if (typeof document === "undefined") return;
+    if (typeof getActiveWorkspace === "function" && getActiveWorkspace() === "assistant") {
+      closeAiAssistantModal();
+      return;
+    }
     const m = document.getElementById("ai-assistant-modal");
     if (!m) return;
     if (m.style.display === "flex") closeAiAssistantModal();

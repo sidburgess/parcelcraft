@@ -2700,15 +2700,15 @@ check("120. Setup Wizard legal description intake & single/multi-page PDF deed s
   assert.equal(wizStructs.length, 2);
 });
 
-check("121. Keyboard arrow-key navigation & focus restoration for top-bar custom dropdowns + v6.6.0 version parity", () => {
+check("121. Keyboard arrow-key navigation & focus restoration for top-bar custom dropdowns + v7.0.0 version parity", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, "package.json"), "utf8"));
   const tauriConf = JSON.parse(fs.readFileSync(path.join(rootDir, "src-tauri", "tauri.conf.json"), "utf8"));
   const cargoToml = fs.readFileSync(path.join(rootDir, "src-tauri", "Cargo.toml"), "utf8");
   const bridgeSrc = fs.readFileSync(path.join(rootDir, "app-src", "tauri_desktop_bridge.js"), "utf8");
-  assert.equal(pkg.version, "6.6.0");
-  assert.equal(tauriConf.version, "6.6.0");
-  assert.match(cargoToml, /version\s*=\s*"6\.6\.0"/);
-  assert.match(bridgeSrc, /version:\s*"6\.6\.0"/);
+  assert.equal(pkg.version, "7.0.0");
+  assert.equal(tauriConf.version, "7.0.0");
+  assert.match(cargoToml, /version\s*=\s*"7\.0\.0"/);
+  assert.match(bridgeSrc, /version:\s*"7\.0\.0"/);
 
   const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
   assert.match(html, /id="preset-picker-wrap"[^>]*onkeydown="handleTopDropdownKeydown\(event, 'preset'\)"/);
@@ -3101,4 +3101,117 @@ await checkAsync("124. Settings Privacy & Wipe Personal Data UI, Rust wipe comma
   assert.equal(wizardOpenedStep, 0);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 124 test groups passed.`);
+check("125. v7.0.0 nested-page UI overhaul, collapsible sidebar, breadcrumbs, Settings sections, wipe banner & zero mini-scrollboxes", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const distHtml = fs.readFileSync(path.join(rootDir, "dist", "index.html"), "utf8");
+  const wsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_workspace_shell.js"), "utf8");
+  const onbSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_onboarding_ux.js"), "utf8");
+  const bridgeSrc = fs.readFileSync(path.join(rootDir, "app-src", "tauri_desktop_bridge.js"), "utf8");
+  const dashSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_dashboard.js"), "utf8");
+  const propSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_property_manager.js"), "utf8");
+  const deedSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_deed_parser.js"), "utf8");
+  const engSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_engineering_cad.js"), "utf8");
+
+  // All 6 secondary workflow modals converted to full-window nested .ws-page views
+  ["cmd-modal", "settings-modal", "bookmark-modal", "guide-modal", "onboarding-modal", "ai-assistant-modal"].forEach((mid) => {
+    const rx = new RegExp(`id="${mid}"[^>]*class="cmd-backdrop ws-page"`);
+    assert.match(html, rx, `Expected #${mid} to use ws-page in shell_template.html`);
+    assert.match(distHtml, rx, `Expected #${mid} to use ws-page in dist/index.html`);
+  });
+
+  // Typography scale (15px base / 17px large) & Light-Mode border-color blue-text bug fix
+  assert.match(html, /font-size:\s*15px/);
+  assert.match(html, /font-size:\s*17px/);
+  assert.match(html, /:not\(\[style\*="border-color:/);
+  assert.match(distHtml, /:not\(\[style\*="border-color:/);
+
+  // Collapsible 224px sidebar & Settings 7-section layout
+  assert.match(html, /id="btn-sidebar-toggle"/);
+  assert.match(html, /body\.sidebar-collapsed/);
+  ["general", "appearance", "estimates", "backups", "ai", "privacy", "updates"].forEach((sec) => {
+    assert.ok(html.includes(`data-settings-nav="${sec}"`), `Missing Settings nav button for "${sec}"`);
+    assert.ok(html.includes(`data-settings-sec="${sec}"`), `Missing Settings section for "${sec}"`);
+  });
+  assert.ok(html.includes('id="set-wipe-progress-box"'));
+  assert.match(bridgeSrc, /setSettingsSection\s*=/);
+  assert.match(bridgeSrc, /__pcLastWipeSummary/);
+
+  // Zero cramped mini-scrollbox traps in Dashboard, Properties, Deed Parser & Engineering CAD
+  [
+    ["parcelcraft_dashboard.js", dashSrc, /max-height:\s*(195|275)px/],
+    ["parcelcraft_property_manager.js", propSrc, /max-height:\s*(360|430)px/],
+    ["parcelcraft_deed_parser.js", deedSrc, /max-height:\s*210px/],
+    ["parcelcraft_engineering_cad.js", engSrc, /max-height:\s*390px/]
+  ].forEach(([name, src, rx]) => {
+    assert.doesNotMatch(src, rx, `Found cramped mini-scrollbox trap in ${name}`);
+  });
+
+  // Sandbox test for sidebar collapse toggle, breadcrumb & goBackWorkspace history
+  const crumbEl = { innerHTML: "", textContent: "" };
+  const toggleEl = { setAttribute: () => {} };
+  const classes = new Set();
+  const ls = new Map();
+  const modals = {};
+  ["wbs-modal", "utilities-modal", "settings-modal", "dashboard-modal", "field-docs-modal", "property-modal", "guide-modal", "onboarding-modal", "ai-assistant-modal", "bookmark-modal", "cmd-modal"].forEach((id) => {
+    modals[id] = { style: { display: "none" }, querySelector: () => null };
+  });
+  const wsSb = {
+    document: {
+      readyState: "complete",
+      body: { classList: { toggle: (c, f) => (f ? classes.add(c) : classes.delete(c)), contains: (c) => classes.has(c) } },
+      getElementById: (id) => (id === "ws-breadcrumb" ? crumbEl : (id === "btn-sidebar-toggle" ? toggleEl : (modals[id] || null))),
+      querySelector: () => null,
+      addEventListener: () => {}
+    },
+    localStorage: { getItem: (k) => ls.get(k) || null, setItem: (k, v) => ls.set(k, v) },
+    dispatchEvent: () => {},
+    Event: function (t) { this.type = t; },
+    console, Set, Map, Array, Object, String, Boolean, JSON
+  };
+  wsSb.window = wsSb;
+  wsSb.globalThis = wsSb;
+  vm.runInNewContext(wsSrc, wsSb);
+  assert.equal(wsSb.isSidebarCollapsed(), false);
+  assert.equal(wsSb.toggleSidebarCollapsed(), true);
+  assert.equal(classes.has("sidebar-collapsed"), true);
+  assert.equal(ls.get("parcelcraft_sidebar_collapsed_v1"), "1");
+  assert.equal(wsSb.toggleSidebarCollapsed(false), false);
+
+  wsSb.setActiveWorkspace("projects");
+  wsSb.setActiveWorkspace("settings");
+  assert.equal(wsSb.getActiveWorkspace(), "settings");
+  wsSb.setWorkspaceBreadcrumb([{ label: "Settings", onClick: () => {} }, { label: "Privacy & Reset" }]);
+  assert.match(crumbEl.innerHTML, /Privacy &amp; Reset/);
+  assert.equal(wsSb.goBackWorkspace("3d"), "projects");
+
+  // Setup Step 0 renders 'Personal Data Wipe Verified' banner when __pcLastWipeSummary is present
+  const domNodes = {
+    "onboarding-modal": { style: { display: "none" } },
+    "onb-step-indicator": { innerHTML: "" },
+    "onb-body": { innerHTML: "", querySelector: () => null },
+    "onb-footer": { innerHTML: "" }
+  };
+  const onbSb = {
+    console, Math, Number, Array, Map, Set, JSON, Date, RegExp, String, Object, Boolean, Infinity, isFinite,
+    localStorage: { getItem: () => null, setItem: () => {} },
+    document: {
+      documentElement: { classList: { toggle: () => {}, contains: () => true } },
+      getElementById: (id) => domNodes[id] || null,
+      querySelector: () => null
+    },
+    __pcLastWipeSummary: { steps: ["Contact details cleared", "Temporary app cache erased"] },
+    getActivePropertyProfile: () => ({ code: "PROP-01", name: "New Property", lotWidthFt: 200, lotDepthFt: 200, acreage: 0.92 }),
+    setActivePropertyProfile: () => {},
+    setPropertyStructuresList: () => {},
+    showDesktopToast: () => {},
+    requestRender: () => {}
+  };
+  onbSb.window = onbSb;
+  onbSb.globalThis = onbSb;
+  vm.runInNewContext(onbSrc, onbSb);
+  onbSb.openOnboardingWizard(0);
+  assert.match(domNodes["onb-body"].innerHTML, /Personal Data Wipe Verified/);
+  assert.match(domNodes["onb-body"].innerHTML, /Temporary app cache erased/);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 125 test groups passed.`);

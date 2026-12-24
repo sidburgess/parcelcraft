@@ -1566,7 +1566,7 @@
               <strong style="font-size:12px;">Parsed Survey Calls (Editable)</strong>
               <button type="button" class="ot-chip" onclick="addDeedCallRowUI()">+ Add Call</button>
             </div>
-            <div style="max-height:210px; overflow-y:auto; border:1px solid var(--border); border-radius:7px;">
+            <div style="border:1px solid var(--border); border-radius:7px; overflow-x:auto;">
               <table class="cmp-table" style="margin-top:0;">
                 <thead><tr><th>Bearing</th><th>Distance</th><th>Unit</th><th></th></tr></thead>
                 <tbody id="deed-call-tbody">${_renderDeedCallRowsHtml(res.calls)}</tbody>

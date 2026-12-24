@@ -820,7 +820,45 @@
     }
   }
 
-  window.openDesktopSettingsModal = async function () {
+  const SETTINGS_SECTION_TITLES = {
+    general: "General & Contact",
+    appearance: "Appearance & Text",
+    estimates: "Estimates & Units",
+    backups: "Folders & Backups",
+    ai: "Local AI Engine",
+    privacy: "Privacy & Reset",
+    updates: "Updates & Health"
+  };
+
+  window.setSettingsSection = function (secId) {
+    const clean = SETTINGS_SECTION_TITLES[secId] ? secId : "general";
+    if (typeof document !== "undefined" && typeof document.querySelectorAll === "function") {
+      document.querySelectorAll("[data-settings-nav]").forEach((btn) => {
+        btn.setAttribute("data-active", btn.getAttribute("data-settings-nav") === clean ? "true" : "false");
+      });
+      document.querySelectorAll("[data-settings-sec]").forEach((sec) => {
+        sec.setAttribute("data-active", sec.getAttribute("data-settings-sec") === clean ? "true" : "false");
+      });
+    }
+    if (typeof setWorkspaceBreadcrumb === "function") {
+      setWorkspaceBreadcrumb([
+        { label: "Settings", onClick: () => window.setSettingsSection("general") },
+        { label: SETTINGS_SECTION_TITLES[clean] }
+      ]);
+    }
+    if (clean === "backups" && typeof window.refreshWorkspaceBackupsUI === "function") {
+      window.refreshWorkspaceBackupsUI();
+    }
+    if (clean === "updates" && typeof window.refreshWorkspaceHealthUI === "function") {
+      window.refreshWorkspaceHealthUI();
+    }
+    if (clean === "ai" && typeof window.refreshLocalAiSettingsUI === "function") {
+      window.refreshLocalAiSettingsUI();
+    }
+    return clean;
+  };
+
+  window.openDesktopSettingsModal = async function (initialSection) {
     const modal = document.getElementById("settings-modal");
     if (!modal) return;
     if (hasTauri) {
@@ -833,10 +871,17 @@
     }
     const confirmBox = document.getElementById("set-wipe-confirm-box");
     if (confirmBox) confirmBox.style.display = "none";
+    const progBox = document.getElementById("set-wipe-progress-box");
+    if (progBox) { progBox.style.display = "none"; progBox.innerHTML = ""; }
     const wipeManaged = document.getElementById("set-wipe-managed-props");
     if (wipeManaged) wipeManaged.checked = false;
     populateSettingsModalFields();
-    modal.style.display = "flex";
+    if (typeof setActiveWorkspace === "function") {
+      setActiveWorkspace("settings", { silent: true });
+    } else {
+      modal.style.display = "flex";
+    }
+    window.setSettingsSection(initialSection || "general");
     if (typeof window.refreshWorkspaceBackupsUI === "function") {
       window.refreshWorkspaceBackupsUI();
     }
@@ -849,10 +894,14 @@
   };
 
   window.closeDesktopSettingsModal = function () {
-    const modal = document.getElementById("settings-modal");
-    if (modal) modal.style.display = "none";
     const confirmBox = document.getElementById("set-wipe-confirm-box");
     if (confirmBox) confirmBox.style.display = "none";
+    if (typeof goBackWorkspace === "function" && typeof getActiveWorkspace === "function" && getActiveWorkspace() === "settings") {
+      goBackWorkspace("3d");
+      return;
+    }
+    const modal = document.getElementById("settings-modal");
+    if (modal) modal.style.display = "none";
   };
 
   window.promptWipePersonalDataUI = function (show) {
@@ -904,12 +953,27 @@
     const includeManagedProperties = Boolean(managedEl && managedEl.checked);
     const confirmBtn = document.getElementById("btn-wipe-personal-confirm");
     const badgeEl = document.getElementById("set-privacy-status");
+    const progBox = document.getElementById("set-wipe-progress-box");
+    const renderSteps = (items) => {
+      if (!progBox) return;
+      progBox.style.display = "flex";
+      progBox.innerHTML = items.map((label) =>
+        `<div class="pc-wipe-step-row"><span class="pc-wipe-step-ok">&#10003;</span><span>${_escBackupHtml(label)}</span></div>`
+      ).join("");
+    };
+    const stepsDone = [];
     if (confirmBtn) confirmBtn.disabled = true;
     let rustRes = null;
     try {
       if (hasTauri) {
         rustRes = await invoke("wipe_local_personal_data", { includeManagedProperties });
       }
+      stepsDone.push("Contact details and saved app preferences cleared");
+      stepsDone.push(includeManagedProperties
+        ? "Saved properties disconnected and app-folder copies removed"
+        : "Saved properties disconnected (external folders untouched)");
+      renderSteps(stepsDone);
+
       const purgeAllFn = _getPrivacyFn("purgeAllAppBrowserCache");
       if (purgeAllFn) {
         purgeAllFn();
@@ -917,6 +981,9 @@
         try { if (typeof localStorage !== "undefined" && localStorage.clear) localStorage.clear(); } catch (e) {}
         try { if (typeof sessionStorage !== "undefined" && sessionStorage.clear) sessionStorage.clear(); } catch (e) {}
       }
+      stepsDone.push("Temporary app cache erased");
+      renderSteps(stepsDone);
+
       const resetMemFn = _getPrivacyFn("resetAllInMemoryPropertyState");
       if (resetMemFn) {
         resetMemFn({ clearRegistry: true });
@@ -965,6 +1032,14 @@
       if (typeof sceneDirty !== "undefined") { sceneDirty = true; }
       if (typeof shadowDirty !== "undefined") { shadowDirty = true; }
       if (typeof requestRender === "function") requestRender();
+      stepsDone.push("Workspace reset to a clean slate — external folders untouched");
+      renderSteps(stepsDone);
+      window.__pcLastWipeSummary = {
+        timestamp: new Date().toISOString(),
+        steps: stepsDone.slice(),
+        externalFoldersSafe: true,
+        rustResult: rustRes
+      };
       window.closeDesktopSettingsModal();
       if (typeof openOnboardingWizard === "function") openOnboardingWizard(0);
       showDesktopToast(
@@ -972,7 +1047,7 @@
         "Cleared contact info, disconnected properties, and wiped temporary cache. External folders were not deleted.",
         { hideFileActions: true }
       );
-      return { ok: true, rustResult: rustRes, includeManagedProperties };
+      return { ok: true, rustResult: rustRes, includeManagedProperties, steps: stepsDone };
     } catch (err) {
       if (badgeEl) {
         badgeEl.textContent = "Wipe Error";
@@ -1184,7 +1259,7 @@
     if (!sumEl) return null;
     const diag = typeof window.getParcelCraftDiagnostics === "function"
       ? window.getParcelCraftDiagnostics()
-      : { version: "6.6.0", structureCount: 0, roomCount: 0, scenarioCount: 0, lastFrameMs: 0, frameCount: 0, renderErrors: 0 };
+      : { version: "7.0.0", structureCount: 0, roomCount: 0, scenarioCount: 0, lastFrameMs: 0, frameCount: 0, renderErrors: 0 };
     if (!hasTauri) {
       if (badgeEl) {
         badgeEl.textContent = diag.renderErrors === 0 ? "Healthy" : `${diag.renderErrors} Render Warn`;

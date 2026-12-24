@@ -447,11 +447,19 @@ function openGuidesModal(guideId) {
   if (guideId) _activeGuideId = guideId;
   const modal = document.getElementById("guide-modal");
   if (!modal) return;
-  modal.style.display = "flex";
+  if (typeof setActiveWorkspace === "function") {
+    setActiveWorkspace("help", { silent: true });
+  } else {
+    modal.style.display = "flex";
+  }
   renderGuidesModal();
 }
 
 function closeGuidesModal() {
+  if (typeof goBackWorkspace === "function" && typeof getActiveWorkspace === "function" && getActiveWorkspace() === "help") {
+    goBackWorkspace("3d");
+    return;
+  }
   const modal = document.getElementById("guide-modal");
   if (modal) modal.style.display = "none";
 }
@@ -490,33 +498,39 @@ function renderGuidesModal() {
     }
     return `
       <button class="guide-topic-btn ${isAct ? "active" : ""}" onclick="selectGuideTopic('${escGuide(g.id)}')">
-        <span style="font-size:15px; flex-shrink:0;">${g.icon}</span>
+        <span style="font-size:17px; flex-shrink:0;">${g.icon}</span>
         <span style="min-width:0; flex:1; text-align:left;">
-          <div style="font-weight:700; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escGuide(g.short)}</div>
-          <div style="font-size:11px; opacity:0.78;">${escGuide(subMeta)}</div>
+          <div style="font-weight:600; font-size:0.933rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escGuide(g.short)}</div>
+          <div style="font-size:0.8rem; opacity:0.8;">${escGuide(subMeta)}</div>
         </span>
       </button>`;
   }).join("");
 
   const active = STUDIO_GUIDES.find(g => g.id === _activeGuideId) || STUDIO_GUIDES[0];
+  if (typeof setWorkspaceBreadcrumb === "function" && active) {
+    setWorkspaceBreadcrumb([
+      { label: "Help", onClick: () => selectGuideTopic("tour") },
+      { label: active.short || active.title }
+    ]);
+  }
   let html = `
-    <div style="margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid var(--border);">
-      <div style="font-size:16px; font-weight:700; display:flex; align-items:center; gap:7px;">
+    <div style="margin-bottom:8px; padding-bottom:12px; border-bottom:1px solid var(--border-subtle, var(--border));">
+      <div style="font-size:1.35rem; font-weight:700; display:flex; align-items:center; gap:9px; letter-spacing:-0.01em;">
         <span>${active.icon}</span>
         <span>${escGuide(active.title)}</span>
       </div>
-      <div style="font-size:12px; color:var(--muted-foreground); margin-top:3px; line-height:1.45;">${escGuide(active.subtitle)}</div>
+      <div style="font-size:0.95rem; color:var(--muted-foreground); margin-top:4px; line-height:1.5;">${escGuide(active.subtitle)}</div>
     </div>`;
 
   if (active.isShortcuts && Array.isArray(active.groups)) {
     html += active.groups.map(grp => `
       <div class="guide-step-card">
-        <div style="font-weight:700; color:#38bdf8; margin-bottom:6px;">${escGuide(grp.title)}</div>
+        <div style="font-weight:700; color:var(--accent-sky); margin-bottom:8px; font-size:1rem;">${escGuide(grp.title)}</div>
         <div class="kbd-grid">
           ${grp.rows.map(([keys, desc]) => `
             <div class="kbd-row">
               <span class="kbd-chip">${escGuide(keys)}</span>
-              <span style="color:var(--foreground); font-size:12px;">${escGuide(desc)}</span>
+              <span style="color:var(--foreground); font-size:0.933rem;">${escGuide(desc)}</span>
             </div>`).join("")}
         </div>
       </div>`).join("");

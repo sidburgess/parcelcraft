@@ -749,13 +749,27 @@ function applyCustomBookmarkById(bmId) {
 function openBookmarkModal() {
   const modal = document.getElementById("bookmark-modal");
   if (!modal) return;
-  modal.style.display = "flex";
+  if (typeof setActiveWorkspace === "function") {
+    setActiveWorkspace("views", { silent: true });
+  } else {
+    modal.style.display = "flex";
+  }
+  if (typeof setWorkspaceBreadcrumb === "function") {
+    setWorkspaceBreadcrumb([
+      { label: "3D View", onClick: () => setActiveWorkspace("3d") },
+      { label: "Saved Camera Views" }
+    ]);
+  }
   renderBookmarkList();
   const inp = document.getElementById("bm-new-name");
   if (inp) setTimeout(() => inp.focus(), 40);
 }
 
 function closeBookmarkModal() {
+  if (typeof goBackWorkspace === "function" && typeof getActiveWorkspace === "function" && getActiveWorkspace() === "views") {
+    goBackWorkspace("3d");
+    return;
+  }
   const modal = document.getElementById("bookmark-modal");
   if (modal) modal.style.display = "none";
 }

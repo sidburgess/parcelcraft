@@ -9,10 +9,10 @@ __HEAD_EXTRA__
   * { box-sizing: border-box; }
   html { color-scheme: dark; }
   html.light { color-scheme: light; }
-  html.light [style*="color:#38bdf8"], html.light [style*="color: #38bdf8"] { color: var(--accent-sky) !important; }
-  html.light [style*="color:#10b981"], html.light [style*="color: #10b981"] { color: var(--accent-green) !important; }
-  html.light [style*="color:#f59e0b"], html.light [style*="color: #f59e0b"] { color: var(--accent-amber) !important; }
-  html.light [style*="color:#facc15"], html.light [style*="color: #facc15"] { color: var(--accent-amber) !important; }
+  html.light [style*="color:#38bdf8"]:not([style*="border-color:#38bdf8"]), html.light [style*="color: #38bdf8"]:not([style*="border-color: #38bdf8"]) { color: var(--accent-sky) !important; }
+  html.light [style*="color:#10b981"]:not([style*="border-color:#10b981"]), html.light [style*="color: #10b981"]:not([style*="border-color: #10b981"]) { color: var(--accent-green) !important; }
+  html.light [style*="color:#f59e0b"]:not([style*="border-color:#f59e0b"]), html.light [style*="color: #f59e0b"]:not([style*="border-color: #f59e0b"]) { color: var(--accent-amber) !important; }
+  html.light [style*="color:#facc15"]:not([style*="border-color:#facc15"]), html.light [style*="color: #facc15"]:not([style*="border-color: #facc15"]) { color: var(--accent-amber) !important; }
   html.light [style*="border-color:#38bdf8"], html.light [style*="border-color: #38bdf8"] { border-color: var(--accent-sky) !important; }
   html.light .map-place-banner {
     background: rgba(255, 255, 255, 0.97); color: #0f172a;
@@ -25,15 +25,15 @@ __HEAD_EXTRA__
     border-color: var(--primary); box-shadow: 0 6px 18px rgba(15, 23, 42, 0.16);
   }
   .ai-fab {
-    position: fixed; right: 14px; bottom: 98px; z-index: 48;
-    display: inline-flex; align-items: center; gap: 6px; padding: 8px 13px; border-radius: 999px;
-    border: 1px solid #38bdf8; background: rgba(15, 23, 42, 0.92); color: #e0f2fe;
-    font-size: 12px; font-weight: 700; cursor: pointer; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    position: static; height: 30px;
+    display: inline-flex; align-items: center; gap: 5px; padding: 0 10px; border-radius: 6px;
+    border: 1px solid var(--accent-sky); background: var(--primary-soft); color: var(--foreground);
+    font-size: 12.5px; font-weight: 600; cursor: pointer; box-shadow: none; white-space: nowrap; flex-shrink: 0;
   }
-  .ai-fab svg { stroke: #38bdf8; }
+  .ai-fab svg { stroke: var(--accent-sky); }
   html.light .ai-fab {
-    background: #ffffff; color: #0f172a; border: 1px solid #2563eb;
-    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14);
+    background: #eff6ff; color: #1e3a8a; border: 1px solid #93c5fd;
+    box-shadow: none;
   }
   html.light .ai-fab svg { stroke: #2563eb; }
   select option, select optgroup {
@@ -42,37 +42,37 @@ __HEAD_EXTRA__
   }
   html, body {
     margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; user-select: none;
-    background: var(--background); color: var(--foreground); font-size: 14px; line-height: 1.45;
+    background: var(--surface-page, var(--background)); color: var(--foreground); font-size: 15px; line-height: 1.5;
     font-family: "Segoe UI Variable", "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
-  html.text-large { font-size: 16px; }
+  html.text-large { font-size: 17px; }
   html.text-large .equip-row,
   html.text-large .equip-meta,
   html.text-large .insp-prose,
   html.text-large .insp-val,
   html.text-large .build-input,
-  html.text-large .build-select { font-size: 15px; line-height: 1.5; }
+  html.text-large .build-select { font-size: 1rem; line-height: 1.55; }
   html.text-large .insp-label,
   html.text-large .ot-chip,
   html.text-large .seg-btn,
-  html.text-large .hdr-btn { font-size: 14px; }
+  html.text-large .hdr-btn { font-size: 0.933rem; }
   button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
     outline: 2px solid #38bdf8; outline-offset: 2px;
   }
   .app-shell { display: flex; flex-direction: column; width: 100%; height: 100vh; }
 
   .top-bar {
-    height: 48px; min-height: 48px; display: flex; align-items: center; justify-content: space-between;
-    gap: 6px; padding: 0 10px; background: var(--card, #111827); border-bottom: 1px solid var(--border, #334155); z-index: 30;
+    height: var(--topbar-h); min-height: var(--topbar-h); display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; padding: 0 12px; background: var(--surface-card, var(--card)); border-bottom: 1px solid var(--border-subtle, var(--border)); z-index: 30;
   }
-  .top-left, .top-right { display: flex; align-items: center; gap: 5px; min-width: 0; }
-  .bar-sep { width: 1px; height: 22px; background: var(--border); opacity: 0.72; margin: 0 2px; flex-shrink: 0; }
+  .top-left, .top-right { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .bar-sep { width: 1px; height: 22px; background: var(--border-subtle, var(--border)); opacity: 0.85; margin: 0 2px; flex-shrink: 0; }
   .brand-pill {
     height: 30px; line-height: 30px; display: inline-block; vertical-align: middle;
-    font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 6px;
+    font-size: 12.5px; font-weight: 700; padding: 0 11px; border-radius: 6px;
     background: var(--primary); color: var(--primary-foreground); letter-spacing: 0.01em;
-    white-space: nowrap; max-width: 170px; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; max-width: 170px; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0;
   }
   .tb-dd-wrap { position: relative; display: inline-flex; align-items: center; flex-shrink: 0; }
   .tb-dd-btn {
@@ -84,28 +84,28 @@ __HEAD_EXTRA__
   .tb-dd-caret { font-size: 10px; opacity: 0.78; flex-shrink: 0; line-height: 1; }
   .tb-dd-menu {
     display: none; position: absolute; top: calc(100% + 5px); left: 0; z-index: 60;
-    min-width: 230px; max-width: 310px; max-height: 360px; overflow-y: auto;
+    min-width: 230px; max-width: 310px; max-height: 360px; overflow-y: auto; overscroll-behavior: contain;
     padding: 5px; border-radius: 9px; border: 1px solid var(--border);
     background: var(--card); color: var(--foreground);
     box-shadow: 0 12px 28px rgba(0, 0, 0, 0.42);
     flex-direction: column; gap: 2px;
   }
   .tb-dd-group {
-    font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
     color: var(--muted-foreground); padding: 6px 8px 3px 8px;
   }
   .tb-dd-item {
-    width: 100%; display: flex; align-items: center; gap: 7px; padding: 6px 8px;
+    width: 100%; display: flex; align-items: center; gap: 7px; padding: 7px 9px;
     border: none; border-radius: 6px; background: transparent; color: var(--foreground);
-    font-size: 12.5px; font-weight: 500; text-align: left; cursor: pointer;
+    font-size: 13px; font-weight: 500; text-align: left; cursor: pointer;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .tb-dd-item:hover { background: var(--background); }
+  .tb-dd-item:hover { background: var(--surface-hover); }
   .tb-dd-item:focus, .tb-dd-item:focus-visible {
-    background: var(--background); outline: 2px solid var(--primary); outline-offset: -2px;
+    background: var(--surface-hover); outline: 2px solid var(--primary); outline-offset: -2px;
   }
   .tb-dd-item[aria-selected="true"] {
-    background: rgba(37, 99, 235, 0.18); color: var(--foreground); font-weight: 700;
+    background: var(--primary-soft); color: var(--foreground); font-weight: 700;
   }
   .tb-dd-chk { width: 13px; flex-shrink: 0; color: var(--primary); font-weight: 700; }
   .loc-select {
@@ -121,9 +121,9 @@ __HEAD_EXTRA__
   .scen-select { max-width: 158px; border-color: var(--accent-sky); }
   .loc-select:hover, .elev-select:hover { border-color: var(--primary); }
   .search-trigger {
-    height: 30px; display: flex; align-items: center; gap: 4px; padding: 0 7px; border-radius: 6px;
-    background: var(--background); color: var(--muted-foreground); border: 1px solid var(--border);
-    font-size: 12px; cursor: pointer; white-space: nowrap;
+    height: 30px; display: flex; align-items: center; gap: 5px; padding: 0 9px; border-radius: 6px;
+    background: var(--surface-subtle, var(--background)); color: var(--muted-foreground); border: 1px solid var(--border-subtle, var(--border));
+    font-size: 12.5px; cursor: pointer; white-space: nowrap;
   }
   .search-trigger:hover { border-color: var(--primary); color: var(--foreground); }
   .kbd-tag {
@@ -132,40 +132,72 @@ __HEAD_EXTRA__
   }
   .seg-bar {
     display: inline-flex; align-items: center; padding: 2px; border-radius: 7px;
-    background: var(--background); border: 1px solid var(--border); gap: 2px;
+    background: var(--surface-subtle, var(--background)); border: 1px solid var(--border-subtle, var(--border)); gap: 2px;
   }
   .seg-btn, .hdr-btn {
-    height: 26px; padding: 0 6px; border-radius: 5px; border: 1px solid transparent;
-    background: transparent; color: var(--muted-foreground); font-size: 12px; font-weight: 500;
-    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 3px; white-space: nowrap;
+    height: 26px; padding: 0 7px; border-radius: 5px; border: 1px solid transparent;
+    background: transparent; color: var(--muted-foreground); font-size: 12.5px; font-weight: 500;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap;
   }
-  .hdr-btn { height: 30px; background: var(--background); border-color: var(--border); color: var(--foreground); border-radius: 6px; }
-  .seg-btn:hover, .hdr-btn:hover { color: var(--foreground); }
+  .hdr-btn { height: 30px; background: var(--surface-card, var(--background)); border-color: var(--border-subtle, var(--border)); color: var(--foreground); border-radius: 6px; }
+  .seg-btn:hover, .hdr-btn:hover { color: var(--foreground); border-color: var(--border); }
   .seg-btn[data-active="true"], .hdr-btn[data-active="true"] {
     background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); font-weight: 600;
   }
 
   .main-area { flex: 1; display: flex; min-height: 0; position: relative; }
   .icon-rail {
-    width: 78px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center;
-    padding: 8px 4px; gap: 4px; background: var(--card, #111827); border-right: 1px solid var(--border, #334155); z-index: 25;
-    overflow-y: auto; overflow-x: hidden;
+    width: var(--sidebar-w); flex-shrink: 0; display: flex; flex-direction: column; align-items: stretch;
+    padding: 10px 8px; gap: 3px; background: var(--surface-card, var(--card)); border-right: 1px solid var(--border-subtle, var(--border)); z-index: 25;
+    overflow-y: auto; overflow-x: hidden; transition: width 0.16s ease;
   }
-  .rail-btn {
-    width: 66px; min-height: 46px; border-radius: 8px; border: 1px solid transparent;
+  .sidebar-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 2px 6px 8px 10px; margin-bottom: 2px;
+  }
+  .sidebar-section-lbl {
+    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--muted-foreground); padding: 10px 12px 4px 12px; white-space: nowrap;
+  }
+  .sidebar-head .sidebar-section-lbl { padding: 0; }
+  .sidebar-toggle-btn {
+    width: 28px; height: 28px; border-radius: 6px; border: 1px solid transparent;
     background: transparent; color: var(--muted-foreground); cursor: pointer;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 3px 2px;
-    transition: background 0.12s ease, color 0.12s ease; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
   }
-  .rail-lbl { font-size: 11px; font-weight: 600; line-height: 1.08; letter-spacing: 0.01em; white-space: nowrap; }
-  .rail-btn:hover { color: var(--foreground); background: var(--background); border-color: var(--border); }
-  .rail-btn[data-active="true"] { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
-  .rail-sep { width: 44px; height: 1px; background: var(--border); opacity: 0.7; margin: 4px 0; flex-shrink: 0; }
+  .sidebar-toggle-btn:hover { background: var(--surface-hover); color: var(--foreground); border-color: var(--border-subtle, var(--border)); }
+  .rail-btn {
+    width: 100%; min-height: 40px; border-radius: 8px; border: 1px solid transparent;
+    background: transparent; color: var(--foreground); cursor: pointer; position: relative;
+    display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 11px; padding: 0 12px;
+    transition: background 0.12s ease, color 0.12s ease; flex-shrink: 0; text-align: left;
+  }
+  .rail-btn svg { flex-shrink: 0; opacity: 0.85; }
+  .rail-lbl { font-size: 0.967rem; font-weight: 500; line-height: 1.25; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rail-btn:hover { color: var(--foreground); background: var(--surface-hover); }
+  .rail-btn[data-active="true"] {
+    background: var(--primary-soft); color: var(--primary); font-weight: 600; border-color: transparent;
+  }
+  .rail-btn[data-active="true"] svg { opacity: 1; }
+  .rail-btn[data-active="true"]::before {
+    content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px;
+    border-radius: 999px; background: var(--primary);
+  }
+  html.high-contrast .rail-btn[data-active="true"] {
+    background: var(--primary); color: var(--primary-foreground);
+  }
+  .rail-sep { width: calc(100% - 16px); height: 1px; background: var(--border-subtle, var(--border)); margin: 8px auto; flex-shrink: 0; }
+  body.sidebar-collapsed { --sidebar-w: 64px; }
+  body.sidebar-collapsed .sidebar-head { justify-content: center; padding: 2px 0 8px 0; }
+  body.sidebar-collapsed .sidebar-section-lbl,
+  body.sidebar-collapsed .rail-lbl { display: none; }
+  body.sidebar-collapsed .rail-btn { justify-content: center; padding: 0; gap: 0; }
+  body.sidebar-collapsed .rail-btn[data-active="true"]::before { left: 2px; }
 
   .left-drawer {
-    display: none; flex-direction: column; width: 320px; max-width: calc(100vw - 96px);
-    position: absolute; top: 8px; bottom: 58px; left: 86px; z-index: 24;
-    background: var(--card, #111827); border: 1px solid var(--border, #334155); border-radius: 12px;
+    display: none; flex-direction: column; width: 320px; max-width: calc(100vw - var(--sidebar-w) - 18px);
+    position: absolute; top: 8px; bottom: 58px; left: calc(var(--sidebar-w) + 8px); z-index: 24;
+    background: var(--surface-card, var(--card)); border: 1px solid var(--border-subtle, var(--border)); border-radius: 12px;
     box-shadow: 0 12px 32px rgba(0,0,0,0.30); overflow: hidden;
   }
   .drawer-tabs {
@@ -392,13 +424,13 @@ __HEAD_EXTRA__
   }
   .hud-pill {
     pointer-events: auto; display: inline-flex; align-items: center; gap: 10px; padding: 5px 11px;
-    border-radius: 7px; background: var(--card, #111827); border: 1px solid var(--border, #334155); font-size: 12px;
+    border-radius: 7px; background: var(--card, #111827); border: 1px solid var(--border, #334155); font-size: 14px;
     box-shadow: 0 4px 12px rgba(0,0,0,0.18);
   }
   .walk-banner {
     display: none; position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 22;
     padding: 6px 14px; border-radius: 999px; background: var(--primary); color: var(--primary-foreground);
-    font-size: 12px; font-weight: 600; box-shadow: 0 6px 18px rgba(0,0,0,0.28); pointer-events: none; white-space: nowrap;
+    font-size: 12.5px; font-weight: 600; box-shadow: 0 6px 18px rgba(0,0,0,0.28); pointer-events: none; white-space: nowrap;
   }
 
   .cmd-backdrop {
@@ -410,52 +442,54 @@ __HEAD_EXTRA__
     border-radius: 10px; box-shadow: 0 18px 42px rgba(0,0,0,0.42); overflow: hidden;
   }
   .cmd-input {
-    width: 100%; height: auto; min-height: 42px; padding: 10px 14px; border: none; border-bottom: 1px solid var(--border, #334155);
-    background: var(--background, #0b1120); color: var(--foreground, #f8fafc); font-size: 13px; line-height: 1.35; outline: none;
+    width: 100%; height: auto; min-height: 44px; padding: 10px 14px; border: none; border-bottom: 1px solid var(--border-subtle, var(--border));
+    background: var(--surface-card, var(--background)); color: var(--foreground, #f8fafc); font-size: 1rem; line-height: 1.4; outline: none;
   }
-  .cmd-list { max-height: 310px; overflow-y: auto; padding: 6px; }
-  .cmd-row { padding: 7px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; }
-  .cmd-row:hover, .cmd-row.active { background: var(--primary, #2563eb); color: var(--primary-foreground, #ffffff); }
+  .cmd-list { max-height: 310px; overflow-y: auto; overscroll-behavior: contain; padding: 8px; }
+  .cmd-row { padding: 10px 12px; border-radius: 8px; cursor: pointer; font-size: 0.933rem; line-height: 1.45; }
+  .cmd-row:hover, .cmd-row.active { background: var(--primary-soft); color: var(--foreground); outline: 1px solid var(--primary); }
 
   /* Property Equipment & Hazard Register Modal */
   .equip-box {
     width: 820px; max-width: calc(100vw - 28px); max-height: calc(100vh - 84px);
     display: flex; flex-direction: column;
-    background: var(--card, #111827); border: 1px solid var(--border, #334155);
+    background: var(--surface-card, var(--card)); border: 1px solid var(--border-subtle, var(--border));
     border-radius: 10px; box-shadow: 0 18px 42px rgba(0,0,0,0.45); overflow: hidden;
   }
   .equip-hdr {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    padding: 10px 14px; border-bottom: 1px solid var(--border, #334155); flex-shrink: 0;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 16px 24px; border-bottom: 1px solid var(--border-subtle, var(--border)); flex-shrink: 0;
+    background: var(--surface-card, var(--card));
   }
   .equip-tools {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-    padding: 8px 14px; border-bottom: 1px solid var(--border, #334155);
-    background: var(--background, #0b1120); flex-shrink: 0; font-size: 12px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    padding: 10px 24px; border-bottom: 1px solid var(--border-subtle, var(--border));
+    background: var(--surface-subtle, var(--background)); flex-shrink: 0; font-size: 0.933rem;
   }
   .equip-list {
-    flex: 1; min-height: 0; overflow-y: auto; padding: 10px 14px;
-    display: flex; flex-direction: column; gap: 8px;
+    flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px 24px;
+    display: flex; flex-direction: column; gap: 14px;
   }
   .equip-row {
-    padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border, #334155);
-    background: var(--background, #0b1120); display: flex; flex-direction: column; gap: 5px; font-size: 13px; line-height: 1.45;
+    padding: 14px 16px; border-radius: 10px; border: 1px solid var(--border-subtle, var(--border));
+    background: var(--surface-card, var(--card)); display: flex; flex-direction: column; gap: 7px;
+    font-size: 0.967rem; line-height: 1.5; box-shadow: var(--shadow-card, none);
   }
   .equip-badge {
-    display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px;
+    display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.8rem;
     font-weight: 700; color: #ffffff; letter-spacing: 0.02em; white-space: nowrap;
   }
   .equip-badge.SAFETY { background: #b91c1c; color: #ffffff; }
   .equip-badge.MAINTENANCE { background: #fbbf24; color: #0f172a; }
   .equip-badge.ACTIVE { background: #047857; color: #ffffff; }
   .equip-badge.RETIRED { background: #475569; color: #ffffff; }
-  .equip-meta { font-size: 13px; color: var(--muted-foreground, #cbd5e1); line-height: 1.45; }
+  .equip-meta { font-size: 0.9rem; color: var(--muted-foreground, #cbd5e1); line-height: 1.5; }
 
   /* Planner: Project Scenarios & Discipline Build Studio */
   .left-drawer[data-tab="planner"] { width: 356px; }
   .scen-card {
     padding: 8px 9px; border-radius: 7px; border: 1px solid var(--border, #334155);
-    background: var(--background, #0b1120); margin-bottom: 6px; cursor: pointer; font-size: 12px;
+    background: var(--background, #0b1120); margin-bottom: 6px; cursor: pointer; font-size: 12.5px;
   }
   .scen-card:hover { border-color: var(--primary, #2563eb); }
   .scen-card.active { border-color: var(--accent-sky); box-shadow: inset 3px 0 0 var(--accent-sky); background: rgba(56, 189, 248, 0.10); }
@@ -468,49 +502,49 @@ __HEAD_EXTRA__
   .build-btn {
     padding: 6px 6px; border-radius: 6px; border: 1px solid var(--border, #334155);
     background: var(--background, #0b1120); color: var(--foreground, #f8fafc);
-    font-size: 12px; font-weight: 500; cursor: pointer; text-align: left;
+    font-size: 12.5px; font-weight: 500; cursor: pointer; text-align: left;
     display: flex; align-items: center; gap: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .build-btn:hover { border-color: var(--primary, #2563eb); }
   .build-btn[data-active="true"] { background: var(--primary, #2563eb); color: #ffffff; border-color: var(--primary, #2563eb); font-weight: 600; }
   .build-input, .build-select {
-    width: 100%; height: auto; min-height: 34px; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--border, #334155);
-    background-color: var(--background, #0b1120); color: var(--foreground, #f8fafc); font-size: 13px; line-height: 1.35; outline: none;
+    width: 100%; height: auto; min-height: 36px; padding: 6px 10px; border-radius: 7px; border: 1px solid var(--border, #334155);
+    background-color: var(--surface-card, var(--background)); color: var(--foreground, #f8fafc); font-size: 0.933rem; line-height: 1.4; outline: none;
   }
   .build-select { white-space: nowrap; cursor: pointer; }
-  .build-input:focus, .build-select:focus { border-color: var(--primary, #2563eb); }
-  .cmp-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+  .build-input:focus, .build-select:focus { border-color: var(--primary, #2563eb); box-shadow: 0 0 0 3px var(--primary-soft); }
+  .cmp-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin-top: 6px; font-variant-numeric: tabular-nums; }
   .cmp-table th, .cmp-table td {
-    padding: 6px 8px; border-bottom: 1px solid var(--border, #334155); text-align: left; font-size: 12px;
+    padding: 9px 12px; border-bottom: 1px solid var(--border-subtle, var(--border)); text-align: left; font-size: 0.9rem;
   }
   .cmp-table th { color: var(--muted-foreground, #94a3b8); font-weight: 700; }
 
   /* Grouped Studio Cards, Mode Tags, Context Coach & Interactive Guides */
   .panel-sec-hdr {
-    font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
     color: var(--muted-foreground); margin: 8px 0 4px 0;
   }
   .studio-row-flex { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
   .action-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; margin-bottom: 6px; }
   .studio-card-btn {
     padding: 7px 8px; border-radius: 7px; border: 1px solid var(--border); background: var(--background);
-    color: var(--foreground); font-size: 12px; font-weight: 600; cursor: pointer;
+    color: var(--foreground); font-size: 12.5px; font-weight: 600; cursor: pointer;
     display: flex; align-items: center; gap: 6px; text-align: left; transition: border-color 0.12s, background 0.12s;
   }
   .studio-card-btn:hover { border-color: var(--primary); background: var(--card); }
   .tool-mode-tag {
-    margin-left: auto; font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 999px;
+    margin-left: auto; font-size: 10.5px; font-weight: 700; padding: 1px 5px; border-radius: 999px;
     background: var(--card); border: 1px solid var(--border); color: var(--muted-foreground); flex-shrink: 0;
   }
   .build-btn[data-active="true"] .tool-mode-tag { background: rgba(255,255,255,0.20); color: #ffffff; border-color: rgba(255,255,255,0.35); }
   .kit-card-btn {
     padding: 6px 8px; border-radius: 7px; border: 1px solid var(--border); background: var(--background);
-    color: var(--foreground); font-size: 12px; cursor: pointer; text-align: left;
+    color: var(--foreground); font-size: 12.5px; cursor: pointer; text-align: left;
     display: flex; flex-direction: column; gap: 2px; transition: border-color 0.12s, background 0.12s;
   }
   .kit-card-btn:hover { border-color: var(--primary); background: var(--card); }
-  .kit-card-title { font-weight: 600; font-size: 11.5px; line-height: 1.25; }
-  .kit-card-meta { font-size: 10.5px; color: var(--muted-foreground); font-family: ui-monospace, Consolas, monospace; }
+  .kit-card-title { font-weight: 600; font-size: 12px; line-height: 1.25; }
+  .kit-card-meta { font-size: 11px; color: var(--muted-foreground); font-family: ui-monospace, Consolas, monospace; }
 
   .coach-bar {
     position: absolute; bottom: 64px; left: 50%; transform: translateX(-50%); z-index: 21;
@@ -530,33 +564,35 @@ __HEAD_EXTRA__
     color: var(--muted-foreground); font-size: 10.5px; font-family: ui-monospace, Consolas, monospace; white-space: nowrap;
   }
 
-  .guide-layout { display: grid; grid-template-columns: 230px 1fr; flex: 1; min-height: 0; }
+  .guide-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); flex: 1; min-height: 0; background: var(--surface-page, var(--background)); }
   .guide-sidebar {
-    border-right: 1px solid var(--border); padding: 10px 8px; background: var(--background);
-    overflow-y: auto; display: flex; flex-direction: column; gap: 4px;
+    border-right: 1px solid var(--border-subtle, var(--border)); padding: 14px 12px; background: var(--surface-card, var(--background));
+    overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 4px;
   }
   .guide-topic-btn {
-    width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px 9px; border-radius: 8px;
+    width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px;
     border: 1px solid transparent; background: transparent; color: var(--foreground); cursor: pointer;
-    transition: background 0.12s, border-color 0.12s;
+    transition: background 0.12s, border-color 0.12s; text-align: left;
   }
-  .guide-topic-btn:hover { background: var(--card); border-color: var(--border); }
-  .guide-topic-btn.active { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
-  .guide-content { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .guide-topic-btn:hover { background: var(--surface-hover); }
+  .guide-topic-btn.active { background: var(--primary-soft); color: var(--primary); font-weight: 600; border-color: transparent; }
+  .guide-content { flex: 1; min-height: 0; overflow-y: auto; padding: 24px 32px; display: flex; flex-direction: column; gap: 14px; }
+  .guide-content > * { max-width: 820px; width: 100%; }
   .guide-step-card {
-    padding: 11px 13px; border-radius: 9px; border: 1px solid var(--border); background: var(--background);
+    padding: 16px 18px; border-radius: 10px; border: 1px solid var(--border-subtle, var(--border));
+    background: var(--surface-card, var(--card)); box-shadow: var(--shadow-card, none);
   }
-  .guide-step-card.done { border-color: #10b981; }
+  .guide-step-card.done { border-left: 3px solid var(--accent-green); }
   .guide-step-num {
-    width: 22px; height: 22px; border-radius: 999px; background: var(--primary); color: #ffffff;
-    font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    width: 26px; height: 26px; border-radius: 999px; background: var(--primary); color: #ffffff;
+    font-size: 0.85rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
   }
   .guide-step-card.done .guide-step-num { background: #10b981; }
-  .kbd-grid { display: flex; flex-direction: column; gap: 6px; }
-  .kbd-row { display: flex; align-items: center; gap: 10px; }
+  .kbd-grid { display: flex; flex-direction: column; gap: 8px; }
+  .kbd-row { display: flex; align-items: center; gap: 12px; }
   .kbd-chip {
-    min-width: 158px; padding: 3px 8px; border-radius: 5px; border: 1px solid var(--border);
-    background: var(--card); font-family: ui-monospace, Consolas, monospace; font-size: 11px; font-weight: 700;
+    min-width: 168px; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border-subtle, var(--border));
+    background: var(--surface-subtle, var(--card)); font-family: ui-monospace, Consolas, monospace; font-size: 0.85rem; font-weight: 700;
     color: var(--foreground); text-align: center; flex-shrink: 0;
   }
 
@@ -574,13 +610,13 @@ __HEAD_EXTRA__
   }
   .pv-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .pv-meta { padding: 5px 7px; display: flex; flex-direction: column; gap: 2px; }
-  .pv-name { font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pv-name { font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pv-sub { font-size: 11px; color: var(--muted-foreground); display: flex; justify-content: space-between; gap: 4px; }
   .pv-lightbox-img { max-width: 100%; max-height: 62vh; object-fit: contain; border-radius: 6px; background: #020617; }
   .desktop-toast {
     display: none; position: fixed; right: 14px; bottom: 52px; z-index: 65; max-width: 440px;
-    padding: 10px 12px; border-radius: 9px; background: var(--card, #111827); border: 1px solid #10b981;
-    box-shadow: 0 12px 30px rgba(0,0,0,0.42); font-size: 12px; gap: 8px; flex-direction: column;
+    padding: 12px 14px; border-radius: 10px; background: var(--surface-card, var(--card)); border: 1px solid var(--accent-green);
+    box-shadow: 0 12px 30px rgba(0,0,0,0.42); font-size: 0.9rem; gap: 8px; flex-direction: column;
   }
 
   /* Drive Docs & Manuals Vault */
@@ -601,17 +637,20 @@ __HEAD_EXTRA__
     border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 500; box-shadow: 0 4px 12px rgba(0,0,0,0.25);
   }
   :root {
+    --topbar-h: 52px; --sidebar-w: 224px;
+    --pc-fs-xs: 0.867rem; --pc-fs-sm: 0.933rem; --pc-fs-base: 1rem;
+    --pc-fs-md: 1.067rem; --pc-fs-lg: 1.2rem; --pc-fs-xl: 1.533rem;
     --radius-sm: 6px; --radius-md: 10px; --radius-lg: 14px;
     --surface-hover: rgba(148, 163, 184, 0.12);
   }
   .pc-ico {
-    width: 14px; height: 14px; flex-shrink: 0; stroke: currentColor; stroke-width: 2;
+    width: 15px; height: 15px; flex-shrink: 0; stroke: currentColor; stroke-width: 2;
     fill: none; stroke-linecap: round; stroke-linejoin: round; vertical-align: -2px;
   }
   .pc-empty-state {
-    padding: 20px 16px; border: 1px dashed var(--border); border-radius: var(--radius-md);
-    text-align: center; color: var(--muted-foreground);
-    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    padding: 28px 20px; border: 1px dashed var(--border); border-radius: var(--radius-md);
+    text-align: center; color: var(--muted-foreground); background: var(--surface-card, var(--card));
+    display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: var(--pc-fs-sm);
   }
   .seg-btn, .hdr-btn, .btn-primary, .btn-secondary {
     transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
@@ -619,8 +658,8 @@ __HEAD_EXTRA__
   .equip-row { transition: border-color 0.14s ease; }
   .pc-hint-dot {
     display: inline-flex; align-items: center; justify-content: center;
-    width: 15px; height: 15px; border-radius: 999px; border: 1px solid var(--border);
-    font-size: 10px; font-weight: 700; color: var(--muted-foreground);
+    width: 16px; height: 16px; border-radius: 999px; border: 1px solid var(--border);
+    font-size: 11px; font-weight: 700; color: var(--muted-foreground);
     cursor: help; margin-left: 4px; vertical-align: middle;
   }
   .pc-spotlight-ring {
@@ -629,8 +668,8 @@ __HEAD_EXTRA__
     pointer-events: none; transition: all 0.22s ease;
   }
   .pc-spotlight-card {
-    position: fixed; z-index: 95; width: 320px; max-width: calc(100vw - 24px);
-    padding: 14px; border-radius: 12px; border: 1px solid #38bdf8;
+    position: fixed; z-index: 95; width: 340px; max-width: calc(100vw - 24px);
+    padding: 16px; border-radius: 12px; border: 1px solid #38bdf8;
     background: var(--card); color: var(--foreground);
     box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
   }
@@ -645,7 +684,7 @@ __HEAD_EXTRA__
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
     width: 100%; padding: 6px 10px; border: none; border-radius: 6px;
     background: transparent; color: var(--foreground);
-    font-size: 12px; font-weight: 500; cursor: pointer; text-align: left;
+    font-size: 13px; font-weight: 500; cursor: pointer; text-align: left;
   }
   .ctx-menu-item:hover { background: var(--surface-hover, rgba(148,163,184,0.16)); }
   .ctx-menu-item.danger { color: #f87171; }
@@ -665,13 +704,22 @@ __HEAD_EXTRA__
   }
   .pc-docked-panel {
     width: 100% !important; max-width: none !important; height: auto !important; max-height: none !important;
-    border: 1px solid var(--border); box-shadow: none; background: var(--card); border-radius: 10px;
+    border: none !important; box-shadow: none !important; background: transparent !important; border-radius: 0 !important;
   }
+  .pc-docked-panel > .equip-hdr {
+    padding: 4px 0 12px 0; background: transparent; border-bottom: 1px solid var(--border-subtle, var(--border)); margin-bottom: 12px;
+  }
+  .pc-docked-panel > .equip-hdr .ws-title { font-size: var(--pc-fs-lg); }
+  .pc-docked-panel > .equip-tools {
+    padding: 10px 14px; border: 1px solid var(--border-subtle, var(--border)); border-radius: 10px;
+    background: var(--surface-card, var(--card)); margin-bottom: 12px;
+  }
+  .pc-docked-panel > .equip-list { padding: 0; overflow: visible; }
   .pc-docked-panel > .equip-hdr .close-btn { display: none !important; }
-  .pc-subtab-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; align-items: center; }
+  .pc-subtab-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; align-items: center; }
   .save-pill {
-    display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 7px; border-radius: 999px;
-    font-size: 11px; font-weight: 600; border: 1px solid var(--border); background: var(--background);
+    display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 999px;
+    font-size: 11.5px; font-weight: 600; border: 1px solid var(--border-subtle, var(--border)); background: var(--surface-subtle, var(--background));
     color: var(--accent-green); white-space: nowrap; flex-shrink: 0;
   }
   .save-pill[data-state="saving"] { color: var(--accent-amber); border-color: var(--accent-amber); }
@@ -694,13 +742,16 @@ __HEAD_EXTRA__
     .top-bar { padding: 0 6px; gap: 4px; }
     .top-left, .top-right { gap: 4px; }
     .brand-pill { max-width: 106px; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; }
-    #preset-picker-btn { max-width: 116px; }
-    #scenario-picker-btn { max-width: 146px; }
-    .loc-select { max-width: 116px; }
-    .elev-select, .scen-select { max-width: 140px; }
-    .seg-btn, .hdr-btn { padding: 0 5px; font-size: 11.5px; }
+    #preset-picker-btn { max-width: 110px; }
+    #scenario-picker-btn { max-width: 134px; }
+    .loc-select { max-width: 112px; }
+    .elev-select, .scen-select { max-width: 132px; }
+    .seg-btn, .hdr-btn, .ai-fab { padding: 0 6px; font-size: 11.5px; }
     .search-trigger { padding: 0 6px; }
     .search-trigger .kbd-tag { display: none; }
+    #btn-ai-assistant-fab span { display: none; }
+    :root { --sidebar-w: 188px; }
+    body.sidebar-collapsed { --sidebar-w: 64px; }
   }
   @media (max-width: 860px) {
     .hide-sm { display: none !important; }
@@ -711,54 +762,175 @@ __HEAD_EXTRA__
   html.ux-simple #coach-bar { display: none !important; }
 
   .ws-crumb {
-    font-size: 12px; font-weight: 700; color: var(--foreground); padding: 0 4px;
-    white-space: nowrap; letter-spacing: 0.01em;
+    font-size: 13px; font-weight: 600; color: var(--foreground); padding: 0 4px;
+    white-space: nowrap; letter-spacing: 0.01em; display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden;
   }
+  .pc-crumb-link {
+    background: none; border: none; padding: 2px 4px; border-radius: 5px; cursor: pointer;
+    color: var(--muted-foreground); font-size: 13px; font-weight: 500; font-family: inherit;
+    white-space: nowrap;
+  }
+  .pc-crumb-link:hover { color: var(--primary); background: var(--surface-hover); }
+  .pc-crumb-sep { color: var(--muted-foreground); opacity: 0.65; font-size: 13px; flex-shrink: 0; }
+  .pc-crumb-cur { color: var(--foreground); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   body.ws-not-3d .only-3d { display: none !important; }
+  body:not(.ws-not-3d) .ws-crumb { display: none; }
 
   .cmd-backdrop.ws-page {
-    top: 48px; left: 78px; right: 0; bottom: 0;
-    padding: 0; background: var(--background); z-index: 40;
-    align-items: stretch; justify-content: stretch;
+    top: var(--topbar-h); left: var(--sidebar-w); right: 0; bottom: 0;
+    padding: 0; background: var(--surface-page, var(--background)); z-index: 40;
+    align-items: stretch; justify-content: stretch; user-select: text;
+    transition: left 0.16s ease;
   }
   .cmd-backdrop.ws-page > .equip-box {
     width: 100% !important; max-width: 100% !important; height: 100% !important; max-height: 100% !important;
-    border-radius: 0; border: none; box-shadow: none;
+    border-radius: 0; border: none; box-shadow: none; background: var(--surface-page, var(--background));
   }
-  .ws-title { font-size: 16px; font-weight: 700; color: var(--foreground); }
-  .ws-sub { font-size: 12.5px; color: var(--muted-foreground); }
+  .ws-page .equip-list { background: var(--surface-page, var(--background)); }
+  .ws-page .insp-card {
+    background: var(--surface-card, var(--card)); border: 1px solid var(--border-subtle, var(--border));
+    border-radius: 10px; padding: 16px 18px; box-shadow: var(--shadow-card, none); margin-bottom: 0;
+  }
+  .ws-page .equip-tools .seg-bar {
+    background: transparent; border: none; padding: 0; gap: 4px; border-radius: 0;
+  }
+  .ws-page .equip-tools .seg-btn {
+    height: 36px; padding: 0 12px; border-radius: 7px; font-size: var(--pc-fs-sm);
+    color: var(--muted-foreground); border: none; border-bottom: 2px solid transparent; border-radius: 6px 6px 0 0;
+  }
+  .ws-page .equip-tools .seg-btn:hover { background: var(--surface-hover); color: var(--foreground); }
+  .ws-page .equip-tools .seg-btn[data-active="true"] {
+    background: transparent; color: var(--primary); font-weight: 700;
+    border-bottom: 2px solid var(--primary);
+  }
+  .ws-page .pc-subtab-bar .seg-bar {
+    background: var(--surface-subtle, var(--background)); border: 1px solid var(--border-subtle, var(--border)); padding: 3px; border-radius: 8px;
+  }
+  .ws-page .pc-subtab-bar .seg-btn {
+    height: 32px; padding: 0 12px; font-size: var(--pc-fs-xs); border-radius: 6px; border: 1px solid transparent;
+  }
+  .ws-page .pc-subtab-bar .seg-btn[data-active="true"] {
+    background: var(--surface-card, var(--card)); color: var(--foreground); border-color: var(--border-subtle, var(--border));
+    box-shadow: var(--shadow-card, none);
+  }
+  .ws-page .equip-hdr .btn-primary,
+  .ws-page .equip-hdr .btn-secondary,
+  .ws-page .equip-hdr .btn-danger,
+  .ws-page .pc-container .btn-primary,
+  .ws-page .pc-container .btn-secondary,
+  .ws-page .pc-container .btn-danger {
+    min-height: 36px; height: auto; padding: 7px 14px; font-size: var(--pc-fs-sm); border-radius: 8px;
+  }
+  .ws-page .ot-chip {
+    min-height: 32px; padding: 4px 12px; font-size: var(--pc-fs-xs); border-radius: 7px;
+    background: var(--surface-card, var(--card)); color: var(--foreground); border-color: var(--border-subtle, var(--border));
+  }
+  .ws-page .ot-chip:hover { background: var(--surface-hover); border-color: var(--border); }
+  .ws-page .ot-chip[data-active="true"] {
+    background: var(--primary-soft); color: var(--primary); border-color: var(--primary); font-weight: 600;
+  }
+  .ws-page .build-input, .ws-page .build-select {
+    min-height: 38px; font-size: var(--pc-fs-sm); border-radius: 8px;
+    border-color: var(--border-subtle, var(--border)); background-color: var(--surface-card, var(--card));
+  }
+  .ws-page .pc-field,
+  .ws-page label:has(> .build-input, > .build-select, > .elev-select, > .loc-select, > textarea) {
+    font-size: var(--pc-fs-xs); font-weight: 600; color: var(--foreground); gap: 5px;
+  }
+  .ws-page .gap-chip {
+    font-size: var(--pc-fs-xs); padding: 2px 8px; border-radius: 6px;
+    background: var(--surface-subtle, var(--background)); border-color: var(--border-subtle, var(--border));
+  }
+  .ws-page .equip-badge { font-size: 0.8rem; }
+  .ws-page .insp-label { font-size: var(--pc-fs-xs); font-weight: 600; }
+  .ws-page .insp-val { font-size: var(--pc-fs-lg); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .ws-page .insp-prose { font-size: var(--pc-fs-sm); line-height: 1.55; }
+
+  .pc-container { max-width: 1180px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+  .pc-container-narrow { max-width: 860px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+  .pc-container-wide { max-width: 1440px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+  .pc-wbs-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px 24px; background: var(--surface-page, var(--background)); }
+  .pc-wbs-scroll #wbs-kpi-bar { flex: 0 0 auto !important; width: 100%; }
+  .pc-wbs-scroll > .pc-container > .equip-list { padding: 0; overflow: visible; flex: none; }
+  .pc-wbs-scroll .equip-tools { padding: 10px 14px; border: 1px solid var(--border-subtle, var(--border)); border-radius: 10px; background: var(--surface-card, var(--card)); }
+  .pc-subpage-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding-bottom: 12px; border-bottom: 1px solid var(--border-subtle, var(--border));
+  }
+  .pc-subpage-bar > div:first-child { flex: 1 1 320px; min-width: 0; }
+  .pc-section-title { font-size: var(--pc-fs-lg); font-weight: 700; color: var(--foreground); margin: 0 0 2px 0; line-height: 1.3; }
+  .pc-section-sub { font-size: var(--pc-fs-sm); color: var(--muted-foreground); margin: 0; line-height: 1.45; }
+  .pc-kpi-val { font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.25; color: var(--foreground); }
+  .pc-card-accent-blue { border-left: 3px solid var(--primary) !important; }
+  .pc-card-accent-green { border-left: 3px solid var(--accent-green) !important; }
+  .pc-card-accent-amber { border-left: 3px solid var(--accent-amber) !important; }
+  .pc-card-accent-red { border-left: 3px solid var(--accent-red) !important; }
+
+  .pc-settings-layout { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 24px; align-items: start; }
+  .pc-settings-nav {
+    display: flex; flex-direction: column; gap: 3px; position: sticky; top: 0;
+  }
+  .pc-settings-nav-btn {
+    width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 8px;
+    border: 1px solid transparent; background: transparent; color: var(--foreground);
+    font-size: var(--pc-fs-sm); font-weight: 500; text-align: left; cursor: pointer;
+    transition: background 0.12s ease;
+  }
+  .pc-settings-nav-btn:hover { background: var(--surface-hover); }
+  .pc-settings-nav-btn[data-active="true"] {
+    background: var(--primary-soft); color: var(--primary); font-weight: 600;
+  }
+  .pc-settings-content { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .pc-settings-section { display: none; flex-direction: column; gap: 14px; }
+  .pc-settings-section[data-active="true"] { display: flex; }
+  .pc-wipe-steps {
+    padding: 12px 14px; border-radius: 8px; border: 1px solid var(--border-subtle, var(--border));
+    background: var(--surface-subtle, var(--background)); display: flex; flex-direction: column; gap: 7px;
+    font-size: var(--pc-fs-sm);
+  }
+  .pc-wipe-step-row { display: flex; align-items: center; gap: 8px; color: var(--foreground); }
+  .pc-wipe-step-ok { color: var(--accent-green); font-weight: 700; flex-shrink: 0; }
+  .pc-back-link {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 7px;
+    border: 1px solid var(--border-subtle, var(--border)); background: var(--surface-card, var(--card));
+    color: var(--foreground); font-size: var(--pc-fs-sm); font-weight: 600; cursor: pointer; white-space: nowrap;
+  }
+  .pc-back-link:hover { background: var(--surface-hover); border-color: var(--border); }
+
+  .ws-title { font-size: var(--pc-fs-xl); font-weight: 700; color: var(--foreground); letter-spacing: -0.015em; line-height: 1.25; }
+  .ws-sub { font-size: var(--pc-fs-sm); color: var(--muted-foreground); line-height: 1.4; }
 
   .btn-primary, .btn-secondary, .btn-danger {
-    height: 30px; padding: 0 11px; border-radius: 6px; font-size: 12px; font-weight: 600;
-    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap;
+    height: 32px; padding: 0 13px; border-radius: 7px; font-size: 13px; font-weight: 600;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
     border: 1px solid transparent;
   }
   .btn-primary { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
-  .btn-secondary { background: var(--background); color: var(--foreground); border-color: var(--border); }
-  .btn-secondary:hover { border-color: var(--primary); }
+  .btn-secondary { background: var(--surface-card, var(--background)); color: var(--foreground); border-color: var(--border-subtle, var(--border)); }
+  .btn-secondary:hover { border-color: var(--border); background: var(--surface-hover); }
   .btn-danger { background: #dc2626; color: #ffffff; border-color: #dc2626; }
 
   .pc-form-card {
-    border: 1px solid var(--border, #334155); border-radius: 9px;
-    background: var(--background, #0b1120); overflow: hidden;
+    border: 1px solid var(--border-subtle, var(--border)); border-radius: 10px;
+    background: var(--surface-card, var(--card)); overflow: hidden; box-shadow: var(--shadow-card, none);
   }
   .pc-form-summary {
-    padding: 9px 12px; font-weight: 700; font-size: 12.5px; cursor: pointer;
+    padding: 13px 16px; font-weight: 700; font-size: var(--pc-fs-sm); cursor: pointer;
     list-style: none; display: flex; align-items: center; justify-content: space-between;
     color: var(--foreground); user-select: none;
   }
   .pc-form-summary::-webkit-details-marker { display: none; }
-  .pc-form-summary:hover { background: var(--card); }
-  .pc-form-card[open] .pc-form-summary { background: var(--card); border-bottom: 1px solid var(--border); }
-  .pc-form-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
-  .pc-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
+  .pc-form-summary:hover { background: var(--surface-hover); }
+  .pc-form-card[open] .pc-form-summary { background: var(--surface-subtle, var(--card)); border-bottom: 1px solid var(--border-subtle, var(--border)); }
+  .pc-form-body { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+  .pc-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
   .pc-field {
-    display: flex; flex-direction: column; gap: 3px; font-size: 11.5px;
-    color: var(--muted-foreground); font-weight: 600;
+    display: flex; flex-direction: column; gap: 5px; font-size: var(--pc-fs-xs);
+    color: var(--foreground); font-weight: 600;
   }
   label:has(> .build-input, > .build-select, > .elev-select, > .loc-select, > textarea) {
     display: flex; flex-direction: column; gap: 4px;
-    font-size: 11.5px; font-weight: 600; color: var(--muted-foreground); min-width: 0;
+    font-size: 12.5px; font-weight: 600; color: var(--muted-foreground); min-width: 0;
   }
   label[style*="inline-flex"], label[style*="align-items:center"], label.chk-line, label.ot-chip {
     flex-direction: row; align-items: center;
@@ -766,7 +938,7 @@ __HEAD_EXTRA__
   .pro-tools-menu .elev-select, .pro-tools-menu .loc-select, .pro-tools-menu .build-select {
     width: 100%; max-width: none;
   }
-  .pc-form-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+  .pc-form-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 6px; }
 
   .viewport-dock {
     position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
@@ -828,7 +1000,7 @@ __HEAD_EXTRA__
   <header class="top-bar">
     <div class="top-left">
       <button id="brand-property-btn" onclick="openPropertyHubModal('switch')" class="brand-pill" style="cursor:pointer; border:none;" title="Switch or edit your active property">New Property</button>
-      <span id="ws-breadcrumb" class="ws-crumb hide-sm">3D Property View</span>
+      <nav id="ws-breadcrumb" class="ws-crumb hide-sm" aria-label="Breadcrumb">3D Property View</nav>
       <span id="save-state-pill" class="save-pill hide-md" data-state="saved" role="status" aria-live="polite" title="All changes are saved automatically to your local property folder">✓ Saved</span>
       <button id="btn-3d-panels" onclick="toggle3dPanelDrawer()" class="hdr-btn only-3d" title="Open 3D panels: Items, Renovate, Layers, Photos, Files (Shortcut: [)">Panels</button>
       <button id="btn-tree-top" onclick="setLeftTab(state.leftTab==='explorer'?null:'explorer')" class="hdr-btn hide-xl only-3d" title="Browse all items and rooms in your property (Shortcut: [)">
@@ -920,46 +1092,56 @@ __HEAD_EXTRA__
       </button>
 
       <button id="btn-inspector-toggle" onclick="toggleInspector()" class="hdr-btn only-3d" title="Show or hide details for whatever you clicked in 3D (Shortcut: ])">Info</button>
+      <button id="btn-ai-assistant-fab" type="button" class="hdr-btn ai-fab" onclick="toggleAiAssistantModal()" aria-label="Local AI Assistant" title="Open Offline Local AI Assistant (Ctrl+J)">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke-width="2.2"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"/></svg>
+        <span>Assistant</span>
+      </button>
       <button id="btn-ux-mode" onclick="toggleUxModeUI()" class="hdr-btn" title="Switch between clean Simple Mode (plain English) and Pro / Engineering Mode" style="border-color:var(--accent-green); color:var(--accent-green); font-weight:700;">Simple</button>
       __THEME_BTN__
     </div>
   </header>
 
   <div class="main-area">
-    <!-- Unified 5-Workspace Navigation Rail + 3 Bottom Tools -->
+    <!-- Collapsible Full-Labeled Left Sidebar (8 Workspace Items) -->
     <nav class="icon-rail" aria-label="Main Navigation">
+      <div class="sidebar-head">
+        <span class="sidebar-section-lbl">Workspace</span>
+        <button id="btn-sidebar-toggle" type="button" class="sidebar-toggle-btn" onclick="toggleSidebarCollapsed()" aria-expanded="true" aria-label="Collapse or expand navigation sidebar" title="Collapse or expand sidebar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+        </button>
+      </div>
       <button id="tab-btn-dashboard" onclick="setActiveWorkspace('home')" class="rail-btn" title="Home overview, maintenance schedule, and quick actions">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
         <span class="rail-lbl">Home</span>
       </button>
       <button id="ws-btn-3d" onclick="setActiveWorkspace('3d')" class="rail-btn" data-active="true" title="Interactive 3D view of your buildings, rooms, and yard">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
         <span class="rail-lbl">3D View</span>
       </button>
+      <button id="tab-btn-property" onclick="setActiveWorkspace('properties')" class="rail-btn" title="Switch properties, add buildings, or edit land and room details">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+        <span class="rail-lbl">Properties</span>
+      </button>
       <button id="tab-btn-portfolio" onclick="setActiveWorkspace('projects')" class="rail-btn" title="Home projects, budgets, shopping lists, and receipts">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="20"/></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="20"/></svg>
         <span class="rail-lbl">Projects</span>
       </button>
       <button id="tab-btn-utilities" onclick="setActiveWorkspace('utilities')" class="rail-btn" title="Breaker panels, power capacity, water shutoffs, and bills">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
         <span class="rail-lbl">Utilities</span>
       </button>
       <button id="tab-btn-gaps" onclick="setActiveWorkspace('library')" class="rail-btn" title="Missing details checklist, notes, photos, and printable reports">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
         <span class="rail-lbl">Library</span>
       </button>
-      <div style="flex:1; min-height:8px;"></div>
       <div class="rail-sep"></div>
-      <button id="tab-btn-property" onclick="setActiveWorkspace('properties')" class="rail-btn" title="Switch properties, add buildings, or edit land and room details">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
-        <span class="rail-lbl">Properties</span>
-      </button>
+      <div class="sidebar-section-lbl">App &amp; Support</div>
       <button id="tab-btn-guides" onclick="openGuidesModal()" class="rail-btn" title="Step-by-step help and how-to guides (?)">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
         <span class="rail-lbl">Help</span>
       </button>
-      <button id="tab-btn-settings" onclick="openDesktopSettingsModal()" class="rail-btn" title="Text size, backups, updates, and app settings">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <button id="tab-btn-settings" onclick="openDesktopSettingsModal()" class="rail-btn" title="Text size, backups, updates, privacy, and app settings">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         <span class="rail-lbl">Settings</span>
       </button>
     </nav>
@@ -1562,11 +1744,24 @@ __HEAD_EXTRA__
   </div>
 </div>
 
-<!-- Global Command & Search Modal (/ or Ctrl+K) -->
-<div id="cmd-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="Search Property" onclick="if(event.target===this)closeSearchModal()">
-  <div class="cmd-box">
-    <input id="cmd-input" type="text" class="cmd-input" placeholder="Search rooms, buildings, projects, or utilities…" oninput="updateSearchResults(this.value)" />
-    <div id="cmd-results" class="cmd-list"></div>
+<!-- Global Command & Search Page (/ or Ctrl+K) -->
+<div id="cmd-modal" class="cmd-backdrop ws-page" role="dialog" aria-modal="true" aria-label="Search Property">
+  <div class="equip-box">
+    <div class="equip-hdr">
+      <div>
+        <div class="ws-title">Search</div>
+        <div class="ws-sub">Find rooms, buildings, utilities, projects, and quick actions</div>
+      </div>
+      <button type="button" class="pc-back-link" onclick="closeSearchModal()">&larr; Back</button>
+    </div>
+    <div class="equip-list">
+      <div class="pc-container-narrow">
+        <div class="insp-card" style="padding:0; overflow:hidden;">
+          <input id="cmd-input" type="text" class="cmd-input" placeholder="Search rooms, buildings, projects, or utilities…" oninput="updateSearchResults(this.value)" />
+          <div id="cmd-results" class="cmd-list" style="max-height:none;"></div>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -1690,181 +1885,268 @@ __HEAD_EXTRA__
   </div>
 </div>
 
-<!-- Desktop Settings & Owner Preferences Modal -->
-<div id="settings-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="App Settings" onclick="if(event.target===this)closeDesktopSettingsModal()">
-  <div class="equip-box" style="width:650px;">
+<!-- Desktop Settings & Owner Preferences Page (GitHub-Style Nested Sections) -->
+<div id="settings-modal" class="cmd-backdrop ws-page" role="dialog" aria-modal="true" aria-label="App Settings">
+  <div class="equip-box">
     <div class="equip-hdr">
-      <div class="ws-title">App Settings</div>
-      <button class="close-btn" aria-label="Close" onclick="closeDesktopSettingsModal()" title="Close Settings (Esc)">&times;</button>
-    </div>
-    <div class="equip-list" style="gap:10px;">
-      <div class="equip-row">
-        <div style="font-weight:700; margin-bottom:6px;">Owner &amp; Report Contact Info (Used on Printable Reports)</div>
-        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; align-items:end;">
-          <label style="font-size:11px;">Owner / Prepared By<input id="set-owner-name" type="text" class="build-input" placeholder="e.g., Alex Rivera" /></label>
-          <label style="font-size:11px;">Contact Email<input id="set-owner-email" type="email" class="build-input" placeholder="owner@example.com" /></label>
-          <label style="font-size:11px;">Contact Phone<input id="set-owner-phone" type="text" class="build-input" placeholder="(555) 555-0100" /></label>
-        </div>
+      <div>
+        <div class="ws-title">App Settings</div>
+        <div class="ws-sub">Manage preferences, text size, backups, local AI, privacy, and updates</div>
       </div>
-      <div class="equip-row">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-          <label style="font-weight:700;">Active Property Workspace Folder</label>
-          <span id="set-workspace-status" class="gap-chip">Checking…</span>
-        </div>
-        <div style="display:flex; gap:6px; margin-bottom:6px;">
-          <input id="set-workspace-path" type="text" class="build-input" style="flex:1;" placeholder="C:\Properties\MyProperty" />
-          <button onclick="openPropertyHubModal('switch')" class="ot-chip" title="Switch or create a property folder in Property Hub">Property Hub</button>
-        </div>
-        <label style="font-size:11px; display:block;">Default Properties Library Folder (Wizard Default)<input id="set-default-props-dir" type="text" class="build-input" style="margin-top:3px;" placeholder="e.g., C:\Users\Name\Documents\ParcelCraft" /></label>
-      </div>
-      <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px;">
-        <div class="equip-row">
-          <label style="font-weight:700; margin-bottom:4px; font-size:11px;">UI Theme</label>
-          <select id="set-theme" class="build-select">
-            <option value="dark">Dark Blueprint</option>
-            <option value="light">Light Paper</option>
-            <option value="high-contrast">High Contrast (Accessibility)</option>
-          </select>
-        </div>
-        <div class="equip-row">
-          <label style="font-weight:700; margin-bottom:4px; font-size:11px;">Contingency (%)<span class="pc-hint-dot" tabindex="0" title="Extra cushion added to project estimates for surprise repairs or price changes.">?</span></label>
-          <input id="set-contingency" type="number" min="0" max="100" step="1" value="15" class="build-input" />
-        </div>
-        <div class="equip-row">
-          <label style="font-weight:700; margin-bottom:4px; font-size:11px;">Default Rate ($/hr)<span class="pc-hint-dot" tabindex="0" title="Optional value for your own DIY hours; leave at 0 to count materials and contractors only.">?</span></label>
-          <input id="set-default-labor-rate" type="number" min="0" max="500" step="5" value="0" class="build-input" />
-        </div>
-        <div class="equip-row">
-          <label style="font-weight:700; margin-bottom:4px; font-size:11px;">Display Units</label>
-          <select id="set-units" class="build-select">
-            <option value="imperial">US Imperial (ft/in)</option>
-            <option value="metric">Metric (m/mm)</option>
-          </select>
-        </div>
-      </div>
-      <div class="equip-row">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-          <div>
-            <div style="font-weight:700;">Experience &amp; Text Size Accessibility</div>
-            <div style="font-size:12px; color:var(--muted-foreground);">Simple Mode uses plain English. Turn on Large Text if labels feel too small.</div>
-          </div>
-          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-            <select id="set-text-scale" aria-label="Text Size" class="build-select" style="width:165px;" onchange="setTextScaleUI(this.value)">
-              <option value="standard">Text: Standard (14px)</option>
-              <option value="large">Text: Large (16px)</option>
-            </select>
-            <select id="set-ux-mode" aria-label="Interface Mode" class="build-select" style="width:195px;" onchange="setUxMode(this.value)">
-              <option value="simple">Simple Mode (Plain English)</option>
-              <option value="pro">Pro / Engineering Mode</option>
-            </select>
-            <button onclick="closeDesktopSettingsModal(); openOnboardingWizard(0);" class="ot-chip" data-active="true">Setup Wizard</button>
-          </div>
-        </div>
-      </div>
-      <div class="equip-row">
-        <label class="chk-line" style="font-weight:600;">
-          <span>Automatically watch your property folder for new photos and files</span>
-          <input id="set-auto-watch" type="checkbox" checked />
-        </label>
-      </div>
-      <div class="equip-row">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
-          <label style="font-weight:700;">Automatic Local Backups</label>
-          <span id="set-backup-status" class="gap-chip">Ready</span>
-        </div>
-        <div style="font-size:12px; color:var(--muted-foreground); margin-bottom:6px;">Save a snapshot copy of all your property records into your Backups folder or restore an earlier snapshot.</div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-          <button id="btn-backup-now" onclick="runWorkspaceBackupUI()" class="ot-chip" data-active="true">Save Backup Now</button>
-          <button id="btn-refresh-backups" onclick="refreshWorkspaceBackupsUI()" class="ot-chip">Refresh List</button>
-          <button id="btn-prune-backups" onclick="pruneWorkspaceBackupsUI()" class="ot-chip">Clean Old Backups</button>
-          <label style="font-size:11px; display:inline-flex; align-items:center; gap:5px; margin-left:auto;">Keep Latest:<input id="set-backup-retention" type="number" min="3" max="200" step="1" value="20" class="build-input" style="width:66px;" /></label>
-        </div>
-        <div id="set-backup-list" style="margin-top:8px; display:flex; flex-direction:column; gap:5px; max-height:165px; overflow-y:auto;"></div>
-        <div id="set-backup-diff-preview" style="display:none; margin-top:8px; padding:8px 10px; border:1px solid var(--border); border-radius:7px; background:var(--background); font-size:11px;"></div>
-      </div>
-      <div class="equip-row">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
-          <label style="font-weight:700;">Database &amp; Performance Health</label>
-          <span id="set-health-badge" class="equip-badge ACTIVE">Healthy</span>
-        </div>
-        <div id="set-health-summary" style="font-size:12px; color:var(--muted-foreground); margin-bottom:6px;">Click Run Health Check to inspect local database integrity, indexes, and 3D render speed.</div>
-        <div>
-          <button id="btn-run-health-check" onclick="refreshWorkspaceHealthUI()" class="ot-chip">Run Health Check</button>
-        </div>
-      </div>
-      <div class="equip-row" style="border-color:rgba(56,189,248,0.45);">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
-          <label style="font-weight:700;">Offline Local AI Engine &amp; Models</label>
-          <span id="set-ai-engine-status" class="equip-badge MAINTENANCE">Built-In Copilot</span>
-        </div>
-        <div id="set-ai-hw-summary" style="font-size:11px; color:var(--muted-foreground); margin-bottom:6px;">Runs 100% locally on your PC (127.0.0.1 only). Click Detect Local AI to scan RAM and running engines.</div>
-        <div style="display:grid; grid-template-columns:1fr 160px; gap:6px; margin-bottom:6px; align-items:end;">
-          <label style="font-size:11px;">Loopback Endpoint<input id="set-ai-endpoint" type="text" class="build-input" style="margin-top:3px;" value="http://127.0.0.1:11434" /></label>
-          <label style="font-size:11px;">Active Model<input id="set-ai-model" type="text" class="build-input" style="margin-top:3px;" value="qwen3:8b" /></label>
-        </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
-          <button onclick="refreshLocalAiSettingsUI()" class="ot-chip" data-active="true">Detect Local AI</button>
-          <button onclick="openLocalAiModelsFolderUI()" class="ot-chip">Open Models Folder</button>
-          <button onclick="closeDesktopSettingsModal(); openAiAssistantModal();" class="ot-chip">Open Assistant (Ctrl+J)</button>
-        </div>
-        <div id="set-ai-model-list" style="display:flex; flex-direction:column; gap:4px; font-size:11px;"></div>
-      </div>
-      <div class="equip-row" style="border-color:var(--accent-red);">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
-          <label style="font-weight:700;">Privacy &amp; Wipe Personal Data</label>
-          <span id="set-privacy-status" class="equip-badge ACTIVE">Isolated</span>
-        </div>
-        <div style="font-size:12px; color:var(--muted-foreground); margin-bottom:6px;">Clear your saved contact info, disconnect saved properties, and erase Windows temporary app cache so ParcelCraft starts like a brand-new install. External property folders (such as Google Drive or Documents) are never deleted.</div>
-        <label style="display:flex; align-items:center; gap:6px; font-size:11.5px; margin-bottom:8px; cursor:pointer;">
-          <input id="set-wipe-managed-props" type="checkbox" />
-          <span>Also delete local property copies stored inside ParcelCraft&#39;s app folder</span>
-        </label>
-        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-          <button id="btn-clear-temp-cache" type="button" onclick="clearTemporaryAppCacheUI()" class="ot-chip">Clear Temporary Cache</button>
-          <button id="btn-wipe-personal-prompt" type="button" onclick="promptWipePersonalDataUI(true)" class="ot-chip" style="border-color:var(--accent-red); color:var(--accent-red); font-weight:700;">Wipe Personal Data &amp; Reset App&hellip;</button>
-        </div>
-        <div id="set-wipe-confirm-box" style="display:none; margin-top:8px; padding:8px 10px; border:1px solid var(--accent-red); border-radius:7px; background:var(--background); font-size:12px; flex-direction:column; gap:8px;">
-          <div><strong>Confirm Reset:</strong> This will erase your saved contact info, clear the saved property list, wipe temporary Windows app cache, and (only if checked above) delete local property copies stored inside ParcelCraft&#39;s own app folder. Your external folders in Google Drive or Documents will not be touched.</div>
-          <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button id="btn-wipe-personal-confirm" type="button" onclick="confirmWipePersonalDataUI()" class="ot-chip" style="background:var(--accent-red); border-color:var(--accent-red); color:#ffffff; font-weight:700;">Confirm Wipe &amp; Reset</button>
-            <button id="btn-wipe-personal-cancel" type="button" onclick="promptWipePersonalDataUI(false)" class="ot-chip">Cancel</button>
-          </div>
-        </div>
-      </div>
-      <div class="equip-row" style="border-color:var(--primary);">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
-          <div style="display:flex; align-items:center; gap:8px;">
-            <label style="font-weight:700;">App Version &amp; Signed Auto-Updates</label>
-            <span id="set-app-version" class="gap-chip">v__APP_VERSION__</span>
-          </div>
-          <span id="set-update-status" class="equip-badge ACTIVE">Ready</span>
-        </div>
-        <div id="set-update-notes" style="font-size:11px; color:var(--muted-foreground); margin-bottom:6px;">Automatically checks signed releases on startup and applies updates in-place.</div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button id="btn-check-update" onclick="checkAppUpdateUI(false)" class="ot-chip" data-active="true">Check for Updates</button>
-          <button id="btn-install-update" onclick="installAppUpdateUI()" class="ot-chip" style="display:none; background:#10b981; border-color:#10b981; color:#ffffff;">Download, Install &amp; Restart</button>
-        </div>
+      <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+        <button type="button" onclick="closeDesktopSettingsModal()" class="btn-secondary">&larr; Back</button>
+        <button id="btn-save-settings" type="button" onclick="saveDesktopSettingsUI()" class="btn-primary">Save Settings</button>
       </div>
     </div>
-    <div style="padding:10px 14px; border-top:1px solid var(--border); display:flex; justify-content:flex-end; gap:8px; background:var(--card);">
-      <button onclick="closeDesktopSettingsModal()" class="btn-secondary">Cancel</button>
-      <button id="btn-save-settings" onclick="saveDesktopSettingsUI()" class="btn-primary">Save Settings</button>
+    <div class="equip-list">
+      <div class="pc-container">
+        <div class="pc-settings-layout">
+          <nav id="settings-nav" class="pc-settings-nav" aria-label="Settings Sections">
+            <button type="button" class="pc-settings-nav-btn" data-settings-nav="general" data-active="true" onclick="setSettingsSection('general')">General &amp; Contact</button>
+            <button type="button" class="pc-settings-nav-btn" data-settings-nav="appearance" data-active="false" onclick="setSettingsSection('appearance')">Appearance &amp; Text</button>
+            <button type="button" class="pc-settings-nav-btn" data-settings-nav="estimates" data-active="false" onclick="setSettingsSection('estimates')">Estimates &amp; Units</button>
+            <button type="button" class="pc-settings-nav-btn" data-settings-nav="backups" data-active="false" onclick="setSettingsSection('backups')">Folders &amp; Backups</button>
+            <button type="button" class="pc-settings-nav-btn" data-settings-nav="ai" data-active="false" onclick="setSettingsSection('ai')">Local AI Engine</button>
+            <button type="button" class="pc-settings-nav-btn" data-settings-nav="privacy" data-active="false" onclick="setSettingsSection('privacy')">Privacy &amp; Reset</button>
+            <button type="button" class="pc-settings-nav-btn" data-settings-nav="updates" data-active="false" onclick="setSettingsSection('updates')">Updates &amp; Health</button>
+          </nav>
+
+          <div id="settings-sections" class="pc-settings-content">
+            <!-- General & Contact -->
+            <section class="pc-settings-section" data-settings-sec="general" data-active="true">
+              <div>
+                <h2 class="pc-section-title">General &amp; Contact</h2>
+                <p class="pc-section-sub">Your contact information appears only on printable reports you choose to export.</p>
+              </div>
+              <div class="equip-row">
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px;">
+                  <label class="pc-field">Owner / Prepared By<input id="set-owner-name" type="text" class="build-input" placeholder="e.g., Alex Rivera" /></label>
+                  <label class="pc-field">Contact Email<input id="set-owner-email" type="email" class="build-input" placeholder="owner@example.com" /></label>
+                  <label class="pc-field">Contact Phone<input id="set-owner-phone" type="text" class="build-input" placeholder="(555) 555-0100" /></label>
+                </div>
+              </div>
+              <div class="equip-row">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+                  <div>
+                    <div style="font-weight:700;">First-Time Setup Wizard</div>
+                    <div class="equip-meta">Walk through naming your property, setting land size, and adding starter buildings.</div>
+                  </div>
+                  <button type="button" onclick="openOnboardingWizard(0)" class="btn-secondary">Open Setup Wizard</button>
+                </div>
+              </div>
+            </section>
+
+            <!-- Appearance & Text -->
+            <section class="pc-settings-section" data-settings-sec="appearance" data-active="false">
+              <div>
+                <h2 class="pc-section-title">Appearance &amp; Text</h2>
+                <p class="pc-section-sub">Choose a visual theme, comfortable reading size, and plain-English or engineering mode.</p>
+              </div>
+              <div class="equip-row">
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px;">
+                  <label class="pc-field">UI Theme
+                    <select id="set-theme" class="build-select">
+                      <option value="light">Light Paper (Default)</option>
+                      <option value="dark">Dark Blueprint</option>
+                      <option value="high-contrast">High Contrast (Accessibility)</option>
+                    </select>
+                  </label>
+                  <label class="pc-field">Text Size
+                    <select id="set-text-scale" aria-label="Text Size" class="build-select" onchange="setTextScaleUI(this.value)">
+                      <option value="standard">Text: Standard (15px)</option>
+                      <option value="large">Text: Large (17px)</option>
+                    </select>
+                  </label>
+                  <label class="pc-field">Interface Mode
+                    <select id="set-ux-mode" aria-label="Interface Mode" class="build-select" onchange="setUxMode(this.value)">
+                      <option value="simple">Simple Mode (Plain English)</option>
+                      <option value="pro">Pro / Engineering Mode</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="equip-meta">Simple Mode hides engineering shortcuts and uses plain everyday wording. Large Text scales labels, forms, and lists across every page.</div>
+              </div>
+            </section>
+
+            <!-- Estimates & Units -->
+            <section class="pc-settings-section" data-settings-sec="estimates" data-active="false">
+              <div>
+                <h2 class="pc-section-title">Estimates &amp; Units</h2>
+                <p class="pc-section-sub">Configure default measurement units, repair cushion percentage, and optional labor rate.</p>
+              </div>
+              <div class="equip-row">
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px;">
+                  <label class="pc-field">Display Units
+                    <select id="set-units" class="build-select">
+                      <option value="imperial">US Imperial (ft/in)</option>
+                      <option value="metric">Metric (m/mm)</option>
+                    </select>
+                  </label>
+                  <label class="pc-field"><span>Contingency (%)<span class="pc-hint-dot" tabindex="0" title="Extra cushion added to project estimates for surprise repairs or price changes.">?</span></span>
+                    <input id="set-contingency" type="number" min="0" max="100" step="1" value="15" class="build-input" />
+                  </label>
+                  <label class="pc-field"><span>Default Rate ($/hr)<span class="pc-hint-dot" tabindex="0" title="Optional value for your own DIY hours; leave at 0 to count materials and contractors only.">?</span></span>
+                    <input id="set-default-labor-rate" type="number" min="0" max="500" step="5" value="0" class="build-input" />
+                  </label>
+                </div>
+              </div>
+            </section>
+
+            <!-- Folders & Backups -->
+            <section class="pc-settings-section" data-settings-sec="backups" data-active="false">
+              <div>
+                <h2 class="pc-section-title">Folders &amp; Backups</h2>
+                <p class="pc-section-sub">Manage where your property records live and create or restore backup snapshots anytime.</p>
+              </div>
+              <div class="equip-row">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <strong>Active Property Workspace Folder</strong>
+                  <span id="set-workspace-status" class="gap-chip">Checking…</span>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <input id="set-workspace-path" type="text" class="build-input" style="flex:1; min-width:240px;" placeholder="C:\Properties\MyProperty" />
+                  <button type="button" onclick="openPropertyHubModal('switch')" class="btn-secondary">Open Properties</button>
+                </div>
+                <label class="pc-field">Default Properties Library Folder (Wizard Default)
+                  <input id="set-default-props-dir" type="text" class="build-input" placeholder="e.g., C:\Users\Name\Documents\ParcelCraft" />
+                </label>
+                <label class="chk-line" style="font-weight:500; font-size:var(--pc-fs-sm); padding-top:4px;">
+                  <span>Automatically watch your property folder for new photos and files</span>
+                  <input id="set-auto-watch" type="checkbox" checked />
+                </label>
+              </div>
+              <div class="equip-row">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <strong>Automatic Local Backups</strong>
+                  <span id="set-backup-status" class="gap-chip">Ready</span>
+                </div>
+                <div class="equip-meta">Save a snapshot copy of all your property records into your Backups folder or restore an earlier snapshot.</div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                  <button id="btn-backup-now" type="button" onclick="runWorkspaceBackupUI()" class="btn-secondary">Save Backup Now</button>
+                  <button id="btn-refresh-backups" type="button" onclick="refreshWorkspaceBackupsUI()" class="btn-secondary">Refresh List</button>
+                  <button id="btn-prune-backups" type="button" onclick="pruneWorkspaceBackupsUI()" class="btn-secondary">Clean Old Backups</button>
+                  <label style="display:inline-flex; flex-direction:row; align-items:center; gap:6px; margin-left:auto; font-size:var(--pc-fs-xs); font-weight:600; color:var(--foreground);">Keep Latest:
+                    <input id="set-backup-retention" type="number" min="3" max="200" step="1" value="20" class="build-input" style="width:78px;" />
+                  </label>
+                </div>
+                <div id="set-backup-list" style="margin-top:6px; display:flex; flex-direction:column; gap:8px;"></div>
+                <div id="set-backup-diff-preview" style="display:none; margin-top:8px; padding:12px 14px; border:1px solid var(--border-subtle, var(--border)); border-radius:8px; background:var(--surface-subtle, var(--background)); font-size:var(--pc-fs-xs);"></div>
+              </div>
+            </section>
+
+            <!-- Local AI Engine -->
+            <section class="pc-settings-section" data-settings-sec="ai" data-active="false">
+              <div>
+                <h2 class="pc-section-title">Local AI Engine</h2>
+                <p class="pc-section-sub">Optionally connect a private local AI running directly on your computer. Nothing leaves your PC.</p>
+              </div>
+              <div class="equip-row pc-card-accent-blue">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <strong>Offline Local AI Engine &amp; Models</strong>
+                  <span id="set-ai-engine-status" class="equip-badge MAINTENANCE">Built-In Copilot</span>
+                </div>
+                <div id="set-ai-hw-summary" class="equip-meta">Runs 100% locally on your PC (127.0.0.1 only). Click Detect Local AI to scan memory and running engines.</div>
+                <div style="display:grid; grid-template-columns:1fr 220px; gap:12px; align-items:end;">
+                  <label class="pc-field">Loopback Endpoint<input id="set-ai-endpoint" type="text" class="build-input" value="http://127.0.0.1:11434" /></label>
+                  <label class="pc-field">Active Model<input id="set-ai-model" type="text" class="build-input" value="qwen3:8b" /></label>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <button type="button" onclick="refreshLocalAiSettingsUI()" class="btn-secondary">Detect Local AI</button>
+                  <button type="button" onclick="openLocalAiModelsFolderUI()" class="btn-secondary">Open Models Folder</button>
+                  <button type="button" onclick="openAiAssistantModal()" class="btn-secondary">Open Assistant</button>
+                </div>
+                <div id="set-ai-model-list" style="display:flex; flex-direction:column; gap:6px; font-size:var(--pc-fs-sm);"></div>
+              </div>
+            </section>
+
+            <!-- Privacy & Reset -->
+            <section class="pc-settings-section" data-settings-sec="privacy" data-active="false">
+              <div>
+                <h2 class="pc-section-title">Privacy &amp; Reset</h2>
+                <p class="pc-section-sub">Keep personal information isolated to each property, clear temporary cache, or reset ParcelCraft to a brand-new install.</p>
+              </div>
+              <div class="equip-row pc-card-accent-red">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <strong>Privacy &amp; Wipe Personal Data</strong>
+                  <span id="set-privacy-status" class="equip-badge ACTIVE">Isolated</span>
+                </div>
+                <div class="equip-meta">Clear your saved contact info, disconnect saved properties, and erase Windows temporary app cache so ParcelCraft starts like a brand-new install. External property folders (such as Google Drive or Documents) are never deleted.</div>
+                <label style="display:flex; flex-direction:row; align-items:center; gap:8px; font-size:var(--pc-fs-sm); cursor:pointer;">
+                  <input id="set-wipe-managed-props" type="checkbox" />
+                  <span>Also delete local property copies stored inside ParcelCraft&#39;s app folder</span>
+                </label>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                  <button id="btn-clear-temp-cache" type="button" onclick="clearTemporaryAppCacheUI()" class="btn-secondary">Clear Temporary Cache</button>
+                  <button id="btn-wipe-personal-prompt" type="button" onclick="promptWipePersonalDataUI(true)" class="btn-secondary" style="border-color:var(--accent-red); color:var(--accent-red);">Wipe Personal Data &amp; Reset App&hellip;</button>
+                </div>
+                <div id="set-wipe-confirm-box" style="display:none; margin-top:6px; padding:14px 16px; border:1px solid var(--accent-red); border-radius:8px; background:var(--surface-subtle, var(--background)); font-size:var(--pc-fs-sm); flex-direction:column; gap:10px;">
+                  <div><strong>Confirm Reset:</strong> This will erase your saved contact info, clear the saved property list, wipe temporary Windows app cache, and (only if checked above) delete local property copies stored inside ParcelCraft&#39;s own app folder. Your external folders in Google Drive or Documents will not be touched.</div>
+                  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button id="btn-wipe-personal-confirm" type="button" onclick="confirmWipePersonalDataUI()" class="btn-danger">Confirm Wipe &amp; Reset</button>
+                    <button id="btn-wipe-personal-cancel" type="button" onclick="promptWipePersonalDataUI(false)" class="btn-secondary">Cancel</button>
+                  </div>
+                </div>
+                <div id="set-wipe-progress-box" class="pc-wipe-steps" style="display:none;"></div>
+              </div>
+            </section>
+
+            <!-- Updates & Health -->
+            <section class="pc-settings-section" data-settings-sec="updates" data-active="false">
+              <div>
+                <h2 class="pc-section-title">Updates &amp; Health</h2>
+                <p class="pc-section-sub">Check for signed app updates and inspect local database and performance health.</p>
+              </div>
+              <div class="equip-row pc-card-accent-blue">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <div style="display:flex; align-items:center; gap:8px;">
+                    <strong>App Version &amp; Signed Auto-Updates</strong>
+                    <span id="set-app-version" class="gap-chip">v__APP_VERSION__</span>
+                  </div>
+                  <span id="set-update-status" class="equip-badge ACTIVE">Ready</span>
+                </div>
+                <div id="set-update-notes" class="equip-meta">Automatically checks signed releases on startup and applies updates in-place.</div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <button id="btn-check-update" type="button" onclick="checkAppUpdateUI(false)" class="btn-secondary">Check for Updates</button>
+                  <button id="btn-install-update" type="button" onclick="installAppUpdateUI()" class="btn-primary" style="display:none; background:#047857; border-color:#047857;">Download, Install &amp; Restart</button>
+                </div>
+              </div>
+              <div class="equip-row">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <strong>Database &amp; Performance Health</strong>
+                  <span id="set-health-badge" class="equip-badge ACTIVE">Healthy</span>
+                </div>
+                <div id="set-health-summary" class="equip-meta">Click Run Health Check to inspect local database integrity, indexes, and 3D render speed.</div>
+                <div>
+                  <button id="btn-run-health-check" type="button" onclick="refreshWorkspaceHealthUI()" class="btn-secondary">Run Health Check</button>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </div>
 
-<!-- Saved 3D Camera Views / Bookmarks Modal -->
-<div id="bookmark-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="Saved 3D Views" onclick="if(event.target===this)closeBookmarkModal()">
-  <div class="equip-box" style="width:560px;">
+<!-- Saved 3D Camera Views / Bookmarks Page -->
+<div id="bookmark-modal" class="cmd-backdrop ws-page" role="dialog" aria-modal="true" aria-label="Saved 3D Views">
+  <div class="equip-box">
     <div class="equip-hdr">
-      <div class="ws-title">Saved 3D Camera Views</div>
-      <button class="close-btn" aria-label="Close" onclick="closeBookmarkModal()" title="Close Views (Esc)">&times;</button>
+      <div>
+        <div class="ws-title">Saved 3D Camera Views</div>
+        <div class="ws-sub">Bookmark favorite angles around your buildings and yard to jump back anytime</div>
+      </div>
+      <button type="button" class="pc-back-link" onclick="closeBookmarkModal()">&larr; Back to 3D View</button>
     </div>
-    <div class="equip-tools">
-      <input id="bm-new-name" type="text" class="build-input" style="flex:1;" placeholder="e.g., Front Porch Angle" onkeydown="if(event.key==='Enter')saveCurrentCameraBookmarkUI()" />
-      <button id="btn-bm-add" onclick="saveCurrentCameraBookmarkUI()" class="btn-primary">Save Current View</button>
+    <div class="equip-list">
+      <div class="pc-container-narrow">
+        <div class="equip-row" style="flex-direction:row; align-items:center; gap:10px; flex-wrap:wrap;">
+          <input id="bm-new-name" type="text" class="build-input" style="flex:1; min-width:220px;" placeholder="e.g., Front Porch Angle" onkeydown="if(event.key==='Enter')saveCurrentCameraBookmarkUI()" />
+          <button id="btn-bm-add" type="button" onclick="saveCurrentCameraBookmarkUI()" class="btn-primary">Save Current View</button>
+        </div>
+        <div id="bookmark-list" style="display:flex; flex-direction:column; gap:10px;"></div>
+      </div>
     </div>
-    <div id="bookmark-list" class="equip-list"></div>
   </div>
 </div>
 
@@ -1951,21 +2233,25 @@ __HEAD_EXTRA__
 <div id="wbs-modal" class="cmd-backdrop ws-page" role="dialog" aria-modal="true" aria-label="Home Projects and Budget Planner">
   <div class="equip-box">
     <div class="equip-hdr">
-      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; min-width:0; flex:1;">
-        <span class="ws-title">Projects</span>
-        <span class="ws-sub hide-md">Track improvements, receipts, shopping lists, and seasonal steps</span>
-        <span id="wbs-source-badge" class="equip-badge ACTIVE">Saved</span>
+      <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; min-width:0; flex:1;">
+        <div>
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <span class="ws-title">Projects</span>
+            <span id="wbs-source-badge" class="equip-badge ACTIVE">Saved</span>
+          </div>
+          <div class="ws-sub hide-md">Track improvements, receipts, shopping lists, and seasonal steps</div>
+        </div>
       </div>
-      <div style="display:flex; align-items:center; gap:6px; flex-wrap:nowrap; flex-shrink:0;">
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; flex-shrink:0;">
         <button id="btn-wbs-renovate" onclick="toggle3dPanelDrawer('planner')" class="btn-secondary"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg> 3D Renovate</button>
         <button id="btn-wbs-shop" onclick="openCostBookModal()" class="btn-secondary"><svg class="pc-ico" viewBox="0 0 24 24"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg> Prices</button>
         <button id="btn-wbs-csv" onclick="exportWbsPortfolioCsv()" class="btn-secondary hide-md">CSV</button>
         <button id="btn-wbs-md" onclick="exportWbsCashflowMd()" class="btn-secondary">Summary</button>
         <button id="btn-wbs-bid-packet" onclick="exportContractorBidPacketHtml()" class="btn-secondary" title="Export a printable Contractor Scope-of-Work &amp; Bid Packet">Bid Packet</button>
-        <button onclick="setActiveWorkspace('3d')" class="btn-primary">&larr; 3D View</button>
+        <button onclick="setActiveWorkspace('3d')" class="btn-secondary">&larr; 3D View</button>
       </div>
     </div>
-    <div class="equip-tools" style="justify-content:space-between;">
+    <div class="equip-tools" style="padding-bottom:0;">
       <div class="seg-bar" style="flex-wrap:wrap;">
         <button id="wbs-tab-packages" onclick="setWbsPortfolioTab('packages')" class="seg-btn" data-active="true"><svg class="pc-ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg> Projects</button>
         <button id="wbs-tab-cashflow" onclick="setWbsPortfolioTab('cashflow')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg> Budget</button>
@@ -1976,28 +2262,32 @@ __HEAD_EXTRA__
         <button id="wbs-tab-shopping" onclick="setWbsPortfolioTab('shopping')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg> Shopping</button>
         <button id="wbs-tab-tools" onclick="setWbsPortfolioTab('tools')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg> Planning</button>
       </div>
-      <div id="wbs-kpi-bar" style="flex:1 1 360px; min-width:0;"></div>
     </div>
-    <div id="wbs-filter-bar" class="equip-tools" style="gap:6px;">
-      <select id="wbs-flt-struct" aria-label="Filter by building" class="build-select" style="width:142px;" onchange="onWbsFilterChange()"></select>
-      <select id="wbs-flt-tier" aria-label="Filter by project stage" class="build-select" style="width:190px;" onchange="onWbsFilterChange()"></select>
-      <select id="wbs-flt-ready" aria-label="Filter by status" class="build-select" style="width:130px;" onchange="onWbsFilterChange()">
-        <option value="ALL">All Statuses</option>
-        <option value="READY">Ready Now</option>
-        <option value="IN_PROGRESS">In Progress</option>
-        <option value="BLOCKED">Waiting on Step</option>
-        <option value="DONE">Done</option>
-        <option value="DEFERRED">Paused</option>
-      </select>
-      <select id="wbs-flt-season" aria-label="Filter by season" class="build-select" style="width:138px;" onchange="onWbsFilterChange()">
-        <option value="ALL">All Seasons</option>
-        <option value="ANY_SEASON">Indoor (Any Season)</option>
-        <option value="FROST_FREE">Warm Ground Window</option>
-      </select>
-      <input id="wbs-flt-search" type="text" class="build-input" style="flex:1; min-width:140px;" placeholder="Search projects by name, building, or trade…" oninput="onWbsFilterChange()" />
-      <button class="ot-chip" onclick="resetWbsFiltersUI()">Reset</button>
+    <div class="pc-wbs-scroll">
+      <div class="pc-container">
+        <div id="wbs-kpi-bar" style="flex:1 1 360px; min-width:0;"></div>
+        <div id="wbs-filter-bar" class="equip-tools" style="gap:8px;">
+          <select id="wbs-flt-struct" aria-label="Filter by building" class="build-select" style="width:160px;" onchange="onWbsFilterChange()"></select>
+          <select id="wbs-flt-tier" aria-label="Filter by project stage" class="build-select" style="width:190px;" onchange="onWbsFilterChange()"></select>
+          <select id="wbs-flt-ready" aria-label="Filter by status" class="build-select" style="width:146px;" onchange="onWbsFilterChange()">
+            <option value="ALL">All Statuses</option>
+            <option value="READY">Ready Now</option>
+            <option value="IN_PROGRESS">In Progress</option>
+            <option value="BLOCKED">Waiting on Step</option>
+            <option value="DONE">Done</option>
+            <option value="DEFERRED">Paused</option>
+          </select>
+          <select id="wbs-flt-season" aria-label="Filter by season" class="build-select" style="width:154px;" onchange="onWbsFilterChange()">
+            <option value="ALL">All Seasons</option>
+            <option value="ANY_SEASON">Indoor (Any Season)</option>
+            <option value="FROST_FREE">Warm Ground Window</option>
+          </select>
+          <input id="wbs-flt-search" type="text" class="build-input" style="flex:1; min-width:160px;" placeholder="Search projects by name, building, or trade…" oninput="onWbsFilterChange()" />
+          <button class="ot-chip" onclick="resetWbsFiltersUI()">Reset</button>
+        </div>
+        <div id="wbs-body" class="equip-list"></div>
+      </div>
     </div>
-    <div id="wbs-body" class="equip-list"></div>
   </div>
 </div>
 
@@ -2005,26 +2295,28 @@ __HEAD_EXTRA__
 <div id="utilities-modal" class="cmd-backdrop ws-page" role="dialog" aria-modal="true" aria-label="Home Utilities and Water Systems">
   <div class="equip-box">
     <div class="equip-hdr">
-      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-        <span class="ws-title">Utilities</span>
+      <div>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <span class="ws-title">Utilities</span>
+          <span id="util-source-badge" class="equip-badge ACTIVE">Saved</span>
+        </div>
         <span class="ws-sub">Breaker panels, power capacity, water shutoffs, bills, and equipment</span>
-        <span id="util-source-badge" class="equip-badge ACTIVE">Saved</span>
       </div>
-      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-        <button id="btn-util-equip" onclick="setUtilitiesTab('equipment')" class="btn-secondary"><svg class="pc-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> Equipment List</button>
-        <button onclick="setActiveWorkspace('3d')" class="btn-primary">&larr; 3D View</button>
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <button id="btn-util-equip" onclick="setUtilitiesTab('equipment')" class="btn-secondary"><svg class="pc-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> Equipment List</button>
+        <button onclick="setActiveWorkspace('3d')" class="btn-secondary">&larr; 3D View</button>
       </div>
     </div>
-    <div class="equip-tools" style="justify-content:space-between;">
+    <div class="equip-tools" style="justify-content:space-between; padding-bottom:0;">
       <div class="seg-bar" style="flex-wrap:wrap;">
         <button id="util-tab-panels" onclick="setUtilitiesTab('panels')" class="seg-btn" data-active="true"><svg class="pc-ico" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> Breaker Panels</button>
         <button id="util-tab-nec" onclick="setUtilitiesTab('nec')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a6 6 0 0 1-12 0V8z"/></svg> Power Capacity</button>
         <button id="util-tab-water" onclick="setUtilitiesTab('water')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg> Water Lines</button>
         <button id="util-tab-accounts" onclick="setUtilitiesTab('accounts')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg> Utility Bills</button>
         <button id="util-tab-labs" onclick="setUtilitiesTab('labs')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/></svg> Lab Tests</button>
-        <button id="util-tab-equipment" onclick="setUtilitiesTab('equipment')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> Equipment</button>
+        <button id="util-tab-equipment" onclick="setUtilitiesTab('equipment')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> Equipment</button>
       </div>
-      <span class="equip-meta">Saved automatically to your property folder</span>
+      <span class="equip-meta" style="padding-bottom:8px;">Saved automatically to your property folder</span>
     </div>
     <div id="util-body" class="equip-list"></div>
   </div>
@@ -2034,18 +2326,20 @@ __HEAD_EXTRA__
 <div id="field-docs-modal" class="cmd-backdrop ws-page" role="dialog" aria-modal="true" aria-label="Property Library and Checklist">
   <div class="equip-box">
     <div class="equip-hdr">
-      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-        <span class="ws-title">Property Library</span>
+      <div>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <span class="ws-title">Property Library</span>
+          <span id="fdoc-progress-badge" class="equip-badge MAINTENANCE">0% Verified</span>
+        </div>
         <span class="ws-sub">Missing details checklist, room notes, photos, manuals, and printable reports</span>
-        <span id="fdoc-progress-badge" class="equip-badge MAINTENANCE">0% Verified</span>
       </div>
-      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
         <button id="btn-lib-photos" onclick="toggle3dPanelDrawer('photos')" class="btn-secondary"><svg class="pc-ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><path d="M21 15l-5-5L5 19"/></svg> Photos</button>
         <button id="btn-lib-docs" onclick="toggle3dPanelDrawer('docs')" class="btn-secondary"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> Documents</button>
-        <button onclick="setActiveWorkspace('3d')" class="btn-primary">&larr; 3D View</button>
+        <button onclick="setActiveWorkspace('3d')" class="btn-secondary">&larr; 3D View</button>
       </div>
     </div>
-    <div class="equip-tools" style="justify-content:space-between;">
+    <div class="equip-tools" style="justify-content:space-between; padding-bottom:0;">
       <div class="seg-bar" style="flex-wrap:wrap;">
         <button id="fdoc-tab-gaps" onclick="setFieldDocsTab('gaps')" class="seg-btn" data-active="true"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg> Missing Details</button>
         <button id="fdoc-tab-notes" onclick="setFieldDocsTab('notes')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg> Field Notes</button>
@@ -2054,7 +2348,7 @@ __HEAD_EXTRA__
         <button id="fdoc-tab-compare" onclick="setFieldDocsTab('compare')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg> Before / After</button>
         <button id="fdoc-tab-timeline" onclick="setFieldDocsTab('timeline')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg> Photo Timeline</button>
       </div>
-      <span class="equip-meta">Saved automatically to your property folder</span>
+      <span class="equip-meta" style="padding-bottom:8px;">Saved automatically to your property folder</span>
     </div>
     <div id="fdoc-body" class="equip-list"></div>
   </div>
@@ -2065,7 +2359,7 @@ __HEAD_EXTRA__
   <div class="equip-box" style="width:1020px; height:84vh;">
     <div class="equip-hdr">
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-        <span style="font-size:14px; font-weight:700;">Floor Plans, Site Calculators, Schedule &amp; Bids</span>
+        <span style="font-size:15px; font-weight:700;">Floor Plans, Site Calculators, Schedule &amp; Bids</span>
         <span id="engcad-badge" class="equip-badge ACTIVE">Floor Plans Ready</span>
       </div>
       <button class="close-btn" aria-label="Close" onclick="closeEngCadModal()" title="Close Plans &amp; Tools (Esc)">&times;</button>
@@ -2087,14 +2381,16 @@ __HEAD_EXTRA__
 <div id="property-modal" class="cmd-backdrop ws-page" role="dialog" aria-modal="true" aria-label="Your Property and Buildings">
   <div class="equip-box">
     <div class="equip-hdr">
-      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-        <span class="ws-title">Properties</span>
+      <div>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <span class="ws-title">Properties</span>
+          <span id="prop-active-badge" class="equip-badge ACTIVE">My Property</span>
+        </div>
         <span class="ws-sub">Switch properties, add buildings, adjust rooms, and manage property files</span>
-        <span id="prop-active-badge" class="equip-badge ACTIVE">My Property</span>
       </div>
-      <button onclick="setActiveWorkspace('3d')" class="btn-primary">&larr; 3D View</button>
+      <button onclick="setActiveWorkspace('3d')" class="btn-secondary">&larr; 3D View</button>
     </div>
-    <div class="equip-tools" style="justify-content:space-between;">
+    <div class="equip-tools" style="justify-content:space-between; padding-bottom:0;">
       <div class="seg-bar" style="flex-wrap:wrap;">
         <button id="prop-tab-switch" onclick="setPropertyHubTab('switch')" class="seg-btn" data-active="true"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg> My Properties</button>
         <button id="prop-tab-site" onclick="setPropertyHubTab('site')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"/></svg> Buildings</button>
@@ -2103,21 +2399,26 @@ __HEAD_EXTRA__
         <button id="prop-tab-land" onclick="setPropertyHubTab('land')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg> Land</button>
         <button id="prop-tab-editors" onclick="setPropertyHubTab('editors')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg> 2D Editors</button>
       </div>
-      <span id="prop-registry-label" class="equip-meta">Saved on this computer</span>
+      <span id="prop-registry-label" class="equip-meta" style="padding-bottom:8px;">Saved on this computer</span>
     </div>
     <div id="prop-body" class="equip-list"></div>
   </div>
 </div>
 
-<!-- Interactive Guides & Workflow Hub Modal -->
-<div id="guide-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="Help Guides and Workflows" onclick="if(event.target===this)closeGuidesModal()">
-  <div class="equip-box" style="width:920px; height:640px;">
+<!-- Interactive Guides & Workflow Hub Page -->
+<div id="guide-modal" class="cmd-backdrop ws-page" role="dialog" aria-modal="true" aria-label="Help Guides and Workflows">
+  <div class="equip-box">
     <div class="equip-hdr">
-      <div class="ws-title">Help Guides</div>
+      <div>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <div class="ws-title">Help Guides</div>
+          <span id="guide-tour-progress" class="equip-badge MAINTENANCE">Quick Tour: 0 / 5 Complete</span>
+        </div>
+        <div class="ws-sub">Step-by-step walkthroughs, tips, and shortcuts</div>
+      </div>
       <div style="display:flex; align-items:center; gap:8px;">
-        <span id="guide-tour-progress" class="equip-badge MAINTENANCE">Quick Tour: 0 / 5 Complete</span>
+        <button type="button" class="pc-back-link" onclick="closeGuidesModal()">&larr; Back</button>
         <button id="btn-start-spotlight" class="btn-primary" onclick="startSpotlightTour(0)">Start Interactive Tour</button>
-        <button class="close-btn" onclick="closeGuidesModal()" title="Close Guides (Esc)">&times;</button>
       </div>
     </div>
     <div class="guide-layout">
@@ -2130,10 +2431,10 @@ __HEAD_EXTRA__
 <!-- Desktop Export / Action Toast -->
 <div id="desktop-toast" class="desktop-toast" role="status" aria-live="polite">
   <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-    <strong id="desktop-toast-title" style="color:#10b981;">Saved to Drive</strong>
-    <button class="close-btn" style="width:20px; height:20px;" onclick="hideDesktopToast()" title="Dismiss">&times;</button>
+    <strong id="desktop-toast-title" style="color:var(--accent-green);">Saved to Drive</strong>
+    <button class="close-btn" style="width:22px; height:22px;" onclick="hideDesktopToast()" title="Dismiss">&times;</button>
   </div>
-  <div id="desktop-toast-path" style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:11px; color:var(--muted-foreground); word-break:break-all;"></div>
+  <div id="desktop-toast-path" style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:12px; color:var(--muted-foreground); word-break:break-all;"></div>
   <div style="display:flex; gap:6px;">
     <button id="desktop-toast-open" class="ot-chip" data-active="true">Open File</button>
     <button id="desktop-toast-reveal" class="ot-chip">Show in Explorer</button>
@@ -2145,7 +2446,7 @@ __HEAD_EXTRA__
   <span style="font-size:16px;">📍</span>
   <div>
     <strong id="map-place-title">Click on the 3D land to place item</strong>
-    <div id="map-place-sub" style="font-size:11px; color:#94a3b8;">Move mouse over your parcel · Press R to rotate · Esc to cancel</div>
+    <div id="map-place-sub" style="font-size:12px; color:#94a3b8;">Move mouse over your parcel · Press R to rotate · Esc to cancel</div>
   </div>
   <div style="display:flex; gap:5px; margin-left:6px;">
     <button onclick="rotateMapPlacement(15)" class="ot-chip" data-active="true">↻ Rotate 15° (R)</button>
@@ -2159,18 +2460,22 @@ __HEAD_EXTRA__
   <button id="setup-checklist-pill" class="setup-checklist-pill" onclick="toggleSetupChecklistOpen()" title="Open your step-by-step property setup checklist">✨ Setup Progress: 0 / 6</button>
 </div>
 
-<!-- 4-Step First-Run Guided Setup Wizard -->
-<div id="onboarding-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="Property Setup Wizard" onclick="if(event.target===this)closeOnboardingWizard(false)">
-  <div class="equip-box" style="width:780px; max-height:88vh;">
+<!-- 4-Step First-Run Guided Setup Page -->
+<div id="onboarding-modal" class="cmd-backdrop ws-page" role="dialog" aria-modal="true" aria-label="Property Setup Wizard">
+  <div class="equip-box">
     <div class="equip-hdr">
       <div>
         <div class="ws-title">Welcome to ParcelCraft &mdash; Set Up Your Property</div>
-        <div id="onb-step-indicator" class="onb-steps" style="margin-top:6px;"></div>
+        <div id="onb-step-indicator" class="onb-steps" style="margin-top:8px;"></div>
       </div>
-      <button class="close-btn" onclick="closeOnboardingWizard(false)" title="Skip for now">&times;</button>
+      <button type="button" class="pc-back-link" onclick="closeOnboardingWizard(true)">&larr; Back</button>
     </div>
-    <div id="onb-body" class="equip-list" style="gap:12px;"></div>
-    <div id="onb-footer" style="padding:10px 14px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; background:var(--card);"></div>
+    <div class="equip-list">
+      <div class="pc-container-narrow">
+        <div id="onb-body" style="display:flex; flex-direction:column; gap:14px;"></div>
+        <div id="onb-footer" style="padding:14px 0 4px 0; border-top:1px solid var(--border-subtle, var(--border)); display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;"></div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -2179,7 +2484,7 @@ __HEAD_EXTRA__
   <span style="font-size:16px;">✥</span>
   <div>
     <strong id="se-title">Editing Building in 3D</strong>
-    <div id="se-sub" style="font-size:11px; color:#fde68a;">Drag center dot to move · Drag corners to resize · Press R to rotate</div>
+    <div id="se-sub" style="font-size:12px; color:#fde68a;">Drag center dot to move · Drag corners to resize · Press R to rotate</div>
   </div>
   <div style="display:flex; gap:5px; margin-left:6px;">
     <button id="btn-se-rot" onclick="rotateDirectStructureUI(15)" class="ot-chip" data-active="true">↻ 15° (R)</button>
@@ -2193,10 +2498,10 @@ __HEAD_EXTRA__
   <span style="font-size:16px;">✏️</span>
   <div>
     <strong id="pd-title">Draw Path on 3D Land</strong>
-    <div id="pd-sub" style="font-size:11px; color:#a7f3d0;">Click points on yard · Double-click or Enter to Finish · Esc to Cancel</div>
+    <div id="pd-sub" style="font-size:12px; color:#a7f3d0;">Click points on yard · Double-click or Enter to Finish · Esc to Cancel</div>
   </div>
   <div style="display:flex; gap:5px; align-items:center; margin-left:6px;">
-    <select id="pd-preset-select" class="build-select" style="height:auto; min-height:26px; padding:2px 8px; line-height:1.25; width:142px; font-size:11px;" onchange="setPathDrawPresetUI(this.value)">
+    <select id="pd-preset-select" class="build-select" style="height:auto; min-height:26px; padding:2px 8px; line-height:1.25; width:142px; font-size:12px;" onchange="setPathDrawPresetUI(this.value)">
       <option value="driveway">Driveway / Access</option>
       <option value="fence">Paddock / Fence</option>
       <option value="water">Buried Water Line</option>
@@ -2213,18 +2518,20 @@ __HEAD_EXTRA__
 <div id="dashboard-modal" class="cmd-backdrop ws-page" role="dialog" aria-modal="true" aria-label="Home Overview and Maintenance Calendar">
   <div class="equip-box">
     <div class="equip-hdr">
-      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-        <span class="ws-title">Property Home</span>
+      <div>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <span class="ws-title">Property Home</span>
+          <span id="dash-prop-badge" class="gap-chip">Active Property</span>
+        </div>
         <span class="ws-sub">Seasonal tasks, quick actions, and a snapshot of your property</span>
-        <span id="dash-prop-badge" class="gap-chip">Active Property</span>
       </div>
-      <button onclick="setActiveWorkspace('3d')" class="btn-primary">&larr; 3D View</button>
+      <button onclick="setActiveWorkspace('3d')" class="btn-primary">Open 3D View &rarr;</button>
     </div>
-    <div id="dashboard-body" class="equip-list" style="gap:10px;"></div>
+    <div id="dashboard-body" class="equip-list"></div>
   </div>
 </div>
 
-<!-- Satellite / Drone Overlay 2-Point Scale Calibrator Modal -->
+<!-- Satellite / Drone Overlay 2-Point Scale Calibrator Panel -->
 <div id="sat-cal-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="Satellite Map Overlay and Scale Tool" onclick="if(event.target===this)closeSatCalibratorModal()">
   <div class="equip-box" style="width:860px; max-height:90vh;">
     <div class="equip-hdr">
@@ -2232,35 +2539,35 @@ __HEAD_EXTRA__
       <button class="close-btn" aria-label="Close" onclick="closeSatCalibratorModal()" title="Close Scale Tool (Esc)">&times;</button>
     </div>
     <div class="equip-tools" style="justify-content:space-between; flex-wrap:wrap;">
-      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
         <label class="ot-chip" style="cursor:pointer;" data-active="true">Choose Satellite / Drone Photo<input type="file" accept="image/*" style="display:none;" onchange="onSatCalFileSelected(this)" /></label>
-        <label style="font-size:11.5px; display:inline-flex; align-items:center; gap:6px;">Known Span (ft): <input id="sat-cal-dist" type="number" step="1" min="5" value="100" class="build-input" style="width:82px;" oninput="renderSatCalCanvas()" /></label>
-        <label style="font-size:11.5px; display:inline-flex; align-items:center; gap:6px;">Opacity: <input id="sat-cal-opacity" type="range" min="20" max="100" value="85" style="width:90px; accent-color:var(--primary);" /></label>
+        <label style="font-size:var(--pc-fs-xs); display:inline-flex; flex-direction:row; align-items:center; gap:6px;">Known Span (ft): <input id="sat-cal-dist" type="number" step="1" min="5" value="100" class="build-input" style="width:92px;" oninput="renderSatCalCanvas()" /></label>
+        <label style="font-size:var(--pc-fs-xs); display:inline-flex; flex-direction:row; align-items:center; gap:6px;">Opacity: <input id="sat-cal-opacity" type="range" min="20" max="100" value="85" style="width:100px; accent-color:var(--primary);" /></label>
       </div>
       <button class="ot-chip" onclick="resetSatCalPoints()">Reset Points</button>
     </div>
-    <div style="padding:10px 14px; display:flex; flex-direction:column; gap:8px; background:var(--background); overflow:auto;">
+    <div style="padding:14px; display:flex; flex-direction:column; gap:10px; background:var(--surface-card, var(--card)); border-radius:10px; border:1px solid var(--border-subtle, var(--border)); overflow:auto;">
       <div id="sat-cal-readout" class="equip-meta">Upload or use existing parcel image, then click 2 points along a known distance (e.g., barn wall or driveway) to scale your lot automatically.</div>
-      <canvas id="sat-cal-canvas" width="760" height="420" style="width:100%; max-height:420px; border:1px solid var(--border); border-radius:8px; background:#0f172a; cursor:crosshair;"></canvas>
+      <canvas id="sat-cal-canvas" width="760" height="420" style="width:100%; max-height:460px; border:1px solid var(--border); border-radius:8px; background:#0f172a; cursor:crosshair;"></canvas>
     </div>
-    <div style="padding:10px 14px; border-top:1px solid var(--border); display:flex; justify-content:flex-end; gap:8px; background:var(--card);">
+    <div style="padding:12px 0 4px 0; display:flex; justify-content:flex-end; gap:8px;">
       <button class="btn-secondary" onclick="closeSatCalibratorModal()">Cancel</button>
       <button id="btn-sat-apply" class="btn-primary" onclick="applySatCalibrationUI()">Apply Scale &amp; Overlay to 3D</button>
     </div>
   </div>
 </div>
 
-<!-- 2D Interior Floor Plan & Room Sketcher Modal -->
+<!-- 2D Interior Floor Plan & Room Sketcher Panel -->
 <div id="floorplan-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="2D Room and Floor Plan Editor" onclick="if(event.target===this)closeFloorplanSketcherModal()">
   <div class="equip-box" style="width:960px; max-height:90vh;">
     <div class="equip-hdr">
       <div class="ws-title">2D Floor Plan Editor</div>
       <button class="close-btn" aria-label="Close" onclick="closeFloorplanSketcherModal()" title="Close Room Editor (Esc)">&times;</button>
     </div>
-    <div class="equip-tools" style="justify-content:space-between; flex-wrap:wrap; gap:6px;">
-      <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-        <select id="fp-struct-select" class="build-select" style="width:185px;" onchange="onFpStructLevelChange()"></select>
-        <select id="fp-level-select" class="build-select" style="width:126px;" onchange="onFpStructLevelChange()">
+    <div class="equip-tools" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <select id="fp-struct-select" class="build-select" style="width:190px;" onchange="onFpStructLevelChange()"></select>
+        <select id="fp-level-select" class="build-select" style="width:140px;" onchange="onFpStructLevelChange()">
           <option value="L1">Main Floor (L1)</option>
           <option value="L2">Second Floor (L2)</option>
           <option value="ATTIC">Attic / Loft</option>
@@ -2279,9 +2586,9 @@ __HEAD_EXTRA__
       </div>
       <button class="btn-primary" onclick="syncFloorplanTo3dUI()">Save &amp; Sync to 3D</button>
     </div>
-    <div style="display:grid; grid-template-columns:1fr 270px; gap:10px; padding:10px 14px; background:var(--background); overflow:auto;">
+    <div style="display:grid; grid-template-columns:minmax(0, 1fr) 290px; gap:14px; padding:14px; background:var(--surface-card, var(--card)); border:1px solid var(--border-subtle, var(--border)); border-radius:10px; overflow:auto;">
       <canvas id="fp-sketch-canvas" width="630" height="440" style="width:100%; border:1px solid var(--border); border-radius:8px; background:var(--background); cursor:crosshair;"></canvas>
-      <div id="fp-room-inspector" class="equip-list" style="padding:0; max-height:440px;"></div>
+      <div id="fp-room-inspector" class="equip-list" style="padding:0; background:transparent;"></div>
     </div>
   </div>
 </div>
@@ -2301,8 +2608,8 @@ __HEAD_EXTRA__
       </div>
       <label class="ot-chip" style="cursor:pointer;">Attach File / Image<input id="intake-file-drop" type="file" style="display:none;" onchange="onIntakeFileSelected(this)" /></label>
     </div>
-    <div id="intake-form-body" class="equip-list" style="gap:10px;"></div>
-    <div id="intake-recent-list" class="equip-list" style="border-top:1px solid var(--border); max-height:170px;"></div>
+    <div id="intake-form-body" class="equip-list" style="gap:12px;"></div>
+    <div id="intake-recent-list" class="equip-list" style="border-top:1px solid var(--border-subtle, var(--border)); padding-top:14px; margin-top:10px;"></div>
   </div>
 </div>
 
@@ -2310,7 +2617,7 @@ __HEAD_EXTRA__
   <span style="font-size:16px;">🚀</span>
   <div>
     <strong id="upd-banner-text">ParcelCraft update ready</strong>
-    <div style="font-size:11px; color:#cbd5e1;">Signed release verified · Installs in-place and keeps all your data</div>
+    <div style="font-size:12px; color:#cbd5e1;">Signed release verified · Installs in-place and keeps all your data</div>
   </div>
   <div style="display:flex; gap:5px; margin-left:6px;">
     <button onclick="installAppUpdateUI()" class="ot-chip" data-active="true" style="background:#10b981; border-color:#10b981;">Install &amp; Restart</button>
@@ -2324,8 +2631,8 @@ __HEAD_EXTRA__
     <span id="pc-spot-step" class="equip-badge ACTIVE">Step 1 of 6</span>
     <button class="close-btn" aria-label="Close Walkthrough" onclick="closeSpotlightTour()" title="Exit Tour (Esc)">&times;</button>
   </div>
-  <div id="pc-spot-title" style="font-size:14px; font-weight:700; margin-bottom:5px;"></div>
-  <div id="pc-spot-body" style="font-size:12px; line-height:1.5; color:var(--muted-foreground); margin-bottom:10px;"></div>
+  <div id="pc-spot-title" style="font-size:15px; font-weight:700; margin-bottom:5px;"></div>
+  <div id="pc-spot-body" style="font-size:13.5px; line-height:1.5; color:var(--muted-foreground); margin-bottom:12px;"></div>
   <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
     <button id="pc-spot-prev" class="btn-secondary" onclick="stepSpotlightTour(-1)">&larr; Back</button>
     <button id="pc-spot-next" class="btn-primary" onclick="stepSpotlightTour(1)">Next &rarr;</button>
@@ -2333,45 +2640,48 @@ __HEAD_EXTRA__
 </div>
 <div id="pc-drop-overlay" class="pc-drop-overlay" style="display:none;" aria-hidden="true">
   <div>
-    <div style="font-size:20px; font-weight:700;">Drop Photos, Receipts, or Property Files Here</div>
-    <div style="font-size:13px; color:#cbd5e1; margin-top:4px;">Photos and PDFs open in Quick Add &middot; Property JSON imports safely with an automatic backup</div>
+    <div style="font-size:22px; font-weight:700;">Drop Photos, Receipts, or Property Files Here</div>
+    <div style="font-size:14px; color:#cbd5e1; margin-top:6px;">Photos and PDFs open in Quick Add &middot; Property JSON imports safely with an automatic backup</div>
   </div>
 </div>
-<!-- Floating Offline Local AI Assistant Pill & Modal -->
-<button id="btn-ai-assistant-fab" type="button" class="ai-fab" onclick="toggleAiAssistantModal()" title="Open Offline Local AI Assistant (Ctrl+J)">
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2.2"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"/></svg>
-  <span>AI Assistant</span>
-</button>
 
-<div id="ai-assistant-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="ParcelCraft Local AI Assistant" onclick="if(event.target===this)closeAiAssistantModal()">
-  <div class="equip-box" style="width:680px; max-width:96vw; height:82vh; max-height:680px; display:flex; flex-direction:column;">
+<!-- Offline Local AI Assistant Full Page -->
+<div id="ai-assistant-modal" class="cmd-backdrop ws-page" role="dialog" aria-modal="true" aria-label="ParcelCraft Local AI Assistant">
+  <div class="equip-box">
     <div class="equip-hdr">
-      <div style="display:flex; align-items:center; gap:8px; min-width:0;">
-        <div class="ws-title" style="white-space:nowrap;">ParcelCraft Local AI Assistant</div>
-        <span id="ai-engine-badge" class="equip-badge ACTIVE">Offline Built-In Copilot</span>
+      <div>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <div class="ws-title">Local AI Assistant</div>
+          <span id="ai-engine-badge" class="equip-badge ACTIVE">Offline Built-In Copilot</span>
+        </div>
+        <div class="ws-sub">Runs privately on your computer &mdash; review any suggested changes before they apply</div>
       </div>
-      <div style="display:flex; align-items:center; gap:6px;">
-        <button class="ot-chip" onclick="closeAiAssistantModal(); openDesktopSettingsModal();">Engine Settings</button>
-        <button class="ot-chip" onclick="clearAiAssistantChat()">Clear</button>
-        <button class="close-btn" onclick="closeAiAssistantModal()" title="Close Assistant (Esc)">&times;</button>
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn-secondary" onclick="openDesktopSettingsModal('ai')">Engine Settings</button>
+        <button type="button" class="btn-secondary" onclick="clearAiAssistantChat()">Clear Chat</button>
+        <button type="button" class="pc-back-link" onclick="closeAiAssistantModal()">&larr; Back</button>
       </div>
     </div>
-    <div style="padding:8px 12px; border-bottom:1px solid var(--border); background:var(--card); display:flex; gap:5px; flex-wrap:wrap;">
-      <button class="ot-chip" onclick="askAiStarterPrompt('Summarize my property')">Summarize my property</button>
-      <button class="ot-chip" onclick="askAiStarterPrompt('Check setbacks & slope')">Check setbacks &amp; slope</button>
-      <button class="ot-chip" onclick="askAiStarterPrompt('Find missing details')">Find missing details</button>
-      <button class="ot-chip" onclick="askAiStarterPrompt('Analyze project budget')">Analyze project budget</button>
-      <button class="ot-chip" onclick="askAiStarterPrompt('Add a greenhouse')">Add a greenhouse</button>
-    </div>
-    <div id="ai-chat-thread" style="flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:8px; background:var(--background);"></div>
-    <div id="ai-vision-preview" style="display:none; padding:6px 12px; border-top:1px solid var(--border); background:var(--card); align-items:center; justify-content:space-between; font-size:11px;"></div>
-    <div style="padding:10px 12px; border-top:1px solid var(--border); background:var(--card); display:flex; gap:6px; align-items:center;">
-      <label class="ot-chip" style="cursor:pointer; flex-shrink:0;" title="Attach a photo of a breaker panel, furnace nameplate, well tag, or receipt for offline vision intake">
-        <input id="ai-vision-file" type="file" accept="image/*" style="display:none;" onchange="onAiVisionFileSelected(this)" />
-        <span>Attach Photo</span>
-      </label>
-      <input id="ai-chat-input" type="text" class="build-input" style="flex:1;" placeholder="Ask about your land, setbacks, slope, budget, or say 'add a pole barn'…" onkeydown="if(event.key==='Enter'){event.preventDefault();sendAiAssistantMessage();}" />
-      <button class="btn-primary" onclick="sendAiAssistantMessage()">Send</button>
+    <div class="equip-list" style="padding-bottom:14px;">
+      <div class="pc-container-narrow" style="flex:1; min-height:0;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="ot-chip" onclick="askAiStarterPrompt('Summarize my property')">Summarize my property</button>
+          <button type="button" class="ot-chip" onclick="askAiStarterPrompt('Check setbacks & slope')">Check setbacks &amp; slope</button>
+          <button type="button" class="ot-chip" onclick="askAiStarterPrompt('Find missing details')">Find missing details</button>
+          <button type="button" class="ot-chip" onclick="askAiStarterPrompt('Analyze project budget')">Analyze project budget</button>
+          <button type="button" class="ot-chip" onclick="askAiStarterPrompt('Add a greenhouse')">Add a greenhouse</button>
+        </div>
+        <div id="ai-chat-thread" class="insp-card" style="display:flex; flex-direction:column; gap:12px; min-height:300px; flex:1; overflow-y:auto;"></div>
+        <div id="ai-vision-preview" style="display:none; padding:10px 14px; border:1px solid var(--border-subtle, var(--border)); border-radius:8px; background:var(--surface-card, var(--card)); align-items:center; justify-content:space-between; font-size:var(--pc-fs-sm);"></div>
+        <div class="insp-card" style="display:flex; gap:8px; align-items:center; padding:10px 12px;">
+          <label class="btn-secondary" style="cursor:pointer; flex-shrink:0;" title="Attach a photo of a breaker panel, furnace nameplate, well tag, or receipt for offline vision intake">
+            <input id="ai-vision-file" type="file" accept="image/*" style="display:none;" onchange="onAiVisionFileSelected(this)" />
+            <span>Attach Photo</span>
+          </label>
+          <input id="ai-chat-input" type="text" class="build-input" style="flex:1;" placeholder="Ask about your land, setbacks, slope, budget, or say 'add a pole barn'…" onkeydown="if(event.key==='Enter'){event.preventDefault();sendAiAssistantMessage();}" />
+          <button type="button" class="btn-primary" onclick="sendAiAssistantMessage()">Send</button>
+        </div>
+      </div>
     </div>
   </div>
 </div>

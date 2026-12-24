@@ -857,7 +857,7 @@ function _renderEngGanttTab(body) {
         <div style="width:240px; flex-shrink:0; font-size:11px; font-weight:700;">Work Package (Amber = Frost-Free Only)</div>
         <div style="flex:1; display:flex;">${headerMonths}</div>
       </div>
-      <div style="max-height:390px; overflow-y:auto;">${bars}</div>
+      <div>${bars}</div>
     </div>
   `;
 }

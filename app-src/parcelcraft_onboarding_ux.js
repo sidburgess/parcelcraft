@@ -336,13 +336,24 @@ function openOnboardingWizard(step = 0) {
     _onbDraft.address = prof.address || "";
     _onbDraft.owners = prof.owners || "";
   }
-  modal.style.display = "flex";
+  if (typeof setActiveWorkspace === "function") {
+    setActiveWorkspace("setup", { silent: true });
+  } else {
+    modal.style.display = "flex";
+  }
   renderOnboardingWizard();
 }
 
 function closeOnboardingWizard(markDone = true) {
-  const modal = document.getElementById("onboarding-modal");
-  if (modal) modal.style.display = "none";
+  if (typeof window !== "undefined") {
+    window.__pcLastWipeSummary = null;
+  }
+  if (typeof goBackWorkspace === "function" && typeof getActiveWorkspace === "function" && getActiveWorkspace() === "setup") {
+    goBackWorkspace("3d");
+  } else {
+    const modal = document.getElementById("onboarding-modal");
+    if (modal) modal.style.display = "none";
+  }
   if (markDone) {
     try {
       if (typeof localStorage !== "undefined") localStorage.setItem(ONBOARDING_DONE_KEY, "1");
@@ -687,33 +698,53 @@ function renderOnboardingWizard() {
   stepsEl.innerHTML = titles.map((t, idx) =>
     `<span class="onb-step-pill" data-active="${_onbStep === idx}" data-done="${_onbStep > idx}">${t}</span>`
   ).join("");
+  if (typeof setWorkspaceBreadcrumb === "function") {
+    setWorkspaceBreadcrumb([
+      { label: "Setup", onClick: () => setOnboardingStep(0) },
+      { label: titles[_onbStep] || titles[0] }
+    ]);
+  }
 
   if (_onbStep === 0) {
+    const wipeSum = (typeof window !== "undefined" && window.__pcLastWipeSummary && Array.isArray(window.__pcLastWipeSummary.steps))
+      ? window.__pcLastWipeSummary
+      : null;
+    const wipeBannerHtml = wipeSum ? `
+      <div class="equip-row pc-card-accent-green" style="gap:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <strong style="font-size:1rem;">Personal Data Wipe Verified</strong>
+          <button type="button" class="ot-chip" onclick="window.__pcLastWipeSummary=null; renderOnboardingWizard();">Dismiss</button>
+        </div>
+        <div class="pc-wipe-steps" style="background:transparent; border:none; padding:2px 0;">
+          ${wipeSum.steps.map((st) => `<div class="pc-wipe-step-row"><span class="pc-wipe-step-ok">&#10003;</span><span>${_onbEsc(st)}</span></div>`).join("")}
+        </div>
+      </div>` : "";
     bodyEl.innerHTML = `
-      <div style="font-size:13px; color:var(--muted-foreground);">
+      ${wipeBannerHtml}
+      <div style="font-size:1rem; color:var(--muted-foreground);">
         Build a clear 3D map of your home, outbuildings, land, utilities, and projects — in under a minute.
       </div>
       <div class="onb-grid-2">
-        <button type="button" class="onb-card" data-selected="${_onbDraft.landMode !== 'deed'}" onclick="_onbDraft.landMode='preset'; setOnboardingStep(1)">
-          <span style="font-size:22px;">🏡</span>
-          <strong>Set Up My Property</strong>
-          <span style="font-size:11.5px; color:var(--muted-foreground);">Enter your property name, land size, and starter buildings in 60 seconds.</span>
+        <button type="button" class="onb-card" style="padding:18px 20px; gap:8px;" data-selected="${_onbDraft.landMode !== 'deed'}" onclick="_onbDraft.landMode='preset'; setOnboardingStep(1)">
+          <span style="font-size:24px;">🏡</span>
+          <strong style="font-size:1.05rem;">Set Up My Property</strong>
+          <span style="font-size:0.9rem; color:var(--muted-foreground); line-height:1.45;">Enter your property name, land size, and starter buildings in 60 seconds.</span>
         </button>
-        <button type="button" class="onb-card" data-selected="${_onbDraft.landMode === 'deed'}" onclick="startOnbLegalDescriptionSetupUI()">
-          <span style="font-size:22px;">🧭</span>
-          <strong>Start from a Legal Description</strong>
-          <span style="font-size:11.5px; color:var(--muted-foreground);">Paste deed calls or upload a deed photo or multi-page PDF scan with deterministic survey math.</span>
+        <button type="button" class="onb-card" style="padding:18px 20px; gap:8px;" data-selected="${_onbDraft.landMode === 'deed'}" onclick="startOnbLegalDescriptionSetupUI()">
+          <span style="font-size:24px;">🧭</span>
+          <strong style="font-size:1.05rem;">Start from a Legal Description</strong>
+          <span style="font-size:0.9rem; color:var(--muted-foreground); line-height:1.45;">Paste deed calls or upload a deed photo or multi-page PDF scan with deterministic survey math.</span>
         </button>
-        <button type="button" class="onb-card" onclick="triggerOnbSeedButtonUI(this)">
-          <span style="font-size:22px;">📂</span>
-          <strong>Import Property File (.json)</strong>
-          <span style="font-size:11.5px; color:var(--muted-foreground);">Loads immediately after selecting your saved .json file — no extra step.</span>
+        <button type="button" class="onb-card" style="padding:18px 20px; gap:8px;" onclick="triggerOnbSeedButtonUI(this)">
+          <span style="font-size:24px;">📂</span>
+          <strong style="font-size:1.05rem;">Import Property File (.json)</strong>
+          <span style="font-size:0.9rem; color:var(--muted-foreground); line-height:1.45;">Loads immediately after selecting your saved .json file — no extra step.</span>
         </button>
         <input type="file" accept=".json" style="display:none;" class="onb-seed-file" onchange="triggerOnbSeedUploadUI(this)" />
-        <button type="button" class="onb-card" onclick="exploreSamplePropertyUI()">
-          <span style="font-size:22px;">✨</span>
-          <strong>Explore Sample Homestead</strong>
-          <span style="font-size:11.5px; color:var(--muted-foreground);">Jump straight into a 5-acre homestead with house, garage, and barn.</span>
+        <button type="button" class="onb-card" style="padding:18px 20px; gap:8px;" onclick="exploreSamplePropertyUI()">
+          <span style="font-size:24px;">✨</span>
+          <strong style="font-size:1.05rem;">Explore Sample Homestead</strong>
+          <span style="font-size:0.9rem; color:var(--muted-foreground); line-height:1.45;">Jump straight into a 5-acre homestead with house, garage, and barn.</span>
         </button>
       </div>`;
     footEl.innerHTML = `
@@ -726,14 +757,14 @@ function renderOnboardingWizard() {
     const isDeedMode = _onbDraft.landMode === "deed";
     const deedParsed = _parseOnbDeedDraft(_onbDraft.deedText);
     const lotCards = Object.values(LOT_SIZE_PRESETS).map((l) => `
-      <button type="button" class="onb-card" data-selected="${!isDeedMode && _onbDraft.lotKey === l.id}" onclick="selectOnbLotPresetUI('${l.id}')">
+      <button type="button" class="onb-card" style="padding:12px 14px;" data-selected="${!isDeedMode && _onbDraft.lotKey === l.id}" onclick="selectOnbLotPresetUI('${l.id}')">
         <strong>${_onbEsc(l.label)}</strong>
-        <span style="font-size:11px; color:var(--muted-foreground);">${_onbEsc(l.sub)}</span>
+        <span style="font-size:0.85rem; color:var(--muted-foreground);">${_onbEsc(l.sub)}</span>
       </button>`).join("");
     const climCards = Object.values(CLIMATE_PRESETS).map((c) => `
-      <button type="button" class="onb-card" data-selected="${_onbDraft.climateKey === c.id}" onclick="selectOnbClimatePresetUI('${c.id}')">
+      <button type="button" class="onb-card" style="padding:12px 14px;" data-selected="${_onbDraft.climateKey === c.id}" onclick="selectOnbClimatePresetUI('${c.id}')">
         <strong>${_onbEsc(c.label)}</strong>
-        <span style="font-size:11px; color:var(--muted-foreground);">${_onbEsc(c.summary)}</span>
+        <span style="font-size:0.85rem; color:var(--muted-foreground);">${_onbEsc(c.summary)}</span>
       </button>`).join("");
     bodyEl.innerHTML = `
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">

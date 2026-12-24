@@ -364,7 +364,7 @@
 
   function renderLandStampLibraryHtml() {
     return `
-      <div class="equip-row" style="gap:8px; margin-bottom:10px; border-color:rgba(16,185,129,0.4);">
+      <div class="insp-card pc-card-accent-green" style="display:flex; flex-direction:column; gap:10px;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <div>
             <strong style="font-size:13px;">Land Stamp Library (1-Click Place in 3D)</strong>

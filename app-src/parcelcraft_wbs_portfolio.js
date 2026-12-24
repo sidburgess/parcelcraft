@@ -962,31 +962,68 @@ function renderWbsPortfolioModal() {
     srcBadge.className = `equip-badge ${isLiveDrive ? "ACTIVE" : "MAINTENANCE"}`;
   }
 
-  kpiBar.innerHTML = `
-    <div style="display:grid; grid-template-columns:repeat(5, 1fr); gap:8px; width:100%;">
-      <div class="equip-row" style="padding:6px 9px;"><span class="equip-meta">Estimated Total</span><strong style="font-size:14px; color:#38bdf8;">\$${metrics.sumMid.toLocaleString()}</strong><span class="equip-meta">\$${metrics.sumLow.toLocaleString()} – \$${metrics.sumHigh.toLocaleString()}</span></div>
-      <div class="equip-row" style="padding:6px 9px;"><span class="equip-meta">Left to Budget</span><strong style="font-size:14px;">\$${metrics.remainingMid.toLocaleString()}</strong><span class="equip-meta">Paid So Far: \$${metrics.actualSpend.toLocaleString()}</span></div>
-      <div class="equip-row" style="padding:6px 9px;"><span class="equip-meta">Time to Save</span><strong style="font-size:14px; color:#10b981;">${metrics.monthsToFund} mo</strong><span class="equip-meta">@ \$${metrics.monthlyBudgetUsd.toLocaleString()}/mo</span></div>
-      <div class="equip-row" style="padding:6px 9px;"><span class="equip-meta">Project Status</span><strong style="font-size:14px;">${metrics.readyCount} Ready · ${metrics.doneCount} Done</strong><span class="equip-meta">${metrics.blockedCount} Waiting · ${metrics.inProgressCount} Active</span></div>
-      <div class="equip-row" style="padding:6px 9px;"><span class="equip-meta">DIY Time</span><strong style="font-size:14px;">${metrics.totalDiyHrs.toLocaleString()}h DIY</strong><span class="equip-meta">${metrics.totalContractorDays} contractor days</span></div>
-    </div>`;
+  if (typeof setWorkspaceBreadcrumb === "function") {
+    const tabNames = {
+      packages: "All Projects",
+      cashflow: "Budget",
+      zones: "Areas",
+      audits: "Reviews",
+      ledger: "Receipts",
+      history: "History",
+      shopping: "Shopping",
+      tools: "Planning"
+    };
+    const subNames = {
+      shopping: "Shopping List",
+      costbook: "Price Book",
+      roadmap: "Project Roadmap",
+      compare: "Compare Plans",
+      preflight: "Project Checks",
+      checklist: "Inspection Checklist",
+      engcad: "2D Plans & Calculators"
+    };
+    const crumbs = [
+      { label: "Projects", onClick: () => { _wbsShowAddForm = false; _wbsEditingCode = null; setWbsPortfolioTab("packages"); } },
+      { label: tabNames[_wbsActiveTab] || "All Projects", onClick: () => { _wbsShowAddForm = false; _wbsEditingCode = null; setWbsPortfolioTab(_wbsActiveTab); } }
+    ];
+    if (_wbsActiveTab === "packages" && _wbsShowAddForm) {
+      crumbs.push({ label: _wbsEditingCode ? `Edit ${_wbsEditingCode}` : "Add Project" });
+    } else if (_wbsActiveTab === "shopping" || _wbsActiveTab === "tools") {
+      crumbs.push({ label: subNames[_wbsSubTool] || _wbsSubTool });
+    }
+    setWorkspaceBreadcrumb(crumbs);
+  }
+
+  const showAddPage = _wbsActiveTab === "packages" && _wbsShowAddForm;
+  kpiBar.style.display = showAddPage ? "none" : "";
+  if (!showAddPage) {
+    kpiBar.innerHTML = `
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:10px; width:100%;">
+        <div class="equip-row" style="padding:10px 14px;"><span class="equip-meta">Estimated Total</span><strong class="pc-kpi-val" style="color:var(--accent-sky);">\$${metrics.sumMid.toLocaleString()}</strong><span class="equip-meta">\$${metrics.sumLow.toLocaleString()} – \$${metrics.sumHigh.toLocaleString()}</span></div>
+        <div class="equip-row" style="padding:10px 14px;"><span class="equip-meta">Left to Budget</span><strong class="pc-kpi-val">\$${metrics.remainingMid.toLocaleString()}</strong><span class="equip-meta">Paid So Far: \$${metrics.actualSpend.toLocaleString()}</span></div>
+        <div class="equip-row" style="padding:10px 14px;"><span class="equip-meta">Time to Save</span><strong class="pc-kpi-val" style="color:var(--accent-green);">${metrics.monthsToFund} mo</strong><span class="equip-meta">@ \$${metrics.monthlyBudgetUsd.toLocaleString()}/mo</span></div>
+        <div class="equip-row" style="padding:10px 14px;"><span class="equip-meta">Project Status</span><strong class="pc-kpi-val" style="font-size:1.15rem;">${metrics.readyCount} Ready · ${metrics.doneCount} Done</strong><span class="equip-meta">${metrics.blockedCount} Waiting · ${metrics.inProgressCount} Active</span></div>
+        <div class="equip-row" style="padding:10px 14px;"><span class="equip-meta">DIY Time</span><strong class="pc-kpi-val">${metrics.totalDiyHrs.toLocaleString()}h DIY</strong><span class="equip-meta">${metrics.totalContractorDays} contractor days</span></div>
+      </div>`;
+  }
 
   if (fltBar) {
-    fltBar.style.display = _wbsActiveTab === "packages" ? "flex" : "none";
-    if (_wbsActiveTab === "packages") populateWbsFilterDropdowns(plan);
+    fltBar.style.display = (_wbsActiveTab === "packages" && !_wbsShowAddForm) ? "flex" : "none";
+    if (_wbsActiveTab === "packages" && !_wbsShowAddForm) populateWbsFilterDropdowns(plan);
   }
 
   if (_wbsActiveTab === "shopping") {
     const activeSub = ["shopping", "costbook"].includes(_wbsSubTool) ? _wbsSubTool : "shopping";
     _wbsSubTool = activeSub;
-    body.innerHTML = `
+    body.innerHTML = `<div class="pc-container-wide">
       <div class="pc-subtab-bar">
         <div class="seg-bar">
-          <button id="wbs-sub-shopping" class="seg-btn" data-active="${activeSub === "shopping"}" onclick="setWbsPortfolioTab('shopping','shopping')">🛒 Shopping List</button>
-          <button id="wbs-sub-costbook" class="seg-btn" data-active="${activeSub === "costbook"}" onclick="setWbsPortfolioTab('shopping','costbook')">💲 Material &amp; Labor Price Book</button>
+          <button id="wbs-sub-shopping" class="seg-btn" data-active="${activeSub === "shopping"}" onclick="setWbsPortfolioTab('shopping','shopping')">Shopping List</button>
+          <button id="wbs-sub-costbook" class="seg-btn" data-active="${activeSub === "costbook"}" onclick="setWbsPortfolioTab('shopping','costbook')">Material &amp; Labor Price Book</button>
         </div>
       </div>
-      <div id="wbs-dock-host"></div>`;
+      <div id="wbs-dock-host"></div>
+    </div>`;
     const host = body.querySelector("#wbs-dock-host");
     if (activeSub === "costbook") {
       if (typeof getCostBookData === "function") {
@@ -1006,7 +1043,7 @@ function renderWbsPortfolioModal() {
   if (_wbsActiveTab === "tools") {
     const activeSub = ["roadmap", "compare", "preflight", "checklist", "engcad"].includes(_wbsSubTool) ? _wbsSubTool : "roadmap";
     _wbsSubTool = activeSub;
-    body.innerHTML = `
+    body.innerHTML = `<div class="pc-container-wide">
       <div class="pc-subtab-bar">
         <div class="seg-bar" style="flex-wrap:wrap;">
           <button id="wbs-sub-roadmap" class="seg-btn" data-active="${activeSub === "roadmap"}" onclick="setWbsPortfolioTab('tools','roadmap')">Project Roadmap</button>
@@ -1016,7 +1053,8 @@ function renderWbsPortfolioModal() {
           <button id="wbs-sub-engcad" class="seg-btn" data-active="${activeSub === "engcad"}" onclick="setWbsPortfolioTab('tools','engcad')">2D Plans &amp; Calculators</button>
         </div>
       </div>
-      <div id="wbs-dock-host"></div>`;
+      <div id="wbs-dock-host"></div>
+    </div>`;
     const host = body.querySelector("#wbs-dock-host");
     if (activeSub === "engcad") {
       if (typeof renderEngCadModal === "function") renderEngCadModal();
@@ -1050,45 +1088,45 @@ function renderWbsPortfolioModal() {
   }
 
   if (_wbsActiveTab === "packages") {
+    if (_wbsShowAddForm) {
+      const editWp = _wbsEditingCode ? (plan.work_packages || []).find((x) => x.project_code === _wbsEditingCode) : null;
+      const editMid = editWp && editWp.options && editWp.options[0] ? Number(editWp.options[0].total_mid || 0) : 2500;
+      body.innerHTML = `<div class="pc-container-narrow">
+        <div class="pc-subpage-bar">
+          <div>
+            <h2 class="pc-section-title">${editWp ? `Edit Project: ${escWbs(editWp.project_title)}` : "Add New Project"}</h2>
+            <p class="pc-section-sub">Track scope, budget estimate, DIY hours, timing, and prerequisite order.</p>
+          </div>
+          <button type="button" class="pc-back-link" onclick="toggleAddWbsPackageForm()">&larr; Back to Projects</button>
+        </div>
+        <div class="insp-card wbs-crud-form" style="display:flex; flex-direction:column; gap:14px;">
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
+            <label class="pc-field">Project ID *<input type="text" class="build-input wbs-f-code" placeholder="e.g., WP-04-01" value="${escWbs(editWp ? editWp.project_code : "")}" ${editWp ? "readonly" : ""} /></label>
+            <label class="pc-field" style="grid-column:span 2;">Project Name *<input type="text" class="build-input wbs-f-title" placeholder="e.g., Replace Garage Sub-Panel" value="${escWbs(editWp ? editWp.project_title : "")}" /></label>
+            <label class="pc-field">Building<input type="text" class="build-input wbs-f-struct" placeholder="e.g., STR-01" value="${escWbs(editWp ? editWp.structure_id : "STR-01")}" /></label>
+            <label class="pc-field">Room or Area<input type="text" class="build-input wbs-f-zone" placeholder="e.g., Garage Bay" value="${escWbs(editWp ? editWp.zone_or_room : "General")}" /></label>
+            <label class="pc-field">Trade / Type<input type="text" class="build-input wbs-f-trade" placeholder="e.g., Electrical" value="${escWbs(editWp ? editWp.trade_discipline : "General Construction")}" /></label>
+            <label class="pc-field">Stage<input type="text" class="build-input wbs-f-tier" placeholder="e.g., Tier 1 - Site & Prep" value="${escWbs(editWp ? editWp.phase_tier : "Tier 1 - Site & Prep")}" /></label>
+            <label class="pc-field">Estimated Cost ($)<input type="number" step="50" class="build-input wbs-f-mid" placeholder="2500" value="${editMid}" /></label>
+            <label class="pc-field">DIY Hours<input type="number" step="1" class="build-input wbs-f-hrs" placeholder="12" value="${editWp ? editWp.diy_hours_est : 12}" /></label>
+            <label class="pc-field">Do After (optional)<input type="text" class="build-input wbs-f-prereq" placeholder="NONE or WP-01-01" value="${escWbs(editWp ? editWp.upstream_prerequisites : "NONE")}" /></label>
+            <label class="pc-field">Best Season<input type="text" class="build-input wbs-f-season" placeholder="e.g., Any Season" value="${escWbs(editWp ? editWp.season_window : "Any Season")}" /></label>
+            <label class="pc-field" style="grid-column:1 / -1;">Before-You-Start Note<input type="text" class="build-input wbs-f-hold" placeholder="Permit check, shutoff step, or key measurement to confirm first…" value="${escWbs(editWp ? editWp.critical_hold_point : "")}" /></label>
+          </div>
+          <div class="pc-form-actions">
+            <button type="button" class="btn-secondary" onclick="toggleAddWbsPackageForm()">Cancel</button>
+            <button type="button" class="btn-primary" onclick="saveWbsWorkPackageFromUI(this)">Save Project</button>
+          </div>
+        </div>
+      </div>`;
+      return;
+    }
+
     const list = filterWbsWorkPackages(plan, metrics, _wbsFilters);
     const readyColor = { DONE: "ACTIVE", READY: "ACTIVE", IN_PROGRESS: "MAINTENANCE", BLOCKED: "SAFETY", DEFERRED: "RETIRED" };
     const readyLabel = { DONE: "Done", READY: "Ready", IN_PROGRESS: "In Progress", BLOCKED: "Waiting", DEFERRED: "Paused" };
-    const editWp = _wbsEditingCode ? (plan.work_packages || []).find((x) => x.project_code === _wbsEditingCode) : null;
-    const editMid = editWp && editWp.options && editWp.options[0] ? Number(editWp.options[0].total_mid || 0) : 2500;
-    const addFormHtml = _wbsShowAddForm ? `
-      <div class="equip-row wbs-crud-form" style="border-color:var(--primary); gap:6px;">
-        <div style="font-weight:700; font-size:12px;">${editWp ? `Edit Project (${escWbs(editWp.project_code)})` : "Add New Project"}</div>
-        <div style="display:grid; grid-template-columns:120px 1fr 110px 130px; gap:6px;">
-          <input type="text" class="build-input wbs-f-code" placeholder="Project ID *" value="${escWbs(editWp ? editWp.project_code : "")}" ${editWp ? "readonly" : ""} />
-          <input type="text" class="build-input wbs-f-title" placeholder="Project Name *" value="${escWbs(editWp ? editWp.project_title : "")}" />
-          <input type="text" class="build-input wbs-f-struct" placeholder="Building" value="${escWbs(editWp ? editWp.structure_id : "STR-01")}" />
-          <input type="text" class="build-input wbs-f-zone" placeholder="Room or Area" value="${escWbs(editWp ? editWp.zone_or_room : "General")}" />
-        </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr 120px 90px; gap:6px;">
-          <input type="text" class="build-input wbs-f-trade" placeholder="Trade" value="${escWbs(editWp ? editWp.trade_discipline : "General Construction")}" />
-          <input type="text" class="build-input wbs-f-tier" placeholder="Stage" value="${escWbs(editWp ? editWp.phase_tier : "Tier 1 - Site & Prep")}" />
-          <input type="number" step="50" class="build-input wbs-f-mid" placeholder="Estimated Cost $" value="${editMid}" />
-          <input type="number" step="1" class="build-input wbs-f-hrs" placeholder="DIY Hours" value="${editWp ? editWp.diy_hours_est : 12}" />
-        </div>
-        <div style="display:grid; grid-template-columns:160px 180px 1fr auto; gap:6px; align-items:center;">
-          <input type="text" class="build-input wbs-f-prereq" placeholder="Do After (optional)" value="${escWbs(editWp ? editWp.upstream_prerequisites : "NONE")}" />
-          <input type="text" class="build-input wbs-f-season" placeholder="Best Season" value="${escWbs(editWp ? editWp.season_window : "Any Season")}" />
-          <input type="text" class="build-input wbs-f-hold" placeholder="Before-you-start note" value="${escWbs(editWp ? editWp.critical_hold_point : "")}" />
-          <div style="display:flex; gap:5px;">
-            <button class="hdr-btn" data-active="true" onclick="saveWbsWorkPackageFromUI(this)" style="height:26px;">Save Project</button>
-            <button class="ot-chip" onclick="toggleAddWbsPackageForm()">Cancel</button>
-          </div>
-        </div>
-      </div>` : "";
-    let html = `
-      <div class="equip-row" style="padding:7px 10px; border-color:var(--primary); font-size:11.5px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-          <div>Showing <strong>${list.length} of ${metrics.totalCount}</strong> projects${_wbsFilters.zone !== "ALL" ? ` in <strong>${escWbs(_wbsFilters.zone)}</strong> <button class="ot-chip" onclick="resetWbsFiltersUI()">Show All Areas</button>` : ""} · Choose options, track what you've paid, or click <strong>Plan in 3D</strong>.</div>
-          <button class="ot-chip" data-active="${_wbsShowAddForm}" onclick="toggleAddWbsPackageForm()">${_wbsShowAddForm ? "Close Form" : "+ Add Project"}</button>
-        </div>
-      </div>${addFormHtml}`;
 
-    html += list.map(wp => {
+    const listHtml = list.map(wp => {
       const r = metrics.byCode[wp.project_code];
       const opts = Array.isArray(wp.options) ? wp.options : [];
       const downstream = parseWpCodeList(wp.unlocks_downstream);
@@ -1102,57 +1140,68 @@ function renderWbsPortfolioModal() {
       };
       return `
         <div class="equip-row">
-          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap;">
-            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; flex:1; min-width:240px;">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; flex:1; min-width:240px;">
               <span class="equip-badge ${badgeCls}">${escWbs(badgeTxt)}</span>
               ${!isSimple ? `<span class="gap-chip">${escWbs(wp.project_code)}</span>` : ""}
               <span class="gap-chip">${escWbs(isSimple ? `${bldgLabel} · ${wp.zone_or_room}` : `${wp.structure_id} · ${wp.zone_or_room}`)}</span>
-              <strong style="font-size:13px;">${escWbs(wp.project_title)}</strong>
+              <strong style="font-size:1.05rem;">${escWbs(wp.project_title)}</strong>
             </div>
-            <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
-              <strong style="color:#38bdf8; font-size:13px;">\$${r.mid.toLocaleString()}</strong>
+            <div style="display:flex; align-items:center; gap:6px; flex-shrink:0; flex-wrap:wrap;">
+              <strong style="color:var(--accent-sky); font-size:1.05rem; margin-right:4px;">\$${r.mid.toLocaleString()}</strong>
               <span class="equip-meta">(${r.diyHrs}h)</span>
-              <button class="ot-chip" onclick="flyToWbsTarget('${escWbs(wp.project_code)}')" title="Show this area in 3D">${isSimple ? "Show in 3D" : "Fly 3D"}</button>
-              <button class="ot-chip" onclick="toggleAddWbsPackageForm('${escWbs(wp.project_code)}')" title="Edit project details">Edit</button>
-              <button class="ot-chip" data-active="true" onclick="launch3DScenarioFromWp('${escWbs(wp.project_code)}')" title="Plan this project in the 3D view">${isSimple ? "Plan in 3D" : "+ Open in 3D Studio"}</button>
-              <button class="ot-chip" onclick="deleteWbsWorkPackageUI('${escWbs(wp.project_code)}')" title="Remove project">&times;</button>
+              <button type="button" class="ot-chip" onclick="flyToWbsTarget('${escWbs(wp.project_code)}')" title="Show this area in 3D">${isSimple ? "Show in 3D" : "Fly 3D"}</button>
+              <button type="button" class="ot-chip" onclick="toggleAddWbsPackageForm('${escWbs(wp.project_code)}')" title="Edit project details">Edit</button>
+              <button type="button" class="btn-secondary" onclick="launch3DScenarioFromWp('${escWbs(wp.project_code)}')" title="Plan this project in the 3D view">${isSimple ? "Plan in 3D" : "+ Open in 3D Studio"}</button>
+              <button type="button" class="ot-chip" onclick="deleteWbsWorkPackageUI('${escWbs(wp.project_code)}')" title="Remove project">&times;</button>
             </div>
           </div>
 
           <div class="equip-meta">
             <strong>${escWbs(cleanStage)}</strong> · ${escWbs(wp.trade_discipline)} · Best Time: <em>${escWbs(wp.season_window)}</em>${(!isSimple && wp.legacy_parent_prj) ? ` · Parent: <code>${escWbs(wp.legacy_parent_prj)}</code>` : ""}
           </div>
-          ${wp.critical_hold_point ? `<div style="font-size:12px; color:var(--foreground);"><strong>${isSimple ? "Before You Start:" : "Hold Point:"}</strong> ${escWbs(isSimple ? String(wp.critical_hold_point).replace(/\s*\(GAP-\d+\)/g, "") : wp.critical_hold_point)}</div>` : ""}
+          ${wp.critical_hold_point ? `<div style="font-size:var(--pc-fs-sm); color:var(--foreground);"><strong>${isSimple ? "Before You Start:" : "Hold Point:"}</strong> ${escWbs(isSimple ? String(wp.critical_hold_point).replace(/\s*\(GAP-\d+\)/g, "") : wp.critical_hold_point)}</div>` : ""}
 
-          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:4px; padding-top:6px; border-top:1px solid var(--border);">
-            <label style="display:flex; align-items:center; gap:4px;">
-              <span class="equip-meta">Status:</span>
-              <select class="build-select" style="width:124px; height:auto; min-height:26px; padding:3px 8px; line-height:1.25;" onchange="onWbsStatusChange('${escWbs(wp.project_code)}', this.value)">
+          <div style="display:flex; flex-wrap:wrap; align-items:flex-end; gap:12px; margin-top:4px; padding-top:10px; border-top:1px solid var(--border-subtle, var(--border));">
+            <label class="pc-field" style="min-width:140px;">Status
+              <select class="build-select" onchange="onWbsStatusChange('${escWbs(wp.project_code)}', this.value)">
                 ${["Not Started", "In Progress", "Done", "Deferred"].map(s => `<option value="${s}" ${r.status === s ? "selected" : ""}>${s}</option>`).join("")}
               </select>
             </label>
             ${opts.length ? `
-              <label style="display:flex; align-items:center; gap:4px; flex:1; min-width:220px;">
-                <span class="equip-meta">Option:</span>
-                <select class="build-select" style="height:auto; min-height:26px; padding:3px 8px; line-height:1.25;" onchange="onWbsOptionChange('${escWbs(wp.project_code)}', this.value)">
+              <label class="pc-field" style="flex:1; min-width:240px;">Option
+                <select class="build-select" onchange="onWbsOptionChange('${escWbs(wp.project_code)}', this.value)">
                   ${opts.map(o => `<option value="${escWbs(o.opt_id)}" ${r.activeOpt && r.activeOpt.opt_id === o.opt_id ? "selected" : ""}>${escWbs(isSimple ? o.name : `${o.opt_id}: ${o.name}`)} (\$${Number(o.total_mid || 0).toLocaleString()})</option>`).join("")}
                 </select>
               </label>` : ""}
-            <label style="display:flex; align-items:center; gap:4px;">
-              <span class="equip-meta">Paid $:</span>
-              <input type="number" min="0" step="25" class="build-input" style="width:82px; height:25px;" value="${r.actualSpend}" onchange="onWbsActualSpendChange('${escWbs(wp.project_code)}', this.value)" />
+            <label class="pc-field" style="width:120px;">Paid ($)
+              <input type="number" min="0" step="25" class="build-input" value="${r.actualSpend}" onchange="onWbsActualSpendChange('${escWbs(wp.project_code)}', this.value)" />
             </label>
           </div>
 
-          <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:11px;" class="equip-meta">
-            ${r.unmetPrereqs.length ? `<span style="color:#f87171;"><strong>${isSimple ? "Waiting On:" : "Blocked By:"}</strong> ${r.unmetPrereqs.map(p => `<button class="ot-chip" onclick="jumpToWbsCode('${escWbs(p)}')">${escWbs(wpTitleForCode(p))}</button>`).join(" ")}</span>` : ""}
-            ${downstream.length ? `<span><strong>${isSimple ? "Enables Next:" : "Unlocks:"}</strong> ${downstream.map(d => `<button class="ot-chip" onclick="jumpToWbsCode('${escWbs(d)}')">${escWbs(wpTitleForCode(d))}</button>`).join(" ")}</span>` : ""}
+          ${(r.unmetPrereqs.length || downstream.length || (!isSimple && wp.open_data_gaps && wp.open_data_gaps !== "None")) ? `<div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:var(--pc-fs-xs);" class="equip-meta">
+            ${r.unmetPrereqs.length ? `<span style="color:var(--accent-red);"><strong>${isSimple ? "Waiting On:" : "Blocked By:"}</strong> ${r.unmetPrereqs.map(p => `<button type="button" class="ot-chip" onclick="jumpToWbsCode('${escWbs(p)}')">${escWbs(wpTitleForCode(p))}</button>`).join(" ")}</span>` : ""}
+            ${downstream.length ? `<span><strong>${isSimple ? "Enables Next:" : "Unlocks:"}</strong> ${downstream.map(d => `<button type="button" class="ot-chip" onclick="jumpToWbsCode('${escWbs(d)}')">${escWbs(wpTitleForCode(d))}</button>`).join(" ")}</span>` : ""}
             ${(!isSimple && wp.open_data_gaps && wp.open_data_gaps !== "None") ? `<span>· Gaps: ${escWbs(wp.open_data_gaps)}</span>` : ""}
-          </div>
+          </div>` : ""}
         </div>`;
     }).join("");
 
-    body.innerHTML = html || `<div class="equip-row"><div class="equip-meta">No projects match these filters. <button class="ot-chip" onclick="resetWbsFiltersUI()">Show All</button></div></div>`;
+    body.innerHTML = `<div class="pc-container">
+      <div class="pc-subpage-bar">
+        <div>
+          <h2 class="pc-section-title">Showing ${list.length} of ${metrics.totalCount} Projects</h2>
+          <p class="pc-section-sub">${_wbsFilters.zone !== "ALL" ? `Filtered to area <strong>${escWbs(_wbsFilters.zone)}</strong>. ` : ""}Choose options, track spending, or click <strong>Plan in 3D</strong> to model a renovation.</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          ${_wbsFilters.zone !== "ALL" ? `<button type="button" class="btn-secondary" onclick="resetWbsFiltersUI()">Show All Areas</button>` : ""}
+          <button type="button" class="btn-primary" onclick="toggleAddWbsPackageForm()">+ Add Project</button>
+        </div>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        ${listHtml || `<div class="pc-empty-state"><div>No projects match these filters. <button type="button" class="btn-secondary" onclick="resetWbsFiltersUI()">Show All</button></div></div>`}
+      </div>
+    </div>`;
     return;
   }
 
@@ -1167,97 +1216,109 @@ function renderWbsPortfolioModal() {
       return `
         <div class="equip-row">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-            <strong>${escWbs(tierLabel)}</strong>
+            <strong style="font-size:1rem;">${escWbs(tierLabel)}</strong>
             <span class="gap-chip">${t.doneCount}/${t.count} Done · ${t.readyCount} Ready · \$${Math.round(t.midTotal).toLocaleString()} (${t.diyHrs}h DIY)</span>
           </div>
-          <div style="height:9px; border-radius:999px; background:var(--card); border:1px solid var(--border); overflow:hidden; margin:4px 0;">
-            <div style="width:${pct}%; height:100%; background:#38bdf8;"></div>
+          <div style="height:10px; border-radius:999px; background:var(--surface-subtle, var(--muted)); border:1px solid var(--border); overflow:hidden; margin:4px 0;">
+            <div style="width:${pct}%; height:100%; background:var(--accent-sky);"></div>
           </div>
           <div class="equip-meta">${isSimple ? `Left to budget: <strong>\$${Math.round(t.remainingMid).toLocaleString()}</strong> · ~${tierMonths.toFixed(1)} mo to fund · month ${runningMonths.toFixed(1)}` : `Remaining: <strong>\$${Math.round(t.remainingMid).toLocaleString()}</strong> (~${tierMonths.toFixed(1)} mo tier duration · cumulative month ${runningMonths.toFixed(1)})`}</div>
         </div>`;
     }).join("");
 
-    body.innerHTML = `
-      <div class="equip-row" style="border-color:var(--primary);">
+    body.innerHTML = `<div class="pc-container">
+      <div class="insp-card pc-card-accent-blue" style="display:flex; flex-direction:column; gap:14px;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
           <div>
-            <strong>${isSimple ? "Monthly Project Savings Planner" : "Monthly Self-Funding Budget Simulation"}</strong>
-            <div class="equip-meta">${isSimple ? "Set your monthly project budget to see how long it will take to fund everything." : "Adjust monthly cash-flow allocation to project total funding timeline &amp; capital basis vs repair split."}</div>
+            <h2 class="pc-section-title" style="font-size:1.1rem;">${isSimple ? "Monthly Project Savings Planner" : "Monthly Self-Funding Budget Simulation"}</h2>
+            <p class="pc-section-sub">${isSimple ? "Set your monthly project budget to see how long it will take to fund everything." : "Adjust monthly cash-flow allocation to project total funding timeline &amp; capital basis vs repair split."}</p>
           </div>
-          <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700;">
+          <label style="display:inline-flex; align-items:center; gap:6px; font-size:var(--pc-fs-base); font-weight:700;">
             <span>\$</span>
-            <input id="wbs-budget-input" type="number" min="1" max="1000000" step="1" inputmode="numeric" value="${metrics.monthlyBudgetUsd}" onchange="onWbsMonthlyBudgetChange(this.value)" onkeydown="if(event.key==='Enter'){this.blur();}" aria-label="Monthly budget in US dollars" class="build-input" style="width:120px; font-weight:700; color:#10b981;" />
+            <input id="wbs-budget-input" type="number" min="1" max="1000000" step="1" inputmode="numeric" value="${metrics.monthlyBudgetUsd}" onchange="onWbsMonthlyBudgetChange(this.value)" onkeydown="if(event.key==='Enter'){this.blur();}" aria-label="Monthly budget in US dollars" class="build-input" style="width:130px; font-weight:700; color:var(--accent-green);" />
             <span style="color:var(--muted-foreground);">/ mo</span>
           </label>
         </div>
-        <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-top:6px;">
-          <div class="insp-card" style="margin:0;"><div class="insp-label">${isSimple ? "Time to Save at " : "Runway at "}\$${metrics.monthlyBudgetUsd.toLocaleString()}/mo</div><div class="insp-val" id="wbs-runway-val">${metrics.monthsToFund} months (${(metrics.monthsToFund / 12).toFixed(1)} yrs)</div></div>
-          <div class="insp-card" style="margin:0;"><div class="insp-label">${isSimple ? "Home Improvements (Tax Basis)" : "Capital Basis Eligible"}</div><div class="insp-val">\$${metrics.capitalBasisMid.toLocaleString()}</div></div>
-          <div class="insp-card" style="margin:0;"><div class="insp-label">${isSimple ? "Routine Repairs &amp; Upkeep" : "Operating / Repair Portion"}</div><div class="insp-val">\$${Math.max(0, metrics.sumMid - metrics.capitalBasisMid).toLocaleString()}</div></div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px;">
+          <div class="insp-card" style="background:var(--surface-subtle, var(--muted));"><div class="insp-label">${isSimple ? "Time to Save at " : "Runway at "}\$${metrics.monthlyBudgetUsd.toLocaleString()}/mo</div><div class="pc-kpi-val" id="wbs-runway-val">${metrics.monthsToFund} mo (${(metrics.monthsToFund / 12).toFixed(1)} yrs)</div></div>
+          <div class="insp-card" style="background:var(--surface-subtle, var(--muted));"><div class="insp-label">${isSimple ? "Home Improvements (Tax Basis)" : "Capital Basis Eligible"}</div><div class="pc-kpi-val">\$${metrics.capitalBasisMid.toLocaleString()}</div></div>
+          <div class="insp-card" style="background:var(--surface-subtle, var(--muted));"><div class="insp-label">${isSimple ? "Routine Repairs &amp; Upkeep" : "Operating / Repair Portion"}</div><div class="pc-kpi-val">\$${Math.max(0, metrics.sumMid - metrics.capitalBasisMid).toLocaleString()}</div></div>
         </div>
       </div>
-      ${tierRows}`;
+      <div style="display:flex; flex-direction:column; gap:10px;">${tierRows}</div>
+    </div>`;
     return;
   }
 
   if (_wbsActiveTab === "zones") {
     const zones = Array.isArray(plan.wbs_zone_workbooks) ? plan.wbs_zone_workbooks : [];
     const wps = plan.work_packages || [];
-    body.innerHTML = zones.map(z => {
+    const zonesHtml = zones.map(z => {
       const zWps = wps.filter(w => w.wbs_zone === z.wbs_id);
       const zMid = zWps.reduce((s, w) => s + ((metrics.byCode[w.project_code] && metrics.byCode[w.project_code].mid) || 0), 0);
       const zDone = zWps.filter(w => metrics.byCode[w.project_code] && metrics.byCode[w.project_code].status === "Done").length;
       return `
         <div class="equip-row">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
             <div>
               ${!isSimple ? `<span class="gap-chip" style="margin-right:6px;">${escWbs(z.wbs_id)}</span>` : ""}
-              <strong>${escWbs(z.building_name)} — ${escWbs(z.zone_or_room)}</strong>
+              <strong style="font-size:1rem;">${escWbs(z.building_name)} — ${escWbs(z.zone_or_room)}</strong>
             </div>
-            <div style="display:flex; align-items:center; gap:6px;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
               <span class="gap-chip">${zWps.length} ${isSimple ? "Projects" : "WPs"} · ${zDone} Done · \$${Math.round(zMid).toLocaleString()}</span>
-              <button class="ot-chip" data-active="true" onclick="filterWbsByZoneUI('${escWbs(z.wbs_id)}')">View Projects &rarr;</button>
+              <button type="button" class="btn-secondary" onclick="filterWbsByZoneUI('${escWbs(z.wbs_id)}')">View Projects &rarr;</button>
             </div>
           </div>
           ${z.spreadsheet_url ? `<div class="equip-meta">Spreadsheet: <code>${escWbs(z.spreadsheet_id || z.wbs_id)}</code></div>` : ""}
         </div>`;
-    }).join("") || `<div class="equip-row"><div class="equip-meta">No project areas defined yet.</div></div>`;
+    }).join("") || `<div class="pc-empty-state"><div>No project areas defined yet.</div></div>`;
+    body.innerHTML = `<div class="pc-container">
+      <div class="pc-subpage-bar">
+        <div>
+          <h2 class="pc-section-title">Project Areas (${zones.length})</h2>
+          <p class="pc-section-sub">Group renovation work by building, floor, or yard zone.</p>
+        </div>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:10px;">${zonesHtml}</div>
+    </div>`;
     return;
   }
 
   if (_wbsActiveTab === "ledger") {
     const expenses = getPropertyExpensesList();
-    const history = getPropertyHistoryList();
     const capBasisSum = expenses.filter(e => e.basisType === "CAPITAL_BASIS").reduce((s, e) => s + (Number(e.amountUsd) || 0), 0);
     const repairSum = expenses.filter(e => e.basisType !== "CAPITAL_BASIS").reduce((s, e) => s + (Number(e.amountUsd) || 0), 0);
-    body.innerHTML = `
-      <div class="equip-row" style="border-color:var(--primary);">
-        <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; width:100%;">
-          <div class="insp-card" style="margin:0;"><div class="insp-label">Home Improvements (Tax Basis)</div><div class="insp-val" style="color:#10b981;">\$${capBasisSum.toLocaleString(undefined, { maximumFractionDigits: 2 })}</div></div>
-          <div class="insp-card" style="margin:0;"><div class="insp-label">Repairs &amp; Maintenance</div><div class="insp-val" style="color:#f59e0b;">\$${repairSum.toLocaleString(undefined, { maximumFractionDigits: 2 })}</div></div>
-          <div class="insp-card" style="margin:0;"><div class="insp-label">Saved Receipts</div><div class="insp-val">${expenses.length} Receipts</div></div>
+    body.innerHTML = `<div class="pc-container">
+      <div class="pc-subpage-bar">
+        <div>
+          <h2 class="pc-section-title">Receipts &amp; Project Spending (${expenses.length})</h2>
+          <p class="pc-section-sub">Track capital improvements for tax basis alongside routine maintenance spending.</p>
         </div>
       </div>
-      <div class="equip-row" style="border-color:#38bdf8;">
-        <strong style="font-size:13px;">Receipts &amp; Project Spending (${expenses.length})</strong>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
+        <div class="insp-card pc-card-accent-green"><div class="insp-label">Home Improvements (Tax Basis)</div><div class="pc-kpi-val" style="color:var(--accent-green);">\$${capBasisSum.toLocaleString(undefined, { maximumFractionDigits: 2 })}</div></div>
+        <div class="insp-card pc-card-accent-amber"><div class="insp-label">Repairs &amp; Maintenance</div><div class="pc-kpi-val" style="color:var(--accent-amber);">\$${repairSum.toLocaleString(undefined, { maximumFractionDigits: 2 })}</div></div>
+        <div class="insp-card"><div class="insp-label">Saved Receipts</div><div class="pc-kpi-val">${expenses.length}</div></div>
       </div>
-      ${expenses.map(e => `
-        <div class="equip-row">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-              <span class="equip-badge ${e.basisType === "CAPITAL_BASIS" ? "ACTIVE" : "MAINTENANCE"}">${e.basisType === "CAPITAL_BASIS" ? (isSimple ? "Improvement" : "CAPITAL BASIS") : (isSimple ? "Repair" : "REPAIR / OPEX")}</span>
-              <span class="gap-chip">${escWbs(e.date)}</span>
-              <strong>${escWbs(e.vendor)}</strong>
-              ${(!isSimple && e.projectCode) ? `<span class="gap-chip">${escWbs(e.projectCode)}</span>` : ""}
-              ${(!isSimple && e.structureId) ? `<span class="gap-chip">${escWbs(e.structureId)}</span>` : ""}
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        ${expenses.map(e => `
+          <div class="equip-row">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span class="equip-badge ${e.basisType === "CAPITAL_BASIS" ? "ACTIVE" : "MAINTENANCE"}">${e.basisType === "CAPITAL_BASIS" ? (isSimple ? "Improvement" : "CAPITAL BASIS") : (isSimple ? "Repair" : "REPAIR / OPEX")}</span>
+                <span class="gap-chip">${escWbs(e.date)}</span>
+                <strong style="font-size:1rem;">${escWbs(e.vendor)}</strong>
+                ${(!isSimple && e.projectCode) ? `<span class="gap-chip">${escWbs(e.projectCode)}</span>` : ""}
+                ${(!isSimple && e.structureId) ? `<span class="gap-chip">${escWbs(e.structureId)}</span>` : ""}
+              </div>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <strong style="color:var(--accent-sky); font-size:1.05rem;">\$${Number(e.amountUsd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                <button type="button" class="ot-chip" onclick="deleteExpenseUI('${escWbs(e.id)}')" title="Delete receipt">&times;</button>
+              </div>
             </div>
-            <div style="display:flex; align-items:center; gap:6px;">
-              <strong style="color:#38bdf8;">\$${Number(e.amountUsd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
-              <button class="ot-chip" onclick="deleteExpenseUI('${escWbs(e.id)}')" title="Delete receipt">&times;</button>
-            </div>
-          </div>
-          <div class="equip-meta">${escWbs(e.category)} · ${escWbs(e.description)}</div>
-        </div>`).join("") || `<div class="equip-row"><div class="equip-meta">No receipts logged yet. Open the form below to add one.</div></div>`}
+            <div class="equip-meta">${escWbs(e.category)} · ${escWbs(e.description)}</div>
+          </div>`).join("") || `<div class="pc-empty-state"><div>No receipts logged yet. Open the form below to add one.</div></div>`}
+      </div>
       <details class="pc-form-card wbs-exp-form">
         <summary class="pc-form-summary"><span>+ Add Receipt or Expense</span><span class="ws-sub">Click to open form</span></summary>
         <div class="pc-form-body">
@@ -1272,36 +1333,39 @@ function renderWbsPortfolioModal() {
             <label class="pc-field" style="grid-column:span 2;">What Was Bought or Done *<input type="text" class="build-input we-desc" placeholder="Receipt description *" /></label>
           </div>
           <div class="pc-form-actions">
-            <button class="btn-primary" onclick="saveNewExpenseUI(this)">+ Save Receipt</button>
+            <button type="button" class="btn-primary" onclick="saveNewExpenseUI(this)">+ Save Receipt</button>
           </div>
         </div>
-      </details>`;
+      </details>
+    </div>`;
     return;
   }
 
   if (_wbsActiveTab === "history") {
     const history = getPropertyHistoryList();
-    body.innerHTML = `
-      <div class="equip-row" style="border-color:#10b981;">
+    body.innerHTML = `<div class="pc-container">
+      <div class="pc-subpage-bar">
         <div>
-          <strong style="font-size:14px;">Property History</strong>
-          <div class="equip-meta">${history.length} milestone(s) — renovations, permits, deeds, and major events</div>
+          <h2 class="pc-section-title">Property History (${history.length})</h2>
+          <p class="pc-section-sub">A permanent timeline of renovations, permits, deeds, and major milestones.</p>
         </div>
       </div>
-      ${history.map(h => `
-        <div class="equip-row">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-              <span class="gap-chip">${escWbs(h.eventDate)}</span>
-              <span class="equip-badge ACTIVE">${escWbs(h.eraType)}</span>
-              ${(!isSimple && h.structureId) ? `<span class="gap-chip">${escWbs(h.structureId)}</span>` : ""}
-              <strong>${escWbs(h.title)}</strong>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        ${history.map(h => `
+          <div class="equip-row">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span class="gap-chip">${escWbs(h.eventDate)}</span>
+                <span class="equip-badge ACTIVE">${escWbs(h.eraType)}</span>
+                ${(!isSimple && h.structureId) ? `<span class="gap-chip">${escWbs(h.structureId)}</span>` : ""}
+                <strong style="font-size:1rem;">${escWbs(h.title)}</strong>
+              </div>
+              <button type="button" class="ot-chip" onclick="deleteHistoryUI('${escWbs(h.id)}')" title="Remove event">&times;</button>
             </div>
-            <button class="ot-chip" onclick="deleteHistoryUI('${escWbs(h.id)}')" title="Remove event">&times;</button>
-          </div>
-          ${h.details ? `<div style="font-size:12px;">${escWbs(h.details)}</div>` : ""}
-          ${h.sourceDoc ? `<div class="equip-meta">Source: ${escWbs(h.sourceDoc)}</div>` : ""}
-        </div>`).join("") || `<div class="equip-row"><div class="equip-meta">No property history events logged yet. Open the form below to add one.</div></div>`}
+            ${h.details ? `<div style="font-size:var(--pc-fs-sm);">${escWbs(h.details)}</div>` : ""}
+            ${h.sourceDoc ? `<div class="equip-meta">Source: ${escWbs(h.sourceDoc)}</div>` : ""}
+          </div>`).join("") || `<div class="pc-empty-state"><div>No property history events logged yet. Open the form below to add one.</div></div>`}
+      </div>
       <details class="pc-form-card wbs-hist-form">
         <summary class="pc-form-summary"><span>+ Add Property History Event (Renovation, Permit, Deed)</span><span class="ws-sub">Click to open form</span></summary>
         <div class="pc-form-body">
@@ -1314,27 +1378,38 @@ function renderWbsPortfolioModal() {
             <label class="pc-field" style="grid-column:span 2;">Details<input type="text" class="build-input wh-det" placeholder="What happened or was replaced…" /></label>
           </div>
           <div class="pc-form-actions">
-            <button class="btn-primary" onclick="saveNewHistoryUI(this)">+ Save Event</button>
+            <button type="button" class="btn-primary" onclick="saveNewHistoryUI(this)">+ Save Event</button>
           </div>
         </div>
-      </details>`;
+      </details>
+    </div>`;
     return;
   }
 
   const audits = Array.isArray(plan.adversarial_gc_audit_log) ? plan.adversarial_gc_audit_log : [];
-  body.innerHTML = audits.map(a => `
-    <div class="equip-row">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-        <div style="display:flex; align-items:center; gap:6px;">
-          <span class="equip-badge ${a.severity === "CRITICAL" || a.severity === "HIGH" ? "SAFETY" : "MAINTENANCE"}">${escWbs(a.severity)}</span>
-          ${!isSimple ? `<span class="gap-chip">${escWbs(a.audit_id)}</span>` : ""}
-          <strong>${escWbs(a.defect_class)}</strong>
-        </div>
-        <span class="equip-meta">${escWbs(a.date)} · ${escWbs(a.target_scope)}</span>
+  body.innerHTML = `<div class="pc-container">
+    <div class="pc-subpage-bar">
+      <div>
+        <h2 class="pc-section-title">Reviews &amp; Safety Gates (${audits.length})</h2>
+        <p class="pc-section-sub">Sequencing checks and items to confirm before hiring trades or starting construction.</p>
       </div>
-      <div style="font-size:12px;"><strong>${isSimple ? "Note:" : "Finding:"}</strong> ${escWbs(a.finding)}</div>
-      <div style="font-size:12px; color:#10b981;"><strong>${isSimple ? "Next Step:" : "Gate / Resolution:"}</strong> ${escWbs(a.resolution_or_gate)}</div>
-    </div>`).join("") || `<div class="equip-row"><div class="equip-meta">No review notes yet.</div></div>`;
+    </div>
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      ${audits.map(a => `
+        <div class="equip-row">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span class="equip-badge ${a.severity === "CRITICAL" || a.severity === "HIGH" ? "SAFETY" : "MAINTENANCE"}">${escWbs(a.severity)}</span>
+              ${!isSimple ? `<span class="gap-chip">${escWbs(a.audit_id)}</span>` : ""}
+              <strong style="font-size:1rem;">${escWbs(a.defect_class)}</strong>
+            </div>
+            <span class="equip-meta">${escWbs(a.date)} · ${escWbs(a.target_scope)}</span>
+          </div>
+          <div style="font-size:var(--pc-fs-sm);"><strong>${isSimple ? "Note:" : "Finding:"}</strong> ${escWbs(a.finding)}</div>
+          <div style="font-size:var(--pc-fs-sm); color:var(--accent-green);"><strong>${isSimple ? "Next Step:" : "Gate / Resolution:"}</strong> ${escWbs(a.resolution_or_gate)}</div>
+        </div>`).join("") || `<div class="pc-empty-state"><div>No review notes yet.</div></div>`}
+    </div>
+  </div>`;
 }
 
 function exportWbsPortfolioCsv() {

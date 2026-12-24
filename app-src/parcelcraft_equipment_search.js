@@ -438,12 +438,28 @@ function exportEquipmentRegisterCsv() {
 let cmdOpen = false, cmdResults = [], cmdIdx = 0;
 function openSearchModal() {
   cmdOpen = true;
-  document.getElementById("cmd-modal").style.display = "flex";
+  if (typeof setActiveWorkspace === "function") {
+    setActiveWorkspace("search", { silent: true });
+  } else {
+    const m = document.getElementById("cmd-modal");
+    if (m) m.style.display = "flex";
+  }
+  if (typeof setWorkspaceBreadcrumb === "function") {
+    setWorkspaceBreadcrumb([{ label: "Search" }]);
+  }
   const inp = document.getElementById("cmd-input");
   if (inp) { inp.value = ""; inp.focus(); }
   updateSearchResults("");
 }
-function closeSearchModal() { cmdOpen = false; document.getElementById("cmd-modal").style.display = "none"; }
+function closeSearchModal() {
+  cmdOpen = false;
+  if (typeof goBackWorkspace === "function" && typeof getActiveWorkspace === "function" && getActiveWorkspace() === "search") {
+    goBackWorkspace("3d");
+    return;
+  }
+  const m = document.getElementById("cmd-modal");
+  if (m) m.style.display = "none";
+}
 function updateSearchResults(qRaw) {
   const q = qRaw.trim().toLowerCase(), list = [];
   if (!q || "mep wires wiring romex conduit switches outlets gfci breaker panel meter vents ducts hvac plumbing pex pvc thermostat smoke".includes(q) || q.includes("wire") || q.includes("mep") || q.includes("vent") || q.includes("switch") || q.includes("outlet") || q.includes("duct")) {
