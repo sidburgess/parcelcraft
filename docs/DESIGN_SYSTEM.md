@@ -18,39 +18,48 @@
 
 All tokens live in `scripts/build-web.mjs` (`offlineVars`), injected into `:root` (Dark), `html.light` (Light default), and `html.high-contrast` (High-Contrast).
 
-### Surfaces, Text & Borders
+### Surfaces, Text & Borders (Architectural Enterprise Palette)
 
 | Token | Dark (`:root`) | Light (`html.light`) | High-Contrast (`html.high-contrast`) | Use |
 | --- | --- | --- | --- | --- |
-| `--background` | `#0b1120` | `#f8fafc` | `#000000` | Viewport / base canvas backdrop |
-| `--surface-page` | `#0d1117` | `#f6f8fa` | `#000000` | Nested workspace page background |
-| `--card` / `--surface-card` | `#111827` / `#161b22` | `#ffffff` / `#ffffff` | `#0a0f1c` / `#0a0f1c` | Cards, panels, tables |
-| `--surface-subtle` | `#1c2128` | `#f1f5f9` | `#111827` | Subtle header bars, filter strips, insets |
-| `--surface-hover` | `rgba(148,163,184,0.10)` | `rgba(15,23,42,0.05)` | `rgba(250,204,21,0.16)` | Interactive hover tint |
-| `--foreground` | `#f8fafc` | `#0f172a` | `#ffffff` | Primary readable text |
-| `--muted-foreground` | `#cbd5e1` | `#475569` | `#f1f5f9` | Secondary labels, helper copy, metadata |
-| `--border` | `#334155` | `#cbd5e1` | `#facc15` | Control borders, dividers |
-| `--border-subtle` | `#30363d` | `#d8dee4` | `#facc15` | Quiet card/row separators |
-| `--shadow-card` | `0 1px 2px rgba(0,0,0,0.28)` | `0 1px 2px rgba(15,23,42,0.05)` | `none` | Subtle card elevation |
+| `--background` / `--surface-page` | `#0c0e12` | `#f5f6f8` | `#000000` | Quiet canvas & nested workspace page backdrop |
+| `--card` / `--surface-card` | `#13161c` | `#ffffff` | `#0a0f1c` | Flat sheets, panels, tables |
+| `--surface-subtle` | `#1a1e26` | `#eff1f4` | `#111827` | Sheet headers, table headers, subtle insets |
+| `--surface-sidebar` | `#0f1116` | `#f8f9fb` | `#000000` | Left navigation rail background |
+| `--sidebar-active` | `#1d222c` | `#eaedf2` | `#172554` | Quiet active rail/sub-nav pill |
+| `--surface-hover` | `rgba(255,255,255,0.055)` | `rgba(16,24,40,0.045)` | `rgba(250,204,21,0.16)` | Interactive hover tint |
+| `--foreground` | `#f2f4f7` | `#101828` | `#ffffff` | Primary readable ink & KPI figures |
+| `--muted-foreground` | `#98a2b3` | `#475467` | `#f1f5f9` | Secondary labels, helper copy, metadata |
+| `--border` | `#2c323d` | `#d0d5dd` | `#facc15` | Control borders, dividers |
+| `--border-subtle` | `#222730` | `#e4e7ec` | `#facc15` | Quiet hairline sheet/row separators |
+| `--shadow-card` | `none` | `none` | `none` | Flat architectural sheets (hairlines define depth) |
+| `--shadow-popover` | `0 10px 28px rgba(0,0,0,0.48)` | `0 8px 24px rgba(16,24,40,0.12)` | `none` | Menus & floating popovers only |
 
 ### Fill-vs-Text Accent Tokens (Mandatory Contrast Rule)
 
-> **Fill-vs-Text Rule:** Never use `--primary` directly as foreground text on cards, subtle rows, or page backgrounds. It is a **filled-surface** token and fails WCAG AA contrast on both Dark and Light cards. Always pair fill tokens with their matching foreground token, and use `--primary-text` for text, icons, and active tab labels on light/dark surfaces.
+> **Fill-vs-Text & Restraint Rule:** Primary actions use calm near-black charcoal on Light (`#182230` + `#ffffff`) and crisp light slate on Dark (`#f2f4f7` + `#101828`) instead of saturated electric-blue pills. Never use `--primary` directly as text on cards; use `--primary-text` for links/focus indicators. Reserve `--status-*-{bg,bd,fg}` soft tinted badges strictly for status values (Active, Maintenance, Safety, Draft).
 
 | Token | Dark (`:root`) | Light (`html.light`) | High-Contrast (`html.high-contrast`) | Use |
 | --- | --- | --- | --- | --- |
-| `--primary` | `#2563eb` | `#2563eb` | `#38bdf8` | Filled primary buttons, active step pills, progress fills |
-| `--primary-foreground` | `#ffffff` | `#ffffff` | `#000000` | Text/icons on `--primary` filled backgrounds |
-| `--primary-text` | `#60a5fa` | `#1d4ed8` | `#7dd3fc` | Links, active rail/tab text, icons on cards/pages |
-| `--primary-soft` | `rgba(56,189,248,0.14)` | `rgba(37,99,235,0.10)` | `rgba(56,189,248,0.22)` | Soft selected row/tab background |
-| `--accent-sky` | `#38bdf8` | `#0369a1` | `#38bdf8` | Informational metrics, dimensions, highlights |
-| `--accent-green` | `#34d399` | `#047857` | `#4ade80` | Verified, passed, savings, completed |
+| `--primary` | `#f2f4f7` | `#182230` | `#38bdf8` | Single filled primary button per view, subtle progress fills |
+| `--primary-foreground` | `#101828` | `#ffffff` | `#000000` | Text/icons on `--primary` filled backgrounds |
+| `--primary-text` | `#60a5fa` | `#1d4ed8` | `#7dd3fc` | Text links, interactive emphasis |
+| `--primary-soft` | `rgba(96,165,250,0.12)` | `rgba(29,78,216,0.08)` | `rgba(56,189,248,0.22)` | Soft selection tint |
+| `--accent-sky` | `#38bdf8` | `#0369a1` | `#38bdf8` | Semantic info indicator |
+| `--accent-green` | `#34d399` | `#047857` | `#4ade80` | Verified, passed, saved dot indicator |
 | `--on-accent-green` | `#022c22` | `#ffffff` | `#000000` | Text/icons placed on a filled `--accent-green` badge |
-| `--accent-amber` | `#fbbf24` | `#b45309` | `#facc15` | Warnings, pending checks, repairs |
-| `--accent-red` | `#f87171` | `#b91c1c` | `#f87171` | Errors, blockers, destructive text actions |
-| `--danger` | `#dc2626` | `#b91c1c` | `#f87171` | Filled destructive buttons (Delete, Confirm Restore) |
+| `--accent-amber` | `#fbbf24` | `#b45309` | `#facc15` | Warnings, pending checks, saving indicator |
+| `--accent-red` | `#f87171` | `#b91c1c` | `#f87171` | Critical errors, blockers, safety alerts |
+| `--danger` | `#dc2626` | `#b91c1c` | `#f87171` | Filled destructive buttons (Delete, Confirm Wipe) |
 | `--danger-foreground` | `#ffffff` | `#ffffff` | `#000000` | Text/icons on `--danger` filled backgrounds |
 | `--pc-focus-ring` | `#38bdf8` | `#1d4ed8` | `#facc15` | Keyboard `:focus-visible` outline color |
+
+### Soft Status Pill Tokens
+
+- **OK / Active:** `--status-ok-bg`, `--status-ok-bd`, `--status-ok-fg`
+- **Warning / Maintenance:** `--status-warn-bg`, `--status-warn-bd`, `--status-warn-fg`
+- **Error / Safety:** `--status-err-bg`, `--status-err-bd`, `--status-err-fg`
+- **Muted / Draft:** `--status-muted-bg`, `--status-muted-bd`, `--status-muted-fg`
 
 ### Spacing & Motion Tokens
 
@@ -58,8 +67,8 @@ All tokens live in `scripts/build-web.mjs` (`offlineVars`), injected into `:root
 | --- | --- | --- |
 | `--pc-space-1` | `4px` | Tight icon/chip gaps |
 | `--pc-space-2` | `8px` | Compact control grouping |
-| `--pc-space-3` | `12px` | Card internal gaps, filter bars |
-| `--pc-space-4` | `16px` | Standard panel padding |
+| `--pc-space-3` | `12px` | Sheet header gaps, filter bars |
+| `--pc-space-4` | `16px` | Standard sheet padding |
 | `--pc-space-5` | `20px` | Section separation |
 | `--pc-space-6` | `24px` | Page horizontal/vertical rhythm |
 | `--pc-space-8` | `32px` | Major layout breaks / empty states |
@@ -70,7 +79,26 @@ Every text/background pair above must maintain **>= 4.5:1** WCAG 2.1 contrast ac
 
 ---
 
-## 3. Reusable UI Primitives & Recipes
+## 3. Reusable UI Primitives & Enterprise Composition Rules
+
+### Flat Enterprise Sheet, Flush Rows & Metric Strip
+
+Avoid stacking thick rainbow-bordered floating cards. Group related data inside a single hairline `.pc-sheet` with a `.pc-sheet-hdr` header bar and flush `.pc-list-row` or `.pc-ledger-row` rows separated by `1px` `--border-subtle` dividers:
+
+- **`.pc-sheet` / `.pc-sheet-hdr` / `.pc-sheet-title` / `.pc-sheet-count`:** Primary container with crisp `6px` radius and zero drop shadow.
+- **`.pc-list-row` / `.pc-ledger-row` (`.is-total`):** Flush horizontal rows with `@media (hover: hover)` subtle tinting and `tabular-nums` figures.
+- **`.pc-metric-strip` / `.pc-metric-cell` / `.pc-metric-lbl` / `.pc-metric-val` / `.pc-metric-sub`:** Single unified strip divided by vertical hairlines — neutral foreground numerals (no rainbow KPI numbers).
+- **`.pc-dot` (`.pc-dot-ok`, `.pc-dot-warn`, `.pc-dot-err`, `.pc-dot-muted`):** Quiet `6px` status indicator dot used inside `.equip-badge::before`, `.save-pill::before`, and checklist states.
+- **`.pc-subnav-layout` / `.pc-subnav-rail` / `.pc-subnav-btn`:** Vertical left sub-navigation inside multi-tool workspaces (replaces stacked horizontal tab strips).
+- **`.pc-btn-ghost`:** Quiet inline row action button (`Edit`, `Delete`, `Show in 3D`) that reduces box clutter.
+- **`.pc-action-item`:** Monochrome SVG quick-action row/grid item on Home.
+
+### Zero-Emoji & Single-Primary-CTA Rules
+
+1. **Zero Cartoon Emojis:** Never render decorative emojis (`⚡`, `📍`, `✨`, `📸`, `🧾`, `🧪`, `🚀`, `⚠`, `🏡`, `🧭`, `📂`, `✏️`, `📥`) inside buttons, tabs, banners, or workspace headers. Use crisp `currentColor` monochrome SVGs or clean text labels.
+2. **One Primary Button Per Header:** Keep at most one solid `--primary` button per workspace header. Collapse secondary exports and tools into a custom `.tb-dd-*` **Actions** menu (with Escape + outside-click dismissal).
+3. **Calm Neutral Save Indicator (`Local Draft`):** Never display a red `Save Error` badge merely because no property file is open yet (e.g., right after a clean wipe). Show `"Local Draft"` in the muted neutral state and reserve red `"Save Error"` strictly for genuine write failures.
+4. **No Redundant Monospace Tags:** `.gap-chip` uses `font-family: inherit` so metadata chips read like modern enterprise UI instead of debug tags.
 
 ### Nested Workspace Page Shell
 
@@ -82,7 +110,7 @@ Every text/background pair above must maintain **>= 4.5:1** WCAG 2.1 contrast ac
         <div class="ws-title">Page Title</div>
         <div class="ws-sub">Short plain-English summary of what you can do here.</div>
       </div>
-      <button type="button" class="pc-back-link" onclick="closeExampleModal()">&larr; Back</button>
+      <button type="button" class="btn-primary">Add Item</button>
     </div>
     <div class="equip-tools">
       <button type="button" class="seg-btn" data-active="true">Overview</button>
@@ -90,7 +118,10 @@ Every text/background pair above must maintain **>= 4.5:1** WCAG 2.1 contrast ac
     </div>
     <div class="equip-list">
       <div class="pc-container">
-        <!-- Page content -->
+        <div class="pc-sheet">
+          <div class="pc-sheet-hdr"><span class="pc-sheet-title">Items</span></div>
+          <div class="pc-list-row">Flush enterprise row</div>
+        </div>
       </div>
     </div>
   </div>
@@ -116,21 +147,6 @@ Always stack `<label>` above full-width controls (`.build-input` / `.build-selec
 <label class="pc-field">Monthly Budget ($)
   <input type="number" min="1" step="1" class="build-input" aria-label="Monthly budget in US dollars" />
 </label>
-```
-
-### Stat Grid
-
-```html
-<div class="pc-stat-grid">
-  <div class="insp-card">
-    <div class="insp-label">Completed</div>
-    <div class="pc-kpi-val" style="color:var(--accent-green);">12</div>
-  </div>
-  <div class="insp-card">
-    <div class="insp-label">Remaining</div>
-    <div class="pc-kpi-val">4</div>
-  </div>
-</div>
 ```
 
 ### Status Banners
@@ -160,9 +176,9 @@ Use semantic banners for inline guidance, warnings, confirmations, or error stat
 
 - **Root Type Scales:** Standard (`15px`) and Large (`17px` via `html.text-large`).
 - **Minimum Font Floor:** Keep all UI copy at `>= 12px` (`12.5px+` preferred for form labels and metadata). Never introduce `10px` or `11px` UI text.
-- **Top Bar Contract:** Exact `30px` tall single-line buttons, custom `.tb-dd-*` popovers (no native OS tooltips on menus), right edge `<= 1024px` at `1024×768` across all 4 combinations (`Simple/Pro × Standard/Large`).
-- **Left Navigation Rail:** Maintains **exactly 8 buttons** separated cleanly by `.rail-sep`.
-- **Single-Purpose Tabs:** No combined `&` labels in workspace tabs.
+- **Top Bar Contract:** `48px` height bar (`30px` tall single-line buttons), custom `.tb-dd-*` popovers (no native OS tooltips on menus), right edge `<= 1024px` at `1024×768` across all 4 combinations (`Simple/Pro × Standard/Large`).
+- **Left Navigation Rail:** Maintains **exactly 8 buttons** separated cleanly by `.rail-sep` (`220px` expanded, `60px` collapsed).
+- **Single-Purpose Tabs:** Flat underline tabs (foreground ink active indicator), no combined `&` labels.
 - **Horizontal Scroll Budget:** `scrollWidth <= clientWidth` at `1024×768` on every workspace page.
 
 ---

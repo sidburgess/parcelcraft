@@ -1072,6 +1072,11 @@ window.addEventListener("keydown", e => {
   const wbsModal = document.getElementById("wbs-modal");
   if (wbsModal && wbsModal.style.display === "flex") {
     if (e.key === "Escape") {
+      const wbsMenu = document.getElementById("wbs-actions-menu");
+      if (wbsMenu && wbsMenu.style.display === "flex" && typeof toggleWbsActionsMenu === "function") {
+        toggleWbsActionsMenu(false);
+        return;
+      }
       if (typeof stepBackWbsSubView === "function" && stepBackWbsSubView()) return;
       if (typeof closeWbsPortfolioModal === "function") closeWbsPortfolioModal();
     }

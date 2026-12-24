@@ -667,18 +667,18 @@ function _renderPropSwitchTab(body, prof) {
     ? `Active workspace: <strong>${_pmEsc(prof.name)}</strong>. Pick a property folder with <strong>Browse Folder…</strong> or import a <code>.json</code> file above to save it here as a portable property.`
     : `Using local browser preview profile <strong>${_pmEsc(prof.name)}</strong>. Export a backup anytime or open in ParcelCraft Desktop for portable folders and auto-updates.`;
   const cardsHtml = regList.length === 0
-    ? `<div class="pc-empty-state"><div>${emptyMsg}</div></div>`
+    ? `<div class="pc-empty-state" style="border:none;"><div>${emptyMsg}</div></div>`
     : regList.map((r) => `
-      <div class="equip-row">
+      <div class="pc-list-row" style="flex-direction:column; align-items:stretch; gap:4px;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-          <div>
-            <strong style="font-size:1rem;">${_pmEsc(r.name)}</strong>
-            <span class="gap-chip" style="margin-left:6px;">${_pmEsc(r.code)}</span>
-            ${r.address ? `<span class="equip-meta"> &middot; ${_pmEsc(r.address)}</span>` : ""}
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <strong style="font-size:0.95rem; font-weight:600;">${_pmEsc(r.name)}</strong>
+            <span class="gap-chip">${_pmEsc(r.code)}</span>
+            ${r.address ? `<span class="equip-meta">${_pmEsc(r.address)}</span>` : ""}
           </div>
           <div style="display:inline-flex; gap:6px;">
-            <button class="btn-secondary" onclick="switchRegisteredProperty('${_pmEsc(r.id)}')">Switch</button>
-            <button class="ot-chip" onclick="unregisterPropertyEntry('${_pmEsc(r.id)}')">Remove</button>
+            <button class="btn-secondary" style="min-height:28px; padding:3px 10px; font-size:var(--pc-fs-xs);" onclick="switchRegisteredProperty('${_pmEsc(r.id)}')">Switch</button>
+            <button class="pc-btn-ghost" onclick="unregisterPropertyEntry('${_pmEsc(r.id)}')">Remove</button>
           </div>
         </div>
         <div style="font-size:var(--pc-fs-xs); font-family:ui-monospace,Consolas,monospace; color:var(--muted-foreground); word-break:break-all;">${_pmEsc(r.workspacePath)}</div>
@@ -687,30 +687,35 @@ function _renderPropSwitchTab(body, prof) {
 
   body.innerHTML = `<div class="pc-container">
     ${typeof renderGisOnboardingCardHtml === "function" ? renderGisOnboardingCardHtml(prof) : ""}
-    <div class="equip-row" style="flex-direction:row; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
-      <div>
-        <strong style="font-size:1.05rem;">Manage Properties</strong>
-        <div class="equip-meta">Open an existing ParcelCraft folder, import a backup file, or start a fresh property.</div>
-      </div>
-      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-        <button type="button" class="btn-primary" onclick="setPropertySwitchSubView('new')">+ New Property</button>
-        <button type="button" class="btn-secondary" onclick="browseAndOpenPropertyFolderUI()">Browse Folder…</button>
-        <button type="button" class="btn-secondary" onclick="triggerPropertySeedFilePicker(this)" title="Import a saved property file (.json)">Import Property File</button>
-        <input data-prop-role="seed-file" type="file" accept=".json" style="display:none;" onchange="onPropertySeedFileSelected(this)" />
-        <button type="button" class="btn-secondary" onclick="exportFullPropertyBundleUI()" title="Save a complete backup file (.json) of your property">Save Backup File</button>
-        <button type="button" class="btn-secondary" onclick="if(typeof openOnboardingWizard==='function')openOnboardingWizard(0);">Setup Wizard</button>
+    <div class="pc-sheet">
+      <div class="pc-sheet-hdr">
+        <div>
+          <div class="pc-sheet-title">Manage Properties</div>
+          <div class="equip-meta" style="margin-top:2px;">Open an existing ParcelCraft folder, import a backup file, or start a fresh property.</div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <button type="button" class="btn-primary" onclick="setPropertySwitchSubView('new')">+ New Property</button>
+          <button type="button" class="btn-secondary" onclick="browseAndOpenPropertyFolderUI()">Browse Folder…</button>
+          <button type="button" class="btn-secondary" onclick="triggerPropertySeedFilePicker(this)" title="Import a saved property file (.json)">Import File</button>
+          <input data-prop-role="seed-file" type="file" accept=".json" style="display:none;" onchange="onPropertySeedFileSelected(this)" />
+          <button type="button" class="btn-secondary" onclick="exportFullPropertyBundleUI()" title="Save a complete backup file (.json) of your property">Save Backup</button>
+          <button type="button" class="pc-btn-ghost" onclick="if(typeof openOnboardingWizard==='function')openOnboardingWizard(0);">Setup Wizard</button>
+        </div>
       </div>
     </div>
 
-    <div style="display:flex; flex-direction:column; gap:10px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-        <h2 class="pc-section-title">Saved Properties (${regList.length})</h2>
+    <div class="pc-sheet">
+      <div class="pc-sheet-hdr">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span class="pc-sheet-title">Saved Properties</span>
+          <span class="pc-sheet-count">${regList.length}</span>
+        </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button type="button" class="ot-chip" onclick="if(typeof window.importLegacyWorkspaceNow==='function'){window.importLegacyWorkspaceNow();}">Re-Scan Folder</button>
-          <button type="button" class="ot-chip" onclick="if(typeof openIntakeInboxModal==='function')openIntakeInboxModal('photo');">Quick Add</button>
+          <button type="button" class="pc-btn-ghost" onclick="if(typeof window.importLegacyWorkspaceNow==='function'){window.importLegacyWorkspaceNow();}">Re-Scan Folder</button>
+          <button type="button" class="pc-btn-ghost" onclick="if(typeof openIntakeInboxModal==='function')openIntakeInboxModal('photo');">Quick Add</button>
         </div>
       </div>
-      <div style="display:flex; flex-direction:column; gap:10px;">${cardsHtml}</div>
+      ${cardsHtml}
     </div>
 
     <details class="pc-form-card">
@@ -822,28 +827,28 @@ function _renderPropSiteTab(body, prof) {
   }
 
   const listHtml = structs.length === 0
-    ? `<div class="pc-empty-state"><div>No buildings on this property yet. Click <strong>+ Add Building</strong> or use a Quick Drop starter below.</div></div>`
+    ? `<div class="pc-empty-state" style="border:none;"><div>No buildings on this property yet. Click <strong>+ Add Building</strong> or use a Quick Drop starter below.</div></div>`
     : structs.map((s) => {
       let sm = {};
       try { sm = JSON.parse(s.metaJson || "{}") || {}; } catch (e) {}
       const sqFt = sm.grossSqFt ? sm.grossSqFt : Math.round(s.widthFt * s.lengthFt);
       return `
-      <div class="equip-row">
+      <div class="pc-list-row" style="flex-direction:column; align-items:stretch; gap:4px;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
           <div style="min-width:220px;">
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <strong style="font-size:1.05rem;">${_pmEsc(s.name)}</strong>
+              <strong style="font-size:0.95rem; font-weight:600;">${_pmEsc(s.name)}</strong>
               <span class="gap-chip">${_pmEsc(s.category || "Building")}</span>
               ${sm.constructionType ? `<span class="equip-badge ACTIVE">${_pmEsc(sm.constructionType)}</span>` : ""}
             </div>
-            <div class="equip-meta" style="margin-top:4px;">${s.widthFt}' × ${s.lengthFt}' (${sqFt.toLocaleString()} sq ft) · Wall ${s.eaveFt}' · Peak ${s.ridgeFt}'</div>
+            <div class="equip-meta" style="margin-top:2px; font-variant-numeric:tabular-nums;">${s.widthFt}' × ${s.lengthFt}' (${sqFt.toLocaleString()} sq ft) · Wall ${s.eaveFt}' · Peak ${s.ridgeFt}'</div>
           </div>
-          <div style="display:inline-flex; gap:6px; flex-wrap:wrap;">
-            <button type="button" class="btn-secondary" onclick="selectStructureForEdit('${_pmEsc(s.id)}')">Edit Details</button>
-            <button type="button" class="ot-chip" onclick="if(typeof startDirectEditStructure3D==='function') startDirectEditStructure3D('${_pmEsc(s.id)}');" title="Move, resize, or rotate this building directly on the 3D canvas">Edit in 3D</button>
-            <button type="button" class="ot-chip" onclick="closePropertyHubModal(); if(typeof openFloorplanSketcherModal==='function') openFloorplanSketcherModal('${_pmEsc(s.id)}');" title="Sketch rooms &amp; fixtures on a 2D floor plan">2D Plan</button>
-            <button type="button" class="ot-chip" onclick="if(typeof focusItemIn3DWorkspace==='function') focusItemIn3DWorkspace('${_pmEsc(s.id)}', { inspectorTab: 'specs' }); else { closePropertyHubModal(); if(typeof selectItem==='function') selectItem('${_pmEsc(s.id)}', true); }">Show in 3D</button>
-            <button type="button" class="ot-chip" onclick="deletePropertyStructureUI('${_pmEsc(s.id)}')">Delete</button>
+          <div style="display:inline-flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <button type="button" class="btn-secondary" style="min-height:28px; padding:3px 10px; font-size:var(--pc-fs-xs);" onclick="selectStructureForEdit('${_pmEsc(s.id)}')">Edit Details</button>
+            <button type="button" class="pc-btn-ghost" onclick="if(typeof startDirectEditStructure3D==='function') startDirectEditStructure3D('${_pmEsc(s.id)}');" title="Move, resize, or rotate this building directly on the 3D canvas">Edit in 3D</button>
+            <button type="button" class="pc-btn-ghost" onclick="closePropertyHubModal(); if(typeof openFloorplanSketcherModal==='function') openFloorplanSketcherModal('${_pmEsc(s.id)}');" title="Sketch rooms &amp; fixtures on a 2D floor plan">2D Plan</button>
+            <button type="button" class="pc-btn-ghost" onclick="if(typeof focusItemIn3DWorkspace==='function') focusItemIn3DWorkspace('${_pmEsc(s.id)}', { inspectorTab: 'specs' }); else { closePropertyHubModal(); if(typeof selectItem==='function') selectItem('${_pmEsc(s.id)}', true); }">Show in 3D</button>
+            <button type="button" class="pc-btn-ghost" onclick="deletePropertyStructureUI('${_pmEsc(s.id)}')">Delete</button>
           </div>
         </div>
         ${s.notes ? `<div class="equip-meta">${_pmEsc(s.notes)}</div>` : ""}
@@ -851,28 +856,29 @@ function _renderPropSiteTab(body, prof) {
     }).join("");
 
   body.innerHTML = `<div class="pc-container">
-    <div class="pc-subpage-bar">
-      <div>
-        <h2 class="pc-section-title">Buildings (${structs.length})</h2>
-        <p class="pc-section-sub">Manage houses, garages, barns, and sheds modeled on your property.</p>
+    <div class="pc-sheet">
+      <div class="pc-sheet-hdr">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span class="pc-sheet-title">Buildings</span>
+          <span class="pc-sheet-count">${structs.length}</span>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <label class="pc-btn-ghost" style="cursor:pointer;">Upload Aerial<input type="file" accept="image/*" style="display:none;" onchange="onPropAerialFileSelected(this)" /></label>
+          <button type="button" class="pc-btn-ghost" onclick="closePropertyHubModal(); if(typeof openSatCalibratorModal==='function') openSatCalibratorModal();" title="Pick 2 points on a satellite/drone image to set exact real-world lot scale">Calibrate Satellite</button>
+          <button type="button" class="btn-secondary" style="min-height:28px; padding:3px 10px; font-size:var(--pc-fs-xs);" onclick="exportAllStructuresAndRebuild()">Sync 3D Scene</button>
+          <button type="button" class="btn-primary" style="min-height:28px; padding:3px 10px; font-size:var(--pc-fs-xs);" onclick="setPropertyBuildingView('form')">+ Add Building</button>
+        </div>
       </div>
-      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-        <button type="button" class="btn-primary" onclick="setPropertyBuildingView('form')">+ Add Building</button>
-        <label class="btn-secondary" style="cursor:pointer;">Upload Aerial<input type="file" accept="image/*" style="display:none;" onchange="onPropAerialFileSelected(this)" /></label>
-        <button type="button" class="btn-secondary" onclick="closePropertyHubModal(); if(typeof openSatCalibratorModal==='function') openSatCalibratorModal();" title="Pick 2 points on a satellite/drone image to set exact real-world lot scale">Calibrate Satellite</button>
-        <button type="button" class="btn-secondary" onclick="exportAllStructuresAndRebuild()">Sync 3D Scene</button>
-      </div>
+      ${listHtml}
     </div>
 
-    <div style="display:flex; flex-direction:column; gap:10px;">${listHtml}</div>
-
-    <div class="insp-card pc-card-accent-green">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+    <div class="pc-sheet">
+      <div class="pc-sheet-hdr">
         <div>
-          <strong style="font-size:var(--pc-fs-base);">Quick Drop a Starter Building on the 3D Map</strong>
-          <div class="equip-meta">Pick a standard footprint and click where it sits on your land.</div>
+          <div class="pc-sheet-title">Quick Drop a Starter Building</div>
+          <div class="equip-meta" style="margin-top:2px;">Pick a standard footprint and click where it sits on your land.</div>
         </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <button type="button" class="ot-chip" onclick="quickPlaceBuildingPresetUI('house')">+ House</button>
           <button type="button" class="ot-chip" onclick="quickPlaceBuildingPresetUI('garage')">+ Garage</button>
           <button type="button" class="ot-chip" onclick="quickPlaceBuildingPresetUI('barn')">+ Barn</button>

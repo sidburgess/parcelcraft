@@ -61,7 +61,7 @@
   function setSaveStateIndicator(mode, detail) {
     const pill = document.getElementById("save-state-pill");
     if (!pill) return;
-    const state = mode === "saving" ? "saving" : mode === "error" ? "error" : "saved";
+    const state = mode === "saving" ? "saving" : mode === "error" ? "error" : mode === "draft" ? "draft" : "saved";
     pill.setAttribute("data-state", state);
     if (state === "saving") {
       pill.textContent = "Saving…";
@@ -69,9 +69,12 @@
     } else if (state === "error") {
       pill.textContent = "Save Error";
       pill.title = detail || "Could not save last change. Check folder permissions or disk space.";
+    } else if (state === "draft") {
+      pill.textContent = "Local Draft";
+      pill.title = detail || "Create or open a property folder to save changes automatically.";
     } else {
       const ts = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-      pill.textContent = "✓ Saved";
+      pill.textContent = "Saved";
       pill.title = detail || `All changes saved locally (${ts})`;
     }
   }
@@ -85,7 +88,12 @@
         return res;
       })
       .catch((err) => {
-        setSaveStateIndicator("error", String(err || `Failed saving via ${cmd}`));
+        const msg = String(err || `Failed saving via ${cmd}`);
+        if (/no active property selected/i.test(msg)) {
+          setSaveStateIndicator("draft", "Create or open a property folder to save changes automatically.");
+        } else {
+          setSaveStateIndicator("error", msg);
+        }
         return fallbackVal;
       });
   }

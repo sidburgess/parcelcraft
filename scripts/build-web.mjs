@@ -58,28 +58,38 @@ if (missingIds.length > 0) {
 const offlineVars = `<style>
   :root {
     color-scheme: dark;
-    --background: #0b1120; --foreground: #f8fafc; --card: #111827;
-    --border: #334155; --muted-foreground: #cbd5e1; --primary: #2563eb; --primary-foreground: #ffffff;
+    --background: #0c0e12; --foreground: #f2f4f7; --card: #13161c;
+    --border: #2c323d; --muted-foreground: #98a2b3; --primary: #f2f4f7; --primary-foreground: #101828;
     --primary-text: #60a5fa; --on-accent-green: #022c22; --pc-focus-ring: #38bdf8;
     --danger: #dc2626; --danger-foreground: #ffffff;
     --accent-sky: #38bdf8; --accent-green: #34d399; --accent-amber: #fbbf24; --accent-red: #f87171;
-    --surface-page: #0d1117; --surface-card: #161b22; --surface-subtle: #1c2128;
-    --surface-hover: rgba(148, 163, 184, 0.10); --border-subtle: #30363d;
-    --primary-soft: rgba(56, 189, 248, 0.14); --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28);
+    --surface-page: #0c0e12; --surface-card: #13161c; --surface-subtle: #1a1e26;
+    --surface-sidebar: #0f1116; --sidebar-active: #1d222c;
+    --surface-hover: rgba(255, 255, 255, 0.055); --border-subtle: #222730;
+    --primary-soft: rgba(96, 165, 250, 0.12); --shadow-card: none; --shadow-popover: 0 10px 28px rgba(0, 0, 0, 0.48);
+    --status-ok-bg: rgba(16, 185, 129, 0.12); --status-ok-bd: rgba(52, 211, 153, 0.28); --status-ok-fg: #6ee7b7;
+    --status-warn-bg: rgba(245, 158, 11, 0.12); --status-warn-bd: rgba(251, 191, 36, 0.28); --status-warn-fg: #fcd34d;
+    --status-err-bg: rgba(239, 68, 68, 0.12); --status-err-bd: rgba(248, 113, 113, 0.28); --status-err-fg: #fca5a5;
+    --status-muted-bg: rgba(148, 163, 184, 0.10); --status-muted-bd: rgba(148, 163, 184, 0.24); --status-muted-fg: #cbd5e1;
     --pc-space-1: 4px; --pc-space-2: 8px; --pc-space-3: 12px; --pc-space-4: 16px;
     --pc-space-5: 20px; --pc-space-6: 24px; --pc-space-8: 32px;
     --pc-dur-fast: 0.12s; --pc-dur-med: 0.16s;
   }
   html.light {
     color-scheme: light;
-    --background: #f8fafc; --foreground: #0f172a; --card: #ffffff;
-    --border: #cbd5e1; --muted-foreground: #475569; --primary: #2563eb; --primary-foreground: #ffffff;
+    --background: #f5f6f8; --foreground: #101828; --card: #ffffff;
+    --border: #d0d5dd; --muted-foreground: #475467; --primary: #182230; --primary-foreground: #ffffff;
     --primary-text: #1d4ed8; --on-accent-green: #ffffff; --pc-focus-ring: #1d4ed8;
     --danger: #b91c1c; --danger-foreground: #ffffff;
     --accent-sky: #0369a1; --accent-green: #047857; --accent-amber: #b45309; --accent-red: #b91c1c;
-    --surface-page: #f6f8fa; --surface-card: #ffffff; --surface-subtle: #f1f5f9;
-    --surface-hover: rgba(15, 23, 42, 0.05); --border-subtle: #d8dee4;
-    --primary-soft: rgba(37, 99, 235, 0.10); --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05);
+    --surface-page: #f5f6f8; --surface-card: #ffffff; --surface-subtle: #eff1f4;
+    --surface-sidebar: #f8f9fb; --sidebar-active: #eaedf2;
+    --surface-hover: rgba(16, 24, 40, 0.045); --border-subtle: #e4e7ec;
+    --primary-soft: rgba(29, 78, 216, 0.08); --shadow-card: none; --shadow-popover: 0 8px 24px rgba(16, 24, 40, 0.12);
+    --status-ok-bg: #ecfdf3; --status-ok-bd: #abefc6; --status-ok-fg: #065f46;
+    --status-warn-bg: #fffbeb; --status-warn-bd: #fde68a; --status-warn-fg: #92400e;
+    --status-err-bg: #fef2f2; --status-err-bd: #fecaca; --status-err-fg: #991b1b;
+    --status-muted-bg: #f2f4f7; --status-muted-bd: #e4e7ec; --status-muted-fg: #475467;
   }
   html.high-contrast {
     color-scheme: dark;
@@ -89,8 +99,13 @@ const offlineVars = `<style>
     --danger: #f87171; --danger-foreground: #000000;
     --accent-sky: #38bdf8; --accent-green: #4ade80; --accent-amber: #facc15; --accent-red: #f87171;
     --surface-page: #000000; --surface-card: #0a0f1c; --surface-subtle: #111827;
+    --surface-sidebar: #000000; --sidebar-active: #172554;
     --surface-hover: rgba(250, 204, 21, 0.16); --border-subtle: #facc15;
-    --primary-soft: rgba(56, 189, 248, 0.22); --shadow-card: none;
+    --primary-soft: rgba(56, 189, 248, 0.22); --shadow-card: none; --shadow-popover: none;
+    --status-ok-bg: #0a0f1c; --status-ok-bd: #4ade80; --status-ok-fg: #4ade80;
+    --status-warn-bg: #0a0f1c; --status-warn-bd: #facc15; --status-warn-fg: #facc15;
+    --status-err-bg: #0a0f1c; --status-err-bd: #f87171; --status-err-fg: #f87171;
+    --status-muted-bg: #0a0f1c; --status-muted-bd: #facc15; --status-muted-fg: #ffffff;
   }
 </style>`;
 

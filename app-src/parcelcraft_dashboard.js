@@ -419,6 +419,16 @@ function deleteMaintenanceTaskUI(id) {
   renderDashboardModal();
 }
 
+let _dashMaintFormOpen = false;
+function toggleDashMaintForm(force) {
+  _dashMaintFormOpen = typeof force === "boolean" ? force : !_dashMaintFormOpen;
+  renderDashboardModal();
+  if (_dashMaintFormOpen) {
+    const inp = document.querySelector("#dashboard-body .dash-mnt-title");
+    if (inp && typeof inp.focus === "function") inp.focus();
+  }
+}
+
 function addMaintenanceTaskUI() {
   const body = document.getElementById("dashboard-body");
   if (!body) return;
@@ -433,6 +443,7 @@ function addMaintenanceTaskUI() {
     seasonHint: g("dash-mnt-cat") || "Recurring",
     notes: g("dash-mnt-notes")
   });
+  _dashMaintFormOpen = false;
   renderDashboardModal();
 }
 
@@ -443,7 +454,7 @@ function renderDashboardModal() {
   const s = computeHomeownerDashboardSummary();
   const isSimple = typeof getUxMode !== "function" || getUxMode() === "simple";
   if (badge) {
-    badge.textContent = `${s.profile.name || "My Property"} (${s.structureCount} ${s.structureCount === 1 ? "Building" : "Buildings"} · ${s.totalSqFt.toLocaleString()} sq ft)`;
+    badge.textContent = `${s.profile.name || "My Property"} · ${s.structureCount} ${s.structureCount === 1 ? "building" : "buildings"} · ${s.totalSqFt.toLocaleString()} sq ft`;
   }
 
   const fmtUsd = (n) => {
@@ -456,62 +467,80 @@ function renderDashboardModal() {
     ? s.maintenance.tasks.map((t) => {
     const badgeCls = t.status === "OVERDUE" ? "SAFETY" : (t.status === "DUE_SOON" ? "MAINTENANCE" : "ACTIVE");
     const statusTxt = t.status === "OVERDUE"
-      ? `OVERDUE (${Math.abs(t.daysUntil)}d)`
-      : (t.status === "DUE_SOON" ? `DUE IN ${t.daysUntil}d` : `Due ${t.nextDueDate}`);
+      ? `Overdue ${Math.abs(t.daysUntil)}d`
+      : (t.status === "DUE_SOON" ? `Due in ${t.daysUntil}d` : `Due ${t.nextDueDate}`);
     return `
-      <div class="equip-row" style="padding:12px 14px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <span class="equip-badge ${badgeCls}">${_dashEsc(statusTxt)}</span>
-            <strong style="font-size:0.967rem;">${_dashEsc(t.title)}</strong>
-            <span class="gap-chip">${_dashEsc(t.category)}</span>
+      <div class="pc-list-row">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">
+          <div style="min-width:0; flex:1; display:flex; flex-direction:column; gap:4px;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <strong style="font-size:0.933rem; font-weight:600; color:var(--foreground);">${_dashEsc(t.title)}</strong>
+              <span class="equip-badge ${badgeCls}">${_dashEsc(statusTxt)}</span>
+            </div>
+            <div class="equip-meta">${_dashEsc(t.category)} · Last done: ${_dashEsc(t.lastDoneDate || "—")} · Every ${t.intervalMonths} mo${t.notes ? ` · ${_dashEsc(t.notes)}` : ""}</div>
           </div>
-          <div style="display:flex; align-items:center; gap:6px;">
-            <button type="button" class="ot-chip" onclick="completeMaintenanceTaskUI('${_dashEsc(t.id)}')">&#10003; Mark Done</button>
-            <button type="button" class="ot-chip" onclick="deleteMaintenanceTaskUI('${_dashEsc(t.id)}')" title="Delete reminder" aria-label="Delete reminder">&times;</button>
+          <div style="display:flex; align-items:center; gap:2px; flex-shrink:0;">
+            <button type="button" class="pc-btn-ghost" onclick="completeMaintenanceTaskUI('${_dashEsc(t.id)}')">Mark done</button>
+            <button type="button" class="pc-btn-ghost" style="padding:0 7px;" onclick="deleteMaintenanceTaskUI('${_dashEsc(t.id)}')" title="Delete reminder" aria-label="Delete reminder">&times;</button>
           </div>
         </div>
-        <div class="equip-meta">Last done: ${_dashEsc(t.lastDoneDate || "—")} · Every ${t.intervalMonths} mo (${_dashEsc(t.seasonHint)})${t.notes ? ` · ${_dashEsc(t.notes)}` : ""}</div>
       </div>`;
   }).join("")
-    : `<div class="pc-empty-state">
-        <div>No maintenance reminders scheduled yet. Add a reminder below, or load a starter seasonal checklist.</div>
-        <div><button type="button" class="btn-secondary" onclick="loadStarterMaintenanceTasksUI()">+ Load Starter Reminders</button></div>
+    : `<div style="padding:28px 20px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:10px;">
+        <div class="equip-meta">No maintenance reminders scheduled yet.</div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+          <button type="button" class="btn-secondary" onclick="loadStarterMaintenanceTasksUI()">Load Starter Reminders</button>
+          <button type="button" class="btn-secondary" onclick="toggleDashMaintForm(true)">Add Reminder</button>
+        </div>
       </div>`;
+
+  const inlineMaintForm = _dashMaintFormOpen ? `
+    <div style="padding:14px 16px; border-bottom:1px solid var(--border-subtle); background:var(--surface-subtle);">
+      <div class="pc-form-grid">
+        <label class="pc-field" style="grid-column:span 2;">Task Name *<input type="text" class="build-input dash-mnt-title" placeholder="e.g., Chimney sweep or furnace filter" /></label>
+        <label class="pc-field">Category<input type="text" class="build-input dash-mnt-cat" value="Mechanical" placeholder="Category" /></label>
+        <label class="pc-field">Repeat Every (Months)<input type="number" min="1" class="build-input dash-mnt-int" value="12" title="Interval in months" /></label>
+        <label class="pc-field">Next Due Date<input type="text" class="build-input dash-mnt-due" placeholder="YYYY-MM-DD" /></label>
+        <label class="pc-field">Notes<input type="text" class="build-input dash-mnt-notes" placeholder="Filter size, phone #, etc." /></label>
+      </div>
+      <div class="pc-form-actions" style="margin-top:10px;">
+        <button type="button" class="btn-secondary" onclick="toggleDashMaintForm(false)">Cancel</button>
+        <button type="button" class="btn-primary" onclick="addMaintenanceTaskUI()">Save Reminder</button>
+      </div>
+    </div>` : "";
 
   const readyRows = s.readyWorkPackages.length
     ? s.readyWorkPackages.map((r) => `
-      <div class="equip-row" style="padding:12px 14px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+      <div class="pc-list-row">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
           <div style="min-width:0; flex:1;">
-            ${!isSimple ? `<span class="gap-chip">${_dashEsc(r.wp.project_code)}</span> ` : ""}
-            <strong style="font-size:0.967rem;">${_dashEsc(r.wp.project_title)}</strong>
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              ${!isSimple ? `<span class="gap-chip">${_dashEsc(r.wp.project_code)}</span>` : ""}
+              <strong style="font-size:0.9rem; font-weight:600; color:var(--foreground);">${_dashEsc(r.wp.project_title)}</strong>
+            </div>
+            <div class="equip-meta" style="font-variant-numeric:tabular-nums;">${fmtUsd(r.mid)} · ${r.diyHrs || 0}h DIY${r.wp.building_name ? ` · ${_dashEsc(r.wp.building_name)}` : ""}</div>
           </div>
-          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-            <span class="gap-chip" style="font-variant-numeric:tabular-nums;">${fmtUsd(r.mid)} · ${r.diyHrs || 0}h DIY</span>
-            <button class="ot-chip" onclick="if(typeof flyToWbsTarget==='function') flyToWbsTarget('${_dashEsc(r.wp.project_code)}');">Show in 3D</button>
-            <button class="ot-chip" onclick="if(typeof launch3DScenarioFromWp==='function') launch3DScenarioFromWp('${_dashEsc(r.wp.project_code)}');">Plan in 3D</button>
+          <div style="display:flex; align-items:center; gap:2px; flex-shrink:0;">
+            <button type="button" class="pc-btn-ghost" onclick="if(typeof flyToWbsTarget==='function') flyToWbsTarget('${_dashEsc(r.wp.project_code)}');">Show in 3D</button>
+            <button type="button" class="pc-btn-ghost" onclick="if(typeof launch3DScenarioFromWp==='function') launch3DScenarioFromWp('${_dashEsc(r.wp.project_code)}');">Plan</button>
           </div>
         </div>
-        <div class="equip-meta">${_dashEsc(r.wp.building_name || "")} · ${_dashEsc(r.wp.season_window || "")}</div>
       </div>`).join("")
-    : `<div class="pc-empty-state"><div>No ready projects queued right now. Open Projects to add or update steps.</div></div>`;
+    : `<div style="padding:20px 16px;" class="equip-meta">No ready projects queued yet. Open Projects to add or update steps.</div>`;
 
   const onbProg = typeof computeOnboardingProgress === "function" ? computeOnboardingProgress() : null;
   const setupBannerHtml = (onbProg && onbProg.doneCount < onbProg.totalCount) ? `
-    <div class="equip-row pc-card-accent-blue" style="gap:10px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          <strong style="font-size:1rem;">Getting Started (${onbProg.doneCount} of ${onbProg.totalCount} steps done)</strong>
-          <span class="equip-meta">${onbProg.pct}% complete</span>
+    <div class="pc-sheet">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:16px; padding:11px 16px; flex-wrap:wrap;">
+        <div style="display:flex; align-items:center; gap:12px; min-width:0; flex:1 1 280px;">
+          <span class="pc-dot pc-dot-muted"></span>
+          <strong style="font-size:0.9rem; font-weight:600; color:var(--foreground); white-space:nowrap;">Property setup</strong>
+          <span class="equip-meta" style="white-space:nowrap;">${onbProg.doneCount} of ${onbProg.totalCount} complete</span>
+          <div style="flex:1; max-width:220px; min-width:80px; height:4px; border-radius:999px; background:var(--surface-subtle); overflow:hidden;">
+            <div style="height:100%; width:${onbProg.pct}%; background:var(--foreground);"></div>
+          </div>
         </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-          ${onbProg.items.filter((it) => !it.done).slice(0, 3).map((it) => `<button class="ot-chip" onclick="runChecklistAction('${_dashEsc(it.actionKey)}')">${_dashEsc(it.label)} &rarr;</button>`).join("")}
-          <button class="btn-secondary" onclick="if(typeof openOnboardingWizard==='function') openOnboardingWizard(0);">Run Setup Wizard</button>
-        </div>
-      </div>
-      <div style="height:6px; border-radius:999px; background:var(--surface-subtle, var(--card)); overflow:hidden;">
-        <div style="height:100%; width:${onbProg.pct}%; background:var(--accent-green);"></div>
+        <button type="button" class="btn-secondary" onclick="if(typeof openOnboardingWizard==='function') openOnboardingWizard(0);">Continue Setup</button>
       </div>
     </div>` : "";
 
@@ -519,98 +548,103 @@ function renderDashboardModal() {
     setWorkspaceBreadcrumb([{ label: "Home" }]);
   }
 
+  const qaIco = (d) => `<svg class="pc-ico" viewBox="0 0 24 24">${d}</svg>`;
+  const maintDotCls = s.maintenance.overdueCount > 0 ? "pc-dot-err" : (s.maintenance.dueSoonCount > 0 ? "pc-dot-warn" : "pc-dot-ok");
+
   body.innerHTML = `
     <div class="pc-container">
       ${setupBannerHtml}
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:12px;">
-        <div class="insp-card">
-          <div class="equip-meta">Buildings &amp; Size</div>
-          <div class="pc-kpi-val">${s.structureCount} ${s.structureCount === 1 ? "Building" : "Buildings"}</div>
-          <div class="equip-meta">${s.totalSqFt.toLocaleString()} sq ft · ${s.roomCount} rooms · ${s.siteFeatureCount} yard features</div>
+      <div class="pc-metric-strip">
+        <div class="pc-metric-cell">
+          <div class="pc-metric-lbl">Buildings &amp; Size</div>
+          <div class="pc-metric-val">${s.structureCount} <span style="font-size:0.9rem; font-weight:500; color:var(--muted-foreground);">· ${s.totalSqFt.toLocaleString()} sq ft</span></div>
+          <div class="pc-metric-sub">${s.roomCount} rooms · ${s.siteFeatureCount} yard features</div>
         </div>
-        <div class="insp-card">
-          <div class="equip-meta">Yearly Running Cost</div>
-          <div class="pc-kpi-val" style="color:${s.netAnnualCarryEst > 0 ? "var(--accent-amber)" : "var(--accent-green)"};">${fmtUsd(s.netAnnualCarryEst)}/yr</div>
-          <div class="equip-meta">Utilities + Taxes &minus; Income</div>
+        <div class="pc-metric-cell">
+          <div class="pc-metric-lbl">Yearly Running Cost</div>
+          <div class="pc-metric-val">${fmtUsd(s.netAnnualCarryEst)}<span style="font-size:0.867rem; font-weight:500; color:var(--muted-foreground);">/yr</span></div>
+          <div class="pc-metric-sub">Utilities + taxes &minus; income</div>
         </div>
-        <div class="insp-card">
-          <div class="equip-meta">Tracked Improvements</div>
-          <div class="pc-kpi-val" style="color:var(--accent-sky);">${fmtUsd(s.capitalBasisTotalUsd)}</div>
-          <div class="equip-meta">${s.expenseCount} receipts · ${fmtUsd(s.repairOpexTotalUsd)} repairs</div>
+        <div class="pc-metric-cell">
+          <div class="pc-metric-lbl">Tracked Improvements</div>
+          <div class="pc-metric-val">${fmtUsd(s.capitalBasisTotalUsd)}</div>
+          <div class="pc-metric-sub">${s.expenseCount} receipts · ${fmtUsd(s.repairOpexTotalUsd)} repairs</div>
         </div>
-        <div class="insp-card ${mAlerts > 0 ? "pc-card-accent-amber" : ""}">
-          <div class="equip-meta">Maintenance Due</div>
-          <div class="pc-kpi-val" style="color:${s.maintenance.overdueCount > 0 ? "var(--accent-red)" : (s.maintenance.dueSoonCount > 0 ? "var(--accent-amber)" : "var(--accent-green)")};">${mAlerts} Due / Overdue</div>
-          <div class="equip-meta">${s.maintenance.tasks.length} scheduled reminders</div>
+        <div class="pc-metric-cell">
+          <div class="pc-metric-lbl">Maintenance Due</div>
+          <div class="pc-metric-val">${mAlerts}</div>
+          <div class="pc-metric-sub"><span class="pc-dot ${maintDotCls}"></span>${s.maintenance.tasks.length} scheduled reminders</div>
         </div>
-        <div class="insp-card">
-          <div class="equip-meta">Projects Ready</div>
-          <div class="pc-kpi-val">${s.readyWorkPackages.length} of ${s.totalWps}</div>
-          <div class="equip-meta">Ready to start</div>
+        <div class="pc-metric-cell">
+          <div class="pc-metric-lbl">Projects Ready</div>
+          <div class="pc-metric-val">${s.readyWorkPackages.length} <span style="font-size:0.9rem; font-weight:500; color:var(--muted-foreground);">of ${s.totalWps}</span></div>
+          <div class="pc-metric-sub">Ready to start</div>
         </div>
       </div>
 
-      <div style="display:grid; grid-template-columns:minmax(0, 1.35fr) minmax(300px, 1fr); gap:16px; align-items:start;">
-        <div style="display:flex; flex-direction:column; gap:14px;">
-          <div class="equip-row">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-              <strong style="font-size:1.05rem;">Maintenance &amp; Seasonal Reminders (${s.maintenance.tasks.length})</strong>
-            </div>
-            <div style="display:flex; flex-direction:column; gap:8px; margin-top:4px;">${taskRows}</div>
+      <div style="display:grid; grid-template-columns:minmax(0, 1.45fr) minmax(300px, 1fr); gap:20px; align-items:start;">
+        <div class="pc-sheet">
+          <div class="pc-sheet-hdr">
+            <span class="pc-sheet-title">Maintenance &amp; Seasonal Reminders <span class="pc-sheet-count">${s.maintenance.tasks.length}</span></span>
+            <button type="button" class="btn-secondary" onclick="toggleDashMaintForm()">${_dashMaintFormOpen ? "Close" : "+ Add"}</button>
           </div>
+          ${inlineMaintForm}
+          <div>${taskRows}</div>
           <details class="pc-form-card dash-mnt-form">
-            <summary class="pc-form-summary"><span>+ Add Maintenance Reminder</span><span class="ws-sub">Click to open form</span></summary>
+            <summary class="pc-form-summary"><span>+ Add Maintenance Reminder</span><span class="ws-sub">Expand</span></summary>
             <div class="pc-form-body">
               <div class="pc-form-grid">
-                <label class="pc-field" style="grid-column:span 2;">Task Name *<input type="text" class="build-input dash-mnt-title" placeholder="e.g., Chimney Sweep or Furnace Filter *" /></label>
+                <label class="pc-field" style="grid-column:span 2;">Task Name *<input type="text" class="build-input dash-mnt-title" placeholder="e.g., Chimney sweep or furnace filter" /></label>
                 <label class="pc-field">Category<input type="text" class="build-input dash-mnt-cat" value="Mechanical" placeholder="Category" /></label>
                 <label class="pc-field">Repeat Every (Months)<input type="number" min="1" class="build-input dash-mnt-int" value="12" title="Interval in months" /></label>
                 <label class="pc-field">Next Due Date<input type="text" class="build-input dash-mnt-due" placeholder="YYYY-MM-DD" /></label>
                 <label class="pc-field">Notes<input type="text" class="build-input dash-mnt-notes" placeholder="Filter size, phone #, etc." /></label>
               </div>
               <div class="pc-form-actions">
-                <button class="btn-primary" onclick="addMaintenanceTaskUI()">+ Save Reminder</button>
+                <button type="button" class="btn-primary" onclick="addMaintenanceTaskUI()">Save Reminder</button>
               </div>
             </div>
           </details>
         </div>
 
-        <div style="display:flex; flex-direction:column; gap:14px;">
-          <div class="equip-row">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-              <strong style="font-size:1.05rem;">Yearly Costs &amp; Tax Summary</strong>
-              <button class="btn-secondary" onclick="exportCpaCapitalBasisCsv()">Export Tax CSV</button>
+        <div style="display:flex; flex-direction:column; gap:16px;">
+          <div class="pc-sheet">
+            <div class="pc-sheet-hdr">
+              <span class="pc-sheet-title">Yearly Costs &amp; Tax Summary</span>
+              <button type="button" class="pc-btn-ghost" onclick="exportCpaCapitalBasisCsv()">Export CSV</button>
             </div>
-            <div style="display:grid; grid-template-columns:1fr auto; gap:8px 14px; font-size:0.933rem; margin-top:6px; font-variant-numeric:tabular-nums;">
-              <span style="color:var(--muted-foreground);">Yearly Utilities</span><strong>${fmtUsd(s.annualUtilityEst)}</strong>
-              <span style="color:var(--muted-foreground);">Yearly Property Tax</span><strong>${fmtUsd(s.annualPropertyTaxEst)}</strong>
-              <span style="color:var(--muted-foreground);">Lease / Other Income</span><strong style="color:var(--accent-green);">-${fmtUsd(s.annualRoyaltyIncomeEst)}</strong>
-              <span style="border-top:1px solid var(--border-subtle, var(--border)); padding-top:8px;"><strong>Estimated Net Yearly Cost</strong></span><strong style="border-top:1px solid var(--border-subtle, var(--border)); padding-top:8px;">${fmtUsd(s.netAnnualCarryEst)}</strong>
-              <span style="color:var(--muted-foreground);">Home Improvements (Tax Basis)</span><strong style="color:var(--accent-sky);">${fmtUsd(s.capitalBasisTotalUsd)}</strong>
-              <span style="color:var(--muted-foreground);">Repairs &amp; Maintenance</span><strong>${fmtUsd(s.repairOpexTotalUsd)}</strong>
-            </div>
-          </div>
-
-          <div class="equip-row">
-            <strong style="font-size:1.05rem; margin-bottom:2px;">Quick Actions</strong>
-            <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px;">
-              <button class="btn-secondary" style="justify-content:flex-start;" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('driveway')">Draw Driveway</button>
-              <button class="btn-secondary" style="justify-content:flex-start;" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('fence')">Draw Fence</button>
-              <button class="btn-secondary" style="justify-content:flex-start;" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('water')">Draw Water Line</button>
-              <button class="btn-secondary" style="justify-content:flex-start;" onclick="closeDashboardModal(); if(typeof openFloorplanSketcherModal==='function') openFloorplanSketcherModal();">2D Floor Plan</button>
-              <button class="btn-secondary" style="justify-content:flex-start;" onclick="closeDashboardModal(); if(typeof openIntakeInboxModal==='function') openIntakeInboxModal('receipt');">Add Receipt</button>
-              <button class="btn-secondary" style="justify-content:flex-start;" onclick="exportCpaCapitalBasisCsv()">Export Tax CSV</button>
-              <button class="btn-secondary" style="justify-content:flex-start;" onclick="if(typeof exportPropertyDossierHtml==='function') exportPropertyDossierHtml()">Print Report</button>
-              <button class="btn-secondary" style="justify-content:flex-start;" onclick="if(typeof exportFullPropertyBundleUI==='function') exportFullPropertyBundleUI()">Save Backup</button>
+            <div>
+              <div class="pc-ledger-row"><span style="color:var(--muted-foreground);">Yearly utilities</span><span>${fmtUsd(s.annualUtilityEst)}</span></div>
+              <div class="pc-ledger-row"><span style="color:var(--muted-foreground);">Yearly property tax</span><span>${fmtUsd(s.annualPropertyTaxEst)}</span></div>
+              <div class="pc-ledger-row"><span style="color:var(--muted-foreground);">Lease &amp; other income</span><span>${s.annualRoyaltyIncomeEst > 0 ? `-${fmtUsd(s.annualRoyaltyIncomeEst)}` : fmtUsd(0)}</span></div>
+              <div class="pc-ledger-row is-total"><span>Estimated net yearly cost</span><span>${fmtUsd(s.netAnnualCarryEst)}</span></div>
+              <div class="pc-ledger-row"><span style="color:var(--muted-foreground);">Home improvements (tax basis)</span><span>${fmtUsd(s.capitalBasisTotalUsd)}</span></div>
+              <div class="pc-ledger-row"><span style="color:var(--muted-foreground);">Repairs &amp; maintenance</span><span>${fmtUsd(s.repairOpexTotalUsd)}</span></div>
             </div>
           </div>
 
-          <div class="equip-row">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-              <strong style="font-size:1.05rem;">Projects Ready to Start (${s.readyWorkPackages.length})</strong>
-              <button class="btn-secondary" onclick="if(typeof openWbsPortfolioModal==='function') openWbsPortfolioModal();">All Projects</button>
+          <div class="pc-sheet">
+            <div class="pc-sheet-hdr">
+              <span class="pc-sheet-title">Quick Actions</span>
             </div>
-            <div style="display:flex; flex-direction:column; gap:8px; margin-top:4px;">${readyRows}</div>
+            <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:2px; padding:6px;">
+              <button type="button" class="pc-action-item" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('driveway')">${qaIco('<path d="M4 19L10 5M20 19L14 5M12 7v2M12 12v2M12 17v2"/>')}<span>Draw Driveway</span></button>
+              <button type="button" class="pc-action-item" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('fence')">${qaIco('<path d="M4 6v14M12 6v14M20 6v14M4 10h16M4 15h16"/>')}<span>Draw Fence</span></button>
+              <button type="button" class="pc-action-item" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('water')">${qaIco('<path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>')}<span>Draw Water Line</span></button>
+              <button type="button" class="pc-action-item" onclick="closeDashboardModal(); if(typeof openFloorplanSketcherModal==='function') openFloorplanSketcherModal();">${qaIco('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 10h18M10 10v11"/>')}<span>2D Floor Plan</span></button>
+              <button type="button" class="pc-action-item" onclick="closeDashboardModal(); if(typeof openIntakeInboxModal==='function') openIntakeInboxModal('receipt');">${qaIco('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 14h6"/>')}<span>Add Receipt</span></button>
+              <button type="button" class="pc-action-item" onclick="exportCpaCapitalBasisCsv()">${qaIco('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>')}<span>Export Tax CSV</span></button>
+              <button type="button" class="pc-action-item" onclick="if(typeof exportPropertyDossierHtml==='function') exportPropertyDossierHtml()">${qaIco('<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>')}<span>Print Report</span></button>
+              <button type="button" class="pc-action-item" onclick="if(typeof exportFullPropertyBundleUI==='function') exportFullPropertyBundleUI()">${qaIco('<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/>')}<span>Save Backup</span></button>
+            </div>
+          </div>
+
+          <div class="pc-sheet">
+            <div class="pc-sheet-hdr">
+              <span class="pc-sheet-title">Ready Projects <span class="pc-sheet-count">${s.readyWorkPackages.length}</span></span>
+              <button type="button" class="pc-btn-ghost" onclick="if(typeof openWbsPortfolioModal==='function') openWbsPortfolioModal();">View all &rarr;</button>
+            </div>
+            <div>${readyRows}</div>
           </div>
         </div>
       </div>

@@ -1208,8 +1208,8 @@ check("55. WCAG AA accessibility focus rings, ARIA dialogs & Large Text scale to
 
 check("56. High-contrast CSS tokens & plain-English dashboard/path units", () => {
   const buildSrc = fs.readFileSync(path.join(rootDir, "scripts", "build-web.mjs"), "utf8");
-  assert.match(buildSrc, /#cbd5e1/);
-  assert.match(buildSrc, /#334155/);
+  assert.match(buildSrc, /--border:\s*#d0d5dd/);
+  assert.match(buildSrc, /--border:\s*#2c323d/);
   const dashSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_dashboard.js"), "utf8");
   assert.match(dashSrc, /Yearly Running Cost/);
   assert.match(dashSrc, /Tracked Improvements/);
@@ -1497,7 +1497,7 @@ check("74. Plain-language labels, High-Contrast theme, aria-live regions & modal
 
   assert.match(html, /id="lens-bim"[^>]*>Structure</);
   assert.match(html, /id="lens-photo"[^>]*>Realistic</);
-  assert.match(html, /id="btn-mep-xray"[^>]*>⚡ X-Ray</);
+  assert.match(html, /id="btn-mep-xray"[^>]*>X-Ray</);
   assert.match(html, /id="ot-lens-similar"[^>]*>Parts</);
   assert.match(html, /id="tab-btn-engcad"[^>]*>Plans &amp; Tools</);
   assert.match(html, /id="gis-legend-title"[^>]*>Map Overlay</);
@@ -1601,7 +1601,7 @@ check("77. Final workspace consolidation docks engcad, floorplan, sat-cal & inta
 
 check("78. Cohesive visual design tokens & uniform crisp SVG icons on workspace tabs", () => {
   const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
-  assert.match(html, /--radius-md:\s*10px/);
+  assert.match(html, /--radius-md:\s*6px/);
   assert.match(html, /\.pc-ico\s*\{/);
   assert.match(html, /\.pc-empty-state\s*\{/);
   ["wbs-tab-packages", "wbs-tab-shopping", "wbs-tab-tools", "util-tab-panels", "util-tab-equipment", "fdoc-tab-gaps", "fdoc-tab-intake", "prop-tab-switch", "prop-tab-editors", "engcad-tab-cad"].forEach((id) => {
@@ -1673,7 +1673,7 @@ check("81. Plain-language Pro Mode labels & Why-This-Matters micro-hints", () =>
   const pmSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_property_manager.js"), "utf8");
   assert.match(onbSrc, /"lens-bim":\s*isSimple\s*\?\s*"3D View"\s*:\s*"Structure"/);
   assert.match(onbSrc, /"lens-photo":\s*"Realistic"/);
-  assert.match(onbSrc, /"btn-mep-xray":\s*isSimple\s*\?\s*"Pipes & Wires"\s*:\s*"⚡ X-Ray"/);
+  assert.match(onbSrc, /"btn-mep-xray":\s*isSimple\s*\?\s*"Pipes & Wires"\s*:\s*"X-Ray"/);
   assert.match(onbSrc, /"btn-inspector-toggle":\s*"Details"/);
   assert.match(html, /\.pc-hint-dot\s*\{/);
   assert.match(html, /Contingency \(%\)<span class="pc-hint-dot"/);
@@ -3390,4 +3390,36 @@ check("131. Automated WCAG AA contrast math gate across Dark, Light & High-Contr
   }
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 131 test groups passed.`);
+check("132. Enterprise UI standards, zero emojis, flat sheet primitives & draft save state", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const distHtml = fs.readFileSync(path.join(rootDir, "dist", "index.html"), "utf8");
+  const dashSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_dashboard.js"), "utf8");
+  const onbSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_onboarding_ux.js"), "utf8");
+  const bridgeSrc = fs.readFileSync(path.join(rootDir, "app-src", "tauri_desktop_bridge.js"), "utf8");
+  const dsText = fs.readFileSync(path.join(rootDir, "docs", "DESIGN_SYSTEM.md"), "utf8");
+  const wbsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_wbs_portfolio.js"), "utf8");
+  const inputSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_viewport_input.js"), "utf8");
+
+  const emojiRx = /[\u{1F300}-\u{1FAFF}\u{26A0}\u{26A1}\u{270F}\u{2728}]/u;
+  assert.doesNotMatch(html, emojiRx, "shell_template.html must not contain decorative cartoon emojis");
+  assert.doesNotMatch(dashSrc, emojiRx, "parcelcraft_dashboard.js must not contain decorative cartoon emojis");
+  assert.doesNotMatch(onbSrc, emojiRx, "parcelcraft_onboarding_ux.js must not contain decorative cartoon emojis");
+
+  [".pc-sheet", ".pc-list-row", ".pc-metric-strip", ".pc-subnav-layout", ".pc-btn-ghost", ".pc-action-item"].forEach((cls) => {
+    assert.ok(distHtml.includes(cls), `dist/index.html missing enterprise primitive ${cls}`);
+    assert.ok(dsText.includes(cls), `docs/DESIGN_SYSTEM.md missing enterprise primitive ${cls}`);
+  });
+
+  const gapChipMatch = distHtml.match(/\.gap-chip\s*\{([^}]+)\}/);
+  assert.ok(gapChipMatch && /font-family\s*:\s*inherit/i.test(gapChipMatch[1]), ".gap-chip must inherit UI sans-serif font");
+  assert.match(distHtml, /\.equip-badge::before\s*\{/, ".equip-badge must render quiet dot indicator via ::before");
+
+  assert.match(html, /id="wbs-actions-menu"/, "Projects header must collapse secondary exports into #wbs-actions-menu");
+  assert.match(wbsSrc, /function toggleWbsActionsMenu\(/);
+  assert.match(inputSrc, /wbs-actions-menu[\s\S]{0,140}toggleWbsActionsMenu\(false\)/);
+
+  assert.match(bridgeSrc, /"Local Draft"/, "Save pill must support calm neutral Local Draft state");
+  assert.match(bridgeSrc, /no active property selected/i, "trackedSaveInvoke must map missing active property error to draft state");
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 132 test groups passed.`);

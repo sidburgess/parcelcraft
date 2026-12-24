@@ -179,8 +179,8 @@ function applyUxModeToDom(mode) {
   const btn = document.getElementById("btn-ux-mode");
   if (btn) {
     btn.textContent = isSimple ? "Simple" : "Pro";
-    btn.style.borderColor = isSimple ? "var(--accent-green)" : "var(--accent-sky)";
-    btn.style.color = isSimple ? "var(--accent-green)" : "var(--accent-sky)";
+    btn.style.borderColor = "";
+    btn.style.color = "";
   }
   const sel = document.getElementById("set-ux-mode");
   if (sel) sel.value = cleanMode;
@@ -204,7 +204,7 @@ function applyUxModeToDom(mode) {
     "btn-tree-top": isSimple ? "Items" : "Objects",
     "lens-bim": isSimple ? "3D View" : "Structure",
     "lens-photo": "Realistic",
-    "btn-mep-xray": isSimple ? "Pipes & Wires" : "⚡ X-Ray",
+    "btn-mep-xray": isSimple ? "Pipes & Wires" : "X-Ray",
     "btn-inspector-toggle": "Details"
   };
   Object.entries(topLabels).forEach(([id, txt]) => {
@@ -726,23 +726,23 @@ function renderOnboardingWizard() {
       </div>
       <div class="onb-grid-2">
         <button type="button" class="onb-card" style="padding:18px 20px; gap:8px;" data-selected="${_onbDraft.landMode !== 'deed'}" onclick="_onbDraft.landMode='preset'; setOnboardingStep(1)">
-          <span style="font-size:24px;">🏡</span>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="color:var(--muted-foreground);" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
           <strong style="font-size:1.05rem;">Set Up My Property</strong>
           <span style="font-size:0.9rem; color:var(--muted-foreground); line-height:1.45;">Enter your property name, land size, and starter buildings in 60 seconds.</span>
         </button>
         <button type="button" class="onb-card" style="padding:18px 20px; gap:8px;" data-selected="${_onbDraft.landMode === 'deed'}" onclick="startOnbLegalDescriptionSetupUI()">
-          <span style="font-size:24px;">🧭</span>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="color:var(--muted-foreground);" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
           <strong style="font-size:1.05rem;">Start from a Legal Description</strong>
           <span style="font-size:0.9rem; color:var(--muted-foreground); line-height:1.45;">Paste deed calls or upload a deed photo or multi-page PDF scan with deterministic survey math.</span>
         </button>
         <button type="button" class="onb-card" style="padding:18px 20px; gap:8px;" onclick="triggerOnbSeedButtonUI(this)">
-          <span style="font-size:24px;">📂</span>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="color:var(--muted-foreground);" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
           <strong style="font-size:1.05rem;">Import Property File (.json)</strong>
           <span style="font-size:0.9rem; color:var(--muted-foreground); line-height:1.45;">Loads immediately after selecting your saved .json file — no extra step.</span>
         </button>
         <input type="file" accept=".json" style="display:none;" class="onb-seed-file" onchange="triggerOnbSeedUploadUI(this)" />
         <button type="button" class="onb-card" style="padding:18px 20px; gap:8px;" onclick="exploreSamplePropertyUI()">
-          <span style="font-size:24px;">✨</span>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="color:var(--muted-foreground);" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
           <strong style="font-size:1.05rem;">Explore Sample Homestead</strong>
           <span style="font-size:0.9rem; color:var(--muted-foreground); line-height:1.45;">Jump straight into a 5-acre homestead with house, garage, and barn.</span>
         </button>
@@ -832,7 +832,7 @@ function renderOnboardingWizard() {
         <button type="button" class="onb-card" data-selected="${sel}" onclick="toggleOnbBuildingTemplateUI('${b.key}')">
           <div style="display:flex; width:100%; justify-content:space-between; align-items:center;">
             <strong>${_onbEsc(b.name)}</strong>
-            <span class="gap-chip">${sel ? "✓ Included" : "Click to add"}</span>
+            <span class="gap-chip">${sel ? "Included" : "Click to add"}</span>
           </div>
           <span style="font-size:11.5px; color:var(--muted-foreground);">${b.widthFt}' × ${b.lengthFt}' · ${_onbEsc(niceType)}</span>
         </button>`;
@@ -986,13 +986,13 @@ function renderSetupChecklistUI() {
   const prog = computeOnboardingProgress();
   wrap.style.display = "flex";
   pill.textContent = prog.doneCount === prog.totalCount
-    ? `✓ Setup Complete (${prog.doneCount}/${prog.totalCount})`
-    : `✨ Setup Progress: ${prog.doneCount} / ${prog.totalCount}`;
+    ? `Setup Complete (${prog.doneCount}/${prog.totalCount})`
+    : `Setup Progress: ${prog.doneCount} / ${prog.totalCount}`;
   card.style.display = _onbChecklistExpanded ? "flex" : "none";
   if (_onbChecklistExpanded) {
     card.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center;">
-        <strong>Getting Started Checklist (${prog.pct}%)</strong>
+        <strong>Getting Started (${prog.pct}%)</strong>
         <div style="display:flex; gap:6px;">
           <button type="button" class="ot-chip" onclick="dismissSetupChecklistUI()">Hide</button>
           <button type="button" class="close-btn" aria-label="Close setup checklist" style="width:20px; height:20px;" onclick="toggleSetupChecklistOpen()">&times;</button>
@@ -1000,8 +1000,8 @@ function renderSetupChecklistUI() {
       </div>
       ${prog.items.map((it) => `
         <button type="button" class="ot-chip" style="justify-content:space-between; display:flex; width:100%; text-align:left; padding:6px 8px;" onclick="runChecklistAction('${it.actionKey}')">
-          <span>${it.done ? "✅" : "⬜"} ${_onbEsc(it.label)}</span>
-          <span style="color:var(--primary-text); font-weight:700;">&rarr;</span>
+          <span style="display:inline-flex; align-items:center; gap:7px;"><span class="pc-dot ${it.done ? "pc-dot-ok" : "pc-dot-muted"}"></span>${_onbEsc(it.label)}</span>
+          <span style="color:var(--muted-foreground);">&rarr;</span>
         </button>`).join("")}`;
   }
 }
