@@ -1168,14 +1168,14 @@
     }
     return list.map((c, idx) => `
       <tr>
-        <td style="padding:4px;"><input type="text" class="build-input" style="min-height:30px; padding:4px 7px; font-size:12px;" value="${_dpEsc(c.bearing)}" onchange="updateDeedCallRowUI(${idx}, 'bearing', this.value)" /></td>
-        <td style="padding:4px; width:82px;"><input type="number" step="0.01" class="build-input" style="min-height:30px; padding:4px 7px; font-size:12px;" value="${_dpEsc(c.distance)}" onchange="updateDeedCallRowUI(${idx}, 'distance', this.value)" /></td>
+        <td style="padding:4px;"><input type="text" aria-label="Deed leg ${idx + 1} bearing" class="build-input" style="min-height:30px; padding:4px 7px; font-size:12px;" value="${_dpEsc(c.bearing)}" onchange="updateDeedCallRowUI(${idx}, 'bearing', this.value)" /></td>
+        <td style="padding:4px; width:82px;"><input type="number" step="0.01" aria-label="Deed leg ${idx + 1} distance" class="build-input" style="min-height:30px; padding:4px 7px; font-size:12px;" value="${_dpEsc(c.distance)}" onchange="updateDeedCallRowUI(${idx}, 'distance', this.value)" /></td>
         <td style="padding:4px; width:82px;">
-          <select class="build-select" style="min-height:30px; padding:4px 6px; font-size:12px;" onchange="updateDeedCallRowUI(${idx}, 'unit', this.value)">
+          <select aria-label="Deed leg ${idx + 1} unit" class="build-select" style="min-height:30px; padding:4px 6px; font-size:12px;" onchange="updateDeedCallRowUI(${idx}, 'unit', this.value)">
             ${["ft", "rods", "chains", "links", "m", "yd"].map((u) => `<option value="${u}" ${_canonicalUnitSelectValue(c.unit) === u ? "selected" : ""}>${u}</option>`).join("")}
           </select>
         </td>
-        <td style="padding:4px; width:28px; text-align:center;"><button type="button" class="ot-chip" style="padding:2px 6px;" title="Remove call" onclick="deleteDeedCallRowUI(${idx})">&times;</button></td>
+        <td style="padding:4px; width:28px; text-align:center;"><button type="button" class="ot-chip" style="padding:2px 6px;" title="Remove call" aria-label="Remove deed leg" onclick="deleteDeedCallRowUI(${idx})">&times;</button></td>
       </tr>`).join("");
   }
 

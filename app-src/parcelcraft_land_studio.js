@@ -375,8 +375,8 @@
         <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:6px;">
           ${LAND_STAMP_CATALOG.map((st) => `
             <button type="button" class="ot-chip" data-stamp-id="${_lsEsc(st.id)}" onclick="placeLandStampOn3D('${_lsEsc(st.id)}')" style="display:flex; flex-direction:column; align-items:flex-start; gap:2px; padding:7px 9px; text-align:left;">
-              <strong style="font-size:11px;">${_lsEsc(st.name)}</strong>
-              <span style="font-size:10px; color:var(--muted-foreground);">${_lsEsc(st.badge)} · ${st.widthFt}' × ${st.lengthFt}'</span>
+              <strong style="font-size:13px;">${_lsEsc(st.name)}</strong>
+              <span style="font-size:12px; color:var(--muted-foreground);">${_lsEsc(st.badge)} · ${st.widthFt}' × ${st.lengthFt}'</span>
             </button>`).join("")}
         </div>
       </div>`;

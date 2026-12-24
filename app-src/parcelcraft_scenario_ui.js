@@ -859,7 +859,7 @@ function renderPlannerPane() {
       const isAct = s.id === sc.id;
       const laborCost = Math.round(tk.totalLaborHrs * cbLaborRate);
       return `
-        <div class="scen-card ${isAct ? "active" : ""}" onclick="selectScenarioById('${escHtml(s.id)}', true)">
+        <div class="scen-card ${isAct ? "active" : ""}" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="selectScenarioById('${escHtml(s.id)}', true)">
           <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px; margin-bottom:3px;">
             <strong style="font-size:12px;">${escHtml(s.name)}</strong>
             <span class="scen-pill">${s.locked ? "LOCKED" : `~\$${(tk.totalMatCost + laborCost).toLocaleString()}`}</span>
@@ -868,8 +868,8 @@ function renderPlannerPane() {
           <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:12px;">
             <span style="color:var(--muted-foreground);">+${tk.elementCount} built · -${tk.demoCount} demo · ${tk.totalLaborHrs}h${laborCost > 0 ? ` (\$${laborCost.toLocaleString()})` : ""}</span>
             ${!s.locked ? `<span style="display:inline-flex; gap:4px;" onclick="event.stopPropagation()">
-              <button onclick="startRenameScenarioUI('${escHtml(s.id)}')" class="ot-chip">Rename</button>
-              <button onclick="deleteScenarioUI('${escHtml(s.id)}')" class="ot-chip">Del</button>
+              <button type="button" onclick="startRenameScenarioUI('${escHtml(s.id)}')" class="ot-chip">Rename</button>
+              <button type="button" onclick="deleteScenarioUI('${escHtml(s.id)}')" class="ot-chip">Del</button>
             </span>` : ""}
           </div>
         </div>`;
@@ -887,12 +887,12 @@ function renderPlannerPane() {
       let eHtml = "";
       (sc.demolishedIds || []).forEach(dpid => {
         eHtml += `
-          <div class="scen-card" style="border-color:#ef4444; padding:6px 8px;">
+          <div class="scen-card" style="border-color:var(--accent-red); padding:6px 8px;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:5px;">
-              <strong style="color:#f87171; font-size:12px;">[DEMO] ${escHtml(dpid)}</strong>
+              <strong style="color:var(--accent-red); font-size:12px;">[DEMO] ${escHtml(dpid)}</strong>
               <span style="display:inline-flex; gap:3px;">
-                <button onclick="flyToDemolishedPartUI('${escHtml(dpid)}')" class="ot-chip">Fly</button>
-                <button onclick="restoreDemolishedPartUI('${escHtml(dpid)}')" class="ot-chip">Restore</button>
+                <button type="button" onclick="flyToDemolishedPartUI('${escHtml(dpid)}')" class="ot-chip">Fly</button>
+                <button type="button" onclick="restoreDemolishedPartUI('${escHtml(dpid)}')" class="ot-chip">Restore</button>
               </span>
             </div>
           </div>`;
@@ -902,7 +902,7 @@ function renderPlannerPane() {
         const dInfo = getBuildDiscInfo(el.disc);
         const isSel = SCEN_STATE.selectedElementId === el.id;
         eHtml += `
-          <div class="scen-card ${isSel ? "active" : ""}" style="padding:6px 8px;" onclick="selectProposedElementUI('${escHtml(el.id)}', true)">
+          <div class="scen-card ${isSel ? "active" : ""}" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" style="padding:6px 8px;" onclick="selectProposedElementUI('${escHtml(el.id)}', true)">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:5px; margin-bottom:2px;">
               <strong style="font-size:12px;">${dInfo.icon} ${escHtml(el.name)}</strong>
               <span class="scen-pill">${escHtml(el.phase)}</span>
@@ -1357,10 +1357,10 @@ function buildSelectedProposedCardHtml() {
       ${vertexHint}
       ${polyBtns}
       <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap; margin-bottom:4px;">
-        <span style="font-size:11px; color:var(--muted-foreground); font-weight:600;">Move Step:</span>
-        <button onclick="setProposedNudgeStepFt(1/12)" class="ot-chip" data-active="${Math.abs(curStep - 1/12) < 0.01}">1&quot;</button>
-        <button onclick="setProposedNudgeStepFt(0.5)" class="ot-chip" data-active="${Math.abs(curStep - 0.5) < 0.01}">6&quot;</button>
-        <button onclick="setProposedNudgeStepFt(1.0)" class="ot-chip" data-active="${Math.abs(curStep - 1.0) < 0.01}">1'</button>
+        <span style="font-size:12px; color:var(--muted-foreground); font-weight:600;">Move Step:</span>
+        <button type="button" aria-label="1-inch nudge step" onclick="setProposedNudgeStepFt(1/12)" class="ot-chip" data-active="${Math.abs(curStep - 1/12) < 0.01}">1&quot;</button>
+        <button type="button" aria-label="6-inch nudge step" onclick="setProposedNudgeStepFt(0.5)" class="ot-chip" data-active="${Math.abs(curStep - 0.5) < 0.01}">6&quot;</button>
+        <button type="button" aria-label="1-foot nudge step" onclick="setProposedNudgeStepFt(1.0)" class="ot-chip" data-active="${Math.abs(curStep - 1.0) < 0.01}">1'</button>
       </div>
       <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:3px; margin-bottom:5px;">
         <button onclick="nudgeSelectedProposedByStep(-1, 0, 0)" class="ot-chip">&larr; Left</button>

@@ -994,14 +994,14 @@ function renderSetupChecklistUI() {
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <strong>Getting Started Checklist (${prog.pct}%)</strong>
         <div style="display:flex; gap:6px;">
-          <button class="ot-chip" onclick="dismissSetupChecklistUI()">Hide</button>
-          <button class="close-btn" style="width:20px; height:20px;" onclick="toggleSetupChecklistOpen()">&times;</button>
+          <button type="button" class="ot-chip" onclick="dismissSetupChecklistUI()">Hide</button>
+          <button type="button" class="close-btn" aria-label="Close setup checklist" style="width:20px; height:20px;" onclick="toggleSetupChecklistOpen()">&times;</button>
         </div>
       </div>
       ${prog.items.map((it) => `
-        <button class="ot-chip" style="justify-content:space-between; display:flex; width:100%; text-align:left; padding:6px 8px;" onclick="runChecklistAction('${it.actionKey}')">
+        <button type="button" class="ot-chip" style="justify-content:space-between; display:flex; width:100%; text-align:left; padding:6px 8px;" onclick="runChecklistAction('${it.actionKey}')">
           <span>${it.done ? "✅" : "⬜"} ${_onbEsc(it.label)}</span>
-          <span style="color:var(--primary); font-weight:700;">&rarr;</span>
+          <span style="color:var(--primary-text); font-weight:700;">&rarr;</span>
         </button>`).join("")}`;
   }
 }

@@ -416,7 +416,7 @@
           <span class="gap-chip">GeoJSON · KML · GPX</span>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-          <input id="gis-addr-input" type="text" class="build-input" style="flex:1; min-width:200px;" placeholder="Street address or lat, lon (e.g., 44.7631, -85.6206)" value="${_giEsc(defVal ? "" : "")}" />
+          <input id="gis-addr-input" type="text" aria-label="Property address or coordinates" class="build-input" style="flex:1; min-width:200px;" placeholder="Street address or lat, lon (e.g., 44.7631, -85.6206)" value="${_giEsc(defVal ? "" : "")}" />
           <button class="ot-chip" data-active="true" onclick="lookupAddressOrCoordsUI()">Lookup &amp; Apply Climate</button>
         </div>
         <div id="gis-lookup-status" class="equip-meta" style="min-height:14px;">${lat ? `Current latitude: ${lat.toFixed(4)}° · Scale @ z18: ${computeWebMercatorFeetPerPixel(lat, 18)} ft/px` : "Tip: Enter decimal coordinates offline (e.g., 44.7631, -85.6206) or import a GPS track below."}</div>

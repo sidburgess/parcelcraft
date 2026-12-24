@@ -384,12 +384,13 @@ const STUDIO_GUIDES = [
         title: "View Lenses & Panels",
         rows: [
           ["?", "Open Interactive Studio Guides & Workflows"],
-          ["/ or Ctrl+K", "Global Search (Rooms, Buildings, Parts, GAP-IDs, Scenarios)"],
-          ["[ / ]", "Toggle Left Object Tree / Right Inspector Drawer"],
-          ["U / X / P", "MEP Wall X-Ray / Exploded Assembly / Photoreal Sun Lens"],
-          ["H / J / B", "Drive Photo Vault / Docs & Manuals Vault / Build Studio"],
-          ["L / R / O", "Storey Datum Pole / Cycle Cuts / Cycle GIS Overlays"],
-          ["M / C / N / I / F", "Survey Tape / Save 3D PNG Snapshot / North-Up / Isolate / Frame"]
+          ["/ or Ctrl+K", "Global Search (Pages, Buildings, Parts, Plans & Actions)"],
+          ["Alt+1 to Alt+6 / Alt+,", "Switch workspaces (Home, 3D, Properties, Projects, Utilities, Library) / Settings"],
+          ["[ / ]", "Toggle Left Buildings & Items Tree / Right Inspector Drawer"],
+          ["U / X / P", "Wall X-Ray / Exploded Building / Photoreal Sun Lens"],
+          ["H / J / B", "Photo Vault / Docs & Manuals Vault / Build Studio"],
+          ["L / R / O", "Floor Level Pole / Cycle Cuts / Cycle Map Layers"],
+          ["M / C / N / I / F", "Measure Tape / Save 3D Snapshot / North-Up / Isolate / Frame"]
         ]
       },
       {
@@ -399,8 +400,8 @@ const STUDIO_GUIDES = [
           ["Drag Proposed / Alt+Drag", "Relocate proposed element on snapped workplane"],
           ["Hold Alt (while drawing)", "Temporarily bypass 1.5' magnetic corner snap"],
           ["Enter / Double-Click", "Finish multi-point polyline pipe, wire, duct, or trench run"],
-          ["Ctrl+Z / Ctrl+Y", "Undo / Redo scenario build & demolition edits"],
-          ["Esc", "Cancel active draw / Exit tool / Clear isolation / Close modal"]
+          ["Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y", "Undo / Redo on any screen (Home, Properties, Projects, Utilities, Library, or 3D)"],
+          ["Esc", "Cancel active draw / Step back from sub-form / Close active view"]
         ]
       }
     ]

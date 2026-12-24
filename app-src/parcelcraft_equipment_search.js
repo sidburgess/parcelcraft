@@ -345,25 +345,25 @@ function renderEquipmentRegister() {
     const logsHtml = logs.length > 0
       ? `<div style="margin-top:4px; padding-top:4px; border-top:1px dashed var(--border); display:flex; flex-direction:column; gap:3px;">
           ${logs.map(lg => `
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:11px; color:var(--muted-foreground);">
-              <span><strong style="color:var(--foreground);">${escHtml(lg.date)}</strong>${lg.cost > 0 ? ` · <strong style="color:#10b981;">\$${lg.cost}</strong>` : ""} — ${escHtml(lg.notes)}</span>
-              <button onclick="deleteEquipServiceEntry('${escHtml(lg.id)}')" class="ot-chip" style="height:19px; padding:0 5px;" title="Remove log entry">&times;</button>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:12px; color:var(--muted-foreground);">
+              <span><strong style="color:var(--foreground);">${escHtml(lg.date)}</strong>${lg.cost > 0 ? ` · <strong style="color:var(--accent-green);">\$${lg.cost}</strong>` : ""} — ${escHtml(lg.notes)}</span>
+              <button type="button" onclick="deleteEquipServiceEntry('${escHtml(lg.id)}')" class="ot-chip" style="padding:2px 6px;" title="Remove log entry" aria-label="Remove service log entry">&times;</button>
             </div>`).join("")}
         </div>`
       : "";
     const formHtml = _openServiceFormCode === r.code
       ? `<div class="equip-svc-form" style="margin-top:5px; padding:7px; border-radius:6px; border:1px solid var(--primary); background:var(--card); display:flex; flex-wrap:wrap; gap:5px; align-items:center;">
-          <input type="date" class="build-input svc-date" value="${today}" style="width:128px;" />
-          <input type="number" step="1" min="0" placeholder="$ Cost" class="build-input svc-cost" style="width:82px;" />
-          <input type="text" placeholder="Filter, inspection, repair, serial #…" class="build-input svc-notes" style="flex:1; min-width:160px;" />
-          <button onclick="saveEquipServiceEntry(this, '${escHtml(r.code)}')" class="ot-chip" data-active="true">Save Log</button>
+          <input type="date" aria-label="Service date" class="build-input svc-date" value="${today}" style="width:128px;" />
+          <input type="number" step="1" min="0" aria-label="Service cost in dollars" placeholder="$ Cost" class="build-input svc-cost" style="width:82px;" />
+          <input type="text" aria-label="Service notes" placeholder="Filter, inspection, repair, serial #…" class="build-input svc-notes" style="flex:1; min-width:160px;" />
+          <button type="button" onclick="saveEquipServiceEntry(this, '${escHtml(r.code)}')" class="ot-chip" data-active="true">Save Log</button>
         </div>`
       : "";
     const manualsBtn = canOpenManuals
-      ? `<button onclick="closeEquipmentRegister(); openDocVaultSearch('${escHtml(r.code)}', '${escHtml(r.name).replace(/'/g, "&#39;")}')" class="ot-chip" style="flex-shrink:0;" title="Find matching PDF manuals &amp; warranties in Docs Vault">Manuals</button>`
+      ? `<button type="button" onclick="closeEquipmentRegister(); openDocVaultSearch('${escHtml(r.code)}', '${escHtml(r.name).replace(/'/g, "&#39;")}')" class="ot-chip" style="flex-shrink:0;" title="Find matching PDF manuals &amp; warranties in Docs Vault">Manuals</button>`
       : "";
     const delBtn = (!window.__parcelCraftActiveRichPack && r.code)
-      ? `<button onclick="deleteEquipmentEntryUI('${escHtml(r.code)}')" class="ot-chip" title="Remove equipment record">&times;</button>`
+      ? `<button type="button" onclick="deleteEquipmentEntryUI('${escHtml(r.code)}')" class="ot-chip" title="Remove equipment record" aria-label="Remove equipment record">&times;</button>`
       : "";
     return `
     <div class="equip-row">
@@ -436,6 +436,9 @@ function exportEquipmentRegisterCsv() {
 // Global Command & Search Palette ('/' or Ctrl+K)
 // ============================================================================
 let cmdOpen = false, cmdResults = [], cmdIdx = 0;
+function syncSearchClosedState() {
+  cmdOpen = false;
+}
 function openSearchModal() {
   cmdOpen = true;
   if (typeof setActiveWorkspace === "function") {
@@ -462,14 +465,33 @@ function closeSearchModal() {
 }
 function updateSearchResults(qRaw) {
   const q = qRaw.trim().toLowerCase(), list = [];
-  if (!q || "mep wires wiring romex conduit switches outlets gfci breaker panel meter vents ducts hvac plumbing pex pvc thermostat smoke".includes(q) || q.includes("wire") || q.includes("mep") || q.includes("vent") || q.includes("switch") || q.includes("outlet") || q.includes("duct")) {
-    list.push({ kind: "mepxray", title: "Action: Toggle MEP Wall & Ceiling X-Ray — Inspect All Wires, Switches, Vents & Pipes (U)", sub: "Ghosts drywall/ceilings/roofs to reveal all [PHOTO-VERIFIED] & [CODE-PREDICTED] 3D utilities" });
+  const isSimple = typeof isSimpleUxMode === "function" && isSimpleUxMode();
+
+  [
+    { wsId: "home", title: "Home", sub: "Property overview, reminders, and quick actions" },
+    { wsId: "3d", title: "3D Property View", sub: "Explore your land, buildings, and utilities in 3D" },
+    { wsId: "properties", title: "Properties", sub: "Switch properties, edit buildings, rooms, and land boundaries" },
+    { wsId: "projects", title: "Projects", sub: "Plan renovations, budgets, shopping lists, and receipts" },
+    { wsId: "utilities", title: "Utilities", sub: "Providers, shutoff valves, water lines, and lab tests" },
+    { wsId: "library", title: "Library", sub: "Checklists, field notes, photos, and reports" },
+    { wsId: "settings", title: "Settings", sub: "Theme, text size, backups, and privacy controls" },
+    { wsId: "help", title: "Help Guides", sub: "How-to guides and keyboard shortcuts" },
+    { wsId: "assistant", title: "Local AI Assistant", sub: "Private offline helper for your property questions" },
+    { wsId: "views", title: "Saved 3D Views", sub: "Jump to bookmarked camera angles around your property" }
+  ].forEach(pg => {
+    if (!q || `${pg.wsId} ${pg.title} ${pg.sub} page workspace open go to`.toLowerCase().includes(q)) {
+      list.push({ kind: "workspace", wsId: pg.wsId, cat: "Page", title: pg.title, sub: pg.sub });
+    }
+  });
+
+  if (!q || "mep wires wiring romex conduit switches outlets gfci breaker panel meter vents ducts hvac plumbing pex pvc thermostat smoke xray x-ray walls inside".includes(q) || q.includes("wire") || q.includes("mep") || q.includes("vent") || q.includes("switch") || q.includes("outlet") || q.includes("duct") || q.includes("xray") || q.includes("pipe")) {
+    list.push({ kind: "mepxray", cat: "Action", title: "See Inside Walls & Ceilings (X-Ray) (U)", sub: "Make walls and roofs semi-transparent to see wiring, pipes, switches, and vents" });
   }
-  if (!q || "explode assembly screws fasteners hinges clips bolts gussets sheets purlins girts studs nfba irc bom".includes(q) || q.includes("explode") || q.includes("screw") || q.includes("hinge") || q.includes("panel")) {
-    list.push({ kind: "explode", title: "Action: Explode Selected Structure — Click Individual Panels, Hinges, MEP & #10 Screws (X)", sub: "Separates 36\" 29-ga sheets, trusses, purlins, girts, hinges, MEP runs & #10 screws" });
+  if (!q || "explode assembly screws fasteners hinges clips bolts gussets sheets purlins girts studs roof framing panels".includes(q) || q.includes("explode") || q.includes("screw") || q.includes("hinge") || q.includes("panel")) {
+    list.push({ kind: "explode", cat: "Action", title: "Explode Selected Building (X)", sub: "Separate roof, walls, framing, and utility runs so you can click inside" });
   }
-  if (!q || "nested object tree outliner assembly systems similar bom hide isolate cluster".includes(q) || q.includes("tree") || q.includes("bom")) {
-    list.push({ kind: "tree", title: "Action: Open Nested BIM Object Tree Outliner — Assembly · Systems · Similar/BOM ([)", sub: "Browse, search, hide, isolate, or X-ray reveal all ~69,000 discrete 3D objects & fasteners" });
+  if (!q || "tree buildings items list hide isolate search browse".includes(q) || q.includes("tree") || q.includes("bom") || q.includes("list")) {
+    list.push({ kind: "tree", cat: "Action", title: "Open Buildings & Items Tree ([)", sub: "Browse, search, hide, or isolate any building, room, or part in 3D" });
   }
   if (q && q.length >= 2) {
     const cat = ensurePropertyCatalog();
@@ -479,68 +501,94 @@ function updateSearchResults(qRaw) {
       const hay = `${pm.name} ${pm.partId} ${pm.cat} ${PART_CAT_LABELS[pm.cat]||""} ${pm.code} ${pm.mat}`.toLowerCase();
       if (qToks.every(tk => hay.indexOf(tk) !== -1)) {
         hits++;
-        list.push({ kind: "part", partId: pm.partId, title: `3D Object: ${pm.name}`, sub: `${pm.dims} · ${zoneLabelForParentId(pm.parentId)}` });
+        list.push({ kind: "part", cat: "3D Part", partId: pm.partId, title: pm.name, sub: `${pm.dims} · ${zoneLabelForParentId(pm.parentId)}` });
       }
     }
   }
   [
-    { id: "topo", title: "GIS Overlay: USGS 3DEP 1m LiDAR Contours & Runoff", sub: "2-ft / 5-ft NAVD88 contours + stormwater gradient + 3D DEM" },
-    { id: "soil", title: "GIS Overlay: USDA NRCS SSURGO Soil Survey", sub: "Soil classifications, drainage groups & bearing capacity" },
-    { id: "legal", title: "GIS Overlay: Parcel Setbacks, Easements & ROW", sub: "Recorded setbacks, easements & exclusion buffers" },
-    { id: "climate", title: "GIS Overlay: Wind, Design Snow Load & Solar PV", sub: "Prevailing wind vector, solstice sun arcs & roof PV potential" }
+    { id: "topo", title: "Slope & Elevation Contours", sub: "Ground height lines and water runoff direction" },
+    { id: "soil", title: "Soil Types & Drainage", sub: "Soil classifications, drainage groups, and bearing strength" },
+    { id: "legal", title: "Lot Lines, Setbacks & Easements", sub: "Recorded setbacks, easements, and buildable area" },
+    { id: "climate", title: "Sun, Wind & Snow Load", sub: "Prevailing wind, sun paths, and roof solar potential" }
   ].forEach(ov => {
-    if (q && (`${ov.id} ${ov.title} ${ov.sub} gis overlay lidar soil gas solar wind snow`.toLowerCase().includes(q))) {
-      list.push({ kind: "gis", id: ov.id, title: ov.title, sub: ov.sub });
+    if (q && (`${ov.id} ${ov.title} ${ov.sub} gis overlay lidar soil gas solar wind snow setback`.toLowerCase().includes(q))) {
+      list.push({ kind: "gis", cat: "Map Layer", id: ov.id, title: ov.title, sub: ov.sub });
     }
   });
   ARCH_LEVELS.forEach(lv => {
-    if (q && (`${lv.id} ${lv.short} ${lv.aia} ${lv.desc} attic elevation level datum`.toLowerCase().includes(q))) {
-      list.push({ kind: "level", id: lv.id, title: `Datum Level: ${lv.aia}`, sub: lv.desc });
+    if (q && (`${lv.id} ${lv.short} ${lv.aia} ${lv.desc} attic elevation level floor datum`.toLowerCase().includes(q))) {
+      list.push({ kind: "level", cat: "Level", id: lv.id, title: isSimple ? (lv.short || lv.aia) : lv.aia, sub: lv.desc });
     }
   });
   if (typeof PHOTO_LENSES !== "undefined") {
     PHOTO_LENSES.forEach((pl, idx) => {
       if (!q || pl.title.toLowerCase().includes(q) || "photo lens camera".includes(q)) {
-        list.push({ kind: "lens", idx, title: `Photo Lens: ${pl.title}`, sub: `Photoreal Eye-Level Camera · ${formatTod(pl.tod)}` });
+        list.push({ kind: "lens", cat: "Camera", idx, title: pl.title, sub: `Eye-level photo view · ${formatTod(pl.tod)}` });
       }
     });
   }
   if (typeof SCEN_STATE !== "undefined") {
     SCEN_STATE.scenarios.forEach(sc => {
-      if (!q || `${sc.name} ${sc.desc} scenario build project`.toLowerCase().includes(q)) {
-        list.push({ kind: "scenario", id: sc.id, title: `Scenario: ${sc.name}`, sub: sc.locked ? "Verified As-Built Baseline" : `${sc.elements.length} proposed · ${sc.demolishedIds.length} demo` });
+      if (!q || `${sc.name} ${sc.desc} scenario build project plan`.toLowerCase().includes(q)) {
+        list.push({ kind: "scenario", cat: "Plan", id: sc.id, title: sc.name, sub: sc.locked ? "Existing Property (Baseline)" : `${sc.elements.length} proposed · ${sc.demolishedIds.length} removed` });
       }
     });
     BUILD_DISCIPLINES.forEach(d => {
-      if (!q || `${d.label} ${d.desc} build mode`.toLowerCase().includes(q)) {
-        list.push({ kind: "buildmode", id: d.id, title: `Build Mode: ${d.icon} ${d.label}`, sub: d.desc });
+      if (!q || `${d.label} ${d.desc} build mode draw`.toLowerCase().includes(q)) {
+        const simpleSubs = {
+          structure: "Draw walls, floors, roofs, decks, and framing",
+          electrical: "Sketch wiring, outlets, switches, and panels",
+          plumbing: "Lay out water pipes, drains, valves, and fixtures",
+          hvac: "Add ducts, vents, heating, and cooling units",
+          site: "Draw driveways, fences, trenches, and yard features",
+          demo: "Mark existing items to remove or replace"
+        };
+        list.push({ kind: "buildmode", cat: "Draw Tool", id: d.id, title: `${d.icon} ${d.label}`, sub: (isSimple && simpleSubs[d.id]) ? simpleSubs[d.id] : d.desc });
       }
     });
   }
   Object.values(ITEMS).forEach(it => {
     const hay = `${it.id} ${it.name} ${it.group} ${it.elevations||""} ${it.materials} ${it.mep} ${(it.gapIds||[]).join(" ")} ${it.notes}`.toLowerCase();
-    if (!q || hay.includes(q)) list.push({ kind: "item", id: it.id, title: it.name, sub: `${it.group} · ${it.elevations || it.confidence}` });
+    if (!q || hay.includes(q)) list.push({ kind: "item", cat: "Building", id: it.id, title: it.name, sub: `${it.group}${it.elevations ? ` · ${it.elevations}` : ""}` });
   });
   VIEW_PRESETS.forEach(vp => {
-    if (q && `${vp.label} ${vp.group}`.toLowerCase().includes(q)) list.push({ kind: "preset", id: vp.id, title: `View: ${vp.label}`, sub: vp.group });
+    if (q && `${vp.label} ${vp.group}`.toLowerCase().includes(q)) list.push({ kind: "preset", cat: "View", id: vp.id, title: vp.label, sub: vp.group });
   });
   if (typeof window !== "undefined" && Array.isArray(window.__customBookmarks)) {
     window.__customBookmarks.forEach(bm => {
       if (!q || `${bm.label} bookmark saved view`.toLowerCase().includes(q)) {
-        list.push({ kind: "bookmark", id: bm.id, title: `Saved View: ★ ${bm.label}`, sub: `${bm.createdAt || ""} · Level ${bm.archLevel || "FULL"}` });
+        list.push({ kind: "bookmark", cat: "Saved View", id: bm.id, title: bm.label, sub: `${bm.createdAt || "Saved camera angle"}` });
       }
     });
   }
-  cmdResults = list.slice(0, 14); cmdIdx = 0; renderSearchList();
+  cmdResults = list.slice(0, 24); cmdIdx = 0; renderSearchList();
 }
 function renderSearchList() {
   const box = document.getElementById("cmd-results");
-  if (!cmdResults.length) { box.innerHTML = `<div style="padding:14px; opacity:0.65; text-align:center;">No matching items</div>`; return; }
-  box.innerHTML = cmdResults.map((r, i) => `<div onclick="execSearchResult(${i})" class="cmd-row ${i === cmdIdx ? 'active' : ''}"><div style="font-weight:600;">${r.title}</div><div style="font-size:12px; opacity:0.75;">${r.sub}</div></div>`).join("");
+  if (!box) return;
+  if (!cmdResults.length) { box.innerHTML = `<div style="padding:14px; color:var(--muted-foreground); text-align:center;">No matching pages, buildings, or actions</div>`; return; }
+  box.innerHTML = cmdResults.map((r, i) => `
+    <div role="option" aria-selected="${i === cmdIdx ? "true" : "false"}" tabindex="0" onclick="execSearchResult(${i})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();execSearchResult(${i});}" class="cmd-row ${i === cmdIdx ? "active" : ""}">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+        <div style="min-width:0;">
+          <div style="font-weight:600;">${escHtml(r.title)}</div>
+          <div style="font-size:12px; color:var(--muted-foreground);">${escHtml(r.sub)}</div>
+        </div>
+        ${r.cat ? `<span class="pc-badge" style="flex-shrink:0;">${escHtml(r.cat)}</span>` : ""}
+      </div>
+    </div>`).join("");
 }
 function execSearchResult(idx) {
-  const r = cmdResults[idx]; closeSearchModal();
+  const r = cmdResults[idx];
+  cmdOpen = false;
+  const m = document.getElementById("cmd-modal");
+  if (m) m.style.display = "none";
   if (!r) return;
+  if (r.kind === "workspace") {
+    if (typeof setActiveWorkspace === "function") setActiveWorkspace(r.wsId);
+    return;
+  }
+  if (typeof setActiveWorkspace === "function") setActiveWorkspace("3d");
   if (r.kind === "tree") setLeftTab("explorer");
   else if (r.kind === "scenario") { if (state.leftTab !== "planner") setLeftTab("planner"); selectScenarioById(r.id, true); }
   else if (r.kind === "buildmode") { openBuildStudio(); setBuildDiscipline(r.id); }
@@ -553,5 +601,11 @@ function execSearchResult(idx) {
   else if (r.kind === "preset") applyPreset(r.id);
   else if (r.kind === "bookmark") applyCustomBookmarkById(r.id);
   else selectItem(r.id, true);
+}
+if (typeof globalThis !== "undefined") {
+  globalThis.syncSearchClosedState = syncSearchClosedState;
+}
+if (typeof window !== "undefined") {
+  window.syncSearchClosedState = syncSearchClosedState;
 }
 

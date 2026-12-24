@@ -18,6 +18,7 @@ ParcelCraft is an offline-first, cross-property 3D land modeling, utility mappin
    - Top-bar controls stay exact `30px` tall, single-line, custom `.tb-dd-*` dropdown popovers (no native OS tooltips on menus), and `<= 1024px` right edge at `1024×768`.
    - Left navigation rail maintains exactly 8 buttons.
 4. **Deterministic Geometry First:** Never let AI guess bearings, dimensions, or engineering math. AI may transcribe text from photos; deterministic parsers/calculators generate the geometry.
+5. **Durable Design System:** Follow [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) for all 3-theme tokens (`--primary-text` vs `--primary`, `--pc-focus-ring`, `--on-accent-green`, `--danger`/`--danger-foreground`), nested-page primitives, typography floors (`>= 12px`), keyboard invariants, and automated WCAG AA contrast checks.
 
 ## Standard Commands (Windows PowerShell 5.1)
 ```powershell

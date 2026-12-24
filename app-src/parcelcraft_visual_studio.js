@@ -1110,10 +1110,10 @@ function renderFloorplanCanvas() {
       ${selRm ? `
         <div class="equip-row">
           <div style="font-weight:700; font-size:12px;">Selected: ${_vsEsc(selRm.name)}</div>
-          <label style="font-size:11px;">Room Name<input type="text" class="build-input fp-r-name" value="${_vsEsc(selRm.name)}" /></label>
+          <label style="font-size:12.5px;">Room Name<input type="text" class="build-input fp-r-name" value="${_vsEsc(selRm.name)}" /></label>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
-            <label style="font-size:11px;">Width (ft)<input type="number" class="build-input fp-r-w" value="${selRm.widthFt}" /></label>
-            <label style="font-size:11px;">Length (ft)<input type="number" class="build-input fp-r-l" value="${selRm.lengthFt}" /></label>
+            <label style="font-size:12.5px;">Width (ft)<input type="number" class="build-input fp-r-w" value="${selRm.widthFt}" /></label>
+            <label style="font-size:12.5px;">Length (ft)<input type="number" class="build-input fp-r-l" value="${selRm.lengthFt}" /></label>
           </div>
           <div style="display:flex; gap:6px; margin-top:4px;">
             <button class="ot-chip" data-active="true" onclick="updateSelectedFpRoomUI(this)">Update</button>
@@ -1312,9 +1312,9 @@ function renderIntakeInboxModal() {
       <div class="equip-row">
         <div style="display:flex; justify-content:space-between; align-items:center;"><strong>Log Field Photo / Measurement Note</strong>${attachBadge}</div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:6px;">
-          <label style="font-size:11px;">Building / Structure ID<input type="text" class="build-input in-struct" value="STR-01" /></label>
-          <label style="font-size:11px;">Close Open To-Do / GAP ID (optional)<input type="text" class="build-input in-gap" placeholder="e.g., GAP-014" /></label>
-          <label style="grid-column:span 2; font-size:11px;">Observation / Measurement Notes<textarea class="build-input in-notes" rows="3" placeholder="Describe what the photo shows, circuit label, dimensions, or condition..."></textarea></label>
+          <label style="font-size:12.5px;">Building / Structure ID<input type="text" class="build-input in-struct" value="STR-01" /></label>
+          <label style="font-size:12.5px;">Close Open To-Do / GAP ID (optional)<input type="text" class="build-input in-gap" placeholder="e.g., GAP-014" /></label>
+          <label style="grid-column:span 2; font-size:12.5px;">Observation / Measurement Notes<textarea class="build-input in-notes" rows="3" placeholder="Describe what the photo shows, circuit label, dimensions, or condition..."></textarea></label>
         </div>
         <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; margin-top:6px;"><input type="checkbox" class="in-close-gap" checked /><span>Automatically mark matching GAP ID as Verified</span></label>
         <div style="margin-top:8px;"><button class="hdr-btn" data-active="true" onclick="submitIntakeInboxUI()">Save Photo Observation</button></div>
@@ -1324,12 +1324,12 @@ function renderIntakeInboxModal() {
       <div class="equip-row">
         <div style="display:flex; justify-content:space-between; align-items:center;"><strong>Log Invoice / Capital Basis Receipt</strong>${attachBadge}</div>
         <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-top:6px;">
-          <label style="font-size:11px;">Date<input type="text" class="build-input in-date" value="${today}" /></label>
-          <label style="font-size:11px;">Vendor / Contractor *<input type="text" class="build-input in-vendor" placeholder="e.g., Ace Hardware" /></label>
-          <label style="font-size:11px;">Amount ($)<input type="number" step="0.01" class="build-input in-amt" placeholder="0.00" /></label>
-          <label style="font-size:11px;">Category<input type="text" class="build-input in-cat" value="Capital Improvement" /></label>
-          <label style="font-size:11px;">Tax Basis Type<select class="build-select in-basis"><option value="CAPITAL_BASIS">Capital Improvement</option><option value="REPAIR_OPEX">Repair / OpEx</option></select></label>
-          <label style="font-size:11px;">Scope Description *<input type="text" class="build-input in-desc" placeholder="What was purchased or repaired?" /></label>
+          <label style="font-size:12.5px;">Date<input type="text" class="build-input in-date" value="${today}" /></label>
+          <label style="font-size:12.5px;">Vendor / Contractor *<input type="text" class="build-input in-vendor" placeholder="e.g., Ace Hardware" /></label>
+          <label style="font-size:12.5px;">Amount ($)<input type="number" step="0.01" class="build-input in-amt" placeholder="0.00" /></label>
+          <label style="font-size:12.5px;">Category<input type="text" class="build-input in-cat" value="Capital Improvement" /></label>
+          <label style="font-size:12.5px;">Tax Basis Type<select class="build-select in-basis"><option value="CAPITAL_BASIS">Capital Improvement</option><option value="REPAIR_OPEX">Repair / OpEx</option></select></label>
+          <label style="font-size:12.5px;">Scope Description *<input type="text" class="build-input in-desc" placeholder="What was purchased or repaired?" /></label>
         </div>
         <div style="margin-top:8px;"><button class="hdr-btn" data-active="true" onclick="submitIntakeInboxUI()">Save to Expenses Ledger</button></div>
       </div>`;
@@ -1338,12 +1338,12 @@ function renderIntakeInboxModal() {
       <div class="equip-row">
         <div style="display:flex; justify-content:space-between; align-items:center;"><strong>Log Water / Soil / Radon Lab Report</strong>${attachBadge}</div>
         <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-top:6px;">
-          <label style="font-size:11px;">Sample Type<input type="text" class="build-input in-ltype" value="Well Water" /></label>
-          <label style="font-size:11px;">Lab / Agency *<input type="text" class="build-input in-lab" placeholder="County Environmental Lab" /></label>
-          <label style="font-size:11px;">Report #<input type="text" class="build-input in-rpt" placeholder="WL-2026-01" /></label>
-          <label style="font-size:11px;">Sample Date<input type="text" class="build-input in-ldate" value="${today}" /></label>
-          <label style="font-size:11px;">Result<select class="build-select in-res"><option value="PASS">PASS</option><option value="ACTION">ACTION</option><option value="FAIL">FAIL</option></select></label>
-          <label style="font-size:11px;">Analytes / Readings<input type="text" class="build-input in-analytes" placeholder="Coliform ND, Nitrate 0.5 mg/L..." /></label>
+          <label style="font-size:12.5px;">Sample Type<input type="text" class="build-input in-ltype" value="Well Water" /></label>
+          <label style="font-size:12.5px;">Lab / Agency *<input type="text" class="build-input in-lab" placeholder="County Environmental Lab" /></label>
+          <label style="font-size:12.5px;">Report #<input type="text" class="build-input in-rpt" placeholder="WL-2026-01" /></label>
+          <label style="font-size:12.5px;">Sample Date<input type="text" class="build-input in-ldate" value="${today}" /></label>
+          <label style="font-size:12.5px;">Result<select class="build-select in-res"><option value="PASS">PASS</option><option value="ACTION">ACTION</option><option value="FAIL">FAIL</option></select></label>
+          <label style="font-size:12.5px;">Analytes / Readings<input type="text" class="build-input in-analytes" placeholder="Coliform ND, Nitrate 0.5 mg/L..." /></label>
         </div>
         <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; margin-top:6px;"><input type="checkbox" class="in-timeline" checked /><span>Also add milestone to Property Timeline</span></label>
         <div style="margin-top:8px;"><button class="hdr-btn" data-active="true" onclick="submitIntakeInboxUI()">Save Lab Report</button></div>
@@ -1352,7 +1352,7 @@ function renderIntakeInboxModal() {
 
   if (recent) {
     recent.innerHTML = _intakeRecent.length
-      ? `<div style="font-weight:700; font-size:11px; color:var(--muted-foreground);">RECENT INTAKE THIS SESSION (${_intakeRecent.length})</div>` +
+      ? `<div style="font-weight:700; font-size:12px; color:var(--muted-foreground);">RECENT INTAKE THIS SESSION (${_intakeRecent.length})</div>` +
         _intakeRecent.slice(0, 6).map((r) => `<div class="equip-row" style="padding:6px 8px;"><span class="gap-chip">${_vsEsc(r.kind.toUpperCase())}</span> ${_vsEsc(r.summary)}</div>`).join("")
       : `<div class="equip-meta">Submitted photos, receipts, and lab tests appear directly inside Notes, Portfolio Ledger, and Utilities Lab Reports.</div>`;
   }

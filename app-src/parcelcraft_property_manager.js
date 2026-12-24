@@ -531,6 +531,21 @@ function setPropertyHubTab(tab, editorTool) {
   renderPropertyHubModal();
 }
 
+function stepBackPropertySubView() {
+  if (_propActiveTab === "switch" && _propSwitchSubView === "new") {
+    _propSwitchSubView = "list";
+    renderPropertyHubModal();
+    return true;
+  }
+  if (_propActiveTab === "site" && _propBuildingView === "form") {
+    _propBuildingView = "list";
+    _editingStructId = null;
+    renderPropertyHubModal();
+    return true;
+  }
+  return false;
+}
+
 function renderPropertyHubModal() {
   const body = document.getElementById("prop-body");
   if (!body) return;
@@ -1707,6 +1722,7 @@ if (typeof window !== "undefined") {
     openPropertyHubModal,
     closePropertyHubModal,
     setPropertyHubTab,
+    stepBackPropertySubView,
     renderPropertyHubModal,
     applyPropertySeedBundle,
     onPropertySeedFileSelected,
@@ -1716,6 +1732,8 @@ if (typeof window !== "undefined") {
     exportFullPropertyBundleUI
   };
   window.__parcelCraftPropertyApi = window.__pcPropertyApi;
+  if (typeof globalThis !== "undefined") globalThis.stepBackPropertySubView = stepBackPropertySubView;
+  window.stepBackPropertySubView = stepBackPropertySubView;
   if (!isDesktopTauriRuntime() && typeof setTimeout === "function") {
     setTimeout(() => {
       try {

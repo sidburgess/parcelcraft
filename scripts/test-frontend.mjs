@@ -3214,4 +3214,180 @@ check("125. v7.0.0 nested-page UI overhaul, collapsible sidebar, breadcrumbs, Se
   assert.match(domNodes["onb-body"].innerHTML, /Temporary app cache erased/);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 125 test groups passed.`);
+check("126. Zero leaked legacy building footprints & empty-property CAD SVG safety", () => {
+  const srcDirPath = path.join(rootDir, "app-src");
+  const distHtml = fs.readFileSync(path.join(rootDir, "dist", "index.html"), "utf8");
+  const banned = [
+    ["REF_COMPOUND_", "FOOTPRINTS"].join(""),
+    ["Bl", "dg 4"].join(""),
+    ["Bl", "dg 6"].join(""),
+    ["48", "x153"].join(""),
+    ["Broo", "der"].join(""),
+    ["140' Well ", "Borehole"].join("")
+  ];
+  const rx = new RegExp(banned.join("|"), "i");
+  for (const file of fs.readdirSync(srcDirPath)) {
+    const txt = fs.readFileSync(path.join(srcDirPath, file), "utf8");
+    const hit = txt.match(rx);
+    assert.equal(hit, null, `Legacy footprint leak in app-src/${file}: ${hit && hit[0]}`);
+  }
+  assert.equal(distHtml.match(rx), null, "Legacy footprint leak found in dist/index.html");
+
+  const engSrc = fs.readFileSync(path.join(srcDirPath, "parcelcraft_engineering_cad.js"), "utf8");
+  const sb = {
+    console, Math, Number, Array, Map, Set, JSON, Date, RegExp, String, Object, Boolean, Infinity, isFinite,
+    document: { getElementById: () => null, querySelector: () => null, createElement: () => ({ style: {} }) },
+    getPropertyStructuresList: () => [],
+    getActivePropertyProfile: () => ({ code: "PROP-01", name: "Blank Property", lotWidthFt: 200, lotDepthFt: 200 }),
+    getActiveScenario: () => ({ id: "SCEN-EMPTY", name: "Baseline", elements: [], demolishedIds: [] }),
+    STRUCT_BOUNDS: {},
+    ITEMS: {},
+    escHtml: (s) => String(s == null ? "" : s)
+  };
+  sb.window = sb;
+  sb.globalThis = sb;
+  vm.runInNewContext(engSrc, sb);
+  const svg = sb.buildScenarioSvgPlan({ id: "SCEN-EMPTY", name: "Baseline", elements: [], demolishedIds: [] });
+  assert.match(svg, /No buildings or planned changes yet/);
+  assert.equal(svg.match(rx), null, "SVG plan leaked legacy building identifier on blank property");
+});
+
+check("127. Durable ParcelCraft Design System documentation & 3-theme token contract", () => {
+  const dsPath = path.join(rootDir, "docs", "DESIGN_SYSTEM.md");
+  assert.ok(fs.existsSync(dsPath), "docs/DESIGN_SYSTEM.md must exist");
+  const dsText = fs.readFileSync(dsPath, "utf8");
+  ["Fill-vs-Text", "--primary-text", "--pc-focus-ring", "--on-accent-green", "prefers-reduced-motion", "forced-colors", "New Feature Definition of Done"].forEach((term) => {
+    assert.ok(dsText.includes(term), `docs/DESIGN_SYSTEM.md missing required section/term: ${term}`);
+  });
+  const agentsText = fs.readFileSync(path.join(rootDir, "AGENTS.md"), "utf8");
+  assert.ok(agentsText.includes("docs/DESIGN_SYSTEM.md"), "AGENTS.md must point to docs/DESIGN_SYSTEM.md");
+
+  const distHtml = fs.readFileSync(path.join(rootDir, "dist", "index.html"), "utf8");
+  ["--primary-text", "--on-accent-green", "--pc-focus-ring", "--danger", "--danger-foreground", "--pc-space-4", "prefers-reduced-motion", "forced-colors"].forEach((tok) => {
+    assert.ok(distHtml.includes(tok), `dist/index.html missing Design System token/query: ${tok}`);
+  });
+});
+
+check("128. Accessibility landmarks, shell isolation, aria-current, document.title & labeled controls", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const wsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_workspace_shell.js"), "utf8");
+  const eqSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_equipment_search.js"), "utf8");
+
+  assert.match(html, /<main\s+id="main-workspace-region"/);
+  assert.match(html, /class="pc-skip-link"/);
+  assert.match(wsSrc, /\.inert\s*=\s*isNot3d/);
+  assert.match(wsSrc, /aria-hidden/);
+  assert.match(wsSrc, /aria-current/);
+  assert.match(wsSrc, /document\.title\s*=/);
+  assert.match(eqSrc, /role="option"/);
+
+  // Scan shell_template.html for symbol-only buttons missing aria-label
+  const btnRx = /<button\b([^>]*)>([\s\S]*?)<\/button>/gi;
+  const symbolOnlyRx = /^(&times;|×|✕|↻|\?|\+|-|−|&minus;|◎|&larr;|&rarr;)$/i;
+  const missing = [];
+  let m;
+  while ((m = btnRx.exec(html)) !== null) {
+    const attrs = m[1];
+    const inner = m[2].replace(/<[^>]+>/g, "").trim();
+    if (symbolOnlyRx.test(inner) && !/aria-label\s*=/.test(attrs)) {
+      missing.push(`${inner} (${attrs.slice(0, 60)})`);
+    }
+  }
+  assert.deepEqual(missing, [], `Symbol-only buttons missing aria-label: ${missing.join(", ")}`);
+});
+
+check("129. Keyboard dispatcher invariants, global Ctrl+Z, Alt+1..6 & Escape sub-view step-back", () => {
+  const inputSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_viewport_input.js"), "utf8");
+  const propSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_property_manager.js"), "utf8");
+  const wbsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_wbs_portfolio.js"), "utf8");
+
+  assert.match(inputSrc, /tag === "SELECT"/, "SELECT elements must count as typing contexts");
+  assert.match(inputSrc, /getElementById\("cmd-modal"\)/, "Search guard must check live cmd-modal DOM visibility");
+  assert.match(inputSrc, /ai-assistant-modal[\s\S]{0,160}closeAiAssistantModal/);
+  assert.match(inputSrc, /pt-lightbox-modal[\s\S]{0,160}closePhotoTimelineLightbox/);
+  assert.match(inputSrc, /wsMap\s*=\s*\{\s*"1":\s*"home"/);
+
+  const undoIdx = inputSrc.indexOf('e.key.toLowerCase() === "z" && !typing');
+  assert.ok(undoIdx > 0, "Global Ctrl+Z handler missing");
+  ["dashboard-modal", "property-modal", "wbs-modal", "utilities-modal", "field-docs-modal"].forEach((mid) => {
+    const modalIdx = inputSrc.indexOf(`getElementById("${mid}")`, inputSrc.indexOf("window.addEventListener(\"keydown\""));
+    assert.ok(modalIdx > undoIdx, `Global Ctrl+Z must execute BEFORE ${mid} early-return guard`);
+  });
+
+  assert.match(propSrc, /function stepBackPropertySubView\s*\(/);
+  assert.match(wbsSrc, /function stepBackWbsSubView\s*\(/);
+  assert.match(inputSrc, /stepBackPropertySubView\(\)/);
+  assert.match(inputSrc, /stepBackWbsSubView\(\)/);
+});
+
+check("130. Toast wrapping, semantic map subtitle & plain-English Global Search", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const eqSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_equipment_search.js"), "utf8");
+
+  const toastLine = (html.match(/id="desktop-toast-path"[^>]*>/) || [""])[0];
+  assert.ok(toastLine.length > 0, "#desktop-toast-path missing");
+  assert.doesNotMatch(toastLine, /word-break:\s*break-all/i, "Toast text must not force mid-word breaks");
+
+  const mapSubLine = (html.match(/id="map-place-sub"[^>]*>/) || [""])[0];
+  assert.ok(mapSubLine.length > 0, "#map-place-sub missing");
+  assert.doesNotMatch(mapSubLine, /#94a3b8/i, "#map-place-sub must use semantic muted token");
+
+  assert.match(eqSrc, /kind:\s*"workspace"/, "Search must include workspace navigation entries");
+  assert.match(eqSrc, /setActiveWorkspace\("3d"\)/, "Search must switch to 3D workspace before running 3D actions");
+  assert.match(eqSrc, /escHtml\(r\.title\)/, "Search results must escape titles with escHtml");
+  assert.doesNotMatch(eqSrc, /BIM Object Tree Outliner/, "Search copy must stay plain English");
+});
+
+check("131. Automated WCAG AA contrast math gate across Dark, Light & High-Contrast themes", () => {
+  const distHtml = fs.readFileSync(path.join(rootDir, "dist", "index.html"), "utf8");
+  const parseBlockVars = (selectorRx) => {
+    const m = distHtml.match(selectorRx);
+    assert.ok(m, `Missing CSS theme block for ${selectorRx}`);
+    const vars = {};
+    const pairRx = /(--[a-z0-9-]+)\s*:\s*([^;]+);/gi;
+    let pm;
+    while ((pm = pairRx.exec(m[1])) !== null) vars[pm[1]] = pm[2].trim();
+    return vars;
+  };
+  const hexToRgb = (hex) => {
+    const h = String(hex || "").replace(/^#/, "");
+    assert.match(h, /^[0-9a-f]{6}$/i, `Expected 6-digit hex color, got "${hex}"`);
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  };
+  const relLum = (hex) => {
+    const [r, g, b] = hexToRgb(hex).map((v) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrastRatio = (fg, bg) => {
+    const l1 = relLum(fg), l2 = relLum(bg);
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  };
+
+  const themes = [
+    ["Dark (:root)", parseBlockVars(/:root\s*\{([^}]+)\}/)],
+    ["Light (html.light)", parseBlockVars(/html\.light\s*\{([^}]+)\}/)],
+    ["High-Contrast (html.high-contrast)", parseBlockVars(/html\.high-contrast\s*\{([^}]+)\}/)]
+  ];
+  const textTokens = ["--foreground", "--muted-foreground", "--primary-text", "--accent-sky", "--accent-green", "--accent-amber", "--accent-red"];
+  for (const [label, vars] of themes) {
+    for (const bgTok of ["--surface-card", "--surface-page"]) {
+      for (const fgTok of textTokens) {
+        const cr = contrastRatio(vars[fgTok], vars[bgTok]);
+        assert.ok(cr >= 4.5, `${label}: ${fgTok} (${vars[fgTok]}) on ${bgTok} (${vars[bgTok]}) contrast ${cr.toFixed(2)}:1 < 4.5:1`);
+      }
+    }
+    [
+      ["--primary-foreground", "--primary"],
+      ["--danger-foreground", "--danger"],
+      ["--on-accent-green", "--accent-green"]
+    ].forEach(([fgTok, bgTok]) => {
+      const cr = contrastRatio(vars[fgTok], vars[bgTok]);
+      assert.ok(cr >= 4.5, `${label}: ${fgTok} (${vars[fgTok]}) on ${bgTok} (${vars[bgTok]}) contrast ${cr.toFixed(2)}:1 < 4.5:1`);
+    });
+  }
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 131 test groups passed.`);

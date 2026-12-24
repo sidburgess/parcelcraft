@@ -1102,7 +1102,7 @@ function renderUtilitiesModal() {
               </div>
               <div style="display:flex; align-items:center; gap:8px;">
                 ${a.monthlyEstUsd ? `<span class="gap-chip" style="color:var(--accent-sky);">\$${Number(a.monthlyEstUsd).toLocaleString()}/mo</span>` : ""}
-                <button type="button" class="ot-chip" onclick="deleteAccountUI('${escUtil(a.id)}')" title="Delete account">&times;</button>
+                <button type="button" class="ot-chip" onclick="deleteAccountUI('${escUtil(a.id)}')" title="Delete account" aria-label="Delete utility account">&times;</button>
               </div>
             </div>
             <div class="equip-meta">${[a.planOrRate, a.contact, a.notes].filter(Boolean).map(escUtil).join(" · ")}</div>
@@ -1149,7 +1149,7 @@ function renderUtilitiesModal() {
                 ${l.reportNumber ? `<span class="gap-chip">#${escUtil(l.reportNumber)}</span>` : ""}
                 <span class="equip-meta">${escUtil(l.sampleDate)}</span>
               </div>
-              <button type="button" class="ot-chip" onclick="deleteLabTestUI('${escUtil(l.id)}')" title="Delete lab report">&times;</button>
+              <button type="button" class="ot-chip" onclick="deleteLabTestUI('${escUtil(l.id)}')" title="Delete lab report" aria-label="Delete lab report">&times;</button>
             </div>
             ${l.analyteSummary ? `<div style="font-size:var(--pc-fs-sm);">${escUtil(l.analyteSummary)}</div>` : ""}
             ${l.recommendations ? `<div class="equip-meta">Notes / Treatment: ${escUtil(l.recommendations)}</div>` : ""}
@@ -1217,7 +1217,7 @@ function renderUtilitiesModal() {
                 <span>${isSimple ? "Drained / Winterized" : "Blown Out"}${r.date ? ` (${escUtil(r.date)})` : ""}</span>
               </label>
               <button type="button" class="ot-chip" onclick="flyToUtilBuildingUI('${escUtil((r.toNode.match(/STR-\d+/) || ["STR-01"])[0])}', true)">${isSimple ? "Show Pipe in 3D" : "Water X-Ray 3D"}</button>
-              <button type="button" class="ot-chip" onclick="deleteWaterRunUI('${escUtil(r.runId)}')" title="Remove water line">&times;</button>
+              <button type="button" class="ot-chip" onclick="deleteWaterRunUI('${escUtil(r.runId)}')" title="Remove water line" aria-label="Remove water line">&times;</button>
             </div>
           </div>
           <div class="equip-meta">${escUtil(r.networkColor)} Network · ${escUtil(r.zone)} · ${escUtil(r.material)} @ ${r.depthFt}' depth · ${escUtil(r.outletType)}</div>

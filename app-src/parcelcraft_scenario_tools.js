@@ -839,7 +839,7 @@ function renderCostBookModal() {
     if (!rows.length) return;
     html += `
       <div class="equip-row">
-        <div style="font-weight:700; color:#38bdf8; margin-bottom:4px;">${d.icon} ${escHtml(d.label)}</div>
+        <div style="font-weight:700; color:var(--accent-sky); margin-bottom:4px;">${d.icon} ${escHtml(d.label)}</div>
         <table class="cmp-table">
           <thead><tr><th>Tool</th><th>Material / Spec</th><th>Unit</th><th>Default</th><th>Custom Price Override</th></tr></thead>
           <tbody>
@@ -849,7 +849,7 @@ function renderCostBookModal() {
                 <td><strong>${escHtml(r.specId)}</strong></td>
                 <td>${escHtml(r.unitLbl)}</td>
                 <td>\$${r.baseP.toFixed(2)}</td>
-                <td><input type="number" step="0.05" min="0" class="build-input" style="width:110px; height:24px;" data-cb-key="${escHtml(r.key)}" value="${r.curOv > 0 ? r.curOv : ""}" placeholder="${r.baseP.toFixed(2)}" /></td>
+                <td><input type="number" step="0.05" min="0" aria-label="${escHtml(r.specId || r.toolLabel)} unit price in dollars" class="build-input" style="width:110px;" data-cb-key="${escHtml(r.key)}" value="${r.curOv > 0 ? r.curOv : ""}" placeholder="${r.baseP.toFixed(2)}" /></td>
               </tr>`).join("")}
           </tbody>
         </table>

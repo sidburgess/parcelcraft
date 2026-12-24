@@ -1317,8 +1317,8 @@ function renderVirtualTreeViewport() {
         `<span class="ot-lbl" title="${escHtml(nd.label)}">${escHtml(nd.label)}</span>` +
         qtyHtml +
         `<span class="ot-act">` +
-          `<button class="${visCls}" data-act="vis" title="${vis === 0 ? "Show in 3D" : "Hide in 3D"}">${visIcon}</button>` +
-          `<button class="${isoCls}" data-act="iso" title="${iso === 2 ? "Clear Isolate" : "Isolate in 3D X-Ray"}">◎</button>` +
+          `<button type="button" class="${visCls}" data-act="vis" title="${vis === 0 ? "Show in 3D" : "Hide in 3D"}" aria-label="${vis === 0 ? "Show in 3D" : "Hide in 3D"}">${visIcon}</button>` +
+          `<button type="button" class="${isoCls}" data-act="iso" title="${iso === 2 ? "Clear Isolate" : "Isolate in 3D X-Ray"}" aria-label="${iso === 2 ? "Clear isolate" : "Isolate in 3D view"}">◎</button>` +
         `</span>` +
       `</div>`
     );

@@ -101,6 +101,10 @@
 
     ttl.textContent = title || "Saved to Drive";
     pth.textContent = relPath || "";
+    const isFilePath = Boolean(relPath && (opts.isFilePath || (!opts.hideFileActions && (String(relPath).includes("\\") || String(relPath).includes("/")))));
+    if (pth.classList && typeof pth.classList.toggle === "function") {
+      pth.classList.toggle("pc-mono-path", isFilePath);
+    }
 
     if (typeof window.announceStatus === "function") {
       window.announceStatus(`${title || ""}${relPath ? `: ${relPath}` : ""}`, Boolean(opts && opts.urgent));
@@ -1218,7 +1222,7 @@
       el.innerHTML = window.formatBackupDiffSummaryHtml(diff);
       return diff;
     } catch (err) {
-      el.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px;"><span style="color:#f87171;">Could not inspect backup: ${_escBackupHtml(err)}</span><button class="ot-chip" onclick="closeBackupDiffPreviewUI()">Close Preview</button></div>`;
+      el.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px;"><span style="color:var(--accent-red);">Could not inspect backup: ${_escBackupHtml(err)}</span><button type="button" class="ot-chip" onclick="closeBackupDiffPreviewUI()">Close Preview</button></div>`;
       return null;
     }
   };
@@ -1228,7 +1232,7 @@
     if (!listEl) return;
     window.__lastWorkspaceBackups = Array.isArray(items) ? items : [];
     if (!window.__lastWorkspaceBackups.length) {
-      listEl.innerHTML = `<div style="font-size:11px; color:var(--muted-foreground);">No backup snapshots yet. Click <strong>Save Backup Now</strong> to create one.</div>`;
+      listEl.innerHTML = `<div style="font-size:12.5px; color:var(--muted-foreground);">No backup snapshots yet. Click <strong>Save Backup Now</strong> to create one.</div>`;
       return;
     }
     listEl.innerHTML = window.__lastWorkspaceBackups.map((bk) => {
@@ -1238,16 +1242,16 @@
       const isPending = _pendingRestoreFilename === fn;
       const isSafety = fn.startsWith("parcelcraft_pre_restore_");
       return `
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:5px 8px; border:1px solid var(--border); border-radius:6px; background:var(--background); font-size:11px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:5px 8px; border:1px solid var(--border); border-radius:6px; background:var(--background); font-size:12.5px;">
           <div style="min-width:0;">
             <div style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_escBackupHtml(fn)}${isSafety ? ' <span class="gap-chip">Safety Copy</span>' : ""}</div>
             <div style="color:var(--muted-foreground);">${_escBackupHtml(dt)} · ${_escBackupHtml(sizeStr)}</div>
           </div>
           <div style="display:flex; gap:4px; flex-shrink:0;">
-            <button class="ot-chip" onclick="previewWorkspaceBackupDiffUI('${_escBackupHtml(fn)}')">Preview Diff</button>
+            <button type="button" class="ot-chip" onclick="previewWorkspaceBackupDiffUI('${_escBackupHtml(fn)}')">Preview Diff</button>
             ${isPending
-              ? `<button class="ot-chip" style="background:#ef4444; border-color:#ef4444; color:#fff;" onclick="restoreWorkspaceBackupUI('${_escBackupHtml(fn)}')">Confirm Restore</button><button class="ot-chip" onclick="promptRestoreBackupUI(null)">Cancel</button>`
-              : `<button class="ot-chip" onclick="promptRestoreBackupUI('${_escBackupHtml(fn)}')">Restore</button>`}
+              ? `<button type="button" class="ot-chip" style="background:var(--danger); border-color:var(--danger); color:var(--danger-foreground);" onclick="restoreWorkspaceBackupUI('${_escBackupHtml(fn)}')">Confirm Restore</button><button type="button" class="ot-chip" onclick="promptRestoreBackupUI(null)">Cancel</button>`
+              : `<button type="button" class="ot-chip" onclick="promptRestoreBackupUI('${_escBackupHtml(fn)}')">Restore</button>`}
           </div>
         </div>`;
     }).join("");
@@ -1311,7 +1315,7 @@
           <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:5px 8px; border:1px solid var(--border); border-radius:6px; background:var(--background);">
             <div style="min-width:0;">
               <strong>${_escBackupHtml(m.name)}</strong>${isRec ? ' <span class="equip-badge ACTIVE">Best Fit</span>' : ""}${m.supportsVision ? ' <span class="gap-chip">Vision</span>' : ""}
-              <div style="color:var(--muted-foreground); font-size:10px;">${_escBackupHtml(m.filename)} · ${_escBackupHtml(statusTxt)}</div>
+              <div style="color:var(--muted-foreground); font-size:12px;">${_escBackupHtml(m.filename)} · ${_escBackupHtml(statusTxt)}</div>
             </div>
             <div style="display:flex; gap:4px; flex-shrink:0;">${delBtn}</div>
           </div>`;
@@ -1399,7 +1403,7 @@
     const listEl = document.getElementById("set-backup-list");
     if (!listEl) return [];
     if (!hasTauri) {
-      listEl.innerHTML = `<div style="font-size:11px; color:var(--muted-foreground);">Backup snapshots and 1-click restore are available in the ParcelCraft desktop app.</div>`;
+      listEl.innerHTML = `<div style="font-size:12.5px; color:var(--muted-foreground);">Backup snapshots and 1-click restore are available in the ParcelCraft desktop app.</div>`;
       return [];
     }
     try {
@@ -1407,7 +1411,7 @@
       _renderWorkspaceBackupsList(items);
       return items;
     } catch (err) {
-      listEl.innerHTML = `<div style="font-size:11px; color:#f87171;">Could not load backups: ${_escBackupHtml(err)}</div>`;
+      listEl.innerHTML = `<div style="font-size:12.5px; color:var(--accent-red);">Could not load backups: ${_escBackupHtml(err)}</div>`;
       return [];
     }
   };

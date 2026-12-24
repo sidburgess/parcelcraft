@@ -210,9 +210,18 @@ function syncStoreyPoleUI() {
 
   // Render Active Structure's AIA Storey Datum Schedule inside #datum-tick-list
   const sk = getSelectedStructKey() || (state.selectedId === "UTIL-WELL" ? "UTIL-WELL" : null);
-  const profNames = { HOUSE: "STR-01 House", "STR-02": "Bldg 4 (Attic)", "STR-03": "Bldg 1 Pole", "STR-04": "Bldg 2 Pole", "STR-05": "Bldg 3 Brooder", "STR-06": "Bldg 5 Barn", "STR-07": "Bldg 6 Shop", "STR-08": "Bldg 7 Barn", "STR-09": "Shelter", "STR-11": "Playhouse (+12'-6\")", "UTIL-WELL": "140' Well Borehole" };
+  let profileLabel = "Property Benchmark";
+  if (sk === "UTIL-WELL") {
+    profileLabel = (ITEMS && ITEMS["UTIL-WELL"] && ITEMS["UTIL-WELL"].name) ? ITEMS["UTIL-WELL"].name : "Well";
+  } else if (sk) {
+    const structs = typeof getPropertyStructuresList === "function" ? getPropertyStructuresList() : [];
+    const match = Array.isArray(structs)
+      ? (structs.find((s) => s && (s.id === sk || (sk === "HOUSE" && /house|home|resid/i.test(String(s.category || s.name || ""))))) || (sk === "HOUSE" ? structs[0] : null))
+      : null;
+    profileLabel = (match && match.name) || (ITEMS && ITEMS[sk] && ITEMS[sk].name) || sk;
+  }
   const pNameEl = document.getElementById("storey-profile-name");
-  if (pNameEl) pNameEl.textContent = sk ? (profNames[sk] || sk) : "Estate Benchmark";
+  if (pNameEl) pNameEl.textContent = profileLabel;
 
   const tickBox = document.getElementById("datum-tick-list");
   if (tickBox) {

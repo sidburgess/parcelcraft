@@ -467,8 +467,8 @@ function renderDashboardModal() {
             <span class="gap-chip">${_dashEsc(t.category)}</span>
           </div>
           <div style="display:flex; align-items:center; gap:6px;">
-            <button class="ot-chip" onclick="completeMaintenanceTaskUI('${_dashEsc(t.id)}')">&#10003; Mark Done</button>
-            <button class="ot-chip" onclick="deleteMaintenanceTaskUI('${_dashEsc(t.id)}')" title="Delete reminder">&times;</button>
+            <button type="button" class="ot-chip" onclick="completeMaintenanceTaskUI('${_dashEsc(t.id)}')">&#10003; Mark Done</button>
+            <button type="button" class="ot-chip" onclick="deleteMaintenanceTaskUI('${_dashEsc(t.id)}')" title="Delete reminder" aria-label="Delete reminder">&times;</button>
           </div>
         </div>
         <div class="equip-meta">Last done: ${_dashEsc(t.lastDoneDate || "—")} · Every ${t.intervalMonths} mo (${_dashEsc(t.seasonHint)})${t.notes ? ` · ${_dashEsc(t.notes)}` : ""}</div>

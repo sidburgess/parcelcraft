@@ -46,7 +46,7 @@ const fullJs = jsOrder
   .map((f) => fs.readFileSync(path.join(srcDir, f), "utf8"))
   .join("\n");
 
-const themeBtn = `<button onclick="if(window.openDriveWorkspaceFolder){window.openDriveWorkspaceFolder();}" class="hdr-btn hide-md" title="Open Active Property Workspace Folder">Folder</button><button id="btn-theme-toggle" onclick="if(window.toggleDesktopTheme){window.toggleDesktopTheme();}else{const isL=document.documentElement.classList.toggle('light');this.textContent=isL?'Dark':'Light';sceneDirty=true;requestRender();}" class="hdr-btn hide-sm" title="Switch between Light and Dark theme">Dark</button>`;
+const themeBtn = `<button type="button" onclick="if(window.openDriveWorkspaceFolder){window.openDriveWorkspaceFolder();}" class="hdr-btn hide-md" title="Open Active Property Workspace Folder">Folder</button><button id="btn-theme-toggle" type="button" onclick="if(window.toggleDesktopTheme){window.toggleDesktopTheme();}else{const isL=document.documentElement.classList.toggle('light');this.textContent=isL?'Dark':'Light';sceneDirty=true;requestRender();}" class="hdr-btn hide-sm" title="Switch between Light and Dark theme">Dark</button>`;
 
 const idMatches = [...fullJs.matchAll(/getElementById\("([a-zA-Z0-9_-]+)"\)/g)].map((m) => m[1]);
 const shellPlusInjected = shell.replace("__THEME_BTN__", themeBtn);
@@ -60,15 +60,22 @@ const offlineVars = `<style>
     color-scheme: dark;
     --background: #0b1120; --foreground: #f8fafc; --card: #111827;
     --border: #334155; --muted-foreground: #cbd5e1; --primary: #2563eb; --primary-foreground: #ffffff;
+    --primary-text: #60a5fa; --on-accent-green: #022c22; --pc-focus-ring: #38bdf8;
+    --danger: #dc2626; --danger-foreground: #ffffff;
     --accent-sky: #38bdf8; --accent-green: #34d399; --accent-amber: #fbbf24; --accent-red: #f87171;
     --surface-page: #0d1117; --surface-card: #161b22; --surface-subtle: #1c2128;
     --surface-hover: rgba(148, 163, 184, 0.10); --border-subtle: #30363d;
     --primary-soft: rgba(56, 189, 248, 0.14); --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28);
+    --pc-space-1: 4px; --pc-space-2: 8px; --pc-space-3: 12px; --pc-space-4: 16px;
+    --pc-space-5: 20px; --pc-space-6: 24px; --pc-space-8: 32px;
+    --pc-dur-fast: 0.12s; --pc-dur-med: 0.16s;
   }
   html.light {
     color-scheme: light;
     --background: #f8fafc; --foreground: #0f172a; --card: #ffffff;
     --border: #cbd5e1; --muted-foreground: #475569; --primary: #2563eb; --primary-foreground: #ffffff;
+    --primary-text: #1d4ed8; --on-accent-green: #ffffff; --pc-focus-ring: #1d4ed8;
+    --danger: #b91c1c; --danger-foreground: #ffffff;
     --accent-sky: #0369a1; --accent-green: #047857; --accent-amber: #b45309; --accent-red: #b91c1c;
     --surface-page: #f6f8fa; --surface-card: #ffffff; --surface-subtle: #f1f5f9;
     --surface-hover: rgba(15, 23, 42, 0.05); --border-subtle: #d8dee4;
@@ -78,6 +85,8 @@ const offlineVars = `<style>
     color-scheme: dark;
     --background: #000000; --foreground: #ffffff; --card: #0a0f1c;
     --border: #facc15; --muted-foreground: #f1f5f9; --primary: #38bdf8; --primary-foreground: #000000;
+    --primary-text: #7dd3fc; --on-accent-green: #000000; --pc-focus-ring: #facc15;
+    --danger: #f87171; --danger-foreground: #000000;
     --accent-sky: #38bdf8; --accent-green: #4ade80; --accent-amber: #facc15; --accent-red: #f87171;
     --surface-page: #000000; --surface-card: #0a0f1c; --surface-subtle: #111827;
     --surface-hover: rgba(250, 204, 21, 0.16); --border-subtle: #facc15;
@@ -106,6 +115,11 @@ const forbiddenPatterns = [
   ["Great Lakes ", "Energy"].join(""),
   ["Top ", "Notch"].join(""),
   ["Stab-", "Lok"].join(""),
+  ["Bl", "dg 4"].join(""),
+  ["Bl", "dg 6"].join(""),
+  ["48", "x153"].join(""),
+  ["Broo", "der"].join(""),
+  ["140' Well ", "Borehole"].join(""),
   ["Property Tw", "in Studio"].join(""),
   ["tw", "in"].join("")
 ];

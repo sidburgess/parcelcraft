@@ -681,7 +681,7 @@ function renderEnhancedGapsPane() {
       ? "VERIFIED"
       : (isSimpleGaps ? `${openRows.length} TO CHECK` : `${_fdEsc(firstOpen.gapId)}${openRows.length > 1 ? " +" + (openRows.length - 1) : ""}`);
     return `
-      <div class="insp-card" style="cursor:pointer; ${it.id === activeId ? 'border-color:var(--primary);' : ''}" onclick="selectItem('${_fdEsc(it.id)}', true)">
+      <div class="insp-card" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" style="cursor:pointer; ${it.id === activeId ? 'border-color:var(--primary);' : ''}" onclick="selectItem('${_fdEsc(it.id)}', true)">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:3px;">
           <strong style="font-size:13px;">${_fdEsc(it.name)}</strong>
           <span class="gap-chip" style="${badgeCol}">${statusChipTxt}</span>
@@ -835,7 +835,7 @@ function _renderFdocGapsTab(body, catalog, score) {
   const groupCards = Object.values(score.byGroup)
     .sort((a, b) => a.pct - b.pct)
     .map((g) => `
-      <div class="insp-card ${_fdocGapGroup === g.group ? "pc-card-accent-blue" : ""}" style="padding:12px 14px; cursor:pointer;" onclick="onFdocGapGroupSelect('${_fdEsc(g.group)}')">
+      <div class="insp-card ${_fdocGapGroup === g.group ? "pc-card-accent-blue" : ""}" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" style="padding:12px 14px; cursor:pointer;" onclick="onFdocGapGroupSelect('${_fdEsc(g.group)}')">
         <div style="display:flex; justify-content:space-between; font-size:var(--pc-fs-sm); margin-bottom:6px;">
           <strong>${_fdEsc(g.group)}</strong>
           <span style="font-weight:700;">${g.pct}%</span>
@@ -858,20 +858,20 @@ function _renderFdocGapsTab(body, catalog, score) {
             <span style="font-size:var(--pc-fs-xs); color:var(--muted-foreground);"> &middot; ${_fdEsc(r.group)}</span>
           </div>
           <div style="display:inline-flex; gap:6px; align-items:center; flex-wrap:wrap;">
-            <select class="build-select" style="width:148px;" onchange="updateGapRecordState('${_fdEsc(r.id)}', { status: this.value })">
+            <select aria-label="Checklist status for ${_fdEsc(r.itemName)}" class="build-select" style="width:148px;" onchange="updateGapRecordState('${_fdEsc(r.id)}', { status: this.value })">
               <option value="open" ${r.status === "open" ? "selected" : ""}>To Check</option>
               <option value="in_progress" ${r.status === "in_progress" ? "selected" : ""}>In Progress</option>
               <option value="verified" ${r.status === "verified" ? "selected" : ""}>Verified</option>
               <option value="na" ${r.status === "na" ? "selected" : ""}>Not Applicable</option>
             </select>
             <button type="button" class="ot-chip" onclick="flyToGapZone('${_fdEsc(r.itemId)}')">${isSimple ? "Show in 3D" : "Fly 3D"}</button>
-            ${r.isCustom ? `<button type="button" class="ot-chip" onclick="deleteCustomDataGapUI('${_fdEsc(r.gapId)}')" title="Remove item">&times;</button>` : ""}
+            ${r.isCustom ? `<button type="button" class="ot-chip" onclick="deleteCustomDataGapUI('${_fdEsc(r.gapId)}')" title="Remove item" aria-label="Remove checklist item">&times;</button>` : ""}
           </div>
         </div>
         <div style="font-size:var(--pc-fs-sm); color:var(--muted-foreground);">${_fdEsc(r.summary)}</div>
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px;">
-          <input type="text" class="build-input" placeholder="Saved answer or measurement (e.g., 200A panel, 4-inch slab)" value="${_fdEsc(r.capturedValue)}" onchange="updateGapRecordState('${_fdEsc(r.id)}', { capturedValue: this.value })" />
-          <input type="text" class="build-input" placeholder="Note or photo reference…" value="${_fdEsc(r.note)}" onchange="updateGapRecordState('${_fdEsc(r.id)}', { note: this.value })" />
+          <input type="text" aria-label="Saved answer or measurement for ${_fdEsc(r.itemName)}" class="build-input" placeholder="Saved answer or measurement (e.g., 200A panel, 4-inch slab)" value="${_fdEsc(r.capturedValue)}" onchange="updateGapRecordState('${_fdEsc(r.id)}', { capturedValue: this.value })" />
+          <input type="text" aria-label="Note or photo reference for ${_fdEsc(r.itemName)}" class="build-input" placeholder="Note or photo reference…" value="${_fdEsc(r.note)}" onchange="updateGapRecordState('${_fdEsc(r.id)}', { note: this.value })" />
         </div>
       </div>
     `).join("");
@@ -900,11 +900,11 @@ function _renderFdocGapsTab(body, catalog, score) {
         <button type="button" class="ot-chip" data-active="${_fdocGapFilter === "OPEN" ? "true" : "false"}" onclick="onFdocGapFilterSelect('OPEN')">To Check (${score.openCount + score.inProgressCount})</button>
         <button type="button" class="ot-chip" data-active="${_fdocGapFilter === "VERIFIED" ? "true" : "false"}" onclick="onFdocGapFilterSelect('VERIFIED')">Verified (${score.verifiedCount})</button>
         <button type="button" class="ot-chip" data-active="${_fdocGapFilter === "NA" ? "true" : "false"}" onclick="onFdocGapFilterSelect('NA')">Not Applicable (${score.naCount})</button>
-        <select class="build-select" style="width:185px;" onchange="onFdocGapGroupSelect(this.value, true)">
+        <select aria-label="Filter checklist by category" class="build-select" style="width:185px;" onchange="onFdocGapGroupSelect(this.value, true)">
           <option value="ALL">All Categories</option>
           ${groups.map((g) => `<option value="${_fdEsc(g)}" ${_fdocGapGroup === g ? "selected" : ""}>${_fdEsc(g)}</option>`).join("")}
         </select>
-        <input type="text" class="build-input" style="flex:1; min-width:170px;" placeholder="Search checklist items…" value="${_fdEsc(_fdocGapQuery)}" oninput="onFdocGapQueryInput(this.value)" />
+        <input type="text" aria-label="Search checklist items" class="build-input" style="flex:1; min-width:170px;" placeholder="Search checklist items…" value="${_fdEsc(_fdocGapQuery)}" oninput="onFdocGapQueryInput(this.value)" />
         <button type="button" class="btn-secondary" onclick="exportFieldGapsCsv()">Export CSV</button>
       </div>
     </div>

@@ -837,6 +837,16 @@ function getWbsPortfolioTab() {
   return _wbsActiveTab;
 }
 
+function stepBackWbsSubView() {
+  if (_wbsActiveTab === "packages" && _wbsShowAddForm) {
+    _wbsShowAddForm = false;
+    _wbsEditingCode = null;
+    renderWbsPortfolioModal();
+    return true;
+  }
+  return false;
+}
+
 function onWbsFilterChange() {
   _wbsFilters.structure = document.getElementById("wbs-flt-struct")?.value || "ALL";
   _wbsFilters.tier = document.getElementById("wbs-flt-tier")?.value || "ALL";
@@ -1153,7 +1163,7 @@ function renderWbsPortfolioModal() {
               <button type="button" class="ot-chip" onclick="flyToWbsTarget('${escWbs(wp.project_code)}')" title="Show this area in 3D">${isSimple ? "Show in 3D" : "Fly 3D"}</button>
               <button type="button" class="ot-chip" onclick="toggleAddWbsPackageForm('${escWbs(wp.project_code)}')" title="Edit project details">Edit</button>
               <button type="button" class="btn-secondary" onclick="launch3DScenarioFromWp('${escWbs(wp.project_code)}')" title="Plan this project in the 3D view">${isSimple ? "Plan in 3D" : "+ Open in 3D Studio"}</button>
-              <button type="button" class="ot-chip" onclick="deleteWbsWorkPackageUI('${escWbs(wp.project_code)}')" title="Remove project">&times;</button>
+              <button type="button" class="ot-chip" onclick="deleteWbsWorkPackageUI('${escWbs(wp.project_code)}')" title="Remove project" aria-label="Remove project">&times;</button>
             </div>
           </div>
 
@@ -1313,7 +1323,7 @@ function renderWbsPortfolioModal() {
               </div>
               <div style="display:flex; align-items:center; gap:8px;">
                 <strong style="color:var(--accent-sky); font-size:1.05rem;">\$${Number(e.amountUsd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
-                <button type="button" class="ot-chip" onclick="deleteExpenseUI('${escWbs(e.id)}')" title="Delete receipt">&times;</button>
+                <button type="button" class="ot-chip" onclick="deleteExpenseUI('${escWbs(e.id)}')" title="Delete receipt" aria-label="Delete receipt">&times;</button>
               </div>
             </div>
             <div class="equip-meta">${escWbs(e.category)} · ${escWbs(e.description)}</div>
@@ -1360,7 +1370,7 @@ function renderWbsPortfolioModal() {
                 ${(!isSimple && h.structureId) ? `<span class="gap-chip">${escWbs(h.structureId)}</span>` : ""}
                 <strong style="font-size:1rem;">${escWbs(h.title)}</strong>
               </div>
-              <button type="button" class="ot-chip" onclick="deleteHistoryUI('${escWbs(h.id)}')" title="Remove event">&times;</button>
+              <button type="button" class="ot-chip" onclick="deleteHistoryUI('${escWbs(h.id)}')" title="Remove event" aria-label="Remove history event">&times;</button>
             </div>
             ${h.details ? `<div style="font-size:var(--pc-fs-sm);">${escWbs(h.details)}</div>` : ""}
             ${h.sourceDoc ? `<div class="equip-meta">Source: ${escWbs(h.sourceDoc)}</div>` : ""}
@@ -1494,7 +1504,14 @@ if (typeof window !== "undefined") {
     setWbsPortfolioTab,
     getWbsPortfolioTab,
     getWbsSubTool,
+    stepBackWbsSubView,
     openWbsPortfolioModal,
     closeWbsPortfolioModal
   };
+}
+if (typeof globalThis !== "undefined") {
+  globalThis.stepBackWbsSubView = stepBackWbsSubView;
+}
+if (typeof window !== "undefined") {
+  window.stepBackWbsSubView = stepBackWbsSubView;
 }

@@ -138,11 +138,28 @@ function _discLayerInfo(disc) {
   }
 }
 
-const REF_COMPOUND_FOOTPRINTS = [
-  { label: "STR-01 House", x0: -265, y0: 545, x1: -175, y1: 620 },
-  { label: "STR-02 Bldg 4 (40x50)", x0: -115, y0: 760, x1: -65, y1: 800 },
-  { label: "STR-07 Bldg 6 (48x153)", x0: -348, y0: 846, x1: -195, y1: 894 }
-];
+function _getActiveStructureFootprints() {
+  const list = typeof getPropertyStructuresList === "function" ? getPropertyStructuresList() : [];
+  if (!Array.isArray(list)) return [];
+  return list
+    .map((s) => {
+      if (!s) return null;
+      const w = Number(s.widthFt) || 0;
+      const l = Number(s.lengthFt) || 0;
+      if (w <= 0 || l <= 0) return null;
+      const cx = Number(s.xFt) || 0;
+      const cy = Number(s.yFt) || 0;
+      const labelParts = [s.id || "", s.name || "Building"].filter(Boolean).join(" ");
+      return {
+        label: `${labelParts} (${Math.round(w)}x${Math.round(l)})`,
+        x0: cx - w * 0.5,
+        y0: cy - l * 0.5,
+        x1: cx + w * 0.5,
+        y1: cy + l * 0.5
+      };
+    })
+    .filter(Boolean);
+}
 
 function buildScenarioDxf(scenarioInput, opts) {
   const sc = _getActiveScenarioSafe(scenarioInput);
@@ -224,7 +241,7 @@ function buildScenarioDxf(scenarioInput, opts) {
   };
 
   if (includeRef && els.length === 0) {
-    REF_COMPOUND_FOOTPRINTS.forEach((b) => {
+    _getActiveStructureFootprints().forEach((b) => {
       emitLine("G-BLDG", b.x0, b.y0, b.x1, b.y0);
       emitLine("G-BLDG", b.x1, b.y0, b.x1, b.y1);
       emitLine("G-BLDG", b.x1, b.y1, b.x0, b.y1);
@@ -285,13 +302,15 @@ function buildScenarioSvgPlan(scenarioInput, opts) {
     });
   });
 
-  let useRef = o.includeRefBuildings !== false && coords.length === 0;
+  const activeFootprints = _getActiveStructureFootprints();
+  let useRef = o.includeRefBuildings !== false && coords.length === 0 && activeFootprints.length > 0;
   if (useRef) {
-    REF_COMPOUND_FOOTPRINTS.forEach((b) => {
+    activeFootprints.forEach((b) => {
       coords.push([b.x0, b.y0], [b.x1, b.y1]);
     });
   }
-  if (coords.length === 0) coords.push([0, 0], [40, 24]);
+  const isEmptyPlan = coords.length === 0;
+  if (isEmptyPlan) coords.push([0, 0], [40, 24]);
 
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   coords.forEach(([x, y]) => {
@@ -318,14 +337,16 @@ function buildScenarioSvgPlan(scenarioInput, opts) {
   const sy = (y) => (oy + (maxY - y) * scale).toFixed(1);
 
   const svgItems = [];
-  if (useRef) {
-    REF_COMPOUND_FOOTPRINTS.forEach((b) => {
+  if (isEmptyPlan) {
+    svgItems.push(`<text x="${(W * 0.5).toFixed(1)}" y="${(H * 0.48).toFixed(1)}" fill="#e2e8f0" font-size="14" text-anchor="middle" font-family="Segoe UI, Arial">No buildings or planned changes yet</text>`);
+  } else if (useRef) {
+    activeFootprints.forEach((b) => {
       const rx = Number(sx(b.x0));
       const ry = Number(sy(b.y1));
       const rw = Math.abs(Number(sx(b.x1)) - rx);
       const rh = Math.abs(Number(sy(b.y0)) - ry);
-      svgItems.push(`<rect x="${rx}" y="${ry}" width="${rw.toFixed(1)}" height="${rh.toFixed(1)}" fill="rgba(56,189,248,0.08)" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4 3" />`);
-      svgItems.push(`<text x="${(rx + 6).toFixed(1)}" y="${(ry + 16).toFixed(1)}" fill="#cbd5e1" font-size="11" font-family="Segoe UI, Arial">${_ecEsc(b.label)}</text>`);
+      svgItems.push(`<rect x="${rx}" y="${ry}" width="${rw.toFixed(1)}" height="${rh.toFixed(1)}" fill="rgba(56,189,248,0.12)" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 3" />`);
+      svgItems.push(`<text x="${(rx + 6).toFixed(1)}" y="${(ry + 18).toFixed(1)}" fill="#f8fafc" font-size="12" font-family="Segoe UI, Arial">${_ecEsc(b.label)}</text>`);
     });
   }
 
@@ -337,7 +358,7 @@ function buildScenarioSvgPlan(scenarioInput, opts) {
       const cx = sx(Number(pts[0][0]) || 0);
       const cy = sy(Number(pts[0][1]) || 0);
       svgItems.push(`<circle cx="${cx}" cy="${cy}" r="5.5" fill="${info.hex}" stroke="#0f172a" stroke-width="1.4" />`);
-      svgItems.push(`<text x="${(Number(cx) + 8).toFixed(1)}" y="${(Number(cy) + 3).toFixed(1)}" fill="#e2e8f0" font-size="10" font-family="Segoe UI, Arial">${_ecEsc(el.name || el.toolId)}</text>`);
+      svgItems.push(`<text x="${(Number(cx) + 8).toFixed(1)}" y="${(Number(cy) + 4).toFixed(1)}" fill="#f8fafc" font-size="12" font-family="Segoe UI, Arial">${_ecEsc(el.name || el.toolId)}</text>`);
     } else {
       let totalLen = 0;
       const poly = pts.map((p, idx) => {
@@ -349,7 +370,7 @@ function buildScenarioSvgPlan(scenarioInput, opts) {
       svgItems.push(`<polyline points="${poly}" fill="none" stroke="${info.hex}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />`);
       const mx = sx(((Number(pts[0][0]) || 0) + (Number(pts[pts.length - 1][0]) || 0)) * 0.5);
       const my = sy(((Number(pts[0][1]) || 0) + (Number(pts[pts.length - 1][1]) || 0)) * 0.5);
-      svgItems.push(`<text x="${mx}" y="${(Number(my) - 6).toFixed(1)}" fill="#f8fafc" font-size="10" text-anchor="middle" font-family="Consolas, monospace">${_ecEsc(_ecFmtFtIn(totalLen))}</text>`);
+      svgItems.push(`<text x="${mx}" y="${(Number(my) - 6).toFixed(1)}" fill="#f8fafc" font-size="12" text-anchor="middle" font-family="Consolas, monospace">${_ecEsc(_ecFmtFtIn(totalLen))}</text>`);
     }
   });
 
@@ -358,17 +379,18 @@ function buildScenarioSvgPlan(scenarioInput, opts) {
 
   const prof = _ecPropProfile();
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" height="100%" style="background:#0b1220; border-radius:8px; display:block;">
+  <rect x="0" y="0" width="${W}" height="${H}" fill="#0b1220" rx="8" />
   <rect x="8" y="8" width="${W - 16}" height="${H - 16}" fill="none" stroke="#334155" stroke-width="1.2" />
   ${svgItems.join("\n  ")}
   <g transform="translate(${W - 54}, 38)">
-    <circle cx="0" cy="0" r="16" fill="rgba(15,23,42,0.8)" stroke="#475569" stroke-width="1.2" />
+    <circle cx="0" cy="0" r="16" fill="rgba(15,23,42,0.9)" stroke="#64748b" stroke-width="1.2" />
     <polygon points="0,-12 5,5 0,2 -5,5" fill="#ef4444" />
-    <text x="0" y="13" fill="#e2e8f0" font-size="9" font-weight="700" text-anchor="middle" font-family="Segoe UI, Arial">N</text>
+    <text x="0" y="13" fill="#f8fafc" font-size="11" font-weight="700" text-anchor="middle" font-family="Segoe UI, Arial">N</text>
   </g>
   <rect x="8" y="${H - 40}" width="${W - 16}" height="32" fill="#0f172a" stroke="#334155" stroke-width="1" />
-  <text x="18" y="${H - 20}" fill="#f8fafc" font-size="11.5" font-weight="700" font-family="Segoe UI, Arial">${_ecEsc(prof.code || "PARCEL")} 2D True-Scale Plan &mdash; ${_ecEsc(sc.name || sc.id)} (${els.length} elements)</text>
-  <line x1="${W - 190}" y1="${H - 22}" x2="${W - 190 + Number(barPx)}" y2="${H - 22}" stroke="#38bdf8" stroke-width="3" />
-  <text x="${W - 190}" y="${H - 27}" fill="#94a3b8" font-size="10" font-family="Consolas, monospace">Scale Bar: ${barFt}'-0" (${_ecEsc(prof.datumLabel || "EL. 0'-0\"")})</text>
+  <text x="18" y="${H - 20}" fill="#f8fafc" font-size="12" font-weight="700" font-family="Segoe UI, Arial">${_ecEsc(prof.code || "PARCEL")} 2D True-Scale Plan &mdash; ${_ecEsc(sc.name || sc.id)} (${els.length} elements)</text>
+  <line x1="${W - 210}" y1="${H - 22}" x2="${W - 210 + Number(barPx)}" y2="${H - 22}" stroke="#38bdf8" stroke-width="3" />
+  <text x="${W - 210}" y="${H - 27}" fill="#cbd5e1" font-size="11" font-family="Consolas, monospace">Scale: ${barFt}'-0" (${_ecEsc(prof.datumLabel || "EL. 0'-0\"")})</text>
 </svg>`;
 }
 
@@ -763,16 +785,16 @@ function _renderEngCalcTab(body) {
         </div>
         <div class="insp-prose">
           <strong>Roof Snow:</strong> ${snow.roofSnowPsf} psf · <strong>Total:</strong> ${snow.totalPsf} psf<br />
-          <strong>Allowable Clear Span:</strong> <span style="color:var(--primary); font-weight:700;">${_ecFmtFtIn(snow.allowableSpanFt)}</span>
+          <strong>Allowable Clear Span:</strong> <span style="color:var(--primary-text); font-weight:700;">${_ecFmtFtIn(snow.allowableSpanFt)}</span>
         </div>
       </div>
 
-      <div class="insp-card" style="margin:0; padding:10px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-          <strong style="font-size:12px;">🧱 Frost &amp; Concrete Estimator</strong>
+      <div class="insp-card" style="margin:0; padding:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong style="font-size:13px;">🧱 Frost &amp; Concrete Estimator</strong>
           <span class="equip-badge ${conc.depthIn >= reqFrostIn || conc.mode === "slab" ? "ACTIVE" : "ALERT"}">${conc.mode === "slab" ? "SLAB ESTIMATE" : frostLabel}</span>
         </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:11px; margin-bottom:8px;">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:12.5px; margin-bottom:8px;">
           <label style="grid-column:span 2;">Pour Type<select class="build-select" onchange="onEngCalcField('concreteMode', this.value, true)">
             <option value="pier" ${_engCalcInputs.concreteMode === "pier" ? "selected" : ""}>Frost Post Piers</option>
             <option value="trench" ${_engCalcInputs.concreteMode === "trench" ? "selected" : ""}>Strip Footing</option>
@@ -784,17 +806,17 @@ function _renderEngCalcTab(body) {
           <label>Waste (%)<input type="number" class="build-input" value="${_engCalcInputs.wastePct}" onchange="onEngCalcField('wastePct', this.value)" /></label>
         </div>
         <div class="insp-prose">
-          <strong>Ready-Mix:</strong> <span style="color:var(--primary); font-weight:700;">${conc.cubicYards} CY</span> (~$${conc.estReadyMixUsd})<br />
+          <strong>Ready-Mix:</strong> <span style="color:var(--primary-text); font-weight:700;">${conc.cubicYards} CY</span> (~$${conc.estReadyMixUsd})<br />
           <strong>80-lb Bags:</strong> ${conc.bags80lb} bags (${conc.cubicFeet} cu ft)
         </div>
       </div>
 
-      <div class="insp-card" style="margin:0; padding:10px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-          <strong style="font-size:12px;">🔥 LP Autonomy &amp; Well TDH</strong>
+      <div class="insp-card" style="margin:0; padding:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong style="font-size:13px;">🔥 LP Autonomy &amp; Well TDH</strong>
           <span class="equip-badge ACTIVE">${util.recommendedHp} Pump</span>
         </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:11px; margin-bottom:8px;">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:12.5px; margin-bottom:8px;">
           <label>LP Tank(s) Gal<input type="number" class="build-input" value="${_engCalcInputs.tankGal}" onchange="onEngCalcField('tankGal', this.value)" /></label>
           <label>Burner BTU/hr<input type="number" step="5000" class="build-input" value="${_engCalcInputs.btuPerHr}" onchange="onEngCalcField('btuPerHr', this.value)" /></label>
           <label>Duty Cycle (%)<input type="number" class="build-input" value="${_engCalcInputs.dutyPct}" onchange="onEngCalcField('dutyPct', this.value)" /></label>
@@ -804,7 +826,7 @@ function _renderEngCalcTab(body) {
         </div>
         <div class="insp-prose">
           <strong>LP Burn:</strong> ${util.galPerDay} gal/day · <strong>Refill @:</strong> ~${util.refillTriggerDays} days (${util.autonomyDays}d max)<br />
-          <strong>Total Dynamic Head:</strong> <span style="color:var(--primary); font-weight:700;">${util.tdhFt} ft</span> &rarr; <strong>${util.recommendedHp}</strong>
+          <strong>Total Dynamic Head:</strong> <span style="color:var(--primary-text); font-weight:700;">${util.tdhFt} ft</span> &rarr; <strong>${util.recommendedHp}</strong>
         </div>
       </div>
     </div>
@@ -818,20 +840,20 @@ function _renderEngGanttTab(body) {
 
   const headerMonths = Array.from({ length: cols }, (_, i) => {
     const mName = monthNames[(sched.startCalendarMonth - 1 + i) % 12];
-    return `<div style="flex:1; min-width:34px; text-align:center; font-size:10px; font-weight:700; color:var(--muted-foreground); border-left:1px solid var(--border); padding:2px 0;">M${i + 1}<br/>${mName}</div>`;
+    return `<div style="flex:1; min-width:42px; text-align:center; font-size:12px; font-weight:700; color:var(--muted-foreground); border-left:1px solid var(--border); padding:4px 0;">M${i + 1}<br/>${mName}</div>`;
   }).join("");
 
   const bars = sched.items.slice(0, 61).map((it) => {
     const leftPct = Math.min(95, (it.startMonth / cols) * 100);
     const widthPct = Math.max(4, (Math.max(1, it.durationMonths || 1) / cols) * 100);
-    const barCol = it.status === "Done" ? "#10b981" : it.season === "FROST_FREE" ? "#f59e0b" : "#38bdf8";
+    const barCol = it.status === "Done" ? "#34d399" : it.season === "FROST_FREE" ? "#fbbf24" : "#38bdf8";
     return `
-      <div style="display:flex; align-items:center; gap:8px; padding:4px 6px; border-bottom:1px solid var(--border); font-size:11px;">
+      <div style="display:flex; align-items:center; gap:8px; padding:6px 8px; border-bottom:1px solid var(--border); font-size:12.5px;">
         <div style="width:240px; flex-shrink:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${_ecEsc(it.title)}">
           <strong>${_ecEsc(it.code)}</strong> <span style="color:var(--muted-foreground);">${_ecEsc(it.title)}</span>
         </div>
-        <div style="flex:1; height:18px; background:var(--muted); border-radius:4px; position:relative; overflow:hidden;">
-          <div style="position:absolute; top:2px; bottom:2px; left:${leftPct.toFixed(1)}%; width:${widthPct.toFixed(1)}%; background:${barCol}; border-radius:3px; display:flex; align-items:center; padding:0 5px; font-size:10px; font-weight:700; color:#0f172a; white-space:nowrap;">
+        <div style="flex:1; height:22px; background:var(--surface-subtle, var(--card)); border-radius:4px; position:relative; overflow:hidden;">
+          <div style="position:absolute; top:2px; bottom:2px; left:${leftPct.toFixed(1)}%; width:${widthPct.toFixed(1)}%; background:${barCol}; border-radius:3px; display:flex; align-items:center; padding:0 6px; font-size:12px; font-weight:700; color:#0f172a; white-space:nowrap;">
             M${it.startMonth + 1}..M${Math.max(it.startMonth + 1, it.endMonth)} ($${Math.round(it.estMid).toLocaleString()})
           </div>
         </div>
@@ -842,19 +864,19 @@ function _renderEngGanttTab(body) {
   body.innerHTML = `
     <div class="equip-row" style="margin-bottom:8px;">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-        <div><strong>Topological WBS Gantt Schedule (${sched.items.length} WPs · ${sched.totalMonths} Months Horizon)</strong> &mdash; Respects upstream prerequisites &amp; seasonal frost-free window.</div>
+        <div><strong>Project Schedule Timeline (${sched.items.length} projects · ${sched.totalMonths} months)</strong> &mdash; Respects prerequisites and frost-free seasons.</div>
         <div style="display:inline-flex; gap:6px; align-items:center;">
-          <select class="build-select" style="width:130px;" onchange="onEngGanttStartMonth(this.value)">
+          <select class="build-select" aria-label="Project kickoff month" style="width:140px;" onchange="onEngGanttStartMonth(this.value)">
             ${monthNames.map((mn, i) => `<option value="${i + 1}" ${_engGanttOpts.startCalendarMonth === i + 1 ? "selected" : ""}>Kickoff: ${mn}</option>`).join("")}
           </select>
-          <button class="ot-chip" data-active="true" onclick="exportWbsGanttCsv()">Export CSV</button>
-          <button class="ot-chip" onclick="exportWbsGanttMd()">Export Markdown</button>
+          <button type="button" class="ot-chip" data-active="true" onclick="exportWbsGanttCsv()">Export CSV</button>
+          <button type="button" class="ot-chip" onclick="exportWbsGanttMd()">Export Markdown</button>
         </div>
       </div>
     </div>
-    <div style="border:1px solid var(--border); border-radius:8px; overflow:hidden; background:var(--background);">
-      <div style="display:flex; align-items:center; gap:8px; padding:4px 6px; background:var(--card); border-bottom:1px solid var(--border);">
-        <div style="width:240px; flex-shrink:0; font-size:11px; font-weight:700;">Work Package (Amber = Frost-Free Only)</div>
+    <div style="border:1px solid var(--border); border-radius:8px; overflow:auto; background:var(--background);">
+      <div style="display:flex; align-items:center; gap:8px; padding:6px 8px; background:var(--card); border-bottom:1px solid var(--border);">
+        <div style="width:240px; flex-shrink:0; font-size:12.5px; font-weight:700;">Project (Amber = Frost-Free Only)</div>
         <div style="flex:1; display:flex;">${headerMonths}</div>
       </div>
       <div>${bars}</div>
@@ -872,10 +894,10 @@ function _renderEngBidsTab(body) {
   const wpOpts = wps.slice(0, 61).map((w) => `<option value="${_ecEsc(w.project_code)}">${_ecEsc(w.project_code)} — ${_ecEsc(w.project_title.slice(0, 42))}</option>`).join("");
 
   const rowsHtml = filtered.length === 0
-    ? `<div class="insp-card"><div class="insp-prose">No contractor bids logged yet. Enter a vendor quote on the left to compare against your project portfolio baseline estimates (persists to <code>ContractorQuotes.json</code>).</div></div>`
+    ? `<div class="insp-card"><div class="insp-prose">No contractor bids logged yet. Enter a vendor quote on the left to compare against your project baseline estimates.</div></div>`
     : filtered.map((q) => {
         const sign = q.deltaUsd > 0 ? "+" : "";
-        const col = q.deltaUsd <= 0 ? "#10b981" : "#f59e0b";
+        const col = q.deltaUsd <= 0 ? "var(--accent-green)" : "var(--accent-amber)";
         return `
           <div class="equip-row">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -885,47 +907,47 @@ function _renderEngBidsTab(body) {
                 ${q.isLowestForWp ? `<span class="equip-badge ACTIVE" style="margin-left:5px;">LOWEST BID</span>` : ""}
               </div>
               <div style="display:inline-flex; gap:6px; align-items:center;">
-                <span style="font-weight:700; font-size:13px;">$${q.amountUsd.toLocaleString()}</span>
-                <span style="font-size:11px; color:${col};">${q.estMid > 0 ? `${sign}$${q.deltaUsd.toLocaleString()} (${sign}${q.deltaPct}%) vs est` : "No WBS est"}</span>
-                <select class="build-select" style="width:110px;" onchange="updateContractorQuoteStatus('${_ecEsc(q.id)}', this.value)">
+                <span style="font-weight:700; font-size:13.5px;">$${q.amountUsd.toLocaleString()}</span>
+                <span style="font-size:12px; color:${col}; font-weight:600;">${q.estMid > 0 ? `${sign}$${q.deltaUsd.toLocaleString()} (${sign}${q.deltaPct}%) vs est` : "No estimate"}</span>
+                <select class="build-select" aria-label="Quote status for ${_ecEsc(q.vendor)}" style="width:120px;" onchange="updateContractorQuoteStatus('${_ecEsc(q.id)}', this.value)">
                   ${["Received", "Shortlisted", "Awarded", "Declined"].map((s) => `<option value="${s}" ${q.status === s ? "selected" : ""}>${s}</option>`).join("")}
                 </select>
-                <button class="ot-chip" data-active="true" onclick="acceptContractorQuoteToBudget('${_ecEsc(q.id)}')" title="Accept this quote and link it to your project budget">Accept &rarr; Budget</button>
-                <button class="ot-chip" onclick="deleteContractorQuote('${_ecEsc(q.id)}')">Delete</button>
+                <button type="button" class="ot-chip" data-active="true" onclick="acceptContractorQuoteToBudget('${_ecEsc(q.id)}')" title="Accept this quote and link it to your project budget">Accept &rarr; Budget</button>
+                <button type="button" class="ot-chip" onclick="deleteContractorQuote('${_ecEsc(q.id)}')">Delete</button>
               </div>
             </div>
-            ${q.notes ? `<div style="font-size:11px; color:var(--muted-foreground);">${_ecEsc(q.notes)}</div>` : ""}
+            ${q.notes ? `<div style="font-size:12.5px; color:var(--muted-foreground);">${_ecEsc(q.notes)}</div>` : ""}
           </div>
         `;
       }).join("");
 
   body.innerHTML = `
-    <div style="display:grid; grid-template-columns:340px 1fr; gap:10px;">
-      <div class="insp-card" style="margin:0; padding:10px;">
-        <div style="font-weight:700; font-size:12px; margin-bottom:6px;">Log Contractor Bid / Quote</div>
-        <div style="display:flex; flex-direction:column; gap:6px;">
-          <select data-eng-role="qt-wp" class="build-select">${wpOpts}</select>
-          <input data-eng-role="qt-vendor" type="text" class="build-input" placeholder="Contractor / Vendor Name (e.g., Summit Electric LLC)" />
+    <div style="display:grid; grid-template-columns:340px 1fr; gap:12px;">
+      <div class="insp-card" style="margin:0; padding:12px;">
+        <div style="font-weight:700; font-size:13.5px; margin-bottom:8px;">Log Contractor Bid / Quote</div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <select data-eng-role="qt-wp" aria-label="Project for quote" class="build-select">${wpOpts}</select>
+          <input data-eng-role="qt-vendor" aria-label="Contractor or vendor name" type="text" class="build-input" placeholder="Contractor / Vendor Name (e.g., Summit Electric LLC)" />
           <div style="display:flex; gap:6px;">
-            <input data-eng-role="qt-amount" type="number" class="build-input" placeholder="Amount ($)" style="flex:1;" />
-            <select data-eng-role="qt-status" class="build-select" style="width:120px;">
+            <input data-eng-role="qt-amount" aria-label="Quote amount in dollars" type="number" class="build-input" placeholder="Amount ($)" style="flex:1;" />
+            <select data-eng-role="qt-status" aria-label="Quote status" class="build-select" style="width:124px;">
               <option value="Received">Received</option>
               <option value="Shortlisted">Shortlisted</option>
               <option value="Awarded">Awarded</option>
               <option value="Declined">Declined</option>
             </select>
           </div>
-          <input data-eng-role="qt-notes" type="text" class="build-input" placeholder="Scope exclusions, warranty, or lead time…" />
-          <button class="ot-chip" data-active="true" onclick="submitContractorQuote()">+ Add Contractor Quote</button>
-          <button class="ot-chip" onclick="exportContractorQuotesCsv()">Export Quotes Comparison CSV</button>
-          <button class="ot-chip" data-active="true" onclick="exportContractorBidPacketHtml()">Print Bid Packet</button>
+          <input data-eng-role="qt-notes" aria-label="Scope exclusions, warranty, or lead time" type="text" class="build-input" placeholder="Scope exclusions, warranty, or lead time…" />
+          <button type="button" class="ot-chip" data-active="true" onclick="submitContractorQuote()">+ Add Contractor Quote</button>
+          <button type="button" class="ot-chip" onclick="exportContractorQuotesCsv()">Export Quotes Comparison CSV</button>
+          <button type="button" class="ot-chip" data-active="true" onclick="exportContractorBidPacketHtml()">Print Bid Packet</button>
         </div>
       </div>
-      <div style="display:flex; flex-direction:column; gap:6px;">
-        <div class="equip-row" style="background:var(--muted);">
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <div class="equip-row" style="background:var(--surface-subtle, var(--card));">
           <div style="display:flex; justify-content:space-between; align-items:center;">
             <strong>Active Contractor Quotes (${filtered.length})</strong>
-            <select class="build-select" style="width:140px;" onchange="onEngQuoteFilterChange(this.value)">
+            <select class="build-select" aria-label="Filter contractor quotes by status" style="width:150px;" onchange="onEngQuoteFilterChange(this.value)">
               <option value="ALL" ${_engQuoteFilter === "ALL" ? "selected" : ""}>All Statuses</option>
               <option value="Received" ${_engQuoteFilter === "Received" ? "selected" : ""}>Received</option>
               <option value="Shortlisted" ${_engQuoteFilter === "Shortlisted" ? "selected" : ""}>Shortlisted</option>

@@ -321,7 +321,7 @@ function renderGapsPane() {
   const items = Object.values(ITEMS).filter(it => it.gapIds && it.gapIds.length);
   items.sort((a, b) => (a.id === state.selectedId ? -1 : b.id === state.selectedId ? 1 : 0));
   box.innerHTML = items.map(it => `
-    <div class="insp-card" style="cursor:pointer; ${it.id === state.selectedId ? 'border-color:var(--primary);' : ''}" onclick="selectItem('${it.id}', true)">
+    <div class="insp-card" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" style="cursor:pointer; ${it.id === state.selectedId ? 'border-color:var(--primary);' : ''}" onclick="selectItem('${it.id}', true)">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:3px;">
         <strong style="font-size:12px;">${it.name}</strong>
         <span class="gap-chip">${it.gapIds[0]}${it.gapIds.length > 1 ? ' +' + (it.gapIds.length - 1) : ''}</span>
@@ -865,17 +865,122 @@ window.addEventListener("keydown", e => {
   const act = document.activeElement;
   const tag = act?.tagName;
   const inpType = (act?.type || "").toLowerCase();
-  const typing = tag === "TEXTAREA" || (tag === "INPUT" && !["range","checkbox","radio","button","color"].includes(inpType));
-  if ((e.key === "k" && (e.ctrlKey || e.metaKey)) || (!typing && e.key === "/")) {
-    e.preventDefault(); cmdOpen ? closeSearchModal() : openSearchModal(); return;
+  const typing = tag === "TEXTAREA" || tag === "SELECT" || (tag === "INPUT" && !["range","checkbox","radio","button","color"].includes(inpType));
+  const cmdModalEl = document.getElementById("cmd-modal");
+  const isSearchOpen = !!(cmdModalEl && cmdModalEl.style.display === "flex");
+  if (!isSearchOpen && typeof cmdOpen !== "undefined" && cmdOpen) {
+    if (typeof syncSearchClosedState === "function") syncSearchClosedState();
+    else cmdOpen = false;
   }
-  if (cmdOpen) {
+  if ((e.key === "k" && (e.ctrlKey || e.metaKey)) || (!typing && e.key === "/")) {
+    e.preventDefault(); isSearchOpen ? closeSearchModal() : openSearchModal(); return;
+  }
+  if (isSearchOpen) {
     if (e.key === "Escape") closeSearchModal();
     else if (e.key === "ArrowDown") { e.preventDefault(); cmdIdx = Math.min(cmdResults.length - 1, cmdIdx + 1); renderSearchList(); }
     else if (e.key === "ArrowUp")   { e.preventDefault(); cmdIdx = Math.max(0, cmdIdx - 1); renderSearchList(); }
     else if (e.key === "Enter")     { e.preventDefault(); execSearchResult(cmdIdx); }
     return;
   }
+
+  // 1. Lightboxes & transient popups
+  const pvModal = document.getElementById("photo-lightbox-modal");
+  if (pvModal && pvModal.style.display === "flex") {
+    if (e.key === "Escape" && typeof closePhotoLightbox === "function") closePhotoLightbox();
+    else if (e.key === "ArrowLeft" && typeof stepPhotoLightbox === "function") { e.preventDefault(); stepPhotoLightbox(-1); }
+    else if (e.key === "ArrowRight" && typeof stepPhotoLightbox === "function") { e.preventDefault(); stepPhotoLightbox(1); }
+    return;
+  }
+  const ptLbModal = document.getElementById("pt-lightbox-modal");
+  if (ptLbModal && ptLbModal.style.display === "flex") {
+    if (e.key === "Escape" && typeof closePhotoTimelineLightbox === "function") closePhotoTimelineLightbox();
+    return;
+  }
+  const ctxMenu = document.getElementById("ctx-menu-3d");
+  if (ctxMenu && ctxMenu.style.display === "flex") {
+    if (e.key === "Escape") close3dContextMenu();
+    return;
+  }
+  const spotCard = document.getElementById("pc-spotlight-card");
+  if (spotCard && spotCard.style.display === "block") {
+    if (e.key === "Escape" && typeof closeSpotlightTour === "function") closeSpotlightTour();
+    return;
+  }
+
+  // 2. Active 3D draw/edit tools
+  if (!typing && window.__pcPathDraw && window.__pcPathDraw.active) {
+    if (e.key === "Escape" && typeof cancelPathDrawMode === "function") { cancelPathDrawMode(); return; }
+    if (e.key === "Enter" && typeof finishPathDrawMode === "function") {
+      e.preventDefault();
+      finishPathDrawMode();
+      return;
+    }
+    if ((e.key === "Backspace" || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z")) && typeof undoPathDrawPoint === "function") {
+      e.preventDefault();
+      undoPathDrawPoint();
+      return;
+    }
+  }
+  if (!typing && window.__pcStructEdit && window.__pcStructEdit.active) {
+    if (e.key === "Escape" && typeof stopDirectEditStructure3D === "function") { stopDirectEditStructure3D(); return; }
+    if ((e.key === "r" || e.key === "R") && typeof rotateDirectStructureUI === "function") {
+      e.preventDefault();
+      rotateDirectStructureUI(e.shiftKey ? 90 : 15);
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && typeof undoDirectStructureTransform === "function") {
+      e.preventDefault();
+      undoDirectStructureTransform();
+      return;
+    }
+  }
+  if (!typing && window.__pcMapPlacement && window.__pcMapPlacement.active) {
+    if (e.key === "Escape" && typeof cancelMapPlacementMode === "function") { cancelMapPlacementMode(); return; }
+    if ((e.key === "r" || e.key === "R") && typeof rotateMapPlacement === "function") {
+      e.preventDefault();
+      rotateMapPlacement(e.shiftKey ? 90 : 15);
+      return;
+    }
+  }
+
+  // 3. Global Undo / Redo across all workspaces (Home, Properties, Projects, Utilities, Library, 3D View)
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !typing) {
+    e.preventDefault();
+    const in3d = typeof getActiveWorkspace !== "function" || getActiveWorkspace() === "3d";
+    const hasScenUndo = typeof SCEN_STATE !== "undefined" && Array.isArray(SCEN_STATE.undoStack) && SCEN_STATE.undoStack.length > 0;
+    if (e.shiftKey) {
+      if (!in3d && typeof canRedoGlobal === "function" && canRedoGlobal()) redoGlobalAction();
+      else if (typeof redoScenarioEdit === "function") redoScenarioEdit();
+      else if (typeof canRedoGlobal === "function" && canRedoGlobal()) redoGlobalAction();
+    } else if (!in3d && typeof canUndoGlobal === "function" && canUndoGlobal()) {
+      undoGlobalAction();
+    } else if (hasScenUndo) {
+      undoScenarioEdit();
+    } else if (typeof canUndoGlobal === "function" && canUndoGlobal()) {
+      undoGlobalAction();
+    }
+    return;
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y" && !typing) {
+    e.preventDefault();
+    const in3d = typeof getActiveWorkspace !== "function" || getActiveWorkspace() === "3d";
+    if (!in3d && typeof canRedoGlobal === "function" && canRedoGlobal()) redoGlobalAction();
+    else if (typeof redoScenarioEdit === "function") redoScenarioEdit();
+    else if (typeof canRedoGlobal === "function" && canRedoGlobal()) redoGlobalAction();
+    return;
+  }
+
+  // 4. Global Alt+1..6 & Alt+, workspace navigation
+  if (!typing && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+    const wsMap = { "1": "home", "2": "3d", "3": "properties", "4": "projects", "5": "utilities", "6": "library", ",": "settings" };
+    if (wsMap[e.key] && typeof setActiveWorkspace === "function") {
+      e.preventDefault();
+      setActiveWorkspace(wsMap[e.key]);
+      return;
+    }
+  }
+
+  // 5. Full-page workspace & tool Escape handlers
   const eqModal = document.getElementById("equip-modal");
   if (eqModal && eqModal.style.display === "flex") {
     if (e.key === "Escape") closeEquipmentRegister();
@@ -884,13 +989,6 @@ window.addEventListener("keydown", e => {
   const cmpModal = document.getElementById("scenario-compare-modal");
   if (cmpModal && cmpModal.style.display === "flex") {
     if (e.key === "Escape") closeScenarioCompareModal();
-    return;
-  }
-  const pvModal = document.getElementById("photo-lightbox-modal");
-  if (pvModal && pvModal.style.display === "flex") {
-    if (e.key === "Escape" && typeof closePhotoLightbox === "function") closePhotoLightbox();
-    else if (e.key === "ArrowLeft" && typeof stepPhotoLightbox === "function") { e.preventDefault(); stepPhotoLightbox(-1); }
-    else if (e.key === "ArrowRight" && typeof stepPhotoLightbox === "function") { e.preventDefault(); stepPhotoLightbox(1); }
     return;
   }
   const rmModal = document.getElementById("roadmap-modal");
@@ -923,48 +1021,22 @@ window.addEventListener("keydown", e => {
     if (e.key === "Escape" && typeof closeDashboardModal === "function") closeDashboardModal();
     return;
   }
-  if (!typing && window.__pcPathDraw && window.__pcPathDraw.active) {
-    if (e.key === "Escape" && typeof cancelPathDrawMode === "function") { cancelPathDrawMode(); return; }
-    if (e.key === "Enter" && typeof finishPathDrawMode === "function") {
-      e.preventDefault();
-      finishPathDrawMode();
-      return;
-    }
-    if ((e.key === "Backspace" || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z")) && typeof undoPathDrawPoint === "function") {
-      e.preventDefault();
-      undoPathDrawPoint();
-      return;
-    }
-  }
-  if (!typing && window.__pcStructEdit && window.__pcStructEdit.active) {
-    if (e.key === "Escape" && typeof stopDirectEditStructure3D === "function") { stopDirectEditStructure3D(); return; }
-    if ((e.key === "r" || e.key === "R") && typeof rotateDirectStructureUI === "function") {
-      e.preventDefault();
-      rotateDirectStructureUI(e.shiftKey ? 90 : 15);
-      return;
-    }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && typeof undoDirectStructureTransform === "function") {
-      e.preventDefault();
-      undoDirectStructureTransform();
-      return;
-    }
-  }
   const onbModal = document.getElementById("onboarding-modal");
   if (onbModal && onbModal.style.display === "flex") {
     if (e.key === "Escape" && typeof closeOnboardingWizard === "function") closeOnboardingWizard(false);
     return;
   }
-  if (!typing && window.__pcMapPlacement && window.__pcMapPlacement.active) {
-    if (e.key === "Escape" && typeof cancelMapPlacementMode === "function") { cancelMapPlacementMode(); return; }
-    if ((e.key === "r" || e.key === "R") && typeof rotateMapPlacement === "function") {
-      e.preventDefault();
-      rotateMapPlacement(e.shiftKey ? 90 : 15);
-      return;
-    }
+  const aiModal = document.getElementById("ai-assistant-modal");
+  if (aiModal && aiModal.style.display === "flex") {
+    if (e.key === "Escape" && typeof closeAiAssistantModal === "function") closeAiAssistantModal();
+    return;
   }
   const propModal = document.getElementById("property-modal");
   if (propModal && propModal.style.display === "flex") {
-    if (e.key === "Escape" && typeof closePropertyHubModal === "function") closePropertyHubModal();
+    if (e.key === "Escape") {
+      if (typeof stepBackPropertySubView === "function" && stepBackPropertySubView()) return;
+      if (typeof closePropertyHubModal === "function") closePropertyHubModal();
+    }
     return;
   }
   const bmModal = document.getElementById("bookmark-modal");
@@ -992,16 +1064,6 @@ window.addEventListener("keydown", e => {
     if (e.key === "Escape") closeCostBookModal();
     return;
   }
-  const ctxMenu = document.getElementById("ctx-menu-3d");
-  if (ctxMenu && ctxMenu.style.display === "flex") {
-    if (e.key === "Escape") close3dContextMenu();
-    return;
-  }
-  const spotCard = document.getElementById("pc-spotlight-card");
-  if (spotCard && spotCard.style.display === "block") {
-    if (e.key === "Escape" && typeof closeSpotlightTour === "function") closeSpotlightTour();
-    return;
-  }
   const gdModal = document.getElementById("guide-modal");
   if (gdModal && gdModal.style.display === "flex") {
     if (e.key === "Escape" && typeof closeGuidesModal === "function") closeGuidesModal();
@@ -1009,7 +1071,10 @@ window.addEventListener("keydown", e => {
   }
   const wbsModal = document.getElementById("wbs-modal");
   if (wbsModal && wbsModal.style.display === "flex") {
-    if (e.key === "Escape" && typeof closeWbsPortfolioModal === "function") closeWbsPortfolioModal();
+    if (e.key === "Escape") {
+      if (typeof stepBackWbsSubView === "function" && stepBackWbsSubView()) return;
+      if (typeof closeWbsPortfolioModal === "function") closeWbsPortfolioModal();
+    }
     return;
   }
   const utModal = document.getElementById("utilities-modal");
@@ -1025,31 +1090,6 @@ window.addEventListener("keydown", e => {
   const ecModal = document.getElementById("engcad-modal");
   if (ecModal && ecModal.style.display === "flex") {
     if (e.key === "Escape" && typeof closeEngCadModal === "function") closeEngCadModal();
-    return;
-  }
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !typing) {
-    e.preventDefault();
-    const in3d = typeof getActiveWorkspace !== "function" || getActiveWorkspace() === "3d";
-    const hasScenUndo = typeof SCEN_STATE !== "undefined" && Array.isArray(SCEN_STATE.undoStack) && SCEN_STATE.undoStack.length > 0;
-    if (e.shiftKey) {
-      if (!in3d && typeof canRedoGlobal === "function" && canRedoGlobal()) redoGlobalAction();
-      else if (typeof redoScenarioEdit === "function") redoScenarioEdit();
-      else if (typeof canRedoGlobal === "function" && canRedoGlobal()) redoGlobalAction();
-    } else if (!in3d && typeof canUndoGlobal === "function" && canUndoGlobal()) {
-      undoGlobalAction();
-    } else if (hasScenUndo) {
-      undoScenarioEdit();
-    } else if (typeof canUndoGlobal === "function" && canUndoGlobal()) {
-      undoGlobalAction();
-    }
-    return;
-  }
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y" && !typing) {
-    e.preventDefault();
-    const in3d = typeof getActiveWorkspace !== "function" || getActiveWorkspace() === "3d";
-    if (!in3d && typeof canRedoGlobal === "function" && canRedoGlobal()) redoGlobalAction();
-    else if (typeof redoScenarioEdit === "function") redoScenarioEdit();
-    else if (typeof canRedoGlobal === "function" && canRedoGlobal()) redoGlobalAction();
     return;
   }
   if (typing) return;
