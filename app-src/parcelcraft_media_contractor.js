@@ -133,6 +133,9 @@
           const parsed = JSON.parse(txt);
           if (typeof r.applyPropertySeedBundle === "function") {
             r.applyPropertySeedBundle(parsed, true);
+            if (typeof r.__registerImportedSeedProperty === "function") {
+              Promise.resolve(r.__registerImportedSeedProperty(parsed)).catch(() => {});
+            }
             if (typeof r.showDesktopToast === "function") {
               r.showDesktopToast("Property File Imported", name, { hideFileActions: true });
             }
@@ -344,6 +347,10 @@
 
   function getPhotoTagOverrides() {
     const r = _mcRoot();
+    const isDesk = typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime();
+    if (isDesk) {
+      return (r.__photoTagOverrides && typeof r.__photoTagOverrides === "object") ? r.__photoTagOverrides : {};
+    }
     try {
       if (typeof localStorage !== "undefined" && localStorage.getItem) {
         const raw = localStorage.getItem(PHOTO_TAG_OVERRIDES_KEY);
@@ -366,11 +373,13 @@
     const clean = map && typeof map === "object" ? map : {};
     const r = _mcRoot();
     r.__photoTagOverrides = clean;
-    try {
-      if (typeof localStorage !== "undefined" && localStorage.setItem) {
-        localStorage.setItem(PHOTO_TAG_OVERRIDES_KEY, JSON.stringify(clean));
-      }
-    } catch (_) {}
+    if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+      try {
+        if (typeof localStorage !== "undefined" && localStorage.setItem) {
+          localStorage.setItem(PHOTO_TAG_OVERRIDES_KEY, JSON.stringify(clean));
+        }
+      } catch (_) {}
+    }
     if (persistDesktop !== false && typeof r.__persistPhotoTagOverrides === "function") {
       try { r.__persistPhotoTagOverrides(clean); } catch (_) {}
     }

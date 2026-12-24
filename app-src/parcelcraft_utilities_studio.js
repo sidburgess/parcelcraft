@@ -57,15 +57,19 @@ function getUtilRoot() {
 function getPanelEditsList() {
   const root = getUtilRoot();
   if (!Array.isArray(root.__panelCircuitEdits)) {
-    try {
-      if (typeof localStorage !== "undefined") {
-        const arr = JSON.parse(localStorage.getItem(PANEL_EDITS_STORAGE_KEY) || "[]");
-        root.__panelCircuitEdits = Array.isArray(arr) ? arr : [];
-      } else {
+    if (typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime()) {
+      root.__panelCircuitEdits = [];
+    } else {
+      try {
+        if (typeof localStorage !== "undefined") {
+          const arr = JSON.parse(localStorage.getItem(PANEL_EDITS_STORAGE_KEY) || "[]");
+          root.__panelCircuitEdits = Array.isArray(arr) ? arr : [];
+        } else {
+          root.__panelCircuitEdits = [];
+        }
+      } catch (e) {
         root.__panelCircuitEdits = [];
       }
-    } catch (e) {
-      root.__panelCircuitEdits = [];
     }
   }
   return root.__panelCircuitEdits;
@@ -75,24 +79,30 @@ function savePanelEditsList(list) {
   const clean = Array.isArray(list) ? list : [];
   const root = getUtilRoot();
   root.__panelCircuitEdits = clean;
-  try {
-    if (typeof localStorage !== "undefined") localStorage.setItem(PANEL_EDITS_STORAGE_KEY, JSON.stringify(clean));
-  } catch (e) {}
+  if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+    try {
+      if (typeof localStorage !== "undefined") localStorage.setItem(PANEL_EDITS_STORAGE_KEY, JSON.stringify(clean));
+    } catch (e) {}
+  }
   if (typeof root.__persistPanelEdits === "function") root.__persistPanelEdits(clean);
 }
 
 function getWaterWinterStateList() {
   const root = getUtilRoot();
   if (!Array.isArray(root.__waterWinterState)) {
-    try {
-      if (typeof localStorage !== "undefined") {
-        const arr = JSON.parse(localStorage.getItem(WATER_STATE_STORAGE_KEY) || "[]");
-        root.__waterWinterState = Array.isArray(arr) ? arr : [];
-      } else {
+    if (typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime()) {
+      root.__waterWinterState = [];
+    } else {
+      try {
+        if (typeof localStorage !== "undefined") {
+          const arr = JSON.parse(localStorage.getItem(WATER_STATE_STORAGE_KEY) || "[]");
+          root.__waterWinterState = Array.isArray(arr) ? arr : [];
+        } else {
+          root.__waterWinterState = [];
+        }
+      } catch (e) {
         root.__waterWinterState = [];
       }
-    } catch (e) {
-      root.__waterWinterState = [];
     }
   }
   return root.__waterWinterState;
@@ -102,9 +112,11 @@ function saveWaterWinterStateList(list) {
   const clean = Array.isArray(list) ? list : [];
   const root = getUtilRoot();
   root.__waterWinterState = clean;
-  try {
-    if (typeof localStorage !== "undefined") localStorage.setItem(WATER_STATE_STORAGE_KEY, JSON.stringify(clean));
-  } catch (e) {}
+  if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+    try {
+      if (typeof localStorage !== "undefined") localStorage.setItem(WATER_STATE_STORAGE_KEY, JSON.stringify(clean));
+    } catch (e) {}
+  }
   if (typeof root.__persistWaterState === "function") root.__persistWaterState(clean);
 }
 
@@ -113,6 +125,10 @@ const WATER_ROWS_STORAGE_KEY = "parcelcraft_water_rows_v1";
 
 function getRawPanelsData() {
   const root = getUtilRoot();
+  const isDesk = typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime();
+  if (isDesk) {
+    return { rows: Array.isArray(root.__drivePanelsRows) ? root.__drivePanelsRows : [], isLive: true };
+  }
   if (Array.isArray(root.__drivePanelsRows) && root.__drivePanelsRows.length > 0) {
     return { rows: root.__drivePanelsRows, isLive: true };
   }
@@ -134,9 +150,11 @@ function saveEditablePanelsRows(rows, persistRemote = true) {
   const root = getUtilRoot();
   const clean = Array.isArray(rows) ? rows : [];
   root.__drivePanelsRows = clean;
-  try {
-    if (typeof localStorage !== "undefined") localStorage.setItem(PANELS_ROWS_STORAGE_KEY, JSON.stringify(clean));
-  } catch (e) {}
+  if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+    try {
+      if (typeof localStorage !== "undefined") localStorage.setItem(PANELS_ROWS_STORAGE_KEY, JSON.stringify(clean));
+    } catch (e) {}
+  }
   if (persistRemote && typeof root.__persistPanelsRows === "function") {
     root.__persistPanelsRows(clean);
   }
@@ -146,6 +164,10 @@ function saveEditablePanelsRows(rows, persistRemote = true) {
 function getPropertyAccountsList() {
   const root = getUtilRoot();
   if (Array.isArray(root.__propertyAccounts)) return root.__propertyAccounts;
+  if (typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime()) {
+    root.__propertyAccounts = [];
+    return root.__propertyAccounts;
+  }
   try {
     const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(ACCOUNTS_STORAGE_KEY) || "null") : null;
     if (Array.isArray(saved)) {
@@ -160,9 +182,11 @@ function savePropertyAccountsList(list, persistRemote = true) {
   const root = getUtilRoot();
   const clean = Array.isArray(list) ? list.filter(Boolean) : [];
   root.__propertyAccounts = clean;
-  try {
-    if (typeof localStorage !== "undefined") localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(clean));
-  } catch (e) {}
+  if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+    try {
+      if (typeof localStorage !== "undefined") localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(clean));
+    } catch (e) {}
+  }
   if (persistRemote && typeof root.__persistPropertyAccounts === "function") {
     root.__persistPropertyAccounts(clean);
   }
@@ -199,6 +223,10 @@ function deletePropertyAccount(id) {
 function getPropertyLabTestsList() {
   const root = getUtilRoot();
   if (Array.isArray(root.__propertyLabTests)) return root.__propertyLabTests;
+  if (typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime()) {
+    root.__propertyLabTests = [];
+    return root.__propertyLabTests;
+  }
   try {
     const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(LAB_TESTS_STORAGE_KEY) || "null") : null;
     if (Array.isArray(saved)) {
@@ -213,9 +241,11 @@ function savePropertyLabTestsList(list, persistRemote = true) {
   const root = getUtilRoot();
   const clean = Array.isArray(list) ? list.filter(Boolean) : [];
   root.__propertyLabTests = clean;
-  try {
-    if (typeof localStorage !== "undefined") localStorage.setItem(LAB_TESTS_STORAGE_KEY, JSON.stringify(clean));
-  } catch (e) {}
+  if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+    try {
+      if (typeof localStorage !== "undefined") localStorage.setItem(LAB_TESTS_STORAGE_KEY, JSON.stringify(clean));
+    } catch (e) {}
+  }
   if (persistRemote && typeof root.__persistPropertyLabTests === "function") {
     root.__persistPropertyLabTests(clean);
   }
@@ -287,6 +317,10 @@ function deletePanelById(panelId) {
 
 function getRawWaterData() {
   const root = getUtilRoot();
+  const isDesk = typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime();
+  if (isDesk) {
+    return { rows: Array.isArray(root.__driveWaterRows) ? root.__driveWaterRows : [], isLive: true };
+  }
   if (Array.isArray(root.__driveWaterRows) && root.__driveWaterRows.length > 0) {
     return { rows: root.__driveWaterRows, isLive: true };
   }
@@ -308,9 +342,11 @@ function saveEditableWaterRows(rows, persistRemote = true) {
   const root = getUtilRoot();
   const clean = Array.isArray(rows) ? rows : [];
   root.__driveWaterRows = clean;
-  try {
-    if (typeof localStorage !== "undefined") localStorage.setItem(WATER_ROWS_STORAGE_KEY, JSON.stringify(clean));
-  } catch (e) {}
+  if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+    try {
+      if (typeof localStorage !== "undefined") localStorage.setItem(WATER_ROWS_STORAGE_KEY, JSON.stringify(clean));
+    } catch (e) {}
+  }
   if (persistRemote && typeof root.__persistWaterRows === "function") {
     root.__persistWaterRows(clean);
   }
@@ -889,8 +925,12 @@ function renderUtilitiesModal() {
   if (_utilActiveTab === "panels") {
     const panelMap = getMergedPanelCircuits(rawPanels.rows);
     const panelIds = Array.from(panelMap.keys());
-    if (!panelMap.has(_utilSelectedPanel) && panelIds.length) _utilSelectedPanel = panelIds[0];
-    const p = panelMap.get(_utilSelectedPanel);
+    if (!panelIds.length) {
+      _utilSelectedPanel = "";
+    } else if (!panelMap.has(_utilSelectedPanel)) {
+      _utilSelectedPanel = panelIds[0];
+    }
+    const p = _utilSelectedPanel ? panelMap.get(_utilSelectedPanel) : null;
 
     const pillsHtml = panelIds.map(pid => {
       const pi = panelMap.get(pid);
@@ -915,20 +955,20 @@ function renderUtilitiesModal() {
           </div>`).join("") || `<div class="equip-meta">No circuits logged on this side yet.</div>`}
       </div>`;
 
-    body.innerHTML = `
-      <div class="equip-row">
+    const panelsBodyHtml = p
+      ? `<div class="equip-row">
         <div style="display:flex; flex-wrap:wrap; gap:5px; align-items:center; justify-content:space-between;">
           <div style="display:flex; flex-wrap:wrap; gap:5px;">${pillsHtml}</div>
           <div style="display:flex; gap:5px;">
-            <button class="ot-chip" onclick="flyToUtilBuildingUI('${escUtil(p ? p.buildingId : "STR-01")}', false)">${isSimple ? "Show in 3D" : "Fly 3D"}</button>
+            <button class="ot-chip" onclick="flyToUtilBuildingUI('${escUtil(p.buildingId)}', false)">${isSimple ? "Show in 3D" : "Fly 3D"}</button>
             <button class="ot-chip" data-active="true" onclick="printPanelDirectoryUI()">Print Directory</button>
-            ${p ? `<button class="ot-chip" onclick="deleteSelectedPanelUI('${escUtil(p.panelId)}')" title="Remove this breaker panel">Delete Panel</button>` : ""}
+            <button class="ot-chip" onclick="deleteSelectedPanelUI('${escUtil(p.panelId)}')" title="Remove this breaker panel">Delete Panel</button>
           </div>
         </div>
-        ${p ? `<div class="equip-meta" style="margin-top:4px;">${p.headerRow && p.headerRow.load_description ? `<strong>${escUtil(p.headerRow.load_description)}</strong> · ` : ""}Meter: <strong>${escUtil(p.meterId)}</strong> · Main Breaker: <strong>${escUtil(p.mainAmps)}</strong> · Location: ${escUtil(p.location)} · ${p.twoPoleCount} 240V Breakers · ${p.gfciCount} GFCI</div>` : ""}
+        <div class="equip-meta" style="margin-top:4px;">${p.headerRow && p.headerRow.load_description ? `<strong>${escUtil(p.headerRow.load_description)}</strong> · ` : ""}Meter: <strong>${escUtil(p.meterId)}</strong> · Main Breaker: <strong>${escUtil(p.mainAmps)}</strong> · Location: ${escUtil(p.location)} · ${p.twoPoleCount} 240V Breakers · ${p.gfciCount} GFCI</div>
       </div>
       ${hazardHtml}
-      ${p ? `<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">${renderSide(p.oddSlots, isSimple ? "Left Side — Odd Breakers" : "Left Bus (Odd Slots)")}${renderSide(p.evenSlots, isSimple ? "Right Side — Even Breakers" : "Right Bus (Even Slots)")}</div>` : ""}
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">${renderSide(p.oddSlots, isSimple ? "Left Side — Odd Breakers" : "Left Bus (Odd Slots)")}${renderSide(p.evenSlots, isSimple ? "Right Side — Even Breakers" : "Right Bus (Even Slots)")}</div>
       <div class="equip-row">
         <div style="font-weight:700; margin-bottom:4px;">Add or Update a Breaker Circuit (${escUtil(_utilSelectedPanel || "Panel")})</div>
         <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
@@ -939,7 +979,13 @@ function renderUtilitiesModal() {
           <input id="util-add-desc" type="text" class="build-input" style="flex:1; min-width:160px;" placeholder="What it powers (e.g., Garage Outlets)" />
           <button id="btn-util-add-ckt" class="hdr-btn" data-active="true" onclick="saveCustomPanelCircuitUI()">Save Circuit</button>
         </div>
-      </div>
+      </div>`
+      : `<div class="equip-row">
+        <div class="equip-meta">No breaker panels logged yet. Open <strong>+ Add Breaker Panel</strong> below to add your first panel.</div>
+      </div>`;
+
+    body.innerHTML = `
+      ${panelsBodyHtml}
       <details class="pc-form-card util-add-panel-form">
         <summary class="pc-form-summary"><span>+ Add Breaker Panel</span><span class="ws-sub">Click to open form</span></summary>
         <div class="pc-form-body">

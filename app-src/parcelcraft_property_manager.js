@@ -9,6 +9,181 @@ const PROP_REG_KEY = "parcelcraft_registry_v1";
 const PROP_ROOMS_KEY = "parcelcraft_rooms_v1";
 const PROP_SITE_FEAT_KEY = "parcelcraft_site_features_v1";
 
+const PROPERTY_LOCAL_STORAGE_KEYS = [
+  "parcelcraft_profile_v1",
+  "parcelcraft_structures_v1",
+  "parcelcraft_registry_v1",
+  "parcelcraft_rooms_v1",
+  "parcelcraft_site_features_v1",
+  "parcelcraft_equipment_v1",
+  "parcelcraft_wbs_plan_v1",
+  "parcelcraft_wbs_state_v1",
+  "parcelcraft_expenses_v1",
+  "parcelcraft_history_v1",
+  "parcelcraft_maintenance_v1",
+  "parcelcraft_maint_log_v1",
+  "parcelcraft_panel_edits_v1",
+  "parcelcraft_panels_rows_v1",
+  "parcelcraft_water_state_v1",
+  "parcelcraft_water_rows_v1",
+  "parcelcraft_accounts_v1",
+  "parcelcraft_lab_tests_v1",
+  "parcelcraft_gap_state_v1",
+  "parcelcraft_custom_gaps_v1",
+  "parcelcraft_field_notes_v1",
+  "parcelcraft_contractor_quotes_v1",
+  "parcelcraft_costbook_v1",
+  "parcelcraft_scenarios_v1",
+  "parcelcraft_bookmarks_v1",
+  "parcelcraft_shopping_v1",
+  "parcelcraft_inspections_v1",
+  "parcelcraft_photo_tag_overrides_v1"
+];
+
+const APP_PREF_LOCAL_STORAGE_KEYS = [
+  "parcelcraft_app_settings_v1",
+  "parcelcraft_ux_mode_v1",
+  "parcelcraft_text_scale_v1",
+  "parcelcraft_onboarding_done_v1",
+  "parcelcraft_checklist_hidden_v1",
+  "parcelcraft_map_place_done_v1",
+  "parcelcraft_guide_progress_v1",
+  "parcelcraft_coach_collapsed_v1"
+];
+
+function isDesktopTauriRuntime() {
+  const root = _pmRoot();
+  return Boolean(root && (root.__TAURI_INTERNALS__ || root.__TAURI__));
+}
+
+function purgePropertyBrowserCache() {
+  let cleared = 0;
+  try {
+    if (typeof localStorage !== "undefined" && localStorage) {
+      PROPERTY_LOCAL_STORAGE_KEYS.forEach((k) => {
+        try {
+          if (typeof localStorage.getItem === "function") {
+            if (localStorage.getItem(k) !== null) cleared++;
+          }
+          if (typeof localStorage.removeItem === "function") {
+            localStorage.removeItem(k);
+          }
+        } catch (e) {}
+      });
+    }
+  } catch (e) {}
+  return cleared;
+}
+
+function purgeAllAppBrowserCache() {
+  let cleared = 0;
+  try {
+    if (typeof localStorage !== "undefined" && localStorage) {
+      const toRemove = new Set([...PROPERTY_LOCAL_STORAGE_KEYS, ...APP_PREF_LOCAL_STORAGE_KEYS]);
+      try {
+        const len = Number(localStorage.length || 0);
+        for (let i = 0; i < len; i++) {
+          const key = typeof localStorage.key === "function" ? localStorage.key(i) : null;
+          if (key && /^parcelcraft_/i.test(key)) toRemove.add(key);
+        }
+      } catch (e) {}
+      toRemove.forEach((k) => {
+        try {
+          if (typeof localStorage.getItem === "function" && localStorage.getItem(k) !== null) {
+            cleared++;
+          }
+          if (typeof localStorage.removeItem === "function") {
+            localStorage.removeItem(k);
+          }
+        } catch (e) {}
+      });
+      if (typeof localStorage.clear === "function") {
+        try { localStorage.clear(); } catch (e) {}
+      }
+    }
+  } catch (e) {}
+  try {
+    if (typeof sessionStorage !== "undefined" && sessionStorage && typeof sessionStorage.clear === "function") {
+      sessionStorage.clear();
+    }
+  } catch (e) {}
+  return cleared;
+}
+
+function resetAllInMemoryPropertyState(opts = {}) {
+  const root = _pmRoot();
+  const isDesk = isDesktopTauriRuntime();
+  root.__activePropertyProfile = isDesk
+    ? { ...DEFAULT_PROPERTY_PROFILE, address: "", municipality: "", parcelId: "", owners: "" }
+    : { ...DEFAULT_PROPERTY_PROFILE };
+  root.__activePropertyStructures = [];
+  root.__activePropertyRooms = [];
+  root.__activePropertySiteFeatures = [];
+  root.__activePropertyEquipment = [];
+  root.__wbsPlanData = typeof createEmptyWbsPlan === "function"
+    ? createEmptyWbsPlan()
+    : {
+        schema_version: "2026-12-24-empty",
+        property_id: "",
+        property_address: "",
+        portfolio_reference_totals: {
+          wbs_zone_workbooks_count: 0,
+          atomic_work_packages_count: 0,
+          named_options_count: 0,
+          total_diy_hours_est: 0,
+          reference_baseline_midpoint_usd: 0,
+          actual_net_spend_to_date: 0
+        },
+        wbs_zone_workbooks: [],
+        work_packages: [],
+        adversarial_gc_audit_log: []
+      };
+  root.__wbsState = { monthlyBudgetUsd: 2500, workPackages: {} };
+  root.__drivePanelsRows = [];
+  root.__panelCircuitEdits = [];
+  root.__driveWaterRows = [];
+  root.__waterWinterState = [];
+  root.__propertyAccounts = [];
+  root.__propertyLabTests = [];
+  root.__propertyExpenses = [];
+  root.__propertyHistory = [];
+  root.__maintenanceTasks = [];
+  root.__maintenanceLog = [];
+  root.__customDataGaps = [];
+  root.__dataGapsState = [];
+  root.__fieldCaptureNotes = [];
+  root.__contractorQuotes = [];
+  root.__costBook = { diyHourlyRate: 0, overrides: {} };
+  root.__customBookmarks = [];
+  root.__customPhotoPins = [];
+  root.__photoTagOverrides = {};
+  root.__shoppingChecklist = [];
+  root.__inspectionChecklists = [];
+  root.__parcelCraftActiveRichPack = null;
+  root.GROUND_JPG_B64 = "";
+  if (opts && opts.clearRegistry) {
+    root.__registeredProperties = [];
+  }
+  if (typeof SCEN_STATE !== "undefined" && SCEN_STATE) {
+    SCEN_STATE.scenarios = (typeof createBaselineOnlyScenarios === "function" && isDesk)
+      ? createBaselineOnlyScenarios()
+      : (typeof createDefaultScenarios === "function" ? createDefaultScenarios() : []);
+    SCEN_STATE.activeId = typeof AS_BUILT_SCENARIO_ID !== "undefined" ? AS_BUILT_SCENARIO_ID : "SCN-AS-BUILT";
+  }
+  if (typeof clearGlobalUndoHistory === "function") {
+    try { clearGlobalUndoHistory(); } catch (e) {}
+  } else if (root.__pcUndoApi && typeof root.__pcUndoApi.clearGlobalUndoHistory === "function") {
+    try { root.__pcUndoApi.clearGlobalUndoHistory(); } catch (e) {}
+  }
+  if (typeof root.resetAiAssistantSession === "function") {
+    try { root.resetAiAssistantSession(); } catch (e) {}
+  }
+  if (typeof root.resetOnboardingWizardDraft === "function") {
+    try { root.resetOnboardingWizardDraft(); } catch (e) {}
+  }
+  return true;
+}
+
 const DEFAULT_PROPERTY_PROFILE = {
   code: "PROP-01",
   name: "New Property",
@@ -122,13 +297,17 @@ function _pmEsc(s) {
 function getActivePropertyProfile() {
   const root = _pmRoot();
   if (!root.__activePropertyProfile) {
-    try {
-      const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(PROP_PROFILE_KEY) || "null") : null;
-      root.__activePropertyProfile = saved && typeof saved === "object"
-        ? { ...DEFAULT_PROPERTY_PROFILE, ...saved }
-        : { ...DEFAULT_PROPERTY_PROFILE };
-    } catch (e) {
-      root.__activePropertyProfile = { ...DEFAULT_PROPERTY_PROFILE };
+    if (isDesktopTauriRuntime()) {
+      root.__activePropertyProfile = { ...DEFAULT_PROPERTY_PROFILE, address: "", municipality: "", parcelId: "", owners: "" };
+    } else {
+      try {
+        const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(PROP_PROFILE_KEY) || "null") : null;
+        root.__activePropertyProfile = saved && typeof saved === "object"
+          ? { ...DEFAULT_PROPERTY_PROFILE, ...saved }
+          : { ...DEFAULT_PROPERTY_PROFILE };
+      } catch (e) {
+        root.__activePropertyProfile = { ...DEFAULT_PROPERTY_PROFILE };
+      }
     }
   }
   return root.__activePropertyProfile;
@@ -138,9 +317,11 @@ function setActivePropertyProfile(prof, persistRemote = true) {
   const clean = { ...DEFAULT_PROPERTY_PROFILE, ...(prof || {}) };
   const root = _pmRoot();
   root.__activePropertyProfile = clean;
-  try {
-    if (typeof localStorage !== "undefined") localStorage.setItem(PROP_PROFILE_KEY, JSON.stringify(clean));
-  } catch (e) {}
+  if (!isDesktopTauriRuntime()) {
+    try {
+      if (typeof localStorage !== "undefined") localStorage.setItem(PROP_PROFILE_KEY, JSON.stringify(clean));
+    } catch (e) {}
+  }
   syncPropertyHeaderBranding();
   if (typeof syncParametricPropertyRegistries === "function") {
     syncParametricPropertyRegistries(clean, getPropertyStructuresList());
@@ -161,13 +342,17 @@ function setActivePropertyProfile(prof, persistRemote = true) {
 function getPropertyStructuresList() {
   const root = _pmRoot();
   if (!Array.isArray(root.__activePropertyStructures)) {
-    try {
-      const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(PROP_STRUCTS_KEY) || "null") : null;
-      root.__activePropertyStructures = Array.isArray(saved)
-        ? saved
-        : JSON.parse(JSON.stringify(DEFAULT_SAMPLE_STRUCTURES));
-    } catch (e) {
-      root.__activePropertyStructures = JSON.parse(JSON.stringify(DEFAULT_SAMPLE_STRUCTURES));
+    if (isDesktopTauriRuntime()) {
+      root.__activePropertyStructures = [];
+    } else {
+      try {
+        const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(PROP_STRUCTS_KEY) || "null") : null;
+        root.__activePropertyStructures = Array.isArray(saved)
+          ? saved
+          : JSON.parse(JSON.stringify(DEFAULT_SAMPLE_STRUCTURES));
+      } catch (e) {
+        root.__activePropertyStructures = JSON.parse(JSON.stringify(DEFAULT_SAMPLE_STRUCTURES));
+      }
     }
   }
   return root.__activePropertyStructures;
@@ -177,9 +362,11 @@ function setPropertyStructuresList(list) {
   const clean = Array.isArray(list) ? list : [];
   const root = _pmRoot();
   root.__activePropertyStructures = clean;
-  try {
-    if (typeof localStorage !== "undefined") localStorage.setItem(PROP_STRUCTS_KEY, JSON.stringify(clean));
-  } catch (e) {}
+  if (!isDesktopTauriRuntime()) {
+    try {
+      if (typeof localStorage !== "undefined") localStorage.setItem(PROP_STRUCTS_KEY, JSON.stringify(clean));
+    } catch (e) {}
+  }
   if (typeof syncParametricPropertyRegistries === "function") {
     syncParametricPropertyRegistries(getActivePropertyProfile(), clean);
   }
@@ -193,11 +380,15 @@ function setPropertyStructuresList(list) {
 function getPropertyRoomsList() {
   const root = _pmRoot();
   if (!Array.isArray(root.__activePropertyRooms)) {
-    try {
-      const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(PROP_ROOMS_KEY) || "[]") : [];
-      root.__activePropertyRooms = Array.isArray(saved) ? saved : [];
-    } catch (e) {
+    if (isDesktopTauriRuntime()) {
       root.__activePropertyRooms = [];
+    } else {
+      try {
+        const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(PROP_ROOMS_KEY) || "[]") : [];
+        root.__activePropertyRooms = Array.isArray(saved) ? saved : [];
+      } catch (e) {
+        root.__activePropertyRooms = [];
+      }
     }
   }
   return root.__activePropertyRooms;
@@ -207,9 +398,11 @@ function savePropertyRoomsList(list, persistRemote = true) {
   const clean = Array.isArray(list) ? list : [];
   const root = _pmRoot();
   root.__activePropertyRooms = clean;
-  try {
-    if (typeof localStorage !== "undefined") localStorage.setItem(PROP_ROOMS_KEY, JSON.stringify(clean));
-  } catch (e) {}
+  if (!isDesktopTauriRuntime()) {
+    try {
+      if (typeof localStorage !== "undefined") localStorage.setItem(PROP_ROOMS_KEY, JSON.stringify(clean));
+    } catch (e) {}
+  }
   if (persistRemote && typeof root.__persistPropertyRooms === "function") {
     root.__persistPropertyRooms(clean);
   }
@@ -219,11 +412,15 @@ function savePropertyRoomsList(list, persistRemote = true) {
 function getPropertySiteFeaturesList() {
   const root = _pmRoot();
   if (!Array.isArray(root.__activePropertySiteFeatures)) {
-    try {
-      const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(PROP_SITE_FEAT_KEY) || "[]") : [];
-      root.__activePropertySiteFeatures = Array.isArray(saved) ? saved : [];
-    } catch (e) {
+    if (isDesktopTauriRuntime()) {
       root.__activePropertySiteFeatures = [];
+    } else {
+      try {
+        const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(PROP_SITE_FEAT_KEY) || "[]") : [];
+        root.__activePropertySiteFeatures = Array.isArray(saved) ? saved : [];
+      } catch (e) {
+        root.__activePropertySiteFeatures = [];
+      }
     }
   }
   return root.__activePropertySiteFeatures;
@@ -233,9 +430,11 @@ function savePropertySiteFeaturesList(list, persistRemote = true) {
   const clean = Array.isArray(list) ? list : [];
   const root = _pmRoot();
   root.__activePropertySiteFeatures = clean;
-  try {
-    if (typeof localStorage !== "undefined") localStorage.setItem(PROP_SITE_FEAT_KEY, JSON.stringify(clean));
-  } catch (e) {}
+  if (!isDesktopTauriRuntime()) {
+    try {
+      if (typeof localStorage !== "undefined") localStorage.setItem(PROP_SITE_FEAT_KEY, JSON.stringify(clean));
+    } catch (e) {}
+  }
   if (persistRemote && typeof root.__persistPropertySiteFeatures === "function") {
     root.__persistPropertySiteFeatures(clean);
   }
@@ -248,11 +447,15 @@ function savePropertySiteFeaturesList(list, persistRemote = true) {
 function getRegisteredPropertiesList() {
   const root = _pmRoot();
   if (!Array.isArray(root.__registeredProperties)) {
-    try {
-      const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(PROP_REG_KEY) || "[]") : [];
-      root.__registeredProperties = Array.isArray(saved) ? saved : [];
-    } catch (e) {
+    if (isDesktopTauriRuntime()) {
       root.__registeredProperties = [];
+    } else {
+      try {
+        const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(PROP_REG_KEY) || "[]") : [];
+        root.__registeredProperties = Array.isArray(saved) ? saved : [];
+      } catch (e) {
+        root.__registeredProperties = [];
+      }
     }
   }
   return root.__registeredProperties;
@@ -1166,7 +1369,9 @@ function applyPropertySeedBundle(seedObj, persistRemote = true) {
   }
   if (Array.isArray(seedObj.equipment)) {
     root.__activePropertyEquipment = seedObj.equipment.slice();
-    try { if (typeof localStorage !== "undefined") localStorage.setItem("parcelcraft_equipment_v1", JSON.stringify(root.__activePropertyEquipment)); } catch (e) {}
+    if (!isDesktopTauriRuntime()) {
+      try { if (typeof localStorage !== "undefined") localStorage.setItem("parcelcraft_equipment_v1", JSON.stringify(root.__activePropertyEquipment)); } catch (e) {}
+    }
     if (persistRemote && typeof root.__persistPropertyEquipment === "function") {
       root.__persistPropertyEquipment(root.__activePropertyEquipment);
     }
@@ -1305,7 +1510,17 @@ function exportFullPropertyBundleUI() {
 }
 
 if (typeof window !== "undefined") {
+  const _privacyExports = {
+    isDesktopTauriRuntime,
+    PROPERTY_LOCAL_STORAGE_KEYS,
+    APP_PREF_LOCAL_STORAGE_KEYS,
+    purgePropertyBrowserCache,
+    purgeAllAppBrowserCache,
+    resetAllInMemoryPropertyState
+  };
+  window.__pcPrivacyApi = Object.assign({}, window.__pcPrivacyApi || {}, _privacyExports);
   window.__pcPropertyApi = {
+    ..._privacyExports,
     DEFAULT_PROPERTY_PROFILE,
     DEFAULT_SAMPLE_STRUCTURES,
     getActivePropertyProfile,
@@ -1331,7 +1546,7 @@ if (typeof window !== "undefined") {
     exportFullPropertyBundleUI
   };
   window.__parcelCraftPropertyApi = window.__pcPropertyApi;
-  if (typeof window.__TAURI__ === "undefined" && typeof setTimeout === "function") {
+  if (!isDesktopTauriRuntime() && typeof setTimeout === "function") {
     setTimeout(() => {
       try {
         const prof = getActivePropertyProfile();

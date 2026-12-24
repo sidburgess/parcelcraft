@@ -637,6 +637,38 @@ pub fn remove_property_db(reg_path: &Path, id: &str) -> Result<(), String> {
     Ok(())
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WipeRegistrySummary {
+    pub properties_removed: usize,
+    pub preferences_removed: usize,
+    pub vacuumed: bool,
+}
+
+pub fn wipe_registry_personal_data_db(reg_path: &Path) -> Result<WipeRegistrySummary, String> {
+    if !reg_path.exists() {
+        return Ok(WipeRegistrySummary {
+            properties_removed: 0,
+            preferences_removed: 0,
+            vacuumed: false,
+        });
+    }
+    let conn = open_registry_db(reg_path)?;
+    let properties_removed = conn
+        .execute("DELETE FROM properties", [])
+        .map_err(|e| format!("Failed clearing registered properties: {e}"))?;
+    let preferences_removed = conn
+        .execute("DELETE FROM app_preferences", [])
+        .map_err(|e| format!("Failed clearing app preferences: {e}"))?;
+    conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE); VACUUM;")
+        .map_err(|e| format!("Failed compacting wiped registry database: {e}"))?;
+    Ok(WipeRegistrySummary {
+        properties_removed,
+        preferences_removed,
+        vacuumed: true,
+    })
+}
+
 pub fn get_profile_db(db_path: &Path) -> Result<PropertyProfile, String> {
     let conn = open_property_db(db_path)?;
     let row = conn
@@ -1669,6 +1701,51 @@ mod tests {
         assert_eq!(diff.delta_scenarios, -1);
         assert_eq!(diff.delta_rooms, 1);
         assert_eq!(diff.delta_records, 1);
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn wipe_registry_personal_data_clears_all_rows_and_vacuums() {
+        let tmp = std::env::temp_dir().join(format!("parcelcraft_wipe_reg_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+        let reg = tmp.join("registry.db");
+        let ws1 = tmp.join("ExtHome");
+        let ws2 = tmp.join("ExtCabin");
+
+        register_property_db(&reg, &ws1, "HOME-1", "Home Place", "123 Maple St", true).unwrap();
+        register_property_db(&reg, &ws2, "CABIN-2", "Lake Cabin", "456 Pine Rd", true).unwrap();
+        {
+            let conn = open_registry_db(&reg).unwrap();
+            set_pref_db(&conn, "owner_name", "Jordan PrivateOwner").unwrap();
+            set_pref_db(&conn, "owner_email", "jordan.unique.wipe@example.com").unwrap();
+            set_pref_db(&conn, "owner_phone", "555-867-5309").unwrap();
+            set_pref_db(&conn, "default_properties_dir", "C:\\PrivateProperties").unwrap();
+        }
+
+        let summary = wipe_registry_personal_data_db(&reg).unwrap();
+        assert_eq!(summary.properties_removed, 2);
+        assert!(summary.preferences_removed >= 4);
+        assert!(summary.vacuumed);
+        assert!(list_properties_db(&reg).unwrap().is_empty());
+        assert!(get_active_property_db(&reg).unwrap().is_none());
+
+        {
+            let conn = open_registry_db(&reg).unwrap();
+            assert_eq!(get_pref_db(&conn, "owner_name").unwrap(), None);
+            assert_eq!(get_pref_db(&conn, "owner_email").unwrap(), None);
+            assert_eq!(get_pref_db(&conn, "owner_phone").unwrap(), None);
+            assert_eq!(get_pref_db(&conn, "default_properties_dir").unwrap(), None);
+        }
+
+        let raw_bytes = fs::read(&reg).unwrap();
+        let needle_email = b"jordan.unique.wipe@example.com";
+        let needle_phone = b"555-867-5309";
+        let needle_addr = b"123 Maple St";
+        assert!(!raw_bytes.windows(needle_email.len()).any(|w| w == needle_email));
+        assert!(!raw_bytes.windows(needle_phone.len()).any(|w| w == needle_phone));
+        assert!(!raw_bytes.windows(needle_addr.len()).any(|w| w == needle_addr));
 
         let _ = fs::remove_dir_all(&tmp);
     }

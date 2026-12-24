@@ -1204,7 +1204,25 @@ function drawMapPlacementHUD(W, H, light) {
   ctx.restore();
 }
 
+function resetOnboardingWizardDraft() {
+  _onbDraft = {
+    mode: "new",
+    landMode: "preset",
+    name: "",
+    address: "",
+    owners: "",
+    lotKey: "5ac",
+    climateKey: "moderate",
+    buildings: ["house", "garage"],
+    deedText: "",
+    deedScanStatus: ""
+  };
+  _onbStep = 0;
+  return true;
+}
+
 if (typeof window !== "undefined") {
+  window.resetOnboardingWizardDraft = resetOnboardingWizardDraft;
   window.__pcOnboardingApi = {
     CLIMATE_PRESETS,
     LOT_SIZE_PRESETS,
@@ -1220,6 +1238,7 @@ if (typeof window !== "undefined") {
     openOnboardingWizard,
     closeOnboardingWizard,
     setOnboardingStep,
+    resetOnboardingWizardDraft,
     startOnbLegalDescriptionSetupUI,
     setOnbLandModeUI,
     onOnbDeedTextInputUI,

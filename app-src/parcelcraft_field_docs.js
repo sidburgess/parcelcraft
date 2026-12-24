@@ -93,11 +93,15 @@ function _fdCsvCell(v) {
 function getGapStateList() {
   const root = _fdRoot();
   if (!Array.isArray(root.__dataGapsState)) {
-    try {
-      const saved = JSON.parse(localStorage.getItem(GAP_STATE_STORAGE_KEY) || "[]");
-      root.__dataGapsState = Array.isArray(saved) ? saved : [];
-    } catch (e) {
+    if (typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime()) {
       root.__dataGapsState = [];
+    } else {
+      try {
+        const saved = JSON.parse(localStorage.getItem(GAP_STATE_STORAGE_KEY) || "[]");
+        root.__dataGapsState = Array.isArray(saved) ? saved : [];
+      } catch (e) {
+        root.__dataGapsState = [];
+      }
     }
   }
   return root.__dataGapsState;
@@ -109,9 +113,11 @@ function saveGapStateList(list) {
     (x) => x && String(x.id || "").trim() && String(x.gapId || "").trim()
   );
   root.__dataGapsState = clean;
-  try {
-    localStorage.setItem(GAP_STATE_STORAGE_KEY, JSON.stringify(clean));
-  } catch (e) {}
+  if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+    try {
+      localStorage.setItem(GAP_STATE_STORAGE_KEY, JSON.stringify(clean));
+    } catch (e) {}
+  }
   if (typeof root.__persistGapState === "function") {
     root.__persistGapState(clean);
   }
@@ -121,11 +127,15 @@ function saveGapStateList(list) {
 function getFieldNotesList() {
   const root = _fdRoot();
   if (!Array.isArray(root.__fieldCaptureNotes)) {
-    try {
-      const saved = JSON.parse(localStorage.getItem(FIELD_NOTES_STORAGE_KEY) || "[]");
-      root.__fieldCaptureNotes = Array.isArray(saved) ? saved : [];
-    } catch (e) {
+    if (typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime()) {
       root.__fieldCaptureNotes = [];
+    } else {
+      try {
+        const saved = JSON.parse(localStorage.getItem(FIELD_NOTES_STORAGE_KEY) || "[]");
+        root.__fieldCaptureNotes = Array.isArray(saved) ? saved : [];
+      } catch (e) {
+        root.__fieldCaptureNotes = [];
+      }
     }
   }
   return root.__fieldCaptureNotes;
@@ -137,9 +147,11 @@ function saveFieldNotesList(list) {
     (x) => x && String(x.id || "").trim() && String(x.targetId || "").trim() && String(x.category || "").trim()
   );
   root.__fieldCaptureNotes = clean;
-  try {
-    localStorage.setItem(FIELD_NOTES_STORAGE_KEY, JSON.stringify(clean));
-  } catch (e) {}
+  if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+    try {
+      localStorage.setItem(FIELD_NOTES_STORAGE_KEY, JSON.stringify(clean));
+    } catch (e) {}
+  }
   if (typeof root.__persistFieldNotes === "function") {
     root.__persistFieldNotes(clean);
   }
@@ -154,17 +166,23 @@ function _getSourceItemsDict(customDict) {
   const globalItems = (typeof ITEMS !== "undefined" && ITEMS && Object.keys(ITEMS).length > 0)
     ? ITEMS
     : (root.ITEMS && Object.keys(root.ITEMS).length > 0 ? root.ITEMS : null);
-  return globalItems || FALLBACK_GAP_ITEMS;
+  if (globalItems) return globalItems;
+  if (typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime()) return {};
+  return FALLBACK_GAP_ITEMS;
 }
 
 function getCustomGapsList() {
   const root = _fdRoot();
   if (!Array.isArray(root.__customDataGaps)) {
-    try {
-      const saved = JSON.parse(localStorage.getItem(CUSTOM_GAPS_STORAGE_KEY) || "[]");
-      root.__customDataGaps = Array.isArray(saved) ? saved : [];
-    } catch (e) {
+    if (typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime()) {
       root.__customDataGaps = [];
+    } else {
+      try {
+        const saved = JSON.parse(localStorage.getItem(CUSTOM_GAPS_STORAGE_KEY) || "[]");
+        root.__customDataGaps = Array.isArray(saved) ? saved : [];
+      } catch (e) {
+        root.__customDataGaps = [];
+      }
     }
   }
   return root.__customDataGaps;
@@ -176,9 +194,11 @@ function saveCustomGapsList(list, persistRemote = true) {
     (x) => x && String(x.id || "").trim() && String(x.gapId || "").trim()
   );
   root.__customDataGaps = clean;
-  try {
-    if (typeof localStorage !== "undefined") localStorage.setItem(CUSTOM_GAPS_STORAGE_KEY, JSON.stringify(clean));
-  } catch (e) {}
+  if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+    try {
+      if (typeof localStorage !== "undefined") localStorage.setItem(CUSTOM_GAPS_STORAGE_KEY, JSON.stringify(clean));
+    } catch (e) {}
+  }
   if (persistRemote && typeof root.__persistCustomGaps === "function") {
     root.__persistCustomGaps(clean);
   }

@@ -11,6 +11,21 @@
   let _syncTimer = null;
   let _toastTimer = null;
 
+  const _getPrivacyFn = (name) => {
+    if (typeof window !== "undefined") {
+      if (window.__pcPrivacyApi && typeof window.__pcPrivacyApi[name] === "function") return window.__pcPrivacyApi[name];
+      if (typeof window[name] === "function") return window[name];
+    }
+    return null;
+  };
+
+  if (hasTauri) {
+    const _purgeBoot = _getPrivacyFn("purgePropertyBrowserCache");
+    if (_purgeBoot) {
+      try { _purgeBoot(); } catch (e) {}
+    }
+  }
+
   function validateExternalRichPackSource(src) {
     if (typeof src !== "string") return { ok: false, reason: "not_string" };
     if (src.length === 0 || src.length > 5 * 1024 * 1024) return { ok: false, reason: "size_out_of_bounds" };
@@ -138,7 +153,7 @@
       return runDesktopExport(
         "export_workspace_file",
         { filename, content, subfolder: subfolder || null },
-        "Export Saved to Google Drive"
+        "Export Saved"
       );
     };
 
@@ -146,7 +161,7 @@
       return runDesktopExport(
         "export_workspace_png",
         { filename, dataUrl, subfolder: subfolder || "Snapshots" },
-        "3D Snapshot Saved to Drive"
+        "3D Snapshot Saved"
       );
     };
   }
@@ -811,11 +826,15 @@
     if (hasTauri) {
       try {
         const cfg = await invoke("get_app_settings");
-        if (cfg && cfg.workspacePath) window.__desktopAppSettings = cfg;
+        if (cfg) window.__desktopAppSettings = cfg;
         const st = await invoke("get_workspace_status");
         window.__desktopWorkspaceStatus = st;
       } catch (e) {}
     }
+    const confirmBox = document.getElementById("set-wipe-confirm-box");
+    if (confirmBox) confirmBox.style.display = "none";
+    const wipeManaged = document.getElementById("set-wipe-managed-props");
+    if (wipeManaged) wipeManaged.checked = false;
     populateSettingsModalFields();
     modal.style.display = "flex";
     if (typeof window.refreshWorkspaceBackupsUI === "function") {
@@ -832,7 +851,145 @@
   window.closeDesktopSettingsModal = function () {
     const modal = document.getElementById("settings-modal");
     if (modal) modal.style.display = "none";
+    const confirmBox = document.getElementById("set-wipe-confirm-box");
+    if (confirmBox) confirmBox.style.display = "none";
   };
+
+  window.promptWipePersonalDataUI = function (show) {
+    const confirmBox = document.getElementById("set-wipe-confirm-box");
+    if (!confirmBox) return false;
+    confirmBox.style.display = show ? "flex" : "none";
+    return Boolean(show);
+  };
+
+  window.clearTemporaryAppCacheUI = async function () {
+    const badgeEl = document.getElementById("set-privacy-status");
+    const btnEl = document.getElementById("btn-clear-temp-cache");
+    if (btnEl) btnEl.disabled = true;
+    try {
+      let clearedKeys = 0;
+      const purgePropFn = _getPrivacyFn("purgePropertyBrowserCache");
+      if (purgePropFn) {
+        clearedKeys = purgePropFn();
+      }
+      if (hasTauri) {
+        await invoke("clear_webview_temp_cache");
+      }
+      if (badgeEl) {
+        badgeEl.textContent = "Cache Cleared";
+        badgeEl.className = "equip-badge ACTIVE";
+      }
+      showDesktopToast(
+        "Temporary Cache Cleared",
+        hasTauri
+          ? "Cleared Windows temporary app cache without touching your saved property folders."
+          : `Cleared ${clearedKeys} temporary browser cache item(s).`,
+        { hideFileActions: true }
+      );
+      return { ok: true, clearedKeys };
+    } catch (err) {
+      if (badgeEl) {
+        badgeEl.textContent = "Clear Error";
+        badgeEl.className = "equip-badge SAFETY";
+      }
+      showDesktopToast("Cache Clear Error", String(err || "Unable to clear temporary cache"), { hideFileActions: true, urgent: true });
+      return { ok: false, error: String(err) };
+    } finally {
+      if (btnEl) btnEl.disabled = false;
+    }
+  };
+
+  window.confirmWipePersonalDataUI = async function () {
+    const managedEl = document.getElementById("set-wipe-managed-props");
+    const includeManagedProperties = Boolean(managedEl && managedEl.checked);
+    const confirmBtn = document.getElementById("btn-wipe-personal-confirm");
+    const badgeEl = document.getElementById("set-privacy-status");
+    if (confirmBtn) confirmBtn.disabled = true;
+    let rustRes = null;
+    try {
+      if (hasTauri) {
+        rustRes = await invoke("wipe_local_personal_data", { includeManagedProperties });
+      }
+      const purgeAllFn = _getPrivacyFn("purgeAllAppBrowserCache");
+      if (purgeAllFn) {
+        purgeAllFn();
+      } else {
+        try { if (typeof localStorage !== "undefined" && localStorage.clear) localStorage.clear(); } catch (e) {}
+        try { if (typeof sessionStorage !== "undefined" && sessionStorage.clear) sessionStorage.clear(); } catch (e) {}
+      }
+      const resetMemFn = _getPrivacyFn("resetAllInMemoryPropertyState");
+      if (resetMemFn) {
+        resetMemFn({ clearRegistry: true });
+      }
+      PV_STATE.photos = [];
+      PV_STATE.loaded = false;
+      DV_STATE.docs = [];
+      DV_STATE.loaded = false;
+      window.__desktopWorkspaceStatus = null;
+      window.__desktopAppSettings = {
+        workspacePath: "",
+        theme: "light",
+        contingencyPct: 15,
+        autoWatchDrive: true,
+        ownerName: "",
+        ownerEmail: "",
+        ownerPhone: "",
+        defaultPropertiesDir: "",
+        defaultLaborRate: 0,
+        preferredUnits: "imperial",
+        backupRetention: 20
+      };
+      window.__parcelCraftUxMode = "simple";
+      window.__parcelCraftTextScale = "standard";
+      if (typeof applyUxModeToDom === "function") applyUxModeToDom("simple");
+      if (typeof applyTextScaleToDom === "function") applyTextScaleToDom("standard");
+      applyThemeFromSettings("light");
+      if (managedEl) managedEl.checked = false;
+      populateSettingsModalFields();
+      if (badgeEl) {
+        badgeEl.textContent = "Wiped & Reset";
+        badgeEl.className = "equip-badge ACTIVE";
+      }
+      const brandBtn = document.getElementById("brand-property-btn");
+      if (brandBtn) {
+        brandBtn.textContent = "New Property";
+        brandBtn.title = "Switch or edit your active property";
+      }
+      if (typeof syncPropertyHeaderBranding === "function") syncPropertyHeaderBranding();
+      if (typeof populatePresetSelect === "function") populatePresetSelect();
+      if (typeof populateScenarioSelect === "function") populateScenarioSelect();
+      if (typeof renderSetupChecklistUI === "function") renderSetupChecklistUI();
+      if (typeof getActiveWorkspace === "function" && getActiveWorkspace() === "home" && typeof renderDashboardModal === "function") {
+        renderDashboardModal();
+      }
+      if (typeof sceneDirty !== "undefined") { sceneDirty = true; }
+      if (typeof shadowDirty !== "undefined") { shadowDirty = true; }
+      if (typeof requestRender === "function") requestRender();
+      window.closeDesktopSettingsModal();
+      if (typeof openOnboardingWizard === "function") openOnboardingWizard(0);
+      showDesktopToast(
+        "Personal Data Wiped",
+        "Cleared contact info, disconnected properties, and wiped temporary cache. External folders were not deleted.",
+        { hideFileActions: true }
+      );
+      return { ok: true, rustResult: rustRes, includeManagedProperties };
+    } catch (err) {
+      if (badgeEl) {
+        badgeEl.textContent = "Wipe Error";
+        badgeEl.className = "equip-badge SAFETY";
+      }
+      showDesktopToast("Reset Error", String(err || "Unable to complete wipe"), { hideFileActions: true, urgent: true });
+      return { ok: false, error: String(err) };
+    } finally {
+      if (confirmBtn) confirmBtn.disabled = false;
+    }
+  };
+
+  window.__pcPrivacyApi = Object.assign({}, window.__pcPrivacyApi || {}, {
+    promptWipePersonalDataUI: window.promptWipePersonalDataUI,
+    clearTemporaryAppCacheUI: window.clearTemporaryAppCacheUI,
+    confirmWipePersonalDataUI: window.confirmWipePersonalDataUI
+  });
 
   window.resetWorkspacePathDefault = function () {
     const pathEl = document.getElementById("set-workspace-path");
@@ -1027,7 +1184,7 @@
     if (!sumEl) return null;
     const diag = typeof window.getParcelCraftDiagnostics === "function"
       ? window.getParcelCraftDiagnostics()
-      : { version: "6.5.0", structureCount: 0, roomCount: 0, scenarioCount: 0, lastFrameMs: 0, frameCount: 0, renderErrors: 0 };
+      : { version: "6.6.0", structureCount: 0, roomCount: 0, scenarioCount: 0, lastFrameMs: 0, frameCount: 0, renderErrors: 0 };
     if (!hasTauri) {
       if (badgeEl) {
         badgeEl.textContent = diag.renderErrors === 0 ? "Healthy" : `${diag.renderErrors} Render Warn`;
@@ -1428,35 +1585,51 @@
   window.revealWorkspaceDocByPath = (relPath) => invoke("reveal_workspace_file", { relPath }).catch(() => {});
 
   if (!Array.isArray(window.__customBookmarks)) {
-    try {
-      const saved = JSON.parse(localStorage.getItem("parcelcraft_bookmarks_v1") || "[]");
-      window.__customBookmarks = Array.isArray(saved) ? saved : [];
-    } catch (e) {
+    if (hasTauri) {
       window.__customBookmarks = [];
+    } else {
+      try {
+        const saved = JSON.parse(localStorage.getItem("parcelcraft_bookmarks_v1") || "[]");
+        window.__customBookmarks = Array.isArray(saved) ? saved : [];
+      } catch (e) {
+        window.__customBookmarks = [];
+      }
     }
   }
   if (!Array.isArray(window.__maintenanceLog)) {
-    try {
-      const saved = JSON.parse(localStorage.getItem("parcelcraft_maint_log_v1") || "[]");
-      window.__maintenanceLog = Array.isArray(saved) ? saved : [];
-    } catch (e) {
+    if (hasTauri) {
       window.__maintenanceLog = [];
+    } else {
+      try {
+        const saved = JSON.parse(localStorage.getItem("parcelcraft_maint_log_v1") || "[]");
+        window.__maintenanceLog = Array.isArray(saved) ? saved : [];
+      } catch (e) {
+        window.__maintenanceLog = [];
+      }
     }
   }
   if (!Array.isArray(window.__shoppingChecklist)) {
-    try {
-      const saved = JSON.parse(localStorage.getItem("parcelcraft_shopping_v1") || "[]");
-      window.__shoppingChecklist = Array.isArray(saved) ? saved : [];
-    } catch (e) {
+    if (hasTauri) {
       window.__shoppingChecklist = [];
+    } else {
+      try {
+        const saved = JSON.parse(localStorage.getItem("parcelcraft_shopping_v1") || "[]");
+        window.__shoppingChecklist = Array.isArray(saved) ? saved : [];
+      } catch (e) {
+        window.__shoppingChecklist = [];
+      }
     }
   }
   if (!Array.isArray(window.__inspectionChecklists)) {
-    try {
-      const saved = JSON.parse(localStorage.getItem("parcelcraft_inspections_v1") || "[]");
-      window.__inspectionChecklists = Array.isArray(saved) ? saved : [];
-    } catch (e) {
+    if (hasTauri) {
       window.__inspectionChecklists = [];
+    } else {
+      try {
+        const saved = JSON.parse(localStorage.getItem("parcelcraft_inspections_v1") || "[]");
+        window.__inspectionChecklists = Array.isArray(saved) ? saved : [];
+      } catch (e) {
+        window.__inspectionChecklists = [];
+      }
     }
   }
   if (!Array.isArray(window.__activePropertyEquipment) && !hasTauri) {
@@ -1466,6 +1639,8 @@
     } catch (e) {
       window.__activePropertyEquipment = [];
     }
+  } else if (!Array.isArray(window.__activePropertyEquipment) && hasTauri) {
+    window.__activePropertyEquipment = [];
   }
 
   if (hasTauri) {
@@ -1741,17 +1916,16 @@
 
   function mergeDriveScenariosIntoState(driveScenarios, status, syncIfEmpty) {
     if (typeof SCEN_STATE === "undefined") return;
+    const asBuilt = (typeof createBaselineOnlyScenarios === "function" ? createBaselineOnlyScenarios()[0] : null)
+      || (SCEN_STATE.scenarios || []).find((s) => s.locked)
+      || createDefaultScenarios()[0];
     if (Array.isArray(driveScenarios) && driveScenarios.length > 0) {
       const byId = new Map();
-      (SCEN_STATE.scenarios || []).forEach((s) => {
-        if (!s.locked) byId.set(s.id, s);
-      });
       driveScenarios.forEach((ds) => {
         if (ds && ds.id && ds.id !== AS_BUILT_SCENARIO_ID) {
           byId.set(ds.id, Object.assign({}, ds, { locked: false }));
         }
       });
-      const asBuilt = SCEN_STATE.scenarios.find((s) => s.locked) || createDefaultScenarios()[0];
       SCEN_STATE.scenarios = [asBuilt, ...Array.from(byId.values())];
       if (!SCEN_STATE.scenarios.some((s) => s.id === SCEN_STATE.activeId)) {
         SCEN_STATE.activeId = AS_BUILT_SCENARIO_ID;
@@ -1763,8 +1937,14 @@
         shadowDirty = true;
       }
       if (typeof requestRender === "function") requestRender();
-    } else if (syncIfEmpty && status && status.exists) {
-      syncCustomScenariosToDrive();
+    } else {
+      SCEN_STATE.scenarios = [asBuilt];
+      SCEN_STATE.activeId = AS_BUILT_SCENARIO_ID;
+      if (typeof populateScenarioSelect === "function") populateScenarioSelect();
+      if (typeof renderPlannerPane === "function") renderPlannerPane();
+      if (syncIfEmpty && status && status.exists) {
+        syncCustomScenariosToDrive();
+      }
     }
   }
 
@@ -1779,9 +1959,20 @@
           applyThemeFromSettings(cfg.theme);
         }
       }
-      if (fromSettingsChange) {
-        // Clear stale in-memory property datasets when switching properties
-        window.__wbsPlanData = null;
+      // Strictly isolate active property state & purge legacy browser cache before hydrating SQLite
+      PV_STATE.photos = [];
+      PV_STATE.loaded = false;
+      DV_STATE.docs = [];
+      DV_STATE.loaded = false;
+      const _purgeHydrate = _getPrivacyFn("purgePropertyBrowserCache");
+      if (_purgeHydrate) {
+        _purgeHydrate();
+      }
+      const _resetHydrate = _getPrivacyFn("resetAllInMemoryPropertyState");
+      if (_resetHydrate) {
+        _resetHydrate({ clearRegistry: false });
+      } else {
+        window.__wbsPlanData = typeof createEmptyWbsPlan === "function" ? createEmptyWbsPlan() : { work_packages: [] };
         window.__drivePanelsRows = [];
         window.__driveWaterRows = [];
         window.__activePropertyRooms = [];
@@ -1794,7 +1985,7 @@
         window.__photoTagOverrides = {};
         window.__parcelCraftActiveRichPack = null;
         if (typeof SCEN_STATE !== "undefined") {
-          SCEN_STATE.scenarios = createDefaultScenarios();
+          SCEN_STATE.scenarios = typeof createBaselineOnlyScenarios === "function" ? createBaselineOnlyScenarios() : [createDefaultScenarios()[0]];
           SCEN_STATE.activeId = AS_BUILT_SCENARIO_ID;
         }
       }
@@ -1845,8 +2036,10 @@
       if (Array.isArray(history)) {
         window.__propertyHistory = history;
       }
-      if (Array.isArray(maintTasks) && maintTasks.length > 0 && typeof saveMaintenanceTasksList === "function") {
-        saveMaintenanceTasksList(maintTasks, false);
+      if (typeof saveMaintenanceTasksList === "function") {
+        saveMaintenanceTasksList(Array.isArray(maintTasks) ? maintTasks : [], false);
+      } else {
+        window.__maintenanceTasks = Array.isArray(maintTasks) ? maintTasks : [];
       }
 
       // Check optional external Property Rich Pack (geometry + photo lenses + equipment)
@@ -1931,32 +2124,30 @@
       }
       const driveCostBook = await invoke("load_workspace_cost_book").catch(() => null);
       if (driveCostBook && typeof setCostBookData === "function") {
-        setCostBookData(driveCostBook, true);
+        setCostBookData(driveCostBook, false);
       }
       const driveWbsPlan = await invoke("load_workspace_wbs_plan").catch(() => null);
       if (driveWbsPlan && Array.isArray(driveWbsPlan.work_packages)) {
         window.__wbsPlanData = driveWbsPlan;
+      } else {
+        window.__wbsPlanData = typeof createEmptyWbsPlan === "function" ? createEmptyWbsPlan() : { work_packages: [] };
       }
       const driveWbsState = await invoke("load_workspace_wbs_state").catch(() => null);
       if (driveWbsState && typeof setWbsState === "function") {
-        setWbsState(driveWbsState, true, false);
+        setWbsState(driveWbsState, false, false);
       }
       const wbsEl = document.getElementById("wbs-modal");
       if (wbsEl && wbsEl.style.display === "flex" && typeof renderWbsPortfolioModal === "function") {
         renderWbsPortfolioModal();
       }
       const drivePanelsCsv = await invoke("load_workspace_panels_csv").catch(() => []);
-      if (Array.isArray(drivePanelsCsv) && drivePanelsCsv.length > 0) {
-        window.__drivePanelsRows = drivePanelsCsv;
-      }
+      window.__drivePanelsRows = Array.isArray(drivePanelsCsv) ? drivePanelsCsv : [];
       const drivePanelEdits = await invoke("load_workspace_panel_edits").catch(() => []);
       if (Array.isArray(drivePanelEdits)) {
         window.__panelCircuitEdits = drivePanelEdits;
       }
       const driveWaterCsv = await invoke("load_workspace_water_runs_csv").catch(() => []);
-      if (Array.isArray(driveWaterCsv) && driveWaterCsv.length > 0) {
-        window.__driveWaterRows = driveWaterCsv;
-      }
+      window.__driveWaterRows = Array.isArray(driveWaterCsv) ? driveWaterCsv : [];
       const driveWaterSt = await invoke("load_workspace_water_state").catch(() => []);
       if (Array.isArray(driveWaterSt)) {
         window.__waterWinterState = driveWaterSt;
@@ -1993,6 +2184,9 @@
       const propModal = document.getElementById("property-modal");
       if (propModal && propModal.style.display === "flex" && typeof renderPropertyHubModal === "function") {
         renderPropertyHubModal();
+      }
+      if (typeof getActiveWorkspace === "function" && getActiveWorkspace() === "home" && typeof renderDashboardModal === "function") {
+        renderDashboardModal();
       }
       if (typeof state !== "undefined" && state.inspectorOpen && typeof syncInspector === "function") {
         syncInspector();

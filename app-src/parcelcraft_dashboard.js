@@ -109,9 +109,37 @@ function _daysBetweenIso(fromIso, toIso) {
   return Math.round((b - a) / 86400000);
 }
 
+function buildStarterMaintenanceTasks(refDateStr = _isoToday()) {
+  const ref = String(refDateStr || _isoToday()).slice(0, 10);
+  const addDays = (days) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(ref);
+    const base = m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))) : new Date();
+    base.setUTCDate(base.getUTCDate() + Math.max(1, Number(days) || 30));
+    return base.toISOString().slice(0, 10);
+  };
+  const offsets = [30, 60, 90, 120, 180, 365];
+  return DEFAULT_MAINTENANCE_TASKS.map((t, idx) => ({
+    ...t,
+    lastDoneDate: "",
+    nextDueDate: addDays(offsets[idx] || (idx + 1) * 30)
+  }));
+}
+
+function loadStarterMaintenanceTasksUI() {
+  saveMaintenanceTasksList(buildStarterMaintenanceTasks(), true);
+  renderDashboardModal();
+  if (typeof showDesktopToast === "function") {
+    showDesktopToast("Starter Reminders Added", "Added 6 seasonal maintenance reminders with upcoming due dates.", { hideFileActions: true });
+  }
+}
+
 function getMaintenanceTasksList() {
   const root = _dashRoot();
   if (Array.isArray(root.__maintenanceTasks)) return root.__maintenanceTasks;
+  if (typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime()) {
+    root.__maintenanceTasks = [];
+    return root.__maintenanceTasks;
+  }
   try {
     const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(MAINTENANCE_STORAGE_KEY) || "null") : null;
     if (Array.isArray(saved)) {
@@ -127,9 +155,11 @@ function saveMaintenanceTasksList(list, persistRemote = true) {
   const root = _dashRoot();
   const clean = Array.isArray(list) ? list.filter(Boolean) : [];
   root.__maintenanceTasks = clean;
-  try {
-    if (typeof localStorage !== "undefined") localStorage.setItem(MAINTENANCE_STORAGE_KEY, JSON.stringify(clean));
-  } catch (e) {}
+  if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+    try {
+      if (typeof localStorage !== "undefined") localStorage.setItem(MAINTENANCE_STORAGE_KEY, JSON.stringify(clean));
+    } catch (e) {}
+  }
   if (persistRemote && typeof root.__persistMaintenanceTasks === "function") {
     root.__persistMaintenanceTasks(clean);
   }
@@ -422,7 +452,8 @@ function renderDashboardModal() {
   };
   const mAlerts = s.maintenance.overdueCount + s.maintenance.dueSoonCount;
 
-  const taskRows = s.maintenance.tasks.map((t) => {
+  const taskRows = s.maintenance.tasks.length
+    ? s.maintenance.tasks.map((t) => {
     const badgeCls = t.status === "OVERDUE" ? "SAFETY" : (t.status === "DUE_SOON" ? "MAINTENANCE" : "ACTIVE");
     const statusTxt = t.status === "OVERDUE"
       ? `OVERDUE (${Math.abs(t.daysUntil)}d)`
@@ -442,7 +473,11 @@ function renderDashboardModal() {
         </div>
         <div class="equip-meta">Last done: ${_dashEsc(t.lastDoneDate || "—")} · Every ${t.intervalMonths} mo (${_dashEsc(t.seasonHint)})${t.notes ? ` · ${_dashEsc(t.notes)}` : ""}</div>
       </div>`;
-  }).join("");
+  }).join("")
+    : `<div class="equip-row" style="padding:10px; gap:8px;">
+        <div class="equip-meta">No maintenance reminders scheduled yet. Add a reminder below, or load a starter seasonal checklist.</div>
+        <div><button type="button" class="ot-chip" data-active="true" onclick="loadStarterMaintenanceTasksUI()">+ Load Starter Reminders</button></div>
+      </div>`;
 
   const readyRows = s.readyWorkPackages.length
     ? s.readyWorkPackages.map((r) => `
@@ -614,6 +649,8 @@ function setQuickViewPresetUI(mode) {
 if (typeof window !== "undefined") {
   window.__pcDashboardApi = {
     DEFAULT_MAINTENANCE_TASKS,
+    buildStarterMaintenanceTasks,
+    loadStarterMaintenanceTasksUI,
     getMaintenanceTasksList,
     saveMaintenanceTasksList,
     addMaintenanceTask,

@@ -143,7 +143,7 @@ function persistEquipmentRegisterList(nextList) {
     window.__activePropertyEquipment = arr;
     if (typeof window.__persistPropertyEquipment === "function") {
       window.__persistPropertyEquipment(arr);
-    } else {
+    } else if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
       try { localStorage.setItem("parcelcraft_equipment_v1", JSON.stringify(arr)); } catch (e) {}
     }
   }
@@ -262,7 +262,7 @@ function persistMaintEntries(nextList) {
     window.__maintenanceLog = nextList;
     if (typeof window.__persistMaintenanceLog === "function") {
       window.__persistMaintenanceLog();
-    } else {
+    } else if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
       try { localStorage.setItem("parcelcraft_maint_log_v1", JSON.stringify(nextList)); } catch (e) {}
     }
   }

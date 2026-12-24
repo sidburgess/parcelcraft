@@ -576,11 +576,15 @@ function computeWbsGanttSchedule(planData, wbsStateInput, opts) {
 function getContractorQuotesList() {
   const root = _ecRoot();
   if (!Array.isArray(root.__contractorQuotes)) {
-    try {
-      const saved = JSON.parse(localStorage.getItem(CONTRACTOR_QUOTES_STORAGE_KEY) || "[]");
-      root.__contractorQuotes = Array.isArray(saved) ? saved : [];
-    } catch (e) {
+    if (typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime()) {
       root.__contractorQuotes = [];
+    } else {
+      try {
+        const saved = JSON.parse(localStorage.getItem(CONTRACTOR_QUOTES_STORAGE_KEY) || "[]");
+        root.__contractorQuotes = Array.isArray(saved) ? saved : [];
+      } catch (e) {
+        root.__contractorQuotes = [];
+      }
     }
   }
   return root.__contractorQuotes;
@@ -592,9 +596,11 @@ function saveContractorQuotesList(list) {
     (q) => q && String(q.id || "").trim() && String(q.wpCode || "").trim() && String(q.vendor || "").trim()
   );
   root.__contractorQuotes = clean;
-  try {
-    localStorage.setItem(CONTRACTOR_QUOTES_STORAGE_KEY, JSON.stringify(clean));
-  } catch (e) {}
+  if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+    try {
+      localStorage.setItem(CONTRACTOR_QUOTES_STORAGE_KEY, JSON.stringify(clean));
+    } catch (e) {}
+  }
   if (typeof root.__persistContractorQuotes === "function") {
     root.__persistContractorQuotes(clean);
   }
@@ -836,7 +842,7 @@ function _renderEngGanttTab(body) {
   body.innerHTML = `
     <div class="equip-row" style="margin-bottom:8px;">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-        <div><strong>Topological WBS Gantt Schedule (${sched.items.length} WPs · ${sched.totalMonths} Months Horizon)</strong> &mdash; Respects upstream prerequisites &amp; Michigan frost-free window (Apr&ndash;Oct).</div>
+        <div><strong>Topological WBS Gantt Schedule (${sched.items.length} WPs · ${sched.totalMonths} Months Horizon)</strong> &mdash; Respects upstream prerequisites &amp; seasonal frost-free window.</div>
         <div style="display:inline-flex; gap:6px; align-items:center;">
           <select class="build-select" style="width:130px;" onchange="onEngGanttStartMonth(this.value)">
             ${monthNames.map((mn, i) => `<option value="${i + 1}" ${_engGanttOpts.startCalendarMonth === i + 1 ? "selected" : ""}>Kickoff: ${mn}</option>`).join("")}
@@ -866,7 +872,7 @@ function _renderEngBidsTab(body) {
   const wpOpts = wps.slice(0, 61).map((w) => `<option value="${_ecEsc(w.project_code)}">${_ecEsc(w.project_code)} — ${_ecEsc(w.project_title.slice(0, 42))}</option>`).join("");
 
   const rowsHtml = filtered.length === 0
-    ? `<div class="insp-card"><div class="insp-prose">No contractor bids logged yet. Enter a vendor quote on the left to compare against your 61-WP portfolio baseline estimates (persists to <code>ContractorQuotes.json</code>).</div></div>`
+    ? `<div class="insp-card"><div class="insp-prose">No contractor bids logged yet. Enter a vendor quote on the left to compare against your project portfolio baseline estimates (persists to <code>ContractorQuotes.json</code>).</div></div>`
     : filtered.map((q) => {
         const sign = q.deltaUsd > 0 ? "+" : "";
         const col = q.deltaUsd <= 0 ? "#10b981" : "#f59e0b";

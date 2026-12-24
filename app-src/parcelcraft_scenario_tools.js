@@ -416,7 +416,7 @@ function runScenarioPreflightQA(scen) {
 
     if (el.tool === "trench" || (el.tool === "water_pipe" && z0 < 0 && pts[0] && hb && (-pts[0][0] < hb[0] || -pts[0][0] > hb[1] || pts[0][1] < hb[2] || pts[0][1] > hb[3]))) {
       if (z0 > -3.5) {
-        pushFinding("WARN", "IPC 305.4 (MI 42\")", el, `Burial EL ${z0.toFixed(1)}' is shallower than Michigan -3.5' (42") frost line.`);
+        pushFinding("WARN", "IPC 305.4 Frost Depth", el, `Burial EL ${z0.toFixed(1)}' is shallower than local design frost line.`);
       }
     }
 
@@ -522,7 +522,7 @@ function persistShoppingListChecks(checkedSet) {
     window.__shoppingChecklist = arr;
     if (typeof window.__persistShoppingChecklist === "function") {
       window.__persistShoppingChecklist();
-    } else {
+    } else if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
       try { localStorage.setItem("parcelcraft_shopping_v1", JSON.stringify(arr)); } catch (e) {}
     }
   }
@@ -681,7 +681,7 @@ function persistInspectionChecklistMap(map) {
     window.__inspectionChecklists = arr;
     if (typeof window.__persistInspectionChecklists === "function") {
       window.__persistInspectionChecklists();
-    } else {
+    } else if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
       try { localStorage.setItem("parcelcraft_inspections_v1", JSON.stringify(arr)); } catch (e) {}
     }
   }

@@ -2700,15 +2700,15 @@ check("120. Setup Wizard legal description intake & single/multi-page PDF deed s
   assert.equal(wizStructs.length, 2);
 });
 
-check("121. Keyboard arrow-key navigation & focus restoration for top-bar custom dropdowns + v6.5.0 version parity", () => {
+check("121. Keyboard arrow-key navigation & focus restoration for top-bar custom dropdowns + v6.6.0 version parity", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, "package.json"), "utf8"));
   const tauriConf = JSON.parse(fs.readFileSync(path.join(rootDir, "src-tauri", "tauri.conf.json"), "utf8"));
   const cargoToml = fs.readFileSync(path.join(rootDir, "src-tauri", "Cargo.toml"), "utf8");
   const bridgeSrc = fs.readFileSync(path.join(rootDir, "app-src", "tauri_desktop_bridge.js"), "utf8");
-  assert.equal(pkg.version, "6.5.0");
-  assert.equal(tauriConf.version, "6.5.0");
-  assert.match(cargoToml, /version\s*=\s*"6\.5\.0"/);
-  assert.match(bridgeSrc, /version:\s*"6\.5\.0"/);
+  assert.equal(pkg.version, "6.6.0");
+  assert.equal(tauriConf.version, "6.6.0");
+  assert.match(cargoToml, /version\s*=\s*"6\.6\.0"/);
+  assert.match(bridgeSrc, /version:\s*"6\.6\.0"/);
 
   const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
   assert.match(html, /id="preset-picker-wrap"[^>]*onkeydown="handleTopDropdownKeydown\(event, 'preset'\)"/);
@@ -2811,4 +2811,294 @@ check("121. Keyboard arrow-key navigation & focus restoration for top-bar custom
   assert.equal(appliedPreset, null);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 121 test groups passed.`);
+check("122. Desktop strict property isolation blocks localStorage bleed & starts new properties clean", () => {
+  const lsMap = new Map();
+  let getCalls = 0;
+  let setCalls = 0;
+  const mockLocalStorage = {
+    get length() { return lsMap.size; },
+    key: (i) => Array.from(lsMap.keys())[i] ?? null,
+    getItem: (k) => { getCalls++; return lsMap.has(k) ? lsMap.get(k) : null; },
+    setItem: (k, v) => { setCalls++; lsMap.set(String(k), String(v)); },
+    removeItem: (k) => { lsMap.delete(String(k)); },
+    clear: () => { lsMap.clear(); }
+  };
+  // Pre-seed stale legacy data that must NEVER leak into a blank desktop property
+  lsMap.set("parcelcraft_wbs_plan_v1", JSON.stringify({
+    work_packages: Array.from({ length: 61 }, (_, i) => ({ project_code: `WP-LEAK-${i}`, project_title: `Private Leak ${i}`, options: [] }))
+  }));
+  lsMap.set("parcelcraft_maintenance_v1", JSON.stringify([{ id: "MNT-LEAK", title: "Leaked Task", nextDueDate: "2020-01-01" }]));
+  lsMap.set("parcelcraft_panels_rows_v1", JSON.stringify([{ panel_id: "PNL-LEAK", breaker_slot: "1", load_description: "Private Circuit" }]));
+  lsMap.set("parcelcraft_water_rows_v1", JSON.stringify([{ run_id: "W-LEAK", from_node: "Private Well" }]));
+  lsMap.set("parcelcraft_expenses_v1", JSON.stringify([{ id: "EXP-LEAK", vendor: "Private Vendor", amountUsd: 9999 }]));
+  lsMap.set("parcelcraft_accounts_v1", JSON.stringify([{ id: "ACCT-LEAK", provider: "Private Utility" }]));
+  lsMap.set("parcelcraft_photo_tag_overrides_v1", JSON.stringify({ "secret.jpg": { category: "Private" } }));
+  lsMap.set("parcelcraft_contractor_quotes_v1", JSON.stringify([{ id: "Q-LEAK", wpCode: "WP-1", vendor: "Private GC" }]));
+  lsMap.set("parcelcraft_structures_v1", JSON.stringify([{ id: "STR-LEAK", name: "Private House" }]));
+  lsMap.set("parcelcraft_rooms_v1", JSON.stringify([{ id: "RM-LEAK", name: "Private Vault" }]));
+  lsMap.set("parcelcraft_site_features_v1", JSON.stringify([{ id: "SF-LEAK", name: "Private Gate" }]));
+
+  const winObj = {
+    __TAURI_INTERNALS__: { invoke: async () => null },
+    localStorage: mockLocalStorage,
+    addEventListener: () => {}
+  };
+  const sb = {
+    window: winObj,
+    document: { getElementById: () => null, querySelector: () => null, addEventListener: () => {}, documentElement: { classList: { contains: () => false, toggle: () => {} } } },
+    localStorage: mockLocalStorage,
+    console, Math, Date, Set, Map, Array, Object, Number, String, Boolean, JSON, RegExp, Error, Promise, parseInt, parseFloat, isFinite,
+    setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
+    syncParametricPropertyRegistries: () => {}, applyPropertyClimateToCalculators: () => {},
+    requestRender: () => {}, populatePresetSelect: () => {}
+  };
+  sb.globalThis = sb;
+  const mediaCode = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_media_contractor.js"), "utf8");
+  vm.runInNewContext([propMgrCode, srcCode, dashCode, wbsCode, utilCode, fieldDocsCode, engCadCode, mediaCode].join("\n"), sb);
+
+  assert.equal(sb.isDesktopTauriRuntime(), true);
+  assert.equal(winObj.__pcWbsApi.getWbsPlanData().plan.work_packages.length, 0);
+  assert.equal(winObj.__pcDashboardApi.getMaintenanceTasksList().length, 0);
+  assert.equal(winObj.__pcUtilitiesApi.getEditablePanelsRows().length, 0);
+  assert.equal(winObj.__pcUtilitiesApi.getEditableWaterRows().length, 0);
+  assert.equal(winObj.__pcUtilitiesApi.getPropertyAccountsList().length, 0);
+  assert.equal(winObj.__pcWbsApi.getPropertyExpensesList().length, 0);
+  assert.equal(winObj.__pcPropertyApi.getPropertyStructuresList().length, 0);
+  assert.equal(winObj.__pcPropertyApi.getPropertyRoomsList().length, 0);
+  assert.equal(winObj.__pcPropertyApi.getPropertySiteFeaturesList().length, 0);
+  assert.equal(sb.getContractorQuotesList().length, 0);
+  assert.deepEqual(Object.keys(winObj.__pcMediaContractorApi ? winObj.__pcMediaContractorApi.getPhotoTagOverrides() : sb.getPhotoTagOverrides()), []);
+  assert.equal(getCalls, 0, "Desktop getters must never read unscoped localStorage");
+  assert.equal(setCalls, 0, "Desktop getters must never write unscoped localStorage");
+
+  const starterTasks = winObj.__pcDashboardApi.buildStarterMaintenanceTasks("2026-12-24");
+  assert.equal(starterTasks.length, 6);
+  starterTasks.forEach((t) => {
+    assert.equal(t.lastDoneDate, "");
+    const st = winObj.__pcDashboardApi.computeMaintenanceStatus(t, "2026-12-24");
+    assert.notEqual(st.status, "OVERDUE", `Starter reminder ${t.id} must not start overdue`);
+  });
+});
+
+check("123. Cross-property reset & purgePropertyBrowserCache leave zero leftover data behind", () => {
+  const lsMap = new Map();
+  const mockLs = {
+    get length() { return lsMap.size; },
+    key: (i) => Array.from(lsMap.keys())[i] ?? null,
+    getItem: (k) => (lsMap.has(k) ? lsMap.get(k) : null),
+    setItem: (k, v) => lsMap.set(String(k), String(v)),
+    removeItem: (k) => lsMap.delete(String(k)),
+    clear: () => lsMap.clear()
+  };
+  const winObj = { __TAURI_INTERNALS__: { invoke: async () => null }, localStorage: mockLs };
+  const sb = {
+    window: winObj,
+    document: { getElementById: () => null, querySelector: () => null, documentElement: { classList: { contains: () => false, toggle: () => {} } } },
+    localStorage: mockLs,
+    console, Math, Date, Set, Map, Array, Object, Number, String, Boolean, JSON, RegExp, Error, Promise, parseInt, parseFloat, isFinite,
+    setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
+    syncParametricPropertyRegistries: () => {}, applyPropertyClimateToCalculators: () => {},
+    requestRender: () => {}, populatePresetSelect: () => {}
+  };
+  sb.globalThis = sb;
+  const undoCode = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_history_undo.js"), "utf8");
+  const aiCode = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_ai_assistant.js"), "utf8");
+  vm.runInNewContext([propMgrCode, undoCode, aiCode, srcCode, wbsCode].join("\n"), sb);
+
+  // Seed all 28 property localStorage keys + all in-memory stores
+  const privApi = winObj.__pcPrivacyApi;
+  privApi.PROPERTY_LOCAL_STORAGE_KEYS.forEach((k) => lsMap.set(k, "stale-value"));
+  lsMap.set("parcelcraft_app_settings_v1", "{\"ownerName\":\"KeepForPropertyPurge\"}");
+  winObj.__activePropertyProfile = { code: "HOME-9", name: "Private Home", address: "55 Secret Ln", owners: "Alex" };
+  winObj.__activePropertyStructures = [{ id: "S1" }];
+  winObj.__activePropertyRooms = [{ id: "R1" }];
+  winObj.__activePropertySiteFeatures = [{ id: "F1" }];
+  winObj.__activePropertyEquipment = [{ code: "EQ1" }];
+  winObj.__wbsPlanData = { work_packages: [{ project_code: "WP-1" }] };
+  winObj.__wbsState = { monthlyBudgetUsd: 9000, workPackages: { "WP-1": { status: "Done" } } };
+  winObj.__drivePanelsRows = [{ panel_id: "P1" }];
+  winObj.__panelCircuitEdits = [{ id: "PE1" }];
+  winObj.__driveWaterRows = [{ run_id: "W1" }];
+  winObj.__waterWinterState = [{ id: "WS1" }];
+  winObj.__propertyAccounts = [{ id: "A1" }];
+  winObj.__propertyLabTests = [{ id: "L1" }];
+  winObj.__propertyExpenses = [{ id: "E1" }];
+  winObj.__propertyHistory = [{ id: "H1" }];
+  winObj.__maintenanceTasks = [{ id: "M1" }];
+  winObj.__maintenanceLog = [{ id: "ML1" }];
+  winObj.__customDataGaps = [{ id: "CG1" }];
+  winObj.__dataGapsState = [{ id: "GS1" }];
+  winObj.__fieldCaptureNotes = [{ id: "FN1" }];
+  winObj.__contractorQuotes = [{ id: "Q1" }];
+  winObj.__costBook = { diyHourlyRate: 95, overrides: { a: 1 } };
+  winObj.__customBookmarks = [{ id: "B1" }];
+  winObj.__customPhotoPins = [{ id: "PP1" }];
+  winObj.__photoTagOverrides = { "a.jpg": { tag: "x" } };
+  winObj.__shoppingChecklist = [{ id: "SH1" }];
+  winObj.__inspectionChecklists = [{ id: "IN1" }];
+  winObj.__registeredProperties = [{ id: "REG1" }];
+  winObj.__parcelCraftActiveRichPack = { loaded: true };
+  winObj.GROUND_JPG_B64 = "abc";
+  sb.pushGlobalUndo({ label: "Secret Item", silent: true, undo: () => {} });
+  assert.equal(sb.getGlobalUndoStackInfo().undoCount, 1);
+
+  const clearedCount = privApi.purgePropertyBrowserCache();
+  assert.equal(clearedCount, privApi.PROPERTY_LOCAL_STORAGE_KEYS.length);
+  assert.equal(privApi.PROPERTY_LOCAL_STORAGE_KEYS.every((k) => !lsMap.has(k)), true);
+  assert.equal(lsMap.has("parcelcraft_app_settings_v1"), true, "Property cache purge keeps app prefs");
+
+  privApi.resetAllInMemoryPropertyState({ clearRegistry: true });
+  assert.equal(winObj.__activePropertyProfile.address, "");
+  assert.equal(winObj.__activePropertyProfile.owners, "");
+  assert.equal(winObj.__activePropertyStructures.length, 0);
+  assert.equal(winObj.__activePropertyRooms.length, 0);
+  assert.equal(winObj.__activePropertySiteFeatures.length, 0);
+  assert.equal(winObj.__activePropertyEquipment.length, 0);
+  assert.equal(winObj.__wbsPlanData.work_packages.length, 0);
+  assert.equal(Object.keys(winObj.__wbsState.workPackages).length, 0);
+  assert.equal(winObj.__drivePanelsRows.length, 0);
+  assert.equal(winObj.__panelCircuitEdits.length, 0);
+  assert.equal(winObj.__driveWaterRows.length, 0);
+  assert.equal(winObj.__waterWinterState.length, 0);
+  assert.equal(winObj.__propertyAccounts.length, 0);
+  assert.equal(winObj.__propertyLabTests.length, 0);
+  assert.equal(winObj.__propertyExpenses.length, 0);
+  assert.equal(winObj.__propertyHistory.length, 0);
+  assert.equal(winObj.__maintenanceTasks.length, 0);
+  assert.equal(winObj.__maintenanceLog.length, 0);
+  assert.equal(winObj.__customDataGaps.length, 0);
+  assert.equal(winObj.__dataGapsState.length, 0);
+  assert.equal(winObj.__fieldCaptureNotes.length, 0);
+  assert.equal(winObj.__contractorQuotes.length, 0);
+  assert.equal(winObj.__customBookmarks.length, 0);
+  assert.equal(winObj.__customPhotoPins.length, 0);
+  assert.equal(Object.keys(winObj.__photoTagOverrides).length, 0);
+  assert.equal(winObj.__shoppingChecklist.length, 0);
+  assert.equal(winObj.__inspectionChecklists.length, 0);
+  assert.equal(winObj.__registeredProperties.length, 0);
+  assert.equal(winObj.__parcelCraftActiveRichPack, null);
+  assert.equal(winObj.GROUND_JPG_B64, "");
+  assert.equal(sb.getGlobalUndoStackInfo().undoCount, 0);
+  const resetScens = sb.getState ? sb.getState().scenarios : (winObj.__pcScenarioApi ? winObj.__pcScenarioApi.getState().scenarios : []);
+  assert.equal(resetScens.length, 1);
+  assert.equal(resetScens[0].locked, true);
+});
+
+async function checkAsync(name, fn) {
+  await fn();
+  passed++;
+  console.log(`  PASS: ${name}`);
+}
+
+await checkAsync("124. Settings Privacy & Wipe Personal Data UI, Rust wipe commands & full wipe round-trip", async () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const dbRs = fs.readFileSync(path.join(rootDir, "src-tauri", "src", "db.rs"), "utf8");
+  const libRs = fs.readFileSync(path.join(rootDir, "src-tauri", "src", "lib.rs"), "utf8");
+  const bridgeSrc = fs.readFileSync(path.join(rootDir, "app-src", "tauri_desktop_bridge.js"), "utf8");
+
+  [
+    "set-privacy-status",
+    "set-wipe-managed-props",
+    "btn-clear-temp-cache",
+    "btn-wipe-personal-prompt",
+    "set-wipe-confirm-box",
+    "btn-wipe-personal-confirm",
+    "btn-wipe-personal-cancel"
+  ].forEach((id) => assert.ok(html.includes(`id="${id}"`), `Missing Settings privacy element #${id}`));
+  assert.match(html, /var\(--accent-red\)/);
+  assert.match(dbRs, /pub fn wipe_registry_personal_data_db/);
+  assert.match(dbRs, /PRAGMA wal_checkpoint\(TRUNCATE\); VACUUM;/);
+  assert.match(libRs, /fn clear_webview_temp_cache/);
+  assert.match(libRs, /fn wipe_local_personal_data/);
+  assert.match(libRs, /clear_all_browsing_data\(\)/);
+
+  const lsMap = new Map([
+    ["parcelcraft_wbs_plan_v1", "{\"work_packages\":[{\"project_code\":\"WP-1\"}]}"],
+    ["parcelcraft_app_settings_v1", "{\"ownerName\":\"Private User\"}"],
+    ["parcelcraft_onboarding_done_v1", "1"]
+  ]);
+  const ssMap = new Map([["temp_key", "secret"]]);
+  let lsSetAfterWipe = false;
+  const mockLs = {
+    get length() { return lsMap.size; },
+    key: (i) => Array.from(lsMap.keys())[i] ?? null,
+    getItem: (k) => (lsMap.has(k) ? lsMap.get(k) : null),
+    setItem: (k, v) => { lsSetAfterWipe = true; lsMap.set(String(k), String(v)); },
+    removeItem: (k) => lsMap.delete(String(k)),
+    clear: () => lsMap.clear()
+  };
+  const mockSs = { clear: () => ssMap.clear() };
+  const invoked = [];
+  const makeEl = (id) => ({
+    id, value: "", checked: false, disabled: false, textContent: "", title: "", className: "",
+    style: { display: id === "set-wipe-confirm-box" ? "none" : "block" },
+    setAttribute: () => {}, querySelector: () => null, addEventListener: () => {}
+  });
+  const els = new Map();
+  const getEl = (id) => { if (!els.has(id)) els.set(id, makeEl(id)); return els.get(id); };
+  let wizardOpenedStep = null;
+  let appliedUx = null;
+  let appliedText = null;
+  const winObj = {
+    __TAURI_INTERNALS__: {
+      invoke: async (cmd, args) => {
+        invoked.push({ cmd, args });
+        if (cmd === "clear_webview_temp_cache") return true;
+        if (cmd === "wipe_local_personal_data") return { propertiesDisconnected: 1, preferencesCleared: 4, browsingDataCleared: true, managedPropertiesRemoved: Boolean(args && args.includeManagedProperties), vacuumed: true };
+        return null;
+      }
+    },
+    localStorage: mockLs,
+    sessionStorage: mockSs
+  };
+  const sb = {
+    window: winObj,
+    document: {
+      visibilityState: "hidden",
+      getElementById: (id) => getEl(id),
+      querySelector: () => null,
+      addEventListener: () => {},
+      documentElement: { classList: { contains: () => false, toggle: () => {} } }
+    },
+    localStorage: mockLs,
+    sessionStorage: mockSs,
+    applyUxModeToDom: (m) => { appliedUx = m; },
+    applyTextScaleToDom: (t) => { appliedText = t; },
+    openOnboardingWizard: (s) => { wizardOpenedStep = s; },
+    renderSetupChecklistUI: () => {},
+    console, Math, Date, Set, Map, Array, Object, Number, String, Boolean, JSON, RegExp, Error, Promise, parseInt, parseFloat, isFinite,
+    setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {}
+  };
+  sb.globalThis = sb;
+  vm.runInNewContext([propMgrCode, bridgeSrc].join("\n"), sb);
+
+  // Confirm startup purged legacy property key automatically
+  assert.equal(lsMap.has("parcelcraft_wbs_plan_v1"), false);
+  // Seed owner name & test prompt + clear cache + confirm wipe
+  getEl("set-owner-name").value = "Private Owner";
+  getEl("set-owner-email").value = "private@example.com";
+  getEl("set-wipe-managed-props").checked = true;
+  assert.equal(winObj.promptWipePersonalDataUI(true), true);
+  assert.equal(getEl("set-wipe-confirm-box").style.display, "flex");
+
+  const cacheRes = await winObj.clearTemporaryAppCacheUI();
+  assert.equal(cacheRes.ok, true);
+  assert.equal(invoked.some((c) => c.cmd === "clear_webview_temp_cache"), true);
+
+  lsSetAfterWipe = false;
+  const wipeRes = await winObj.confirmWipePersonalDataUI();
+  assert.equal(wipeRes.ok, true);
+  const wipeCall = invoked.find((c) => c.cmd === "wipe_local_personal_data");
+  assert.ok(wipeCall && wipeCall.args.includeManagedProperties === true);
+  assert.equal(lsMap.size, 0, "All localStorage entries must be erased on wipe");
+  assert.equal(ssMap.size, 0, "sessionStorage must be erased on wipe");
+  assert.equal(lsSetAfterWipe, false, "Wipe must not write preferences back into localStorage");
+  assert.equal(getEl("set-owner-name").value, "");
+  assert.equal(getEl("set-owner-email").value, "");
+  assert.equal(getEl("brand-property-btn").textContent, "New Property");
+  assert.equal(appliedUx, "simple");
+  assert.equal(appliedText, "standard");
+  assert.equal(wizardOpenedStep, 0);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 124 test groups passed.`);

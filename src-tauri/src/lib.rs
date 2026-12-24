@@ -9,8 +9,8 @@ use db::{
     prune_old_db_backups, put_kv_blob_db, register_property_db,
     registry_db_path_default, remove_property_db, restore_property_db_snapshot,
     save_collection_records_db, save_profile_db, save_structure_db, set_active_property_db,
-    set_pref_db, sync_scenarios_db, BackupDiffSummary, BackupSnapshotInfo, DbHealthReport,
-    PropertyProfile, PropertyStructure, RegisteredProperty,
+    set_pref_db, sync_scenarios_db, wipe_registry_personal_data_db, BackupDiffSummary,
+    BackupSnapshotInfo, DbHealthReport, PropertyProfile, PropertyStructure, RegisteredProperty,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -1556,6 +1556,67 @@ fn remove_property_registration(property_id: String) -> Result<(), String> {
     remove_property_db(&registry_db_path_default(), &property_id)
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WipePersonalDataResult {
+    pub properties_disconnected: usize,
+    pub preferences_cleared: usize,
+    pub browsing_data_cleared: bool,
+    pub managed_properties_removed: bool,
+    pub vacuumed: bool,
+}
+
+pub fn wipe_local_personal_data_in_dir(
+    reg_path: &Path,
+    include_managed_properties: bool,
+) -> Result<WipePersonalDataResult, String> {
+    let summary = wipe_registry_personal_data_db(reg_path)?;
+    let mut managed_properties_removed = false;
+    if include_managed_properties {
+        if let Some(parent) = reg_path.parent() {
+            let managed_dir = parent.join("Properties");
+            if managed_dir.is_dir()
+                && managed_dir.file_name() == Some(std::ffi::OsStr::new("Properties"))
+            {
+                fs::remove_dir_all(&managed_dir)
+                    .map_err(|e| format!("Failed removing app-managed Properties folder: {e}"))?;
+                managed_properties_removed = true;
+            }
+        }
+    }
+    Ok(WipePersonalDataResult {
+        properties_disconnected: summary.properties_removed,
+        preferences_cleared: summary.preferences_removed,
+        browsing_data_cleared: false,
+        managed_properties_removed,
+        vacuumed: summary.vacuumed,
+    })
+}
+
+#[tauri::command]
+fn clear_webview_temp_cache(window: tauri::WebviewWindow) -> Result<bool, String> {
+    window
+        .clear_all_browsing_data()
+        .map_err(|e| format!("Failed clearing temporary browser cache: {e}"))?;
+    Ok(true)
+}
+
+#[tauri::command]
+fn wipe_local_personal_data(
+    window: tauri::WebviewWindow,
+    include_managed_properties: Option<bool>,
+) -> Result<WipePersonalDataResult, String> {
+    let mut res = wipe_local_personal_data_in_dir(
+        &registry_db_path_default(),
+        include_managed_properties.unwrap_or(false),
+    )?;
+    window
+        .clear_all_browsing_data()
+        .map_err(|e| format!("Registry wiped, but failed clearing Windows temporary cache: {e}"))?;
+    res.browsing_data_cleared = true;
+    Ok(res)
+}
+
 #[tauri::command]
 fn get_property_profile() -> Result<PropertyProfile, String> {
     let Some((_, _, db_path)) = resolve_active_property_context() else {
@@ -2278,6 +2339,8 @@ pub fn run() {
             register_imported_seed_property,
             switch_active_property,
             remove_property_registration,
+            clear_webview_temp_cache,
+            wipe_local_personal_data,
             get_property_profile,
             save_property_profile,
             list_property_structures,
@@ -2939,5 +3002,67 @@ mod tests {
         let (lat, lon) = extract_jpeg_exif_gps(&jpg).expect("expected GPS tuple");
         assert!((lat - 42.36).abs() < 1e-4, "lat was {lat}");
         assert!((lon + 83.12).abs() < 1e-4, "lon was {lon}");
+    }
+
+    #[test]
+    fn wipe_local_personal_data_preserves_external_folders_and_clears_registry() {
+        let tmp = std::env::temp_dir().join(format!("parcelcraft_wipe_keep_ext_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let app_dir = tmp.join("AppData");
+        let reg = app_dir.join("registry.db");
+        let managed_dir = app_dir.join("Properties");
+        let managed_prop = managed_dir.join("LOCAL_PROP");
+        let external_dir = tmp.join("ExternalDriveProperty");
+
+        fs::create_dir_all(&managed_prop).unwrap();
+        fs::create_dir_all(&external_dir).unwrap();
+        fs::write(managed_prop.join("parcelcraft.db"), b"managed").unwrap();
+        fs::write(external_dir.join("keep_me.txt"), b"external user file").unwrap();
+
+        register_property_db(&reg, &external_dir, "EXT-1", "External Farm", "99 River Rd", true).unwrap();
+        {
+            let conn = open_registry_db(&reg).unwrap();
+            set_pref_db(&conn, "owner_name", "Taylor External").unwrap();
+        }
+
+        let res = wipe_local_personal_data_in_dir(&reg, false).unwrap();
+        assert_eq!(res.properties_disconnected, 1);
+        assert!(res.preferences_cleared >= 1);
+        assert!(!res.managed_properties_removed);
+        assert!(res.vacuumed);
+        assert!(list_properties_db(&reg).unwrap().is_empty());
+        assert!(managed_prop.join("parcelcraft.db").is_file(), "managed folder must remain when unchecked");
+        assert!(external_dir.join("keep_me.txt").is_file(), "external folder must never be deleted");
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn wipe_local_personal_data_optionally_removes_managed_properties_only() {
+        let tmp = std::env::temp_dir().join(format!("parcelcraft_wipe_managed_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let app_dir = tmp.join("AppData");
+        let reg = app_dir.join("registry.db");
+        let managed_dir = app_dir.join("Properties");
+        let managed_prop = managed_dir.join("SEED_COPY");
+        let external_dir = tmp.join("GoogleDriveProperty");
+
+        fs::create_dir_all(&managed_prop).unwrap();
+        fs::create_dir_all(&external_dir).unwrap();
+        fs::write(managed_prop.join("property-seed.json"), b"{}").unwrap();
+        fs::write(external_dir.join("keep_drive.txt"), b"do not delete").unwrap();
+
+        register_property_db(&reg, &managed_prop, "SEED-1", "Managed Copy", "", true).unwrap();
+        register_property_db(&reg, &external_dir, "DRV-1", "Drive Copy", "", false).unwrap();
+
+        let res = wipe_local_personal_data_in_dir(&reg, true).unwrap();
+        assert_eq!(res.properties_disconnected, 2);
+        assert!(res.managed_properties_removed);
+        assert!(res.vacuumed);
+        assert!(list_properties_db(&reg).unwrap().is_empty());
+        assert!(!managed_dir.exists(), "app-managed Properties folder should be removed when checked");
+        assert!(external_dir.join("keep_drive.txt").is_file(), "external folder must never be deleted");
+
+        let _ = fs::remove_dir_all(&tmp);
     }
 }

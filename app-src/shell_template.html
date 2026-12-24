@@ -1809,6 +1809,28 @@ __HEAD_EXTRA__
         </div>
         <div id="set-ai-model-list" style="display:flex; flex-direction:column; gap:4px; font-size:11px;"></div>
       </div>
+      <div class="equip-row" style="border-color:var(--accent-red);">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
+          <label style="font-weight:700;">Privacy &amp; Wipe Personal Data</label>
+          <span id="set-privacy-status" class="equip-badge ACTIVE">Isolated</span>
+        </div>
+        <div style="font-size:12px; color:var(--muted-foreground); margin-bottom:6px;">Clear your saved contact info, disconnect saved properties, and erase Windows temporary app cache so ParcelCraft starts like a brand-new install. External property folders (such as Google Drive or Documents) are never deleted.</div>
+        <label style="display:flex; align-items:center; gap:6px; font-size:11.5px; margin-bottom:8px; cursor:pointer;">
+          <input id="set-wipe-managed-props" type="checkbox" />
+          <span>Also delete local property copies stored inside ParcelCraft&#39;s app folder</span>
+        </label>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+          <button id="btn-clear-temp-cache" type="button" onclick="clearTemporaryAppCacheUI()" class="ot-chip">Clear Temporary Cache</button>
+          <button id="btn-wipe-personal-prompt" type="button" onclick="promptWipePersonalDataUI(true)" class="ot-chip" style="border-color:var(--accent-red); color:var(--accent-red); font-weight:700;">Wipe Personal Data &amp; Reset App&hellip;</button>
+        </div>
+        <div id="set-wipe-confirm-box" style="display:none; margin-top:8px; padding:8px 10px; border:1px solid var(--accent-red); border-radius:7px; background:var(--background); font-size:12px; flex-direction:column; gap:8px;">
+          <div><strong>Confirm Reset:</strong> This will erase your saved contact info, clear the saved property list, wipe temporary Windows app cache, and (only if checked above) delete local property copies stored inside ParcelCraft&#39;s own app folder. Your external folders in Google Drive or Documents will not be touched.</div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button id="btn-wipe-personal-confirm" type="button" onclick="confirmWipePersonalDataUI()" class="ot-chip" style="background:var(--accent-red); border-color:var(--accent-red); color:#ffffff; font-weight:700;">Confirm Wipe &amp; Reset</button>
+            <button id="btn-wipe-personal-cancel" type="button" onclick="promptWipePersonalDataUI(false)" class="ot-chip">Cancel</button>
+          </div>
+        </div>
+      </div>
       <div class="equip-row" style="border-color:var(--primary);">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
           <div style="display:flex; align-items:center; gap:8px;">

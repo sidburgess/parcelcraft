@@ -216,11 +216,13 @@ function getCostBookData() {
   const root = getCostBookRoot();
   if (!root.__costBook) {
     let parsed = null;
-    try {
-      if (typeof localStorage !== "undefined") {
-        parsed = JSON.parse(localStorage.getItem(COSTBOOK_STORAGE_KEY) || "null");
-      }
-    } catch (e) {}
+    if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+      try {
+        if (typeof localStorage !== "undefined") {
+          parsed = JSON.parse(localStorage.getItem(COSTBOOK_STORAGE_KEY) || "null");
+        }
+      } catch (e) {}
+    }
     root.__costBook = normalizeCostBook(parsed || {});
   }
   return root.__costBook;
@@ -229,7 +231,7 @@ function getCostBookData() {
 function setCostBookData(nextData, persistLocal = true) {
   const clean = normalizeCostBook(nextData || {});
   getCostBookRoot().__costBook = clean;
-  if (persistLocal) {
+  if (persistLocal && !(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
     try {
       if (typeof localStorage !== "undefined") {
         localStorage.setItem(COSTBOOK_STORAGE_KEY, JSON.stringify(clean));
@@ -358,7 +360,12 @@ function isBaselineScenarioActive() {
   return !sc || sc.locked || sc.id === AS_BUILT_SCENARIO_ID;
 }
 
+function createBaselineOnlyScenarios() {
+  return [createDefaultScenarios()[0]];
+}
+
 function saveScenariosToStorage() {
+  if (typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime()) return;
   try {
     if (typeof localStorage === "undefined") return;
     const payload = {
@@ -372,6 +379,11 @@ function saveScenariosToStorage() {
 }
 
 function loadScenariosFromStorage() {
+  if (typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime()) {
+    SCEN_STATE.scenarios = createBaselineOnlyScenarios();
+    SCEN_STATE.activeId = AS_BUILT_SCENARIO_ID;
+    return;
+  }
   const defaults = createDefaultScenarios();
   try {
     if (typeof localStorage === "undefined") {
@@ -1202,13 +1214,13 @@ function buildScenarioInspectionChecklist(scen) {
   if (discs.has("site") || tools.has("trench") || tools.has("concrete_slab") || tools.has("gravel_pad")) {
     steps.push(
       { stepKey: "site_missdig", stage: "2. Site & Underground", codeRef: "MISS DIG 811", title: "Call 811 Utility Locate & Private Line Stakeout", detail: "Mark well line, septic field, buried fuel tank lines & underground feeders before digging." },
-      { stepKey: "site_frost", stage: "2. Site & Underground", codeRef: "MI IPC 305.4", title: "42\" Frost Depth / Compacted Base Verification", detail: "Verify ≥42\" (-3.5') burial depth for water trenches or compacted MDOT 21AA slab base prior to backfill." }
+      { stepKey: "site_frost", stage: "2. Site & Underground", codeRef: "IPC 305.4", title: "42\" Frost Depth / Compacted Base Verification", detail: "Verify ≥42\" (-3.5') burial depth for water trenches or compacted MDOT 21AA slab base prior to backfill." }
     );
   }
   if (discs.has("framing")) {
     steps.push(
-      { stepKey: "frame_structural", stage: "3. Framing Rough-In", codeRef: "MI IRC R602", title: "Plate Anchor, Stud Spacing & Header Schedule Check", detail: "Verify sole/double top plates, king/jack studs at openings, and Simpson fasteners on beams/posts." },
-      { stepKey: "frame_fireblock", stage: "3. Framing Rough-In", codeRef: "MI IRC R302.11", title: "Draftstop & Fireblocking Concealed Cavities", detail: "Install approved blocking at top/bottom plates, soffits, and vertical chase penetrations." }
+      { stepKey: "frame_structural", stage: "3. Framing Rough-In", codeRef: "IRC R602", title: "Plate Anchor, Stud Spacing & Header Schedule Check", detail: "Verify sole/double top plates, king/jack studs at openings, and Simpson fasteners on beams/posts." },
+      { stepKey: "frame_fireblock", stage: "3. Framing Rough-In", codeRef: "IRC R302.11", title: "Draftstop & Fireblocking Concealed Cavities", detail: "Install approved blocking at top/bottom plates, soffits, and vertical chase penetrations." }
     );
   }
   if (discs.has("electrical")) {
@@ -1219,7 +1231,7 @@ function buildScenarioInspectionChecklist(scen) {
   }
   if (discs.has("plumbing")) {
     steps.push(
-      { stepKey: "plumb_pressure", stage: "5. Plumbing & LP Rough-In", codeRef: "MI IPC 312 / IFGC", title: "80 PSI Hydro / Air Pressure & DWV Slope Test", detail: "Hold working pressure on PEX manifolds/lines, verify 1/4\"/ft DWV slope, and 10 PSI LP gas leak test." }
+      { stepKey: "plumb_pressure", stage: "5. Plumbing & LP Rough-In", codeRef: "IPC 312 / IFGC", title: "80 PSI Hydro / Air Pressure & DWV Slope Test", detail: "Hold working pressure on PEX manifolds/lines, verify 1/4\"/ft DWV slope, and 10 PSI LP gas leak test." }
     );
   }
   if (discs.has("hvac")) {
@@ -1229,7 +1241,7 @@ function buildScenarioInspectionChecklist(scen) {
   }
   if (discs.has("envelope")) {
     steps.push(
-      { stepKey: "env_fire_vapor", stage: "7. Insulation & Fire Liner", codeRef: "MI IRC R302.6", title: "Garage Fire Separation & Vapor Seam Inspection", detail: "Inspect 5/8\" Type-X drywall fastening or 20-mil crawlspace liner seam tape & rim spray foam before paint/cover." }
+      { stepKey: "env_fire_vapor", stage: "7. Insulation & Fire Liner", codeRef: "IRC R302.6", title: "Garage Fire Separation & Vapor Seam Inspection", detail: "Inspect 5/8\" Type-X drywall fastening or 20-mil crawlspace liner seam tape & rim spray foam before paint/cover." }
     );
   }
   steps.push(

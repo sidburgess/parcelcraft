@@ -435,6 +435,17 @@
     renderAiAssistantChat();
   }
 
+  function resetAiAssistantSession() {
+    _aiMessages.length = 1;
+    _aiDrafts.clear();
+    _aiPendingImage = null;
+    if (typeof document !== "undefined") {
+      const m = document.getElementById("ai-assistant-modal");
+      if (m && m.style.display === "flex") renderAiAssistantChat();
+    }
+    return true;
+  }
+
   function askAiStarterPrompt(promptText) {
     return sendAiAssistantMessage(promptText);
   }
@@ -451,6 +462,7 @@
     closeAiAssistantModal,
     toggleAiAssistantModal,
     clearAiAssistantChat,
+    resetAiAssistantSession,
     askAiStarterPrompt
   };
 

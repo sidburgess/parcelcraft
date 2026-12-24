@@ -446,7 +446,7 @@ function buildProceduralAtlas() {
       g.fillRect(ox + rnd() * S, oy + rnd() * S, 4, 4);
     }
   }
-  // Tile 20: MAT.TURF_GRASS — Natural Michigan Pasture Fescue, Clover & Sandy-Loam Grain
+  // Tile 20: MAT.TURF_GRASS — Natural Pasture Fescue, Clover & Sandy-Loam Grain
   {
     const [ox, oy] = tileOrigin(20);
     g.fillStyle = "rgb(88,118,68)";

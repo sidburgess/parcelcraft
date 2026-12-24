@@ -804,7 +804,7 @@ function saveCurrentCameraBookmarkUI() {
     window.__customBookmarks = [...(window.__customBookmarks || []), bm];
     if (typeof window.__persistCustomBookmarks === "function") {
       window.__persistCustomBookmarks();
-    } else {
+    } else if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
       try { localStorage.setItem("parcelcraft_bookmarks_v1", JSON.stringify(window.__customBookmarks)); } catch (e) {}
     }
   }
@@ -825,7 +825,7 @@ function deleteCustomBookmarkUI(bmId) {
   window.__customBookmarks = (window.__customBookmarks || []).filter(x => x.id !== bmId);
   if (typeof window.__persistCustomBookmarks === "function") {
     window.__persistCustomBookmarks();
-  } else {
+  } else if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
     try { localStorage.setItem("parcelcraft_bookmarks_v1", JSON.stringify(window.__customBookmarks)); } catch (e) {}
   }
   if (typeof syncParametricPropertyRegistries === "function") syncParametricPropertyRegistries();

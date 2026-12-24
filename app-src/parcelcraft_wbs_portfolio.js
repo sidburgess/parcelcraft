@@ -1,5 +1,5 @@
 // ============================================================================
-// PART 5: LIVE 61-WORK-PACKAGE MASTER PROPERTY PORTFOLIO & CASH-FLOW ENGINE
+// PART 5: LIVE WORK-PACKAGE MASTER PROPERTY PORTFOLIO & CASH-FLOW ENGINE
 //   Reads live Drive `property-projects-plan*.json` + `WbsPortfolioState.json`
 //   Includes browser-preview fallback dataset with full schema parity
 // ============================================================================
@@ -132,8 +132,34 @@ function getWbsRoot() {
   return {};
 }
 
+function createEmptyWbsPlan() {
+  return {
+    schema_version: "2026-12-24-empty",
+    property_id: "",
+    property_address: "",
+    portfolio_reference_totals: {
+      wbs_zone_workbooks_count: 0,
+      atomic_work_packages_count: 0,
+      named_options_count: 0,
+      total_diy_hours_est: 0,
+      reference_baseline_midpoint_usd: 0,
+      actual_net_spend_to_date: 0
+    },
+    wbs_zone_workbooks: [],
+    work_packages: [],
+    adversarial_gc_audit_log: []
+  };
+}
+
 function getWbsPlanData() {
   const root = getWbsRoot();
+  if (typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime()) {
+    const live = root.__wbsPlanData && Array.isArray(root.__wbsPlanData.work_packages)
+      ? root.__wbsPlanData
+      : createEmptyWbsPlan();
+    root.__wbsPlanData = live;
+    return { plan: live, isLiveDrive: true };
+  }
   if (root.__wbsPlanData && Array.isArray(root.__wbsPlanData.work_packages)) {
     return { plan: root.__wbsPlanData, isLiveDrive: true };
   }
@@ -151,11 +177,13 @@ function saveWbsPlanData(nextPlan, persistRemote = true) {
   const root = getWbsRoot();
   const clean = nextPlan && Array.isArray(nextPlan.work_packages)
     ? nextPlan
-    : { ...FALLBACK_WBS_PLAN, work_packages: [] };
+    : createEmptyWbsPlan();
   root.__wbsPlanData = clean;
-  try {
-    if (typeof localStorage !== "undefined") localStorage.setItem(WBS_PLAN_STORAGE_KEY, JSON.stringify(clean));
-  } catch (e) {}
+  if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+    try {
+      if (typeof localStorage !== "undefined") localStorage.setItem(WBS_PLAN_STORAGE_KEY, JSON.stringify(clean));
+    } catch (e) {}
+  }
   if (persistRemote && typeof root.__persistWbsPlan === "function") {
     root.__persistWbsPlan(clean);
   }
@@ -165,6 +193,10 @@ function saveWbsPlanData(nextPlan, persistRemote = true) {
 function getPropertyExpensesList() {
   const root = getWbsRoot();
   if (Array.isArray(root.__propertyExpenses)) return root.__propertyExpenses;
+  if (typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime()) {
+    root.__propertyExpenses = [];
+    return root.__propertyExpenses;
+  }
   try {
     const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(EXPENSES_STORAGE_KEY) || "null") : null;
     if (Array.isArray(saved)) {
@@ -179,9 +211,11 @@ function savePropertyExpensesList(list, persistRemote = true) {
   const root = getWbsRoot();
   const clean = Array.isArray(list) ? list.filter(Boolean) : [];
   root.__propertyExpenses = clean;
-  try {
-    if (typeof localStorage !== "undefined") localStorage.setItem(EXPENSES_STORAGE_KEY, JSON.stringify(clean));
-  } catch (e) {}
+  if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+    try {
+      if (typeof localStorage !== "undefined") localStorage.setItem(EXPENSES_STORAGE_KEY, JSON.stringify(clean));
+    } catch (e) {}
+  }
   if (persistRemote && typeof root.__persistPropertyExpenses === "function") {
     root.__persistPropertyExpenses(clean);
   }
@@ -217,6 +251,10 @@ function deletePropertyExpense(id) {
 function getPropertyHistoryList() {
   const root = getWbsRoot();
   if (Array.isArray(root.__propertyHistory)) return root.__propertyHistory;
+  if (typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime()) {
+    root.__propertyHistory = [];
+    return root.__propertyHistory;
+  }
   try {
     const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(HISTORY_STORAGE_KEY) || "null") : null;
     if (Array.isArray(saved)) {
@@ -231,9 +269,11 @@ function savePropertyHistoryList(list, persistRemote = true) {
   const root = getWbsRoot();
   const clean = Array.isArray(list) ? list.filter(Boolean) : [];
   root.__propertyHistory = clean;
-  try {
-    if (typeof localStorage !== "undefined") localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(clean));
-  } catch (e) {}
+  if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+    try {
+      if (typeof localStorage !== "undefined") localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(clean));
+    } catch (e) {}
+  }
   if (persistRemote && typeof root.__persistPropertyHistory === "function") {
     root.__persistPropertyHistory(clean);
   }
@@ -483,11 +523,13 @@ function getWbsState() {
   const root = getWbsRoot();
   if (!root.__wbsState) {
     let parsed = null;
-    try {
-      if (typeof localStorage !== "undefined") {
-        parsed = JSON.parse(localStorage.getItem(WBS_STATE_STORAGE_KEY) || "null");
-      }
-    } catch (e) {}
+    if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+      try {
+        if (typeof localStorage !== "undefined") {
+          parsed = JSON.parse(localStorage.getItem(WBS_STATE_STORAGE_KEY) || "null");
+        }
+      } catch (e) {}
+    }
     root.__wbsState = normalizeWbsState(parsed || {});
   }
   return root.__wbsState;
@@ -497,7 +539,7 @@ function setWbsState(nextState, persistLocal = true, persistDrive = false) {
   const clean = normalizeWbsState(nextState || {});
   const root = getWbsRoot();
   root.__wbsState = clean;
-  if (persistLocal) {
+  if (persistLocal && !(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
     try {
       if (typeof localStorage !== "undefined") {
         localStorage.setItem(WBS_STATE_STORAGE_KEY, JSON.stringify(clean));
@@ -1353,6 +1395,7 @@ function exportWbsCashflowMd() {
 if (typeof window !== "undefined") {
   window.__pcWbsApi = {
     FALLBACK_WBS_PLAN,
+    createEmptyWbsPlan,
     getWbsPlanData,
     saveWbsPlanData,
     addOrUpdateWbsWorkPackage,
