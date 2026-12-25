@@ -289,7 +289,7 @@
       <h1 style="margin:0; font-size:18px;">PRELIMINARY PERMIT SITE PLAN — ${_lsEsc(prof.name || "Property")}</h1>
       <div style="font-size:11px; color:#334155;">${_lsEsc(prof.address || "Address on file")} · Parcel ID: ${_lsEsc(prof.parcelId || "TBD")} · Lot: ${Math.round(lotW)}' × ${Math.round(lotD)}' (${Number(prof.acreage || (lotArea / 43560)).toFixed(2)} ac) · Date: ${today}</div>
     </div>
-    <button class="no-print" onclick="window.print()" style="padding:7px 12px; font-weight:700; cursor:pointer;">Print / Save PDF</button>
+    <button class="no-print" onclick="window.print()" style="padding:7px 12px; font-weight:700; cursor:pointer;">Print / save PDF</button>
   </div>
   <div class="grid">
     <div style="border:1.5px solid #0f172a; border-radius:6px; background:#f8fafc; padding:6px;">
@@ -364,21 +364,12 @@
 
   function renderLandStampLibraryHtml() {
     return `
-      <div class="insp-card pc-card-accent-green" style="display:flex; flex-direction:column; gap:10px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-          <div>
-            <strong style="font-size:13px;">Land Stamp Library (1-Click Place in 3D)</strong>
-            <div class="equip-meta">Pick a ready-made building, fence, solar array, tree row, well, or septic field and click anywhere on your 3D land.</div>
-          </div>
-          <button class="ot-chip" data-active="true" onclick="exportPermitSitePlanHtml()">Permit Site Plan (PDF)</button>
-        </div>
-        <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:6px;">
-          ${LAND_STAMP_CATALOG.map((st) => `
-            <button type="button" class="ot-chip" data-stamp-id="${_lsEsc(st.id)}" onclick="placeLandStampOn3D('${_lsEsc(st.id)}')" style="display:flex; flex-direction:column; align-items:flex-start; gap:2px; padding:7px 9px; text-align:left;">
-              <strong style="font-size:13px;">${_lsEsc(st.name)}</strong>
-              <span style="font-size:12px; color:var(--muted-foreground);">${_lsEsc(st.badge)} · ${st.widthFt}' × ${st.lengthFt}'</span>
-            </button>`).join("")}
-        </div>
+      <div class="pc-stamp-grid">
+        ${LAND_STAMP_CATALOG.map((st) => `
+          <button type="button" class="pc-stamp" data-stamp-id="${_lsEsc(st.id)}" onclick="placeLandStampOn3D('${_lsEsc(st.id)}')" title="${_lsEsc(st.name)}">
+            <span class="pc-stamp-name">${_lsEsc(st.name)}</span>
+            <span class="pc-stamp-meta">${_lsEsc(st.badge)} · ${st.widthFt}' × ${st.lengthFt}'</span>
+          </button>`).join("")}
       </div>`;
   }
 

@@ -19,6 +19,7 @@ ParcelCraft is an offline-first, cross-property 3D land modeling, utility mappin
    - Left navigation rail maintains exactly 8 buttons.
 4. **Deterministic Geometry First:** Never let AI guess bearings, dimensions, or engineering math. AI may transcribe text from photos; deterministic parsers/calculators generate the geometry.
 5. **Durable Design System:** Follow [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) for all 3-theme tokens (`--primary-text` vs `--primary`, `--pc-focus-ring`, `--on-accent-green`, `--danger`/`--danger-foreground`), nested-page primitives, typography floors (`>= 12px`), keyboard invariants, and automated WCAG AA contrast checks.
+6. **Human Product Intent & Pixel Purpose:** Every pixel must earn its place based on real human workflow and frequency of use. Put primary focus on the screen's actual job-to-be-done; never reflexively stamp low-frequency utility buttons (like `Export`) into primary headers where users rarely export, and never hide high-frequency tools just to hide things — place controls where people naturally expect them.
 
 ## Standard Commands (Windows PowerShell 5.1)
 ```powershell

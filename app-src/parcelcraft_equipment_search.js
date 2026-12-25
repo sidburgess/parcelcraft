@@ -118,7 +118,7 @@ function exportBomCsv() {
   triggerCsvDownload(`${slug}_BOM_${scopeSlug}_${today}.csv`, csvText, "BOM");
   const btn = document.getElementById("btn-tree-export-bom");
   if (btn) {
-    btn.textContent = "Exported ✓";
+    btn.textContent = "Exported";
     setTimeout(() => { btn.textContent = "Export CSV"; }, 1600);
   }
 }
@@ -302,91 +302,98 @@ function renderEquipmentRegister() {
   if (!box) return;
   const allEquip = getEquipmentRegisterList();
   const rows = getFilteredEquipmentRows();
+  const isSimple = typeof getUxMode === "function" ? getUxMode() !== "pro" : true;
   const cntEl = document.getElementById("equip-count");
-  if (cntEl) cntEl.textContent = `${rows.length} of ${allEquip.length} items`;
+  if (cntEl) cntEl.textContent = rows.length === allEquip.length ? `${allEquip.length} ${allEquip.length === 1 ? "item" : "items"}` : `${rows.length} of ${allEquip.length}`;
   const today = new Date().toISOString().slice(0, 10);
   const canOpenManuals = typeof window.openDocVaultSearch === "function" && window.__desktopWorkspaceStatus && window.__desktopWorkspaceStatus.exists;
   const structs = typeof getPropertyStructuresList === "function" ? getPropertyStructuresList() : [];
-  const structOpts = (structs.length ? structs : [{ id: "STR-01", name: "Main Residence" }]).map(s => `<option value="${escHtml(s.id)}">${escHtml(s.id + " — " + s.name)}</option>`).join("");
-  const addBarHtml = `
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
-      <span class="equip-meta">Log HVAC, electrical panels, wells, septic, pumps &amp; safety hazards for this property DB.</span>
-      <button onclick="toggleAddEquipmentForm()" class="ot-chip" data-active="${_showAddEquipForm}">${_showAddEquipForm ? "Cancel" : "+ Add Equipment / Hazard"}</button>
-    </div>
-    ${_showAddEquipForm ? `
-      <div class="equip-row equip-add-form" style="border-color:var(--primary); gap:6px;">
-        <div style="display:grid; grid-template-columns:130px 120px 1fr 160px; gap:6px;">
-          <select class="build-select eq-add-priority">
-            <option value="ACTIVE">ACTIVE</option>
-            <option value="MAINTENANCE">MAINTENANCE</option>
-            <option value="SAFETY">SAFETY</option>
-            <option value="RETIRED">RETIRED</option>
-          </select>
-          <input type="text" class="build-input eq-add-code" placeholder="Code (EQ-01)" />
-          <input type="text" class="build-input eq-add-name" placeholder="Equipment / Hazard Name *" />
-          <select class="build-select eq-add-struct">${structOpts}</select>
+  const structOpts = (structs.length ? structs : [{ id: "STR-01", name: "Main building" }]).map(s => `<option value="${escHtml(s.id)}">${escHtml(s.name || s.id)}</option>`).join("");
+  const addFormHtml = _showAddEquipForm ? `
+      <div class="pc-set-card equip-add-form">
+        <div class="pc-card-head"><h3 class="pc-card-title">Add equipment</h3></div>
+        <div class="pc-card-form pc-card-form-3">
+          <label class="pc-field" data-span="2">Name *<input type="text" class="build-input eq-add-name" placeholder="e.g., Furnace" /></label>
+          <label class="pc-field">Status<select class="build-select eq-add-priority">
+            <option value="ACTIVE">In service</option>
+            <option value="MAINTENANCE">Needs service</option>
+            <option value="SAFETY">Safety concern</option>
+            <option value="RETIRED">Retired</option>
+          </select></label>
+          <label class="pc-field">Building<select class="build-select eq-add-struct">${structOpts}</select></label>
+          <label class="pc-field">Location<input type="text" class="build-input eq-add-loc" placeholder="e.g., Utility room" /></label>
+          <label class="pc-field">Make, model, or capacity<input type="text" class="build-input eq-add-spec" placeholder="Optional" /></label>
+          <label class="pc-field">Powered or fed by<input type="text" class="build-input eq-add-feed" placeholder="e.g., Breaker 12 or main valve" /></label>
+          <label class="pc-field">Reference code<input type="text" class="build-input eq-add-code" placeholder="Optional, e.g., EQ-01" /></label>
+          <label class="pc-field">Notes<input type="text" class="build-input eq-add-notes" placeholder="Filter size, last inspection, and so on" /></label>
         </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px;">
-          <input type="text" class="build-input eq-add-loc" placeholder="Location (e.g. Utility Room)" />
-          <input type="text" class="build-input eq-add-spec" placeholder="Make / Model / Capacity" />
-          <input type="text" class="build-input eq-add-feed" placeholder="Utility Feed / Breaker / Valve" />
+        <div class="pc-card-foot">
+          <button type="button" class="btn-secondary" onclick="toggleAddEquipmentForm(false)">Cancel</button>
+          <button type="button" onclick="saveNewEquipmentEntryUI(this)" class="btn-primary">Save equipment</button>
         </div>
-        <div style="display:flex; gap:6px;">
-          <input type="text" class="build-input eq-add-notes" style="flex:1;" placeholder="Action notes, filter size, inspection date…" />
-          <button onclick="saveNewEquipmentEntryUI(this)" class="hdr-btn" data-active="true" style="height:26px;">Save Equipment</button>
-        </div>
-      </div>` : ""}`;
+      </div>` : "";
   if (!rows.length) {
-    box.innerHTML = addBarHtml + `<div style="padding:20px; text-align:center; color:var(--muted-foreground, #94a3b8); font-size:12px;">No equipment or hazard entries recorded for this property yet. Click <strong>+ Add Equipment / Hazard</strong> above.</div>`;
+    box.innerHTML = addFormHtml + `<div class="pc-sheet"><div class="pc-sheet-empty">${allEquip.length ? "No equipment matches this filter." : "No equipment yet. Use Add equipment to record your furnace, water heater, well pump, or panels."}</div></div>`;
     return;
   }
-  box.innerHTML = addBarHtml + rows.map(({ r, origIdx }) => {
+  const STATE = {
+    SAFETY: { tone: "danger", label: "Safety concern" },
+    MAINTENANCE: { tone: "waiting", label: "Needs service" },
+    ACTIVE: { tone: "ready", label: "In service" },
+    RETIRED: { tone: "neutral", label: "Retired" }
+  };
+  const PLACEHOLDERS = /^(general \/ utility|standard specification|unassigned utility feed)$/i;
+  const fmtCost = (n) => `\$${Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+  box.innerHTML = addFormHtml + `<div class="pc-sheet">` + rows.map(({ r, origIdx }) => {
+    const st = STATE[r.priority] || { tone: "neutral", label: r.priority || "Unknown" };
     const logs = getMaintEntriesForCode(r.code);
+    const metaParts = [r.location, r.makeModel, r.feed ? `Fed by ${r.feed}` : ""].filter(v => v && !PLACEHOLDERS.test(String(v)) && !/^Fed by unassigned/i.test(String(v)));
     const logsHtml = logs.length > 0
-      ? `<div style="margin-top:4px; padding-top:4px; border-top:1px dashed var(--border); display:flex; flex-direction:column; gap:3px;">
+      ? `<ul class="pc-svc-log" aria-label="Service history for ${escHtml(r.name)}">
           ${logs.map(lg => `
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:12px; color:var(--muted-foreground);">
-              <span><strong style="color:var(--foreground);">${escHtml(lg.date)}</strong>${lg.cost > 0 ? ` · <strong style="color:var(--accent-green);">\$${lg.cost}</strong>` : ""} — ${escHtml(lg.notes)}</span>
-              <button type="button" onclick="deleteEquipServiceEntry('${escHtml(lg.id)}')" class="ot-chip" style="padding:2px 6px;" title="Remove log entry" aria-label="Remove service log entry">&times;</button>
-            </div>`).join("")}
-        </div>`
+            <li>
+              <span><span class="pc-num">${escHtml(lg.date)}</span>${lg.cost > 0 ? ` · <span class="pc-num">${fmtCost(lg.cost)}</span>` : ""} · ${escHtml(lg.notes)}</span>
+              <button type="button" onclick="deleteEquipServiceEntry('${escHtml(lg.id)}')" class="pc-btn-ghost pc-btn-ghost-danger" aria-label="Remove service entry from ${escHtml(lg.date)}">Remove</button>
+            </li>`).join("")}
+        </ul>`
       : "";
     const formHtml = _openServiceFormCode === r.code
-      ? `<div class="equip-svc-form" style="margin-top:5px; padding:7px; border-radius:6px; border:1px solid var(--primary); background:var(--card); display:flex; flex-wrap:wrap; gap:5px; align-items:center;">
-          <input type="date" aria-label="Service date" class="build-input svc-date" value="${today}" style="width:128px;" />
-          <input type="number" step="1" min="0" aria-label="Service cost in dollars" placeholder="$ Cost" class="build-input svc-cost" style="width:82px;" />
-          <input type="text" aria-label="Service notes" placeholder="Filter, inspection, repair, serial #…" class="build-input svc-notes" style="flex:1; min-width:160px;" />
-          <button type="button" onclick="saveEquipServiceEntry(this, '${escHtml(r.code)}')" class="ot-chip" data-active="true">Save Log</button>
+      ? `<div class="equip-svc-form pc-svc-form">
+          <label class="pc-field">Date<input type="date" class="build-input svc-date" value="${today}" /></label>
+          <label class="pc-field">Cost ($)<input type="number" step="1" min="0" placeholder="0" class="build-input svc-cost" /></label>
+          <label class="pc-field pc-svc-notes">What was done *<input type="text" placeholder="e.g., Replaced filter, annual inspection" class="build-input svc-notes" /></label>
+          <div class="pc-svc-actions">
+            <button type="button" onclick="toggleEquipServiceForm('${escHtml(r.code)}')" class="btn-secondary">Cancel</button>
+            <button type="button" onclick="saveEquipServiceEntry(this, '${escHtml(r.code)}')" class="btn-primary">Save entry</button>
+          </div>
         </div>`
       : "";
     const manualsBtn = canOpenManuals
-      ? `<button type="button" onclick="closeEquipmentRegister(); openDocVaultSearch('${escHtml(r.code)}', '${escHtml(r.name).replace(/'/g, "&#39;")}')" class="ot-chip" style="flex-shrink:0;" title="Find matching PDF manuals &amp; warranties in Docs Vault">Manuals</button>`
+      ? `<button type="button" onclick="closeEquipmentRegister(); openDocVaultSearch('${escHtml(r.code)}', '${escHtml(r.name).replace(/'/g, "&#39;")}')" class="pc-btn-ghost">Manuals</button>`
       : "";
     const delBtn = (!window.__parcelCraftActiveRichPack && r.code)
-      ? `<button type="button" onclick="deleteEquipmentEntryUI('${escHtml(r.code)}')" class="ot-chip" title="Remove equipment record" aria-label="Remove equipment record">&times;</button>`
+      ? `<button type="button" onclick="deleteEquipmentEntryUI('${escHtml(r.code)}')" class="pc-btn-ghost pc-btn-ghost-danger" aria-label="Remove ${escHtml(r.name)}">Remove</button>`
       : "";
     return `
-    <div class="equip-row">
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-        <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap; min-width:0;">
-          <span class="equip-badge ${escHtml(r.priority)}">${escHtml(r.priority)}</span>
-          <span class="gap-chip">${escHtml(r.code)}</span>
-          <strong style="font-size:13px;">${escHtml(r.name)}</strong>
+    <div class="pc-item-row equip-item">
+      <div class="pc-item-row-main">
+        <div class="pc-item-row-name">
+          <strong>${escHtml(r.name)}</strong>
+          <span class="pc-state" data-tone="${st.tone}">${escHtml(st.label)}</span>
+          ${!isSimple && r.code ? `<span class="gap-chip">${escHtml(r.code)}</span>` : ""}
         </div>
-        <div style="display:flex; gap:4px; flex-shrink:0;">
-          <button onclick="toggleEquipServiceForm('${escHtml(r.code)}')" class="ot-chip" title="Log maintenance, filter change, or repair">+ Service${logs.length ? " (" + logs.length + ")" : ""}</button>
-          ${manualsBtn}
-          <button onclick="flyToEquipmentRow(${origIdx})" class="ot-chip" style="font-weight:600;" title="Close register and fly 3D camera directly to this equipment">Fly To &rarr;</button>
-          ${delBtn}
-        </div>
+        ${metaParts.length ? `<div class="equip-meta">${metaParts.map(escHtml).join(" · ")}</div>` : ""}
+        ${r.notes ? `<div class="pc-item-row-note">${escHtml(r.notes)}</div>` : ""}
       </div>
-      <div class="equip-meta"><strong>Location:</strong> ${escHtml(r.location)} &middot; <strong>Spec:</strong> ${escHtml(r.makeModel)}</div>
-      <div class="equip-meta"><strong>Utility Feed:</strong> ${escHtml(r.feed)}</div>
-      <div style="font-size:12px; line-height:1.45;">${escHtml(r.notes)}</div>
-      ${logsHtml}
-      ${formHtml}
+      <div class="pc-item-row-actions">
+        <button type="button" onclick="toggleEquipServiceForm('${escHtml(r.code)}')" class="pc-btn-ghost" aria-expanded="${_openServiceFormCode === r.code}">Log service${logs.length ? ` (${logs.length})` : ""}</button>
+        ${manualsBtn}
+        <button type="button" onclick="flyToEquipmentRow(${origIdx})" class="pc-btn-ghost">Show in 3D</button>
+        ${delBtn}
+      </div>
+      ${logsHtml || formHtml ? `<div class="pc-item-row-extra">${logsHtml}${formHtml}</div>` : ""}
     </div>`;
-  }).join("");
+  }).join("") + `</div>`;
 }
 
 function flyToEquipmentRow(idx) {
@@ -426,7 +433,7 @@ function exportEquipmentRegisterCsv() {
   triggerCsvDownload(`${slug}_Equipment_Register_${today}.csv`, csvText, "Register");
   const btn = document.getElementById("btn-equip-export");
   if (btn) {
-    btn.textContent = "Exported ✓";
+    btn.textContent = "Exported";
     setTimeout(() => { btn.textContent = "Export CSV"; }, 1600);
   }
 }
@@ -469,15 +476,15 @@ function updateSearchResults(qRaw) {
 
   [
     { wsId: "home", title: "Home", sub: "Property overview, reminders, and quick actions" },
-    { wsId: "3d", title: "3D Property View", sub: "Explore your land, buildings, and utilities in 3D" },
+    { wsId: "3d", title: "3D View", sub: "Explore your land, buildings, and utilities in 3D" },
     { wsId: "properties", title: "Properties", sub: "Switch properties, edit buildings, rooms, and land boundaries" },
     { wsId: "projects", title: "Projects", sub: "Plan renovations, budgets, shopping lists, and receipts" },
-    { wsId: "utilities", title: "Utilities", sub: "Providers, shutoff valves, water lines, and lab tests" },
-    { wsId: "library", title: "Library", sub: "Checklists, field notes, photos, and reports" },
-    { wsId: "settings", title: "Settings", sub: "Theme, text size, backups, and privacy controls" },
-    { wsId: "help", title: "Help Guides", sub: "How-to guides and keyboard shortcuts" },
-    { wsId: "assistant", title: "Local AI Assistant", sub: "Private offline helper for your property questions" },
-    { wsId: "views", title: "Saved 3D Views", sub: "Jump to bookmarked camera angles around your property" }
+    { wsId: "utilities", title: "Utilities", sub: "Breaker panels, power capacity, water lines, bills, and lab tests" },
+    { wsId: "library", title: "Library", sub: "Missing details, field notes, photos, and printable reports" },
+    { wsId: "settings", title: "Settings", sub: "Appearance, units, files, backups, updates, and privacy" },
+    { wsId: "help", title: "Help", sub: "Step-by-step guides and keyboard shortcuts" },
+    { wsId: "assistant", title: "Assistant", sub: "Ask questions about your buildings, setbacks, panels, or budget" },
+    { wsId: "views", title: "Saved views", sub: "Jump to bookmarked camera angles around your property" }
   ].forEach(pg => {
     if (!q || `${pg.wsId} ${pg.title} ${pg.sub} page workspace open go to`.toLowerCase().includes(q)) {
       list.push({ kind: "workspace", wsId: pg.wsId, cat: "Page", title: pg.title, sub: pg.sub });
@@ -485,13 +492,13 @@ function updateSearchResults(qRaw) {
   });
 
   if (!q || "mep wires wiring romex conduit switches outlets gfci breaker panel meter vents ducts hvac plumbing pex pvc thermostat smoke xray x-ray walls inside".includes(q) || q.includes("wire") || q.includes("mep") || q.includes("vent") || q.includes("switch") || q.includes("outlet") || q.includes("duct") || q.includes("xray") || q.includes("pipe")) {
-    list.push({ kind: "mepxray", cat: "Action", title: "See Inside Walls & Ceilings (X-Ray) (U)", sub: "Make walls and roofs semi-transparent to see wiring, pipes, switches, and vents" });
+    list.push({ kind: "mepxray", cat: "Action", title: "See inside walls and ceilings (U)", sub: "Make walls and roofs semi-transparent to inspect wiring, pipes, outlets, and vents" });
   }
   if (!q || "explode assembly screws fasteners hinges clips bolts gussets sheets purlins girts studs roof framing panels".includes(q) || q.includes("explode") || q.includes("screw") || q.includes("hinge") || q.includes("panel")) {
-    list.push({ kind: "explode", cat: "Action", title: "Explode Selected Building (X)", sub: "Separate roof, walls, framing, and utility runs so you can click inside" });
+    list.push({ kind: "explode", cat: "Action", title: "Pull building layers apart (X)", sub: "Separate roof, walls, framing, and utility runs so you can inspect inside" });
   }
   if (!q || "tree buildings items list hide isolate search browse".includes(q) || q.includes("tree") || q.includes("bom") || q.includes("list")) {
-    list.push({ kind: "tree", cat: "Action", title: "Open Buildings & Items Tree ([)", sub: "Browse, search, hide, or isolate any building, room, or part in 3D" });
+    list.push({ kind: "tree", cat: "Action", title: "Open buildings and items tree ([)", sub: "Browse, filter, hide, or isolate any building, room, or part in 3D" });
   }
   if (q && q.length >= 2) {
     const cat = ensurePropertyCatalog();
@@ -501,18 +508,18 @@ function updateSearchResults(qRaw) {
       const hay = `${pm.name} ${pm.partId} ${pm.cat} ${PART_CAT_LABELS[pm.cat]||""} ${pm.code} ${pm.mat}`.toLowerCase();
       if (qToks.every(tk => hay.indexOf(tk) !== -1)) {
         hits++;
-        list.push({ kind: "part", cat: "3D Part", partId: pm.partId, title: pm.name, sub: `${pm.dims} · ${zoneLabelForParentId(pm.parentId)}` });
+        list.push({ kind: "part", cat: "3D part", partId: pm.partId, title: pm.name, sub: `${pm.dims} · ${zoneLabelForParentId(pm.parentId)}` });
       }
     }
   }
   [
-    { id: "topo", title: "Slope & Elevation Contours", sub: "Ground height lines and water runoff direction" },
-    { id: "soil", title: "Soil Types & Drainage", sub: "Soil classifications, drainage groups, and bearing strength" },
-    { id: "legal", title: "Lot Lines, Setbacks & Easements", sub: "Recorded setbacks, easements, and buildable area" },
-    { id: "climate", title: "Sun, Wind & Snow Load", sub: "Prevailing wind, sun paths, and roof solar potential" }
+    { id: "topo", title: "Slope and elevation contours", sub: "Ground height lines and water runoff direction" },
+    { id: "soil", title: "Soil types and drainage", sub: "Soil classifications, drainage groups, and bearing strength" },
+    { id: "legal", title: "Lot lines, setbacks, and easements", sub: "Recorded setbacks, easements, and buildable area" },
+    { id: "climate", title: "Sun, wind, and snow load", sub: "Prevailing wind, sun paths, and roof solar potential" }
   ].forEach(ov => {
     if (q && (`${ov.id} ${ov.title} ${ov.sub} gis overlay lidar soil gas solar wind snow setback`.toLowerCase().includes(q))) {
-      list.push({ kind: "gis", cat: "Map Layer", id: ov.id, title: ov.title, sub: ov.sub });
+      list.push({ kind: "gis", cat: "Map layer", id: ov.id, title: ov.title, sub: ov.sub });
     }
   });
   ARCH_LEVELS.forEach(lv => {
@@ -530,7 +537,7 @@ function updateSearchResults(qRaw) {
   if (typeof SCEN_STATE !== "undefined") {
     SCEN_STATE.scenarios.forEach(sc => {
       if (!q || `${sc.name} ${sc.desc} scenario build project plan`.toLowerCase().includes(q)) {
-        list.push({ kind: "scenario", cat: "Plan", id: sc.id, title: sc.name, sub: sc.locked ? "Existing Property (Baseline)" : `${sc.elements.length} proposed · ${sc.demolishedIds.length} removed` });
+        list.push({ kind: "scenario", cat: "Plan", id: sc.id, title: sc.name, sub: sc.locked ? "Existing property (baseline)" : `${sc.elements.length} added · ${sc.demolishedIds.length} removed` });
       }
     });
     BUILD_DISCIPLINES.forEach(d => {
@@ -543,7 +550,7 @@ function updateSearchResults(qRaw) {
           site: "Draw driveways, fences, trenches, and yard features",
           demo: "Mark existing items to remove or replace"
         };
-        list.push({ kind: "buildmode", cat: "Draw Tool", id: d.id, title: `${d.icon} ${d.label}`, sub: (isSimple && simpleSubs[d.id]) ? simpleSubs[d.id] : d.desc });
+        list.push({ kind: "buildmode", cat: "Draw tool", id: d.id, title: d.label, sub: (isSimple && simpleSubs[d.id]) ? simpleSubs[d.id] : d.desc });
       }
     });
   }
@@ -557,7 +564,7 @@ function updateSearchResults(qRaw) {
   if (typeof window !== "undefined" && Array.isArray(window.__customBookmarks)) {
     window.__customBookmarks.forEach(bm => {
       if (!q || `${bm.label} bookmark saved view`.toLowerCase().includes(q)) {
-        list.push({ kind: "bookmark", cat: "Saved View", id: bm.id, title: bm.label, sub: `${bm.createdAt || "Saved camera angle"}` });
+        list.push({ kind: "bookmark", cat: "Saved view", id: bm.id, title: bm.label, sub: `${bm.createdAt || "Saved camera angle"}` });
       }
     });
   }
@@ -566,7 +573,7 @@ function updateSearchResults(qRaw) {
 function renderSearchList() {
   const box = document.getElementById("cmd-results");
   if (!box) return;
-  if (!cmdResults.length) { box.innerHTML = `<div style="padding:14px; color:var(--muted-foreground); text-align:center;">No matching pages, buildings, or actions</div>`; return; }
+  if (!cmdResults.length) { box.innerHTML = `<div style="padding:18px; color:var(--muted-foreground); text-align:center;">No matching pages, buildings, or actions</div>`; return; }
   box.innerHTML = cmdResults.map((r, i) => `
     <div role="option" aria-selected="${i === cmdIdx ? "true" : "false"}" tabindex="0" onclick="execSearchResult(${i})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();execSearchResult(${i});}" class="cmd-row ${i === cmdIdx ? "active" : ""}">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
@@ -574,7 +581,7 @@ function renderSearchList() {
           <div style="font-weight:600;">${escHtml(r.title)}</div>
           <div style="font-size:12px; color:var(--muted-foreground);">${escHtml(r.sub)}</div>
         </div>
-        ${r.cat ? `<span class="pc-badge" style="flex-shrink:0;">${escHtml(r.cat)}</span>` : ""}
+        ${r.cat ? `<span class="pc-status-tag" style="flex-shrink:0;">${escHtml(r.cat)}</span>` : ""}
       </div>
     </div>`).join("");
 }

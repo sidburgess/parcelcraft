@@ -479,7 +479,7 @@ function syncPropertyHeaderBranding() {
   const p = getActivePropertyProfile();
   const pill = document.getElementById("brand-property-btn");
   if (pill) {
-    const rawName = String(p.name || p.code || "ParcelCraft").trim();
+    const rawName = String(p.name || "My Property").trim() || "My Property";
     pill.textContent = rawName.length > 20 ? rawName.slice(0, 18) + "…" : rawName;
     pill.title = `${getActivePropertyDisplayTitle()} — Click to switch or edit your property`;
   }
@@ -488,8 +488,13 @@ function syncPropertyHeaderBranding() {
   }
 }
 
+function _normalizePropTab(tab) {
+  if (!tab || tab === "hub") return "switch";
+  return ["switch", "site", "profile", "rooms", "land", "editors"].includes(tab) ? tab : "switch";
+}
+
 function openPropertyHubModal(tab) {
-  if (tab) _propActiveTab = tab;
+  if (tab) _propActiveTab = _normalizePropTab(tab);
   if (typeof setActiveWorkspace === "function") {
     setActiveWorkspace("properties");
     return;
@@ -524,7 +529,7 @@ function setPropertyBuildingView(view, structId) {
 }
 
 function setPropertyHubTab(tab, editorTool) {
-  _propActiveTab = tab || "switch";
+  _propActiveTab = _normalizePropTab(tab);
   _propSwitchSubView = null;
   _propBuildingView = "list";
   if (editorTool) _propEditorTool = editorTool === "satcal" ? "satcal" : "floorplan";
@@ -549,16 +554,17 @@ function stepBackPropertySubView() {
 function renderPropertyHubModal() {
   const body = document.getElementById("prop-body");
   if (!body) return;
+  _propActiveTab = _normalizePropTab(_propActiveTab);
 
   if (typeof restoreDockedPanels === "function") restoreDockedPanels();
 
   const tabTitles = {
-    switch: "My Properties",
+    switch: "My properties",
     site: "Buildings",
-    profile: "Property Details",
+    profile: "Property details",
     rooms: "Rooms",
     land: "Land",
-    editors: "2D Editors"
+    editors: "2D editors"
   };
 
   [["switch", "prop-tab-switch"], ["site", "prop-tab-site"], ["profile", "prop-tab-profile"], ["rooms", "prop-tab-rooms"], ["land", "prop-tab-land"], ["editors", "prop-tab-editors"]].forEach(([t, id]) => {
@@ -570,8 +576,10 @@ function renderPropertyHubModal() {
   const structs = getPropertyStructuresList();
   const badge = document.getElementById("prop-active-badge");
   if (badge) {
-    badge.className = "equip-badge ACTIVE";
-    badge.textContent = `${p.code} · ${p.name} (${structs.length} Structures · ${getPropertyRoomsList().length} Rooms)`;
+    const nB = structs.length;
+    const nR = getPropertyRoomsList().length;
+    badge.className = "pc-hdr-meta";
+    badge.textContent = `${p.name || "My Property"} · ${nB} ${nB === 1 ? "building" : "buildings"} · ${nR} ${nR === 1 ? "room" : "rooms"}`;
   }
 
   if (typeof setWorkspaceBreadcrumb === "function") {
@@ -580,12 +588,12 @@ function renderPropertyHubModal() {
       { label: tabTitles[_propActiveTab] || "Properties", onClick: () => setPropertyHubTab(_propActiveTab) }
     ];
     if (_propActiveTab === "switch" && _propSwitchSubView === "new") {
-      crumbs.push({ label: "New Property" });
+      crumbs.push({ label: "New property" });
     } else if (_propActiveTab === "site" && _propBuildingView === "form") {
       const editMatch = _editingStructId ? structs.find((s) => s.id === _editingStructId) : null;
-      crumbs.push({ label: editMatch ? editMatch.name : "Add Building" });
+      crumbs.push({ label: editMatch ? editMatch.name : "Add building" });
     } else if (_propActiveTab === "editors") {
-      crumbs.push({ label: _propEditorTool === "satcal" ? "Satellite Scale Tool" : "2D Floor Plan Editor" });
+      crumbs.push({ label: _propEditorTool === "satcal" ? "Satellite map scale" : "Floor plan editor" });
     }
     setWorkspaceBreadcrumb(crumbs);
   }
@@ -596,8 +604,8 @@ function renderPropertyHubModal() {
     body.innerHTML = `<div class="pc-container-wide">
       <div class="pc-subtab-bar">
         <div class="seg-bar">
-          <button id="prop-sub-floorplan" class="seg-btn" data-active="${activeEd === "floorplan"}" onclick="setPropertyHubTab('editors','floorplan')">2D Floor Plan Editor</button>
-          <button id="prop-sub-satcal" class="seg-btn" data-active="${activeEd === "satcal"}" onclick="setPropertyHubTab('editors','satcal')">Satellite Map Scale Tool</button>
+          <button id="prop-sub-floorplan" class="seg-btn" data-active="${activeEd === "floorplan"}" onclick="setPropertyHubTab('editors','floorplan')">Floor plan editor</button>
+          <button id="prop-sub-satcal" class="seg-btn" data-active="${activeEd === "satcal"}" onclick="setPropertyHubTab('editors','satcal')">Satellite map scale</button>
         </div>
       </div>
       <div id="prop-dock-host"></div>
@@ -634,21 +642,21 @@ function _renderPropSwitchTab(body, prof) {
     body.innerHTML = `<div class="pc-container-narrow">
       <div class="pc-subpage-bar">
         <div>
-          <h2 class="pc-section-title">Start New Property Workspace</h2>
+          <h2 class="pc-section-title">Start new property workspace</h2>
           <p class="pc-section-sub">Give your property a name, approximate lot size, and local weather defaults.</p>
         </div>
         <button type="button" class="pc-back-link" onclick="setPropertySwitchSubView(null)">&larr; Back to My Properties</button>
       </div>
       <div class="insp-card" style="display:flex; flex-direction:column; gap:14px;">
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px;">
-          <label class="pc-field">Property Name<input data-prop-role="new-name" type="text" class="build-input" placeholder="e.g., Oak Creek Ranch" /></label>
-          <label class="pc-field">Short Label (optional)<input data-prop-role="new-code" type="text" class="build-input" placeholder="e.g., PROP-02" /></label>
-          <label class="pc-field" style="grid-column:span 2;">Street Address, City, State<input data-prop-role="new-addr" type="text" class="build-input" placeholder="e.g., 420 Country Rd, Springfield" /></label>
-          <label class="pc-field" style="grid-column:span 2;">Save Folder on Your Computer (optional)<input data-prop-role="new-ws" type="text" class="build-input" placeholder="e.g., C:\\Users\\Name\\Documents\\ParcelCraft\\OakCreek" /></label>
-          <label class="pc-field">Lot Width (ft)<input data-prop-role="new-w" type="number" class="build-input" value="240" /></label>
-          <label class="pc-field">Lot Depth (ft)<input data-prop-role="new-d" type="number" class="build-input" value="240" /></label>
-          <label class="pc-field"><span>Snow Load (lbs/sq ft)<span class="pc-hint-dot" tabindex="0" title="Weight of winter snow your roof must support—used in roof and beam calculators.">?</span></span><input data-prop-role="new-snow" type="number" class="build-input" value="35" /></label>
-          <label class="pc-field"><span>Frost Depth (inches)<span class="pc-hint-dot" tabindex="0" title="How deep the ground freezes in winter—tells you how deep footings and buried water pipes must go.">?</span></span><input data-prop-role="new-frost" type="number" class="build-input" value="36" /></label>
+          <label class="pc-field">Property name<input data-prop-role="new-name" type="text" class="build-input" placeholder="e.g., Oak Creek Ranch" /></label>
+          <label class="pc-field">Short label (optional)<input data-prop-role="new-code" type="text" class="build-input" placeholder="e.g., PROP-02" /></label>
+          <label class="pc-field" style="grid-column:span 2;">Street address, city, state<input data-prop-role="new-addr" type="text" class="build-input" placeholder="e.g., 420 Country Rd, Springfield" /></label>
+          <label class="pc-field" style="grid-column:span 2;">Save folder on your computer (optional)<input data-prop-role="new-ws" type="text" class="build-input" placeholder="e.g., C:\\Users\\Name\\Documents\\ParcelCraft\\OakCreek" /></label>
+          <label class="pc-field">Lot width (ft)<input data-prop-role="new-w" type="number" class="build-input" value="240" /></label>
+          <label class="pc-field">Lot depth (ft)<input data-prop-role="new-d" type="number" class="build-input" value="240" /></label>
+          <label class="pc-field"><span>Snow load (lbs/sq ft)<span class="pc-hint-dot" tabindex="0" title="Weight of winter snow your roof must support—used in roof and beam calculators.">?</span></span><input data-prop-role="new-snow" type="number" class="build-input" value="35" /></label>
+          <label class="pc-field"><span>Frost depth (inches)<span class="pc-hint-dot" tabindex="0" title="How deep the ground freezes in winter—tells you how deep footings and buried water pipes must go.">?</span></span><input data-prop-role="new-frost" type="number" class="build-input" value="36" /></label>
         </div>
         <label style="display:flex; flex-direction:row; align-items:center; gap:8px; font-size:var(--pc-fs-sm); cursor:pointer;">
           <input data-prop-role="new-starter" type="checkbox" checked />
@@ -656,7 +664,7 @@ function _renderPropSwitchTab(body, prof) {
         </label>
         <div class="pc-form-actions">
           <button type="button" class="btn-secondary" onclick="setPropertySwitchSubView(null)">Cancel</button>
-          <button type="button" class="btn-primary" onclick="submitCreateNewProperty()">Create &amp; Switch Property</button>
+          <button type="button" class="btn-primary" onclick="submitCreateNewProperty()">Create &amp; switch property</button>
         </div>
       </div>
     </div>`;
@@ -664,71 +672,85 @@ function _renderPropSwitchTab(body, prof) {
   }
 
   const emptyMsg = isDesktop
-    ? `Active workspace: <strong>${_pmEsc(prof.name)}</strong>. Pick a property folder with <strong>Browse Folder…</strong> or import a <code>.json</code> file above to save it here as a portable property.`
-    : `Using local browser preview profile <strong>${_pmEsc(prof.name)}</strong>. Export a backup anytime or open in ParcelCraft Desktop for portable folders and auto-updates.`;
+    ? `No other properties saved yet. Use <strong>Open folder</strong> to add an existing property folder, or <strong>Import file</strong> to bring in a backup.`
+    : `This browser preview keeps one property. Open the desktop app to save several properties in their own folders.`;
+  const activeName = String((prof && prof.name) || "").trim().toLowerCase();
   const cardsHtml = regList.length === 0
-    ? `<div class="pc-empty-state" style="border:none;"><div>${emptyMsg}</div></div>`
-    : regList.map((r) => `
-      <div class="pc-list-row" style="flex-direction:column; align-items:stretch; gap:4px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <strong style="font-size:0.95rem; font-weight:600;">${_pmEsc(r.name)}</strong>
-            <span class="gap-chip">${_pmEsc(r.code)}</span>
-            ${r.address ? `<span class="equip-meta">${_pmEsc(r.address)}</span>` : ""}
+    ? `<div class="pc-sheet-empty">${emptyMsg}</div>`
+    : regList.map((r) => {
+      const isCurrent = activeName && String(r.name || "").trim().toLowerCase() === activeName;
+      return `
+      <div class="pc-item-row">
+        <div class="pc-item-row-main">
+          <div class="pc-item-row-name">
+            <span>${_pmEsc(r.name)}</span>
+            ${isCurrent ? `<span class="pc-status-tag">Open now</span>` : ""}
           </div>
-          <div style="display:inline-flex; gap:6px;">
-            <button class="btn-secondary" style="min-height:28px; padding:3px 10px; font-size:var(--pc-fs-xs);" onclick="switchRegisteredProperty('${_pmEsc(r.id)}')">Switch</button>
-            <button class="pc-btn-ghost" onclick="unregisterPropertyEntry('${_pmEsc(r.id)}')">Remove</button>
-          </div>
+          ${r.address ? `<div class="equip-meta">${_pmEsc(r.address)}</div>` : ""}
+          <div class="pc-item-row-path">${_pmEsc(r.workspacePath)}</div>
         </div>
-        <div style="font-size:var(--pc-fs-xs); font-family:ui-monospace,Consolas,monospace; color:var(--muted-foreground); word-break:break-all;">${_pmEsc(r.workspacePath)}</div>
-      </div>
-    `).join("");
+        <div class="pc-item-row-actions">
+          ${isCurrent ? "" : `<button type="button" class="btn-secondary" onclick="switchRegisteredProperty('${_pmEsc(r.id)}')">Open</button>`}
+          <button type="button" class="pc-btn-ghost" onclick="unregisterPropertyEntry('${_pmEsc(r.id)}')" aria-label="Remove ${_pmEsc(r.name)} from this list">Remove</button>
+        </div>
+      </div>`;
+    }).join("");
 
-  body.innerHTML = `<div class="pc-container">
-    ${typeof renderGisOnboardingCardHtml === "function" ? renderGisOnboardingCardHtml(prof) : ""}
-    <div class="pc-sheet">
-      <div class="pc-sheet-hdr">
+  body.innerHTML = `<div class="pc-container pc-stack">
+    <section class="pc-set-group" aria-labelledby="prop-saved-title">
+      <div class="pc-group-head">
         <div>
-          <div class="pc-sheet-title">Manage Properties</div>
-          <div class="equip-meta" style="margin-top:2px;">Open an existing ParcelCraft folder, import a backup file, or start a fresh property.</div>
+          <h2 id="prop-saved-title" class="pc-set-group-title">Saved properties <span class="pc-sheet-count">${regList.length}</span></h2>
+          <p class="pc-set-desc">Each property keeps its own folder of buildings, projects, photos, and backups.</p>
         </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-          <button type="button" class="btn-primary" onclick="setPropertySwitchSubView('new')">+ New Property</button>
-          <button type="button" class="btn-secondary" onclick="browseAndOpenPropertyFolderUI()">Browse Folder…</button>
-          <button type="button" class="btn-secondary" onclick="triggerPropertySeedFilePicker(this)" title="Import a saved property file (.json)">Import File</button>
-          <input data-prop-role="seed-file" type="file" accept=".json" style="display:none;" onchange="onPropertySeedFileSelected(this)" />
-          <button type="button" class="btn-secondary" onclick="exportFullPropertyBundleUI()" title="Save a complete backup file (.json) of your property">Save Backup</button>
-          <button type="button" class="pc-btn-ghost" onclick="if(typeof openOnboardingWizard==='function')openOnboardingWizard(0);">Setup Wizard</button>
+        <div class="pc-group-actions">
+          <button type="button" class="btn-secondary" onclick="browseAndOpenPropertyFolderUI()">Open folder…</button>
+          <button type="button" class="btn-secondary" onclick="triggerPropertySeedFilePicker(this)" title="Import a saved property file (.json)">Import file</button>
+          <input data-prop-role="seed-file" type="file" accept=".json" style="display:none;" onchange="onPropertySeedFileSelected(this)" aria-label="Property file to import" />
+          <button type="button" class="btn-primary" onclick="setPropertySwitchSubView('new')">New property</button>
         </div>
       </div>
-    </div>
+      <div class="pc-set-card">
+        ${cardsHtml}
+        <details class="pc-form-card pc-inline-details">
+          <summary class="pc-form-summary"><span>Open a folder by typing its path</span></summary>
+          <div class="pc-form-body">
+            <label class="pc-field">Property folder path
+              <input data-prop-role="open-ws" type="text" class="build-input" placeholder="e.g., D:\\Properties\\MyHomestead" />
+            </label>
+            <div class="pc-form-actions">
+              <button type="button" class="pc-btn-ghost" onclick="if(typeof window.importLegacyWorkspaceNow==='function'){window.importLegacyWorkspaceNow();}">Re-scan folder</button>
+              <button type="button" class="btn-primary" onclick="submitOpenExistingProperty()">Open path</button>
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
 
-    <div class="pc-sheet">
-      <div class="pc-sheet-hdr">
-        <div style="display:flex; align-items:center; gap:8px;">
-          <span class="pc-sheet-title">Saved Properties</span>
-          <span class="pc-sheet-count">${regList.length}</span>
-        </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button type="button" class="pc-btn-ghost" onclick="if(typeof window.importLegacyWorkspaceNow==='function'){window.importLegacyWorkspaceNow();}">Re-Scan Folder</button>
-          <button type="button" class="pc-btn-ghost" onclick="if(typeof openIntakeInboxModal==='function')openIntakeInboxModal('photo');">Quick Add</button>
-        </div>
-      </div>
-      ${cardsHtml}
-    </div>
+    <section class="pc-set-group" aria-labelledby="prop-loc-title">
+      <h2 id="prop-loc-title" class="pc-set-group-title">Location and boundary</h2>
+      ${typeof renderGisOnboardingCardHtml === "function" ? renderGisOnboardingCardHtml(prof) : ""}
+    </section>
 
-    <details class="pc-form-card">
-      <summary class="pc-form-summary"><span>Open a Folder by Typing Its Path</span><span class="ws-sub">Optional</span></summary>
-      <div class="pc-form-body">
-        <label class="pc-field">Property Folder Path
-          <input data-prop-role="open-ws" type="text" class="build-input" placeholder="e.g., D:\\Properties\\MyHomestead" />
-        </label>
-        <div class="pc-form-actions">
-          <button type="button" class="btn-primary" onclick="submitOpenExistingProperty()">Open Path</button>
+    <section class="pc-set-group" aria-labelledby="prop-files-title">
+      <h2 id="prop-files-title" class="pc-set-group-title">Backup and setup</h2>
+      <div class="pc-set-card">
+        <div class="pc-set-row">
+          <div class="pc-set-text">
+            <div class="pc-set-label">Backup file</div>
+            <p class="pc-set-desc">Save everything about this property into one file you can keep somewhere safe or move to another computer.</p>
+          </div>
+          <div class="pc-set-control"><button type="button" class="btn-secondary" onclick="exportFullPropertyBundleUI()">Save backup file</button></div>
+        </div>
+        <div class="pc-set-row">
+          <div class="pc-set-text">
+            <div class="pc-set-label">Setup wizard</div>
+            <p class="pc-set-desc">Walk through name, location, buildings, and climate step by step.</p>
+          </div>
+          <div class="pc-set-control"><button type="button" class="btn-secondary" onclick="if(typeof openOnboardingWizard==='function')openOnboardingWizard(0);">Run setup wizard</button></div>
         </div>
       </div>
-    </details>
+    </section>
   </div>`;
 }
 
@@ -765,32 +787,32 @@ function _renderPropSiteTab(body, prof) {
           <p class="pc-section-sub">Name, category, roof shape, and construction style.</p>
         </div>
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
-          <label class="pc-field" style="grid-column:1 / -1;">Building Name<input data-prop-role="st-name" type="text" class="build-input" value="${_pmEsc(editObj ? editObj.name : "")}" placeholder="e.g., Timber Shop / Barn" /></label>
+          <label class="pc-field" style="grid-column:1 / -1;">Building name<input data-prop-role="st-name" type="text" class="build-input" value="${_pmEsc(editObj ? editObj.name : "")}" placeholder="e.g., Timber Shop / Barn" /></label>
           <label class="pc-field">Category<select data-prop-role="st-cat" class="build-select">
             ${["Residence", "Outbuildings", "Workshop", "Barn", "Shed", "Utility", "Grounds"].map((c) => `<option value="${c}" ${editObj && editObj.category === c ? "selected" : ""}>${c}</option>`).join("")}
           </select></label>
-          <label class="pc-field">Roof Style<select data-prop-role="st-roof" class="build-select">
+          <label class="pc-field">Roof style<select data-prop-role="st-roof" class="build-select">
             ${[["gable", "Gable"], ["shed", "Shed"], ["flat", "Flat"]].map(([val, lbl]) => `<option value="${val}" ${editObj && editObj.roofType === val ? "selected" : ""}>${lbl}</option>`).join("")}
           </select></label>
-          <label class="pc-field">Construction Type<select data-prop-role="st-const" class="build-select">${constOpts}</select></label>
-          <label class="pc-field">Build / Phase Year(s)<input data-prop-role="st-year" type="text" class="build-input" value="${_pmEsc(editMeta.yearBuilt || "")}" placeholder="e.g., 1960 / 1990" /></label>
+          <label class="pc-field">Construction type<select data-prop-role="st-const" class="build-select">${constOpts}</select></label>
+          <label class="pc-field">Build / phase year(s)<input data-prop-role="st-year" type="text" class="build-input" value="${_pmEsc(editMeta.yearBuilt || "")}" placeholder="e.g., 1960 / 1990" /></label>
         </div>
       </div>
 
       <div class="insp-card" style="display:flex; flex-direction:column; gap:14px;">
         <div>
-          <h3 class="pc-section-title" style="font-size:1rem;">Size &amp; Map Placement</h3>
+          <h3 class="pc-section-title" style="font-size:1rem;">Size &amp; map placement</h3>
           <p class="pc-section-sub">Footprint, height, angle, and position from the west and north edges of your lot.</p>
         </div>
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px;">
           <label class="pc-field">Width X (ft)<input data-prop-role="st-w" type="number" class="build-input" value="${editObj ? editObj.widthFt : 32}" /></label>
           <label class="pc-field">Length Y (ft)<input data-prop-role="st-l" type="number" class="build-input" value="${editObj ? editObj.lengthFt : 40}" /></label>
-          <label class="pc-field">Wall / Eave Height (ft)<input data-prop-role="st-eave" type="number" class="build-input" value="${editObj ? editObj.eaveFt : 10}" /></label>
-          <label class="pc-field">Peak / Ridge Height (ft)<input data-prop-role="st-ridge" type="number" class="build-input" value="${editObj ? editObj.ridgeFt : 16}" /></label>
-          <label class="pc-field">Position West (ft)<input data-prop-role="st-x" type="number" class="build-input" value="${editObj ? editObj.xFt : Math.round((prof.lotWidthFt || 200) * 0.5)}" /></label>
-          <label class="pc-field">Position North (ft)<input data-prop-role="st-y" type="number" class="build-input" value="${editObj ? editObj.yFt : Math.round((prof.lotDepthFt || 200) * 0.5)}" /></label>
+          <label class="pc-field">Wall / eave height (ft)<input data-prop-role="st-eave" type="number" class="build-input" value="${editObj ? editObj.eaveFt : 10}" /></label>
+          <label class="pc-field">Peak / ridge height (ft)<input data-prop-role="st-ridge" type="number" class="build-input" value="${editObj ? editObj.ridgeFt : 16}" /></label>
+          <label class="pc-field">Position west (ft)<input data-prop-role="st-x" type="number" class="build-input" value="${editObj ? editObj.xFt : Math.round((prof.lotWidthFt || 200) * 0.5)}" /></label>
+          <label class="pc-field">Position north (ft)<input data-prop-role="st-y" type="number" class="build-input" value="${editObj ? editObj.yFt : Math.round((prof.lotDepthFt || 200) * 0.5)}" /></label>
           <label class="pc-field">Rotation (deg)<input data-prop-role="st-rot" type="number" class="build-input" value="${editObj ? editObj.rotDeg : 0}" /></label>
-          <label class="pc-field">Gross Sq Ft<input data-prop-role="st-sqft" type="number" class="build-input" value="${_pmEsc(editMeta.grossSqFt || "")}" placeholder="e.g., 2000" /></label>
+          <label class="pc-field">Gross sq ft<input data-prop-role="st-sqft" type="number" class="build-input" value="${_pmEsc(editMeta.grossSqFt || "")}" placeholder="e.g., 2000" /></label>
         </div>
         <label style="display:flex; flex-direction:row; align-items:center; gap:8px; font-size:var(--pc-fs-sm); cursor:pointer;">
           <input data-prop-role="st-bsmt" type="checkbox" ${editObj && editObj.hasBasement ? "checked" : ""} />
@@ -800,25 +822,25 @@ function _renderPropSiteTab(body, prof) {
 
       <div class="insp-card" style="display:flex; flex-direction:column; gap:14px;">
         <div>
-          <h3 class="pc-section-title" style="font-size:1rem;">Finishes &amp; Notes</h3>
+          <h3 class="pc-section-title" style="font-size:1rem;">Finishes &amp; notes</h3>
           <p class="pc-section-sub">Materials, colors, confidence label, and utility or inspection notes.</p>
         </div>
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:12px;">
-          <label class="pc-field">Floor Type<input data-prop-role="st-floor" type="text" class="build-input" value="${_pmEsc(editObj ? editObj.floorType : "slab")}" placeholder="slab / basement / dirt" /></label>
-          <label class="pc-field">Siding Material<input data-prop-role="st-siding" type="text" class="build-input" value="${_pmEsc(editMeta.siding || "")}" placeholder="29-ga steel / lap" /></label>
-          <label class="pc-field">Roof Material<input data-prop-role="st-roofmat" type="text" class="build-input" value="${_pmEsc(editMeta.roofMaterial || "")}" placeholder="Shingle / metal" /></label>
-          <label class="pc-field">Confidence Tag<input data-prop-role="st-conf" type="text" class="build-input" value="${_pmEsc(editMeta.confidence || "VERIFIED")}" /></label>
-          <label class="pc-field">Attached Main Building ID<input data-prop-role="st-parent" type="text" class="build-input" value="${_pmEsc(editMeta.parentStructId || "")}" placeholder="Optional (e.g., STR-01)" /></label>
-          <label class="pc-field">Wall Color (Hex)<input data-prop-role="st-wcol" type="text" class="build-input" value="${_pmEsc(editObj ? editObj.wallColor : "#cbd5e1")}" /></label>
-          <label class="pc-field">Roof Color (Hex)<input data-prop-role="st-rcol" type="text" class="build-input" value="${_pmEsc(editObj ? editObj.roofColor : "#334155")}" /></label>
-          <label class="pc-field" style="grid-column:1 / -1;">Notes, Utilities, Water &amp; Power<input data-prop-role="st-notes" type="text" class="build-input" value="${_pmEsc(editObj ? editObj.notes : "")}" placeholder="Sub-panel size, water hydrant, foundation details…" /></label>
+          <label class="pc-field">Floor type<input data-prop-role="st-floor" type="text" class="build-input" value="${_pmEsc(editObj ? editObj.floorType : "slab")}" placeholder="slab / basement / dirt" /></label>
+          <label class="pc-field">Siding material<input data-prop-role="st-siding" type="text" class="build-input" value="${_pmEsc(editMeta.siding || "")}" placeholder="29-ga steel / lap" /></label>
+          <label class="pc-field">Roof material<input data-prop-role="st-roofmat" type="text" class="build-input" value="${_pmEsc(editMeta.roofMaterial || "")}" placeholder="Shingle / metal" /></label>
+          <label class="pc-field">Confidence tag<input data-prop-role="st-conf" type="text" class="build-input" value="${_pmEsc(editMeta.confidence || "VERIFIED")}" /></label>
+          <label class="pc-field">Attached main building ID<input data-prop-role="st-parent" type="text" class="build-input" value="${_pmEsc(editMeta.parentStructId || "")}" placeholder="Optional (e.g., STR-01)" /></label>
+          <label class="pc-field">Wall color (hex)<input data-prop-role="st-wcol" type="text" class="build-input" value="${_pmEsc(editObj ? editObj.wallColor : "#cbd5e1")}" /></label>
+          <label class="pc-field">Roof color (hex)<input data-prop-role="st-rcol" type="text" class="build-input" value="${_pmEsc(editObj ? editObj.roofColor : "#334155")}" /></label>
+          <label class="pc-field" style="grid-column:1 / -1;">Notes, utilities, water &amp; power<input data-prop-role="st-notes" type="text" class="build-input" value="${_pmEsc(editObj ? editObj.notes : "")}" placeholder="Sub-panel size, water hydrant, foundation details…" /></label>
         </div>
       </div>
 
       <div class="pc-form-actions" style="justify-content:space-between; flex-wrap:wrap;">
         <button type="button" class="btn-secondary" onclick="setPropertyBuildingView('list')">Cancel</button>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="btn-secondary" onclick="startPlaceStructureFromFormUI()">Place on 3D Map</button>
+          <button type="button" class="btn-secondary" onclick="startPlaceStructureFromFormUI()">Place on 3D map</button>
           <button type="button" class="btn-primary" onclick="submitPropertyStructureUI()">${editObj ? "Save Building Changes" : "Add Building"}</button>
         </div>
       </div>
@@ -827,165 +849,187 @@ function _renderPropSiteTab(body, prof) {
   }
 
   const listHtml = structs.length === 0
-    ? `<div class="pc-empty-state" style="border:none;"><div>No buildings on this property yet. Click <strong>+ Add Building</strong> or use a Quick Drop starter below.</div></div>`
+    ? `<div class="pc-sheet-empty">No buildings on this property yet. Use <strong>Add building</strong>, or place a ready-made footprint below.</div>`
     : structs.map((s) => {
       let sm = {};
       try { sm = JSON.parse(s.metaJson || "{}") || {}; } catch (e) {}
       const sqFt = sm.grossSqFt ? sm.grossSqFt : Math.round(s.widthFt * s.lengthFt);
+      const tags = [s.category || "Building", sm.constructionType].filter(Boolean)
+        .map((t) => `<span class="pc-status-tag">${_pmEsc(t)}</span>`).join("");
       return `
-      <div class="pc-list-row" style="flex-direction:column; align-items:stretch; gap:4px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
-          <div style="min-width:220px;">
-            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <strong style="font-size:0.95rem; font-weight:600;">${_pmEsc(s.name)}</strong>
-              <span class="gap-chip">${_pmEsc(s.category || "Building")}</span>
-              ${sm.constructionType ? `<span class="equip-badge ACTIVE">${_pmEsc(sm.constructionType)}</span>` : ""}
-            </div>
-            <div class="equip-meta" style="margin-top:2px; font-variant-numeric:tabular-nums;">${s.widthFt}' × ${s.lengthFt}' (${sqFt.toLocaleString()} sq ft) · Wall ${s.eaveFt}' · Peak ${s.ridgeFt}'</div>
-          </div>
-          <div style="display:inline-flex; gap:6px; flex-wrap:wrap; align-items:center;">
-            <button type="button" class="btn-secondary" style="min-height:28px; padding:3px 10px; font-size:var(--pc-fs-xs);" onclick="selectStructureForEdit('${_pmEsc(s.id)}')">Edit Details</button>
-            <button type="button" class="pc-btn-ghost" onclick="if(typeof startDirectEditStructure3D==='function') startDirectEditStructure3D('${_pmEsc(s.id)}');" title="Move, resize, or rotate this building directly on the 3D canvas">Edit in 3D</button>
-            <button type="button" class="pc-btn-ghost" onclick="closePropertyHubModal(); if(typeof openFloorplanSketcherModal==='function') openFloorplanSketcherModal('${_pmEsc(s.id)}');" title="Sketch rooms &amp; fixtures on a 2D floor plan">2D Plan</button>
-            <button type="button" class="pc-btn-ghost" onclick="if(typeof focusItemIn3DWorkspace==='function') focusItemIn3DWorkspace('${_pmEsc(s.id)}', { inspectorTab: 'specs' }); else { closePropertyHubModal(); if(typeof selectItem==='function') selectItem('${_pmEsc(s.id)}', true); }">Show in 3D</button>
-            <button type="button" class="pc-btn-ghost" onclick="deletePropertyStructureUI('${_pmEsc(s.id)}')">Delete</button>
-          </div>
+      <div class="pc-item-row">
+        <div class="pc-item-row-main">
+          <div class="pc-item-row-name"><span>${_pmEsc(s.name)}</span>${tags}</div>
+          <div class="equip-meta pc-num">${s.widthFt}' × ${s.lengthFt}' · ${sqFt.toLocaleString()} sq ft · wall ${s.eaveFt}' · peak ${s.ridgeFt}'</div>
+          ${s.notes ? `<div class="equip-meta">${_pmEsc(s.notes)}</div>` : ""}
         </div>
-        ${s.notes ? `<div class="equip-meta">${_pmEsc(s.notes)}</div>` : ""}
+        <div class="pc-item-row-actions">
+          <button type="button" class="btn-secondary" onclick="selectStructureForEdit('${_pmEsc(s.id)}')">Edit</button>
+          <button type="button" class="pc-btn-ghost" onclick="if(typeof focusItemIn3DWorkspace==='function') focusItemIn3DWorkspace('${_pmEsc(s.id)}', { inspectorTab: 'specs' }); else { closePropertyHubModal(); if(typeof selectItem==='function') selectItem('${_pmEsc(s.id)}', true); }">Show in 3D</button>
+          <button type="button" class="pc-btn-ghost" onclick="if(typeof startDirectEditStructure3D==='function') startDirectEditStructure3D('${_pmEsc(s.id)}');" title="Move, resize, or rotate this building directly in the 3D view">Move in 3D</button>
+          <button type="button" class="pc-btn-ghost" onclick="closePropertyHubModal(); if(typeof openFloorplanSketcherModal==='function') openFloorplanSketcherModal('${_pmEsc(s.id)}');" title="Sketch rooms and fixtures on a 2D floor plan">Floor plan</button>
+          <button type="button" class="pc-btn-ghost pc-btn-ghost-danger" onclick="deletePropertyStructureUI('${_pmEsc(s.id)}')" aria-label="Delete ${_pmEsc(s.name)}">Delete</button>
+        </div>
       </div>`;
     }).join("");
 
-  body.innerHTML = `<div class="pc-container">
-    <div class="pc-sheet">
-      <div class="pc-sheet-hdr">
-        <div style="display:flex; align-items:center; gap:8px;">
-          <span class="pc-sheet-title">Buildings</span>
-          <span class="pc-sheet-count">${structs.length}</span>
-        </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-          <label class="pc-btn-ghost" style="cursor:pointer;">Upload Aerial<input type="file" accept="image/*" style="display:none;" onchange="onPropAerialFileSelected(this)" /></label>
-          <button type="button" class="pc-btn-ghost" onclick="closePropertyHubModal(); if(typeof openSatCalibratorModal==='function') openSatCalibratorModal();" title="Pick 2 points on a satellite/drone image to set exact real-world lot scale">Calibrate Satellite</button>
-          <button type="button" class="btn-secondary" style="min-height:28px; padding:3px 10px; font-size:var(--pc-fs-xs);" onclick="exportAllStructuresAndRebuild()">Sync 3D Scene</button>
-          <button type="button" class="btn-primary" style="min-height:28px; padding:3px 10px; font-size:var(--pc-fs-xs);" onclick="setPropertyBuildingView('form')">+ Add Building</button>
+  body.innerHTML = `<div class="pc-container pc-stack">
+    <section class="pc-set-group" aria-labelledby="prop-bld-title">
+      <div class="pc-group-head">
+        <h2 id="prop-bld-title" class="pc-set-group-title">Buildings <span class="pc-sheet-count">${structs.length}</span></h2>
+        <div class="pc-group-actions">
+          <button type="button" class="pc-btn-ghost" onclick="exportAllStructuresAndRebuild()" title="Redraw every building in the 3D view from this list">Refresh 3D view</button>
+          <button type="button" class="btn-primary" onclick="setPropertyBuildingView('form')">Add building</button>
         </div>
       </div>
-      ${listHtml}
-    </div>
+      <div class="pc-set-card">${listHtml}</div>
+    </section>
 
-    <div class="pc-sheet">
-      <div class="pc-sheet-hdr">
-        <div>
-          <div class="pc-sheet-title">Quick Drop a Starter Building</div>
-          <div class="equip-meta" style="margin-top:2px;">Pick a standard footprint and click where it sits on your land.</div>
+    <section class="pc-set-group" aria-labelledby="prop-tpl-title">
+      <div>
+        <h2 id="prop-tpl-title" class="pc-set-group-title">Place a ready-made footprint</h2>
+        <p class="pc-set-desc">Pick one, then click where it goes in the 3D view. You can resize it afterward.</p>
+      </div>
+      <div class="pc-set-card">
+        <div class="pc-set-row pc-set-row-stack">
+          <div class="pc-set-label">Quick start</div>
+          <div class="pc-set-control pc-set-control-start">
+            <button type="button" class="btn-secondary" onclick="quickPlaceBuildingPresetUI('house')">House</button>
+            <button type="button" class="btn-secondary" onclick="quickPlaceBuildingPresetUI('garage')">Garage</button>
+            <button type="button" class="btn-secondary" onclick="quickPlaceBuildingPresetUI('barn')">Barn</button>
+            <button type="button" class="btn-secondary" onclick="quickPlaceBuildingPresetUI('shed')">Shed</button>
+          </div>
         </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button type="button" class="ot-chip" onclick="quickPlaceBuildingPresetUI('house')">+ House</button>
-          <button type="button" class="ot-chip" onclick="quickPlaceBuildingPresetUI('garage')">+ Garage</button>
-          <button type="button" class="ot-chip" onclick="quickPlaceBuildingPresetUI('barn')">+ Barn</button>
-          <button type="button" class="ot-chip" onclick="quickPlaceBuildingPresetUI('shed')">+ Shed</button>
+        <div class="pc-set-row pc-set-row-stack">
+          <div class="pc-set-label">Buildings, land, and utilities</div>
+          ${typeof renderLandStampLibraryHtml === "function" ? renderLandStampLibraryHtml() : ""}
         </div>
       </div>
-    </div>
+    </section>
 
-    ${typeof renderLandStampLibraryHtml === "function" ? renderLandStampLibraryHtml() : ""}
+    <section class="pc-set-group" aria-labelledby="prop-aerial-title">
+      <h2 id="prop-aerial-title" class="pc-set-group-title">Aerial image and site plan</h2>
+      <div class="pc-set-card">
+        <div class="pc-set-row">
+          <div class="pc-set-text">
+            <div class="pc-set-label">Aerial photo</div>
+            <p class="pc-set-desc">Lay a satellite or drone photo under your land, then mark two points of known distance so it matches real-world scale.</p>
+          </div>
+          <div class="pc-set-control">
+            <button type="button" class="btn-secondary" onclick="this.nextElementSibling.click()">Upload photo</button><input type="file" accept="image/*" style="display:none;" aria-label="Aerial photo to upload" onchange="onPropAerialFileSelected(this)" />
+            <button type="button" class="btn-secondary" onclick="closePropertyHubModal(); if(typeof openSatCalibratorModal==='function') openSatCalibratorModal();">Set scale</button>
+          </div>
+        </div>
+        <div class="pc-set-row">
+          <div class="pc-set-text">
+            <div class="pc-set-label">Permit site plan</div>
+            <p class="pc-set-desc">A printable, to-scale drawing of your lot with buildings, setbacks, and a north arrow.</p>
+          </div>
+          <div class="pc-set-control"><button type="button" class="btn-secondary" onclick="exportPermitSitePlanHtml()">Export site plan (PDF)</button></div>
+        </div>
+      </div>
+    </section>
   </div>`;
 }
 
 function _renderPropProfileTab(body, prof) {
-  body.innerHTML = `<div class="pc-container-narrow">
-    <div class="pc-subpage-bar">
+  body.innerHTML = `<div class="pc-container-narrow pc-stack" oninput="markPropertyDetailsDirty(true)">
+    <section class="pc-set-group">
       <div>
-        <h2 class="pc-section-title">Property Details</h2>
-        <p class="pc-section-sub">Core records, lot dimensions, local weather standards, utility providers, and legal notes stored safely in your local database.</p>
+        <h2 class="pc-set-group-title">Ownership</h2>
+        <p class="pc-set-desc">How this property appears across reports, headers, and backups.</p>
       </div>
-      <button type="button" class="btn-primary" onclick="submitSavePropertyProfile()">Save Property Details</button>
-    </div>
+      <div class="pc-set-card">
+      <div class="pc-card-form">
+        <label class="pc-field">Property name<input data-prop-role="pr-name" type="text" class="build-input" value="${_pmEsc(prof.name)}" /></label>
+        <label class="pc-field">Property code<input data-prop-role="pr-code" type="text" class="build-input" value="${_pmEsc(prof.code)}" /></label>
+        <label class="pc-field" data-span="full">Street address<input data-prop-role="pr-addr" type="text" class="build-input" value="${_pmEsc(prof.address)}" /></label>
+        <label class="pc-field">Municipality / county<input data-prop-role="pr-muni" type="text" class="build-input" value="${_pmEsc(prof.municipality)}" /></label>
+        <label class="pc-field">Parcel / tax ID<input data-prop-role="pr-parcel" type="text" class="build-input" value="${_pmEsc(prof.parcelId)}" /></label>
+        <label class="pc-field">Property owners<input data-prop-role="pr-owners" type="text" class="build-input" value="${_pmEsc(prof.owners)}" placeholder="Owner names on deed" /></label>
+        <label class="pc-field">Prior owners<input data-prop-role="pr-prior" type="text" class="build-input" value="${_pmEsc(prof.priorOwners)}" /></label>
+        <label class="pc-field">Acquisition date<input data-prop-role="pr-acq-date" type="text" class="build-input" value="${_pmEsc(prof.acquiredDate)}" placeholder="YYYY-MM-DD" /></label>
+      </div>
+      </div>
+    </section>
 
-    <div class="insp-card" style="display:flex; flex-direction:column; gap:14px;">
+    <section class="pc-set-group">
       <div>
-        <h3 class="pc-section-title" style="font-size:1rem;">Identity &amp; Ownership</h3>
-        <p class="pc-section-sub">How this property appears across reports, headers, and backups.</p>
+        <h2 class="pc-set-group-title">Land and climate</h2>
+        <p class="pc-set-desc">Lot bounds and local design loads used by calculators and the 3D scene.</p>
       </div>
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
-        <label class="pc-field">Property Name<input data-prop-role="pr-name" type="text" class="build-input" value="${_pmEsc(prof.name)}" /></label>
-        <label class="pc-field">Property Code<input data-prop-role="pr-code" type="text" class="build-input" value="${_pmEsc(prof.code)}" /></label>
-        <label class="pc-field">Parcel / Tax ID<input data-prop-role="pr-parcel" type="text" class="build-input" value="${_pmEsc(prof.parcelId)}" /></label>
-        <label class="pc-field" style="grid-column:1 / -1;">Street Address<input data-prop-role="pr-addr" type="text" class="build-input" value="${_pmEsc(prof.address)}" /></label>
-        <label class="pc-field">Municipality / County<input data-prop-role="pr-muni" type="text" class="build-input" value="${_pmEsc(prof.municipality)}" /></label>
-        <label class="pc-field">Property Owners<input data-prop-role="pr-owners" type="text" class="build-input" value="${_pmEsc(prof.owners)}" placeholder="Owner names on deed" /></label>
-        <label class="pc-field">Acquisition Date<input data-prop-role="pr-acq-date" type="text" class="build-input" value="${_pmEsc(prof.acquiredDate)}" placeholder="YYYY-MM-DD" /></label>
-        <label class="pc-field">Prior Owners<input data-prop-role="pr-prior" type="text" class="build-input" value="${_pmEsc(prof.priorOwners)}" /></label>
-      </div>
-    </div>
-
-    <div class="insp-card" style="display:flex; flex-direction:column; gap:14px;">
-      <div>
-        <h3 class="pc-section-title" style="font-size:1rem;">Land Size &amp; Climate</h3>
-        <p class="pc-section-sub">Lot bounds and local design loads used by calculators and the 3D scene.</p>
-      </div>
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
+      <div class="pc-set-card">
+      <div class="pc-card-form">
         <label class="pc-field">Acreage<input data-prop-role="pr-acres" type="number" step="0.01" class="build-input" value="${prof.acreage}" /></label>
-        <label class="pc-field">Lot Width (ft)<input data-prop-role="pr-lotw" type="number" class="build-input" value="${prof.lotWidthFt}" /></label>
-        <label class="pc-field">Lot Depth (ft)<input data-prop-role="pr-lotd" type="number" class="build-input" value="${prof.lotDepthFt}" /></label>
-        <label class="pc-field">Site Latitude (°N)<input data-prop-role="pr-lat" type="number" step="0.01" class="build-input" value="${prof.latitudeDeg}" /></label>
-        <label class="pc-field">Design Ground Snow (psf)<input data-prop-role="pr-snow" type="number" class="build-input" value="${prof.climateSnowPsf}" /></label>
-        <label class="pc-field"><span>Frost Depth (in)<span class="pc-hint-dot" tabindex="0" title="How deep the ground freezes in winter—tells you how deep footings and buried water pipes must go.">?</span></span><input data-prop-role="pr-frost" type="number" class="build-input" value="${prof.climateFrostIn}" /></label>
-        <label class="pc-field">Frost-Free Start Month (1-12)<input data-prop-role="pr-ffstart" type="number" min="1" max="12" class="build-input" value="${prof.frostFreeStartMonth}" /></label>
-        <label class="pc-field" style="grid-column:span 2;">Elevation Benchmark Label<input data-prop-role="pr-datum" type="text" class="build-input" value="${_pmEsc(prof.datumLabel)}" /></label>
+        <label class="pc-field">Lot width (ft)<input data-prop-role="pr-lotw" type="number" class="build-input" value="${prof.lotWidthFt}" /></label>
+        <label class="pc-field">Lot depth (ft)<input data-prop-role="pr-lotd" type="number" class="build-input" value="${prof.lotDepthFt}" /></label>
+        <label class="pc-field">Site latitude (°N)<input data-prop-role="pr-lat" type="number" step="0.01" class="build-input" value="${prof.latitudeDeg}" /></label>
+        <label class="pc-field">Design ground snow (psf)<input data-prop-role="pr-snow" type="number" class="build-input" value="${prof.climateSnowPsf}" /></label>
+        <label class="pc-field"><span>Frost depth (in)<span class="pc-hint-dot" tabindex="0" title="How deep the ground freezes in winter—tells you how deep footings and buried water pipes must go.">?</span></span><input data-prop-role="pr-frost" type="number" class="build-input" value="${prof.climateFrostIn}" /></label>
+        <label class="pc-field">Frost-free start month (1-12)<input data-prop-role="pr-ffstart" type="number" min="1" max="12" class="build-input" value="${prof.frostFreeStartMonth}" /></label>
+        <label class="pc-field" data-span="full">Elevation benchmark label<input data-prop-role="pr-datum" type="text" class="build-input" value="${_pmEsc(prof.datumLabel)}" /></label>
       </div>
-    </div>
+      </div>
+    </section>
 
-    <div class="insp-card" style="display:flex; flex-direction:column; gap:14px;">
+    <section class="pc-set-group">
       <div>
-        <h3 class="pc-section-title" style="font-size:1rem;">Utilities &amp; Infrastructure</h3>
-        <p class="pc-section-sub">Electric, fuel, water, well, septic, and internet service notes.</p>
+        <h2 class="pc-set-group-title">Utility services</h2>
+        <p class="pc-set-desc">Electric, fuel, water, well, septic, and internet service notes.</p>
       </div>
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
-        <label class="pc-field">Electric Utility<input data-prop-role="pr-elec" type="text" class="build-input" value="${_pmEsc(prof.utilityElectric)}" /></label>
-        <label class="pc-field">Fuel / Gas Utility<input data-prop-role="pr-fuel" type="text" class="build-input" value="${_pmEsc(prof.utilityFuel)}" /></label>
-        <label class="pc-field">Water / Well / Septic Summary<input data-prop-role="pr-water" type="text" class="build-input" value="${_pmEsc(prof.utilityWater)}" /></label>
-        <label class="pc-field">Well Specs (Depth / Nitrate)<input data-prop-role="pr-well" type="text" class="build-input" value="${_pmEsc(prof.wellSpecs)}" /></label>
-        <label class="pc-field">Septic Tank &amp; Drainfield Specs<input data-prop-role="pr-septic" type="text" class="build-input" value="${_pmEsc(prof.septicSpecs)}" /></label>
-        <label class="pc-field">Fuel / LP Storage Tanks<input data-prop-role="pr-fuel-sp" type="text" class="build-input" value="${_pmEsc(prof.fuelSpecs)}" /></label>
-        <label class="pc-field">Internet / Telecom Providers<input data-prop-role="pr-telecom" type="text" class="build-input" value="${_pmEsc(prof.telecomProviders)}" /></label>
-        <label class="pc-field" style="grid-column:1 / -1;">Access, Driveways, Culverts &amp; Frontage Notes<input data-prop-role="pr-access" type="text" class="build-input" value="${_pmEsc(prof.accessDrivewayNotes)}" /></label>
+      <div class="pc-set-card">
+      <div class="pc-card-form">
+        <label class="pc-field">Electric utility<input data-prop-role="pr-elec" type="text" class="build-input" value="${_pmEsc(prof.utilityElectric)}" /></label>
+        <label class="pc-field">Fuel / gas utility<input data-prop-role="pr-fuel" type="text" class="build-input" value="${_pmEsc(prof.utilityFuel)}" /></label>
+        <label class="pc-field">Water / well / septic summary<input data-prop-role="pr-water" type="text" class="build-input" value="${_pmEsc(prof.utilityWater)}" /></label>
+        <label class="pc-field">Well specs (depth / nitrate)<input data-prop-role="pr-well" type="text" class="build-input" value="${_pmEsc(prof.wellSpecs)}" /></label>
+        <label class="pc-field">Septic tank &amp; drainfield specs<input data-prop-role="pr-septic" type="text" class="build-input" value="${_pmEsc(prof.septicSpecs)}" /></label>
+        <label class="pc-field">Fuel / LP storage tanks<input data-prop-role="pr-fuel-sp" type="text" class="build-input" value="${_pmEsc(prof.fuelSpecs)}" /></label>
+        <label class="pc-field">Internet / telecom providers<input data-prop-role="pr-telecom" type="text" class="build-input" value="${_pmEsc(prof.telecomProviders)}" /></label>
+        <label class="pc-field" data-span="full">Access, driveways, culverts &amp; frontage notes<input data-prop-role="pr-access" type="text" class="build-input" value="${_pmEsc(prof.accessDrivewayNotes)}" /></label>
       </div>
-    </div>
+      </div>
+    </section>
 
-    <div class="insp-card" style="display:flex; flex-direction:column; gap:14px;">
+    <section class="pc-set-group">
       <div>
-        <h3 class="pc-section-title" style="font-size:1rem;">Soil, Legal &amp; Setbacks</h3>
-        <p class="pc-section-sub">Survey descriptions, soil types, building setbacks, and easements.</p>
+        <h2 class="pc-set-group-title">Soil and legal</h2>
+        <p class="pc-set-desc">Survey descriptions, soil types, building setbacks, and easements.</p>
       </div>
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
-        <label class="pc-field">Primary Soil Classification<input data-prop-role="pr-soil-pri" type="text" class="build-input" value="${_pmEsc(prof.soilPrimary)}" placeholder="e.g., Sandy Loam A 0-6%" /></label>
-        <label class="pc-field">Secondary Soil Classification<input data-prop-role="pr-soil-sec" type="text" class="build-input" value="${_pmEsc(prof.soilSecondary)}" placeholder="e.g., Loam Slope / Clay Till" /></label>
-        <label class="pc-field">Soil Bearing &amp; Aquifer Notes<input data-prop-role="pr-soil-notes" type="text" class="build-input" value="${_pmEsc(prof.soilNotes)}" /></label>
-        <label class="pc-field">Setbacks &amp; Right-of-Way<input data-prop-role="pr-setbacks" type="text" class="build-input" value="${_pmEsc(prof.legalSetbacks)}" placeholder="e.g., 50ft Front / 25ft Side" /></label>
-        <label class="pc-field">Deed / Legal Description<input data-prop-role="pr-legal-desc" type="text" class="build-input" value="${_pmEsc(prof.legalDescription)}" /></label>
-        <label class="pc-field">Survey Section Legal (PLSS)<input data-prop-role="pr-plss" type="text" class="build-input" value="${_pmEsc(prof.plssLegal)}" placeholder="e.g., Sec 8, T29N R6W" /></label>
+      <div class="pc-set-card">
+      <div class="pc-card-form">
+        <label class="pc-field">Primary soil classification<input data-prop-role="pr-soil-pri" type="text" class="build-input" value="${_pmEsc(prof.soilPrimary)}" placeholder="e.g., Sandy Loam A 0-6%" /></label>
+        <label class="pc-field">Secondary soil classification<input data-prop-role="pr-soil-sec" type="text" class="build-input" value="${_pmEsc(prof.soilSecondary)}" placeholder="e.g., Loam Slope / Clay Till" /></label>
+        <label class="pc-field">Soil bearing &amp; aquifer notes<input data-prop-role="pr-soil-notes" type="text" class="build-input" value="${_pmEsc(prof.soilNotes)}" /></label>
+        <label class="pc-field">Setbacks &amp; right-of-way<input data-prop-role="pr-setbacks" type="text" class="build-input" value="${_pmEsc(prof.legalSetbacks)}" placeholder="e.g., 50ft Front / 25ft Side" /></label>
+        <label class="pc-field">Deed / legal description<input data-prop-role="pr-legal-desc" type="text" class="build-input" value="${_pmEsc(prof.legalDescription)}" /></label>
+        <label class="pc-field">Survey section legal (PLSS)<input data-prop-role="pr-plss" type="text" class="build-input" value="${_pmEsc(prof.plssLegal)}" placeholder="e.g., Sec 8, T29N R6W" /></label>
       </div>
-    </div>
+      </div>
+    </section>
 
-    <div class="insp-card pc-card-accent-amber" style="display:flex; flex-direction:column; gap:14px;">
+    <section class="pc-set-group">
       <div>
-        <h3 class="pc-section-title" style="font-size:1rem;">Taxes, Insurance, Leases &amp; Safety</h3>
-        <p class="pc-section-sub">Annual carrying costs, mineral or lease notes, and critical advisories shown in your Property Report.</p>
+        <h2 class="pc-set-group-title">Costs, leases, and safety</h2>
+        <p class="pc-set-desc">Annual carrying costs, mineral or lease notes, and critical advisories shown in your Property Report.</p>
       </div>
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
-        <label class="pc-field">Annual Property Tax ($)<input data-prop-role="pr-tax" type="number" step="10" class="build-input" value="${Number.isFinite(Number(prof.propertyTaxEst)) ? Number(prof.propertyTaxEst) : 0}" /></label>
-        <label class="pc-field">Insurance Carrier<input data-prop-role="pr-ins" type="text" class="build-input" value="${_pmEsc(prof.insuranceCarrier)}" /></label>
-        <label class="pc-field">Mineral Rights Fraction<input data-prop-role="pr-min-frac" type="text" class="build-input" value="${_pmEsc(prof.mineralRightsFraction)}" placeholder="e.g., 1/2" /></label>
-        <label class="pc-field">Royalty / Lease Operator<input data-prop-role="pr-roy-op" type="text" class="build-input" value="${_pmEsc(prof.royaltyOperator)}" /></label>
-        <label class="pc-field">Royalty Owner ID / RI<input data-prop-role="pr-roy-ri" type="text" class="build-input" value="${_pmEsc(prof.royaltyInterest)}" placeholder="e.g., RI 0.0003776" /></label>
-        <label class="pc-field">Royalty Monthly Est ($)<input data-prop-role="pr-roy-mo" type="number" step="1" class="build-input" value="${Number.isFinite(Number(prof.royaltyMonthlyEst)) ? Number(prof.royaltyMonthlyEst) : 0}" /></label>
-        <label class="pc-field" style="grid-column:1 / -1;">Easements / Mineral Leases<input data-prop-role="pr-mineral" type="text" class="build-input" value="${_pmEsc(prof.mineralLeaseNotes)}" /></label>
-        <label class="pc-field" style="grid-column:1 / -1;">Safety &amp; Critical Advisories (appears in Property Report)<input data-prop-role="pr-safety" type="text" class="build-input" value="${_pmEsc(prof.safetyNotes)}" /></label>
+      <div class="pc-set-card">
+      <div class="pc-card-form">
+        <label class="pc-field">Annual property tax ($)<input data-prop-role="pr-tax" type="number" step="10" class="build-input" value="${Number.isFinite(Number(prof.propertyTaxEst)) ? Number(prof.propertyTaxEst) : 0}" /></label>
+        <label class="pc-field">Insurance carrier<input data-prop-role="pr-ins" type="text" class="build-input" value="${_pmEsc(prof.insuranceCarrier)}" /></label>
+        <label class="pc-field">Mineral rights fraction<input data-prop-role="pr-min-frac" type="text" class="build-input" value="${_pmEsc(prof.mineralRightsFraction)}" placeholder="e.g., 1/2" /></label>
+        <label class="pc-field">Royalty / lease operator<input data-prop-role="pr-roy-op" type="text" class="build-input" value="${_pmEsc(prof.royaltyOperator)}" /></label>
+        <label class="pc-field">Royalty owner ID / RI<input data-prop-role="pr-roy-ri" type="text" class="build-input" value="${_pmEsc(prof.royaltyInterest)}" placeholder="e.g., RI 0.0003776" /></label>
+        <label class="pc-field">Royalty monthly est ($)<input data-prop-role="pr-roy-mo" type="number" step="1" class="build-input" value="${Number.isFinite(Number(prof.royaltyMonthlyEst)) ? Number(prof.royaltyMonthlyEst) : 0}" /></label>
+        <label class="pc-field" data-span="full">Easements / mineral leases<input data-prop-role="pr-mineral" type="text" class="build-input" value="${_pmEsc(prof.mineralLeaseNotes)}" /></label>
+        <label class="pc-field" data-span="full">Safety &amp; critical advisories (appears in property report)<input data-prop-role="pr-safety" type="text" class="build-input" value="${_pmEsc(prof.safetyNotes)}" /></label>
       </div>
-    </div>
+      </div>
+    </section>
 
-    <div class="pc-form-actions">
-      <button type="button" class="btn-primary" onclick="submitSavePropertyProfile()">Save Property Details</button>
+    <div class="pc-set-savebar">
+      <span id="prop-details-save-note" class="pc-set-savebar-note" role="status" aria-live="polite">Changes apply after you save</span>
+      <button type="button" class="btn-primary" onclick="submitSavePropertyProfile()">Save changes</button>
     </div>
   </div>`;
 }
@@ -993,59 +1037,61 @@ function _renderPropProfileTab(body, prof) {
 function _renderPropRoomsTab(body, prof, structs) {
   const rooms = getPropertyRoomsList();
   const structOpts = (structs.length ? structs : DEFAULT_SAMPLE_STRUCTURES)
-    .map((s) => `<option value="${_pmEsc(s.id)}">${_pmEsc(s.id + " — " + s.name)}</option>`)
+    .map((s) => `<option value="${_pmEsc(s.id)}">${_pmEsc(s.name)}</option>`)
     .join("");
 
-  const floorNameMap = { L1: "Main Floor", L2: "Upper Floor", B1: "Basement", ATTIC: "Attic", GARAGE: "Garage / Bay" };
+  const floorNameMap = { L1: "Main floor", L2: "Upper floor", B1: "Basement", ATTIC: "Attic", GARAGE: "Garage / bay" };
   const roomsHtml = rooms.length === 0
-    ? `<div class="pc-empty-state"><div>No rooms recorded yet. Open <strong>+ Add Room</strong> below or draw rooms visually on a 2D floor plan.</div></div>`
+    ? `<div class="pc-sheet-empty">No rooms yet. Add one with the form below, or draw rooms on a floor plan.</div>`
     : rooms.map((r) => {
       const bldgMatch = (structs || []).find((st) => st.id === r.structId);
-      const bldgLabel = bldgMatch ? bldgMatch.name : (r.structId || "Main Residence");
-      const floorLbl = floorNameMap[r.level] || r.level || "Main Floor";
+      const bldgLabel = bldgMatch ? bldgMatch.name : "Main residence";
+      const floorLbl = floorNameMap[r.level] || r.level || "Main floor";
       return `
-      <div class="equip-row">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-          <div>
-            <span class="gap-chip">${_pmEsc(bldgLabel)} · ${_pmEsc(floorLbl)}</span>
-            <strong style="margin-left:6px; font-size:1rem;">${_pmEsc(r.name)}</strong>
-            <span class="equip-meta"> · ${Number(r.widthFt || 0)} ft &times; ${Number(r.lengthFt || 0)} ft · Ceiling ${Number(r.ceilingFt || 8)} ft · ${_pmEsc(r.floorType || "Finished")}</span>
-          </div>
-          <button type="button" class="ot-chip" onclick="deletePropertyRoomUI('${_pmEsc(r.id)}')">Delete</button>
+      <div class="pc-item-row">
+        <div class="pc-item-row-main">
+          <div class="pc-item-row-name"><span>${_pmEsc(r.name)}</span><span class="pc-status-tag">${_pmEsc(bldgLabel)} · ${_pmEsc(floorLbl)}</span></div>
+          <div class="equip-meta pc-num">${Number(r.widthFt || 0)}' × ${Number(r.lengthFt || 0)}' · ceiling ${Number(r.ceilingFt || 8)}' · ${_pmEsc(r.floorType || "Finished")}</div>
+          ${r.notes ? `<div class="equip-meta">${_pmEsc(r.notes)}</div>` : ""}
         </div>
-        ${r.notes ? `<div class="equip-meta">${_pmEsc(r.notes)}</div>` : ""}
+        <div class="pc-item-row-actions">
+          <button type="button" class="pc-btn-ghost pc-btn-ghost-danger" onclick="deletePropertyRoomUI('${_pmEsc(r.id)}')" aria-label="Delete ${_pmEsc(r.name)}">Delete</button>
+        </div>
       </div>`;
     }).join("");
 
-  body.innerHTML = `<div class="pc-container">
-    <div class="pc-subpage-bar">
-      <div>
-        <h2 class="pc-section-title">Rooms (${rooms.length})</h2>
-        <p class="pc-section-sub">Track interior room sizes, ceiling heights, finishes, and mechanical notes.</p>
+  body.innerHTML = `<div class="pc-container pc-stack">
+    <section class="pc-set-group" aria-labelledby="prop-rooms-title">
+      <div class="pc-group-head">
+        <div>
+          <h2 id="prop-rooms-title" class="pc-set-group-title">Rooms <span class="pc-sheet-count">${rooms.length}</span></h2>
+          <p class="pc-set-desc">Room sizes, ceiling heights, finishes, and notes about outlets or plumbing.</p>
+        </div>
+        <div class="pc-group-actions">
+          <button type="button" class="btn-secondary" onclick="closePropertyHubModal(); if(typeof openFloorplanSketcherModal==='function') openFloorplanSketcherModal();" title="Draw rooms and place doors or outlets on a 2D grid">Draw on floor plan</button>
+        </div>
       </div>
-      <button type="button" class="btn-secondary" onclick="closePropertyHubModal(); if(typeof openFloorplanSketcherModal==='function') openFloorplanSketcherModal();" title="Draw rooms &amp; place doors/outlets on an interactive 2D grid">Open 2D Floor Plan Editor</button>
-    </div>
+      <div class="pc-set-card">${roomsHtml}</div>
+    </section>
 
-    <div style="display:flex; flex-direction:column; gap:10px;">${roomsHtml}</div>
-
-    <details class="pc-form-card" ${rooms.length === 0 ? "open" : ""}>
-      <summary class="pc-form-summary"><span>+ Add Room</span><span class="ws-sub">Click to open form</span></summary>
-      <div class="pc-form-body">
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:12px;">
+    <section class="pc-set-group" aria-labelledby="prop-room-add-title">
+      <h2 id="prop-room-add-title" class="pc-set-group-title">Add a room</h2>
+      <div class="pc-set-card">
+        <div class="pc-card-form pc-card-form-3">
           <label class="pc-field">Building<select data-prop-role="rm-struct" class="build-select">${structOpts}</select></label>
-          <label class="pc-field">Level<select data-prop-role="rm-level" class="build-select"><option value="L1">L1 Main</option><option value="L2">L2 Upper</option><option value="B1">B1 Basement</option><option value="ATTIC">Attic</option><option value="GARAGE">Garage / Bay</option></select></label>
-          <label class="pc-field">Room Name<input data-prop-role="rm-name" type="text" class="build-input" placeholder="e.g., Mudroom / Mechanical Room" /></label>
+          <label class="pc-field">Level<select data-prop-role="rm-level" class="build-select"><option value="L1">Main floor</option><option value="L2">Upper floor</option><option value="B1">Basement</option><option value="ATTIC">Attic</option><option value="GARAGE">Garage / bay</option></select></label>
+          <label class="pc-field">Room name<input data-prop-role="rm-name" type="text" class="build-input" placeholder="e.g., Mudroom" /></label>
           <label class="pc-field">Width (ft)<input data-prop-role="rm-w" type="number" class="build-input" value="12" /></label>
           <label class="pc-field">Length (ft)<input data-prop-role="rm-l" type="number" class="build-input" value="14" /></label>
           <label class="pc-field">Ceiling (ft)<input data-prop-role="rm-clg" type="number" step="0.5" class="build-input" value="8" /></label>
           <label class="pc-field">Finish<input data-prop-role="rm-floor" type="text" class="build-input" value="Hardwood / Concrete" /></label>
-          <label class="pc-field" style="grid-column:span 2;">Room Notes (outlets, plumbing, etc.)<input data-prop-role="rm-notes" type="text" class="build-input" placeholder="Floor drain, sub-panel, egress…" /></label>
+          <label class="pc-field" data-span="2">Room notes (outlets, plumbing, etc.)<input data-prop-role="rm-notes" type="text" class="build-input" placeholder="Floor drain, sub-panel, egress…" /></label>
         </div>
-        <div class="pc-form-actions">
-          <button type="button" class="btn-primary" onclick="submitAddPropertyRoomUI()">+ Add Room</button>
+        <div class="pc-card-foot">
+          <button type="button" class="btn-primary" onclick="submitAddPropertyRoomUI()">Add room</button>
         </div>
       </div>
-    </details>
+    </section>
   </div>`;
 }
 
@@ -1055,65 +1101,71 @@ function _renderPropLandTab(body, prof, structs) {
     .map((k) => `<option value="${k}">${k}</option>`)
     .join("");
   const featHtml = features.length === 0
-    ? `<div class="pc-empty-state"><div>No land features recorded yet. Draw a path on the 3D land above or open <strong>+ Add Land Feature</strong> below.</div></div>`
+    ? `<div class="pc-sheet-empty">No land features yet. Draw a line in the 3D view, or add one with the form below.</div>`
     : features.map((f) => `
-      <div class="equip-row">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-          <div>
-            <span class="equip-badge ACTIVE">${_pmEsc(f.kind || "Site")}</span>
-            <strong style="margin-left:6px; font-size:1rem;">${_pmEsc(f.name)}</strong>
-            ${f.dimsOrQty ? `<span class="equip-meta"> · ${_pmEsc(f.dimsOrQty)}</span>` : ""}
-          </div>
-          <button type="button" class="ot-chip" onclick="deletePropertySiteFeatureUI('${_pmEsc(f.id)}')">Delete</button>
+      <div class="pc-item-row">
+        <div class="pc-item-row-main">
+          <div class="pc-item-row-name"><span>${_pmEsc(f.name)}</span><span class="pc-status-tag">${_pmEsc(f.kind || "Site")}</span></div>
+          <div class="equip-meta">${[f.dimsOrQty, f.location, f.status].filter(Boolean).map(_pmEsc).join(" · ")}</div>
+          ${f.notes ? `<div class="equip-meta">${_pmEsc(f.notes)}</div>` : ""}
         </div>
-        <div class="equip-meta">${f.location ? `<strong>Location:</strong> ${_pmEsc(f.location)} · ` : ""}${f.status ? `<strong>Status:</strong> ${_pmEsc(f.status)}` : ""}</div>
-        ${f.notes ? `<div class="equip-meta">${_pmEsc(f.notes)}</div>` : ""}
+        <div class="pc-item-row-actions">
+          <button type="button" class="pc-btn-ghost pc-btn-ghost-danger" onclick="deletePropertySiteFeatureUI('${_pmEsc(f.id)}')" aria-label="Delete ${_pmEsc(f.name)}">Delete</button>
+        </div>
       </div>`).join("");
 
-  body.innerHTML = `<div class="pc-container">
-    <div class="pc-subpage-bar">
+  body.innerHTML = `<div class="pc-container pc-stack">
+    <section class="pc-set-group" aria-labelledby="prop-land-title">
       <div>
-        <h2 class="pc-section-title">Land Features (${features.length})</h2>
-        <p class="pc-section-sub">Map driveways, fences, wells, septic areas, buried utility runs, and parcel boundaries.</p>
+        <h2 id="prop-land-title" class="pc-set-group-title">Land features <span class="pc-sheet-count">${features.length}</span></h2>
+        <p class="pc-set-desc">Driveways, fences, wells, septic areas, and buried utility runs.</p>
       </div>
-    </div>
-
-    ${typeof renderDeedImporterCardHtml === "function" ? renderDeedImporterCardHtml(prof) : ""}
-
-    <div class="insp-card pc-card-accent-green">
-      <div style="font-weight:700; font-size:1rem; margin-bottom:4px;">Draw Paths Directly on 3D Land</div>
-      <div class="equip-meta" style="margin-bottom:10px;">Select a path type and click points across your property in 3D view.</div>
-      <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button type="button" class="btn-secondary" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('driveway')">Driveway</button>
-        <button type="button" class="btn-secondary" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('fence')">Fence Line</button>
-        <button type="button" class="btn-secondary" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('water')">Water Line</button>
-        <button type="button" class="btn-secondary" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('electric')">Electric Line</button>
-        <button type="button" class="btn-secondary" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('propane')">Propane Line</button>
+      <div class="pc-set-card">
+        ${featHtml}
+        <div class="pc-set-row pc-set-row-stack pc-row-divider">
+          <div class="pc-set-text">
+            <div class="pc-set-label">Draw lines on your land</div>
+            <p class="pc-set-desc">Pick a type, then click points across your property in the 3D view.</p>
+          </div>
+          <div class="pc-set-control pc-set-control-start">
+            <button type="button" class="btn-secondary" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('driveway')">Driveway</button>
+            <button type="button" class="btn-secondary" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('fence')">Fence</button>
+            <button type="button" class="btn-secondary" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('water')">Water line</button>
+            <button type="button" class="btn-secondary" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('electric')">Electric line</button>
+            <button type="button" class="btn-secondary" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('propane')">Propane line</button>
+          </div>
+        </div>
       </div>
-    </div>
+    </section>
 
-    <div style="display:flex; flex-direction:column; gap:10px;">${featHtml}</div>
-
-    <details class="pc-form-card" ${features.length === 0 ? "open" : ""}>
-      <summary class="pc-form-summary"><span>+ Add Land Feature</span><span class="ws-sub">Click to open form</span></summary>
-      <div class="pc-form-body">
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px;">
-          <label class="pc-field">Feature Type<select data-prop-role="sf-kind" class="build-select">${kindOpts}</select></label>
-          <label class="pc-field">Feature Name<input data-prop-role="sf-name" type="text" class="build-input" placeholder="e.g., North Paddock Fence" /></label>
-          <label class="pc-field">Dimensions / Qty<input data-prop-role="sf-dims" type="text" class="build-input" placeholder="e.g., 600 LF · 200' Radius" /></label>
+    <section class="pc-set-group" aria-labelledby="prop-feat-add-title">
+      <h2 id="prop-feat-add-title" class="pc-set-group-title">Add a land feature</h2>
+      <div class="pc-set-card">
+        <div class="pc-card-form pc-card-form-3">
+          <label class="pc-field">Feature type<select data-prop-role="sf-kind" class="build-select">${kindOpts}</select></label>
+          <label class="pc-field">Feature name<input data-prop-role="sf-name" type="text" class="build-input" placeholder="e.g., North paddock fence" /></label>
+          <label class="pc-field">Dimensions / qty<input data-prop-role="sf-dims" type="text" class="build-input" placeholder="e.g., 600 LF" /></label>
           <label class="pc-field">Status<input data-prop-role="sf-status" type="text" class="build-input" value="Verified" /></label>
-          <label class="pc-field">Position West (ft)<input data-prop-role="sf-x" type="number" class="build-input" placeholder="0" /></label>
-          <label class="pc-field">Position North (ft)<input data-prop-role="sf-y" type="number" class="build-input" placeholder="0" /></label>
-          <label class="pc-field">Span W (ft)<input data-prop-role="sf-w" type="number" class="build-input" placeholder="Width" /></label>
-          <label class="pc-field">Depth L / Radius (ft)<input data-prop-role="sf-l" type="number" class="build-input" placeholder="Length or Radius" /></label>
-          <label class="pc-field" style="grid-column:1 / -1;">Details / Notes<input data-prop-role="sf-notes" type="text" class="build-input" placeholder="Material, setback rule, valve location…" /></label>
+          <label class="pc-field">Position west (ft)<input data-prop-role="sf-x" type="number" class="build-input" placeholder="0" /></label>
+          <label class="pc-field">Position north (ft)<input data-prop-role="sf-y" type="number" class="build-input" placeholder="0" /></label>
+          <label class="pc-field">Width (ft)<input data-prop-role="sf-w" type="number" class="build-input" placeholder="Width" /></label>
+          <label class="pc-field">Length or radius (ft)<input data-prop-role="sf-l" type="number" class="build-input" placeholder="Length or radius" /></label>
+          <label class="pc-field" data-span="full">Details / notes<input data-prop-role="sf-notes" type="text" class="build-input" placeholder="Material, setback rule, valve location…" /></label>
         </div>
-        <div class="pc-form-actions">
-          <button type="button" class="btn-secondary" onclick="startPlaceSiteFeatureFromFormUI()">Place on 3D Map</button>
-          <button type="button" class="btn-primary" onclick="submitAddSiteFeatureUI()">+ Add Feature</button>
+        <div class="pc-card-foot">
+          <button type="button" class="btn-secondary" onclick="startPlaceSiteFeatureFromFormUI()">Place in 3D view</button>
+          <button type="button" class="btn-primary" onclick="submitAddSiteFeatureUI()">Add feature</button>
         </div>
       </div>
-    </details>
+    </section>
+
+    <section class="pc-set-group" aria-labelledby="prop-bnd-title">
+      <div>
+        <h2 id="prop-bnd-title" class="pc-set-group-title">Property boundary</h2>
+        <p class="pc-set-desc">Your boundary sets the lot outline in 3D, setback checks, and the permit site plan.</p>
+      </div>
+      ${typeof renderDeedImporterCardHtml === "function" ? renderDeedImporterCardHtml(prof) : ""}
+    </section>
   </div>`;
 }
 
@@ -1378,10 +1430,24 @@ function submitSavePropertyProfile() {
   };
   setActivePropertyProfile(next, true);
   renderPropertyHubModal();
+  const note = document.querySelector("#prop-body #prop-details-save-note");
+  if (note) {
+    const t = new Date();
+    note.textContent = `Saved at ${t.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+    note.setAttribute("data-state", "saved");
+  }
   if (typeof showDesktopToast === "function") {
-    showDesktopToast("Property Profile Saved", `${next.name} (${next.climateSnowPsf} psf / ${next.climateFrostIn}" frost)`, { hideFileActions: true });
+    showDesktopToast("Property details saved", `${next.name} · ${next.climateSnowPsf} psf snow · ${next.climateFrostIn}" frost`, { hideFileActions: true });
   }
 }
+
+function markPropertyDetailsDirty(isDirty) {
+  const note = document.querySelector("#prop-body #prop-details-save-note");
+  if (!note) return;
+  note.textContent = isDirty ? "You have unsaved changes" : "Changes apply after you save";
+  note.setAttribute("data-state", isDirty ? "dirty" : "idle");
+}
+if (typeof window !== "undefined") window.markPropertyDetailsDirty = markPropertyDetailsDirty;
 
 function submitAddPropertyRoomUI() {
   const body = document.getElementById("prop-body");
@@ -1653,7 +1719,7 @@ function onPropertySeedFileSelected(inp) {
         const summaryParts = [`${sCnt} Buildings`, `${rCnt} Rooms`];
         if (wCnt > 0) summaryParts.push(`${wCnt} Plans`);
         if (typeof showDesktopToast === "function") {
-          showDesktopToast("Property Loaded ✓", `${(parsed.profile && parsed.profile.name) || file.name} (${summaryParts.join(" · ")})`, { hideFileActions: true });
+          showDesktopToast("Property Loaded", `${(parsed.profile && parsed.profile.name) || file.name} (${summaryParts.join(" · ")})`, { hideFileActions: true });
         }
       }
     } catch (err) {

@@ -1164,7 +1164,7 @@
   function _renderDeedCallRowsHtml(calls) {
     const list = Array.isArray(calls) ? calls : [];
     if (!list.length) {
-      return `<tr><td colspan="4" class="equip-meta" style="padding:8px; text-align:center;">No survey calls yet. Paste a deed, load a sample, or click <strong>+ Add Call</strong>.</td></tr>`;
+      return `<tr><td colspan="4" class="equip-meta" style="padding:8px; text-align:center;">No survey calls yet. Paste a deed, load a sample, or click <strong>Add call</strong>.</td></tr>`;
     }
     return list.map((c, idx) => `
       <tr>
@@ -1525,34 +1525,34 @@
     const res = _getActiveDeedResult();
     const canApply = res.traverse && res.traverse.localPoints.length >= 3;
     return `
-      <div class="insp-card" style="margin:0; padding:12px; border-color:rgba(249,115,22,0.45); display:flex; flex-direction:column; gap:10px;">
-        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px;">
-          <div>
-            <strong style="font-size:13.5px;">Legal Description to Base Parcel Map</strong>
-            <div class="equip-meta">Paste a Metes &amp; Bounds deed, a PLSS aliquot description (e.g., S 1/2 of NE 1/4), or upload a deed photo or multi-page PDF scan to generate your 3D parcel boundary.</div>
+      <div class="pc-set-card">
+        <div class="pc-card-body">
+        <div class="pc-set-row-head">
+          <div class="pc-set-text">
+            <div class="pc-set-label">Draw from your deed</div>
+            <p class="pc-set-desc">Paste the legal description from your deed (metes and bounds, or a section description such as S 1/2 of NE 1/4), or scan a photo or PDF of it. The boundary is calculated from the survey calls, never guessed.</p>
           </div>
-          <span class="gap-chip">Survey Math</span>
         </div>
 
-        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-          <label class="ot-chip" data-active="true" style="cursor:pointer;">Scan Deed Photo or PDF<input id="deed-photo-input" type="file" accept="image/*,.pdf,application/pdf" style="display:none;" onchange="scanDeedPhotoUI(this)" /></label>
-          <button type="button" class="ot-chip" onclick="loadSampleDeedUI('metes')">Sample Metes &amp; Bounds</button>
-          <button type="button" class="ot-chip" onclick="loadSampleDeedUI('plss')">Sample PLSS (20 ac)</button>
-          <button type="button" class="ot-chip" onclick="loadSampleDeedUI('clear')">Clear</button>
+        <div class="pc-group-actions">
+          <button type="button" class="btn-secondary" onclick="document.getElementById('deed-photo-input').click()">Scan deed photo or PDF</button><input id="deed-photo-input" type="file" accept="image/*,.pdf,application/pdf" style="display:none;" aria-label="Deed photo or PDF to scan" onchange="scanDeedPhotoUI(this)" />
+          <button type="button" class="pc-btn-ghost" onclick="loadSampleDeedUI('metes')">Try sample: metes and bounds</button>
+          <button type="button" class="pc-btn-ghost" onclick="loadSampleDeedUI('plss')">Try sample: 20-acre section</button>
+          <button type="button" class="pc-btn-ghost" onclick="loadSampleDeedUI('clear')">Clear</button>
         </div>
 
         <div id="deed-scan-status" class="equip-meta" style="min-height:14px;">${_dpEsc(_deedState.scanStatus || "")}</div>
 
-        <label class="pc-field">Deed / Legal Description Text
+        <label class="pc-field">Deed / legal description text
           <textarea id="deed-text-input" class="build-input" rows="4" style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:12px; resize:vertical;" placeholder="Example: Commencing at ... Point of Beginning; thence N 89° 45' 12&quot; E, 660 ft; thence S 00° 14' 48&quot; E, 330 ft..." oninput="onDeedTextInputChangeUI(this.value)">${_dpEsc(_deedState.rawText)}</textarea>
         </label>
 
         <div id="deed-parse-status" class="equip-meta" style="font-weight:600; color:var(--foreground);">${_dpEsc(res.summary)}</div>
 
-        <div id="deed-lotblock-box" style="display:${res.kind === "lot_and_block" ? "flex" : "none"}; gap:8px; flex-wrap:wrap; align-items:center; padding:8px 10px; border-radius:7px; border:1px solid #f59e0b; background:rgba(245,158,11,0.12);">
-          <span style="font-size:12px;">Subdivision Lot &amp; Block deeds don't list corner lengths. Trace your lot over aerial imagery or import your county parcel GIS file:</span>
-          <button type="button" class="ot-chip" data-active="true" onclick="openSatCalibratorModal()">Trace Over Satellite</button>
-          <button type="button" class="ot-chip" onclick="setPropertyHubTab('switch')">Import GeoJSON / KML</button>
+        <div id="deed-lotblock-box" class="pc-set-callout" style="display:${res.kind === "lot_and_block" ? "flex" : "none"}; gap:8px; flex-wrap:wrap; align-items:center;">
+          <span>Subdivision lot-and-block deeds don't list corner lengths. Trace your lot over an aerial image or import a parcel GPS file instead.</span>
+          <button type="button" class="btn-secondary" onclick="openSatCalibratorModal()">Trace over satellite</button>
+          <button type="button" class="btn-secondary" onclick="setPropertyHubTab('switch')">Import GPS file</button>
         </div>
 
         <div style="display:grid; grid-template-columns:minmax(260px, 1fr) minmax(280px, 1.15fr); gap:10px; align-items:start;">
@@ -1563,8 +1563,8 @@
 
           <div style="display:flex; flex-direction:column; gap:6px;">
             <div style="display:flex; justify-content:space-between; align-items:center;">
-              <strong style="font-size:12px;">Parsed Survey Calls (Editable)</strong>
-              <button type="button" class="ot-chip" onclick="addDeedCallRowUI()">+ Add Call</button>
+              <strong style="font-size:var(--pc-fs-sm);">Survey calls (editable)</strong>
+              <button type="button" class="pc-btn-ghost" onclick="addDeedCallRowUI()">Add call</button>
             </div>
             <div style="border:1px solid var(--border); border-radius:7px; overflow-x:auto;">
               <table class="cmp-table" style="margin-top:0;">
@@ -1575,8 +1575,9 @@
           </div>
         </div>
 
-        <div style="display:flex; justify-content:flex-end; gap:8px; padding-top:4px; border-top:1px solid var(--border);">
-          <button id="btn-deed-apply" type="button" class="btn-primary" ${canApply ? "" : "disabled"} onclick="applyDeedToActivePropertyUI()">Generate Base Parcel Map</button>
+        </div>
+        <div class="pc-card-foot">
+          <button id="btn-deed-apply" type="button" class="btn-primary" ${canApply ? "" : "disabled"} onclick="applyDeedToActivePropertyUI()">Apply boundary to land</button>
         </div>
       </div>`;
   }

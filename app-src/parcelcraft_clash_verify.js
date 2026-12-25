@@ -10,10 +10,10 @@
 //   R5 Exposed wire/pipe run in finished living space
 // ============================================================================
 const CLASH_RULES = {
-  DEVICE_IN_OPENING:     { order: 1, label: "Device Inside a Door / Window Opening", icon: "⛔" },
-  RUN_THROUGH_OPENING:   { order: 2, label: "Wire / Pipe / Duct Crossing a Door or Window Opening", icon: "⛔" },
-  RUN_THROUGH_STRUCTURE: { order: 3, label: "Run Penetrating a Structural Member", icon: "⚠️" },
-  FLOATING_DEVICE:       { order: 4, label: "Device / Fixture Not Mounted to Any Surface", icon: "⚠️" },
+  DEVICE_IN_OPENING:     { order: 1, label: "Device Inside a Door / Window Opening", icon: "" },
+  RUN_THROUGH_OPENING:   { order: 2, label: "Wire / Pipe / Duct Crossing a Door or Window Opening", icon: "" },
+  RUN_THROUGH_STRUCTURE: { order: 3, label: "Run Penetrating a Structural Member", icon: "" },
+  FLOATING_DEVICE:       { order: 4, label: "Device / Fixture Not Mounted to Any Surface", icon: "" },
   EXPOSED_RUN:           { order: 5, label: "Exposed Run in Finished Living Space", icon: "◐" }
 };
 const CLASH_SEV_HEX = { critical: "#ef4444", major: "#f97316", warning: "#eab308" };
@@ -385,13 +385,13 @@ function buildClashLensRoots() {
     roots.push({
       id: `clash:rule:${rk}`,
       kind: "root",
-      label: `${CLASH_RULES[rk].icon} ${CLASH_RULES[rk].label}`,
+      label: CLASH_RULES[rk].label,
       pipHex: CLASH_SEV_HEX[worst],
       children: zoneNodes
     });
   });
   if (!roots.length) {
-    roots.push({ id: "clash:none", kind: "root", label: "✅ No clashes detected across the property", pipHex: "#10b981", children: [] });
+    roots.push({ id: "clash:none", kind: "root", label: "No clashes detected across the property", pipHex: "#10b981", children: [] });
   }
   return roots;
 }

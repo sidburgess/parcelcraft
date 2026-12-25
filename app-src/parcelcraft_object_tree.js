@@ -665,7 +665,7 @@ function buildSystemsLensRoots() {
   const sysElecRoot = {
     id: "sys:ELEC",
     kind: "root",
-    label: "⚡ Electrical Panels & Wiring",
+    label: "Electrical Panels & Wiring",
     pipHex: "#facc15",
     children: [
       { id: "sys:ELEC:GRID", kind: "group", itemId: "UTIL-POWER", label: "Utility Service & Feeders", pipHex: "#facc15", children: buildSysSubtreeList(elecGrid, "sys:ELEC:GRID", vElec) },
@@ -686,7 +686,7 @@ function buildSystemsLensRoots() {
   const sysWaterRoot = {
     id: "sys:WATER",
     kind: "root",
-    label: "💧 Potable Well, Hot/Cold Water & Site Hydraulics",
+    label: "Potable Well, Hot/Cold Water & Site Hydraulics",
     pipHex: "#38bdf8",
     children: [
       { id: "sys:WAT:WELL", kind: "group", itemId: "UTIL-WELL", label: "Source: Deep Drilled Well, Casing, Screen & Aquifer Strata", pipHex: "#38bdf8", children: buildSysSubtreeList(watWell, "sys:WAT:WELL", vWat) },
@@ -707,7 +707,7 @@ function buildSystemsLensRoots() {
   const sysHvacRoot = {
     id: "sys:HVAC",
     kind: "root",
-    label: "🔥 Fuel Gas Storage, Forced-Air HVAC & Exhaust Ventilation",
+    label: "Fuel Gas Storage, Forced-Air HVAC & Exhaust Ventilation",
     pipHex: "#f97316",
     children: [
       { id: "sys:HV:LP",    kind: "group", itemId: "UTIL-LP", label: "Fuel Storage Tanks & Buried Yard Supply Lines", pipHex: "#f97316", children: buildSysSubtreeList(hvLpSite, "sys:HV:LP", vHvac) },
@@ -726,7 +726,7 @@ function buildSystemsLensRoots() {
   const sysSanRoot = {
     id: "sys:SAN",
     kind: "root",
-    label: "♻️ Sanitary DWV Stacks, Septic Drainfield & Storm Drainage",
+    label: "Sanitary DWV Stacks, Septic Drainfield & Storm Drainage",
     pipHex: "#10b981",
     children: [
       { id: "sys:SAN:SEPTIC", kind: "group", itemId: "UTIL-SEPTIC", label: "Two-Chamber Septic Tank, D-Box & Leach Laterals", pipHex: "#10b981", children: buildSysSubtreeList(sanSeptic, "sys:SAN:SEPTIC", vSan) },
@@ -1306,7 +1306,9 @@ function renderVirtualTreeViewport() {
     const relHtml = nd.isAttached ? `<span class="ot-rel-tag" title="Physically mounted / attached to parent element">↳</span>` : "";
     const qtyHtml = nd.qty > 1 ? `<span class="ot-qty">${nd.qty.toLocaleString()}</span>` : "";
     const visCls = vis === 0 ? "ot-btn vis-off on" : (vis === 1 ? "ot-btn vis-part on" : "ot-btn");
-    const visIcon = vis === 0 ? "⊘" : "👁";
+    const visIcon = vis === 0
+      ? `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`
+      : `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
     const isoCls = iso === 2 ? "ot-btn iso-on on" : (iso === 1 ? "ot-btn vis-part on" : "ot-btn");
 
     html.push(

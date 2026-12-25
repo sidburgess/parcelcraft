@@ -309,7 +309,7 @@ check("11. Context Coach computes accurate hints across Orbit, Walk, Plan, Tape 
   assert.match(tape0.text, /Start Point/);
 
   const tape2 = guidesApi.getContextCoachMessage({ measureMode: true, measurePtCount: 2, unlockedScenario: true });
-  assert.match(tape2.text, /Build Along Tape/);
+  assert.match(tape2.text, /Build along tape/);
 
   const wallStep1 = guidesApi.getContextCoachMessage({
     plannerOpen: true, baselineLocked: false, activeTool: "stud_wall", toolLabel: "Stud Wall", toolMode: "line2", draftCount: 0
@@ -1211,8 +1211,8 @@ check("56. High-contrast CSS tokens & plain-English dashboard/path units", () =>
   assert.match(buildSrc, /--border:\s*#d0d5dd/);
   assert.match(buildSrc, /--border:\s*#2c323d/);
   const dashSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_dashboard.js"), "utf8");
-  assert.match(dashSrc, /Yearly Running Cost/);
-  assert.match(dashSrc, /Tracked Improvements/);
+  assert.match(dashSrc, /Yearly running cost/);
+  assert.match(dashSrc, /Tracked improvements/);
   assert.doesNotMatch(dashSrc, /Routine OpEx/);
   const visSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_visual_studio.js"), "utf8");
   assert.doesNotMatch(visSrc, /LF/);
@@ -1279,11 +1279,11 @@ check("59. Unified 8-button sidebar rail, #left-drawer .drawer-tabs & plain-Engl
 
 check("60. Plain-English Projects workspace labels, building names & live Simple/Pro re-render", () => {
   const wbsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_wbs_portfolio.js"), "utf8");
-  assert.match(wbsSrc, /Estimated Total/);
-  assert.match(wbsSrc, /Left to Budget/);
-  assert.match(wbsSrc, /Time to Save/);
-  assert.match(wbsSrc, /Project Status/);
-  assert.match(wbsSrc, /All Buildings/);
+  assert.match(wbsSrc, /Estimated total/);
+  assert.match(wbsSrc, /Left to budget/);
+  assert.match(wbsSrc, /Time to save/);
+  assert.match(wbsSrc, /Project status/);
+  assert.match(wbsSrc, /All buildings/);
   assert.match(wbsSrc, /Show in 3D/);
   assert.match(wbsSrc, /Plan in 3D/);
   assert.doesNotMatch(wbsSrc, /Preview \(\$\{metrics\.totalCount\} Sample WPs\)/);
@@ -1298,17 +1298,17 @@ check("60. Plain-English Projects workspace labels, building names & live Simple
 
 check("61. Plain-English Utilities & Library UI with zero raw filenames or internal panel codes", () => {
   const utilSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_utilities_studio.js"), "utf8");
-  assert.match(utilSrc, /Left Side — Odd Breakers/);
-  assert.match(utilSrc, /Home Power Capacity Check/);
-  assert.match(utilSrc, /Main Breaker Size/);
+  assert.match(utilSrc, /Left side \(odd slots\)/);
+  assert.match(utilSrc, /Home power capacity check/);
+  assert.match(utilSrc, /Main breaker size/);
   assert.doesNotMatch(utilSrc, /WP-10-01/);
   assert.doesNotMatch(utilSrc, /Est\. FPE Legacy/);
   assert.doesNotMatch(utilSrc, /Property DB Live/);
 
   const fdocSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_field_docs.js"), "utf8");
   const fdocUiSlice = fdocSrc.slice(fdocSrc.indexOf("function _renderFdocGapsTab"));
-  assert.match(fdocUiSlice, /\+ Add Item to Check/);
-  assert.match(fdocUiSlice, /Add a Property Note or Measurement/);
+  assert.match(fdocUiSlice, /Add item to check/);
+  assert.match(fdocUiSlice, /Add a property note or measurement/);
   assert.match(fdocUiSlice, /Saved automatically to your property folder/);
   assert.doesNotMatch(fdocUiSlice, /FieldCaptureNotes\.json/);
   assert.doesNotMatch(fdocUiSlice, /Field_Capture_Log\.md/);
@@ -1346,13 +1346,13 @@ check("63. Collapsible guided .pc-form-card system across Projects, Utilities & 
 
 check("64. Plain-English Projects secondary tabs & deduplicated Draw Paths card in Properties", () => {
   const wbsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_wbs_portfolio.js"), "utf8");
-  assert.match(wbsSrc, /Monthly Project Savings Planner/);
-  assert.match(wbsSrc, /Home Improvements \(Tax Basis\)/);
-  assert.match(wbsSrc, /View Projects &rarr;/);
-  assert.match(wbsSrc, /Receipts &amp; Project Spending/);
+  assert.match(wbsSrc, /Monthly savings plan/);
+  assert.match(wbsSrc, /Home improvements \(tax basis\)/);
+  assert.match(wbsSrc, />View projects</);
+  assert.match(wbsSrc, /Add a receipt/);
 
   const propSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_property_manager.js"), "utf8");
-  const drawPathHits = (propSrc.match(/Draw Paths Directly on 3D Land/g) || []).length;
+  const drawPathHits = (propSrc.match(/Draw lines on your land/g) || []).length;
   assert.equal(drawPathHits, 1, `Expected 1 Draw Paths card in Property Manager, found ${drawPathHits}`);
 });
 
@@ -1403,13 +1403,13 @@ check("67. Plain-English Help Guides reflect v4.x 5-workspace shell without lega
   assert.equal(gSrc.includes("Work-Package Plan"), false, "Found legacy Work-Package Plan in guides");
   assert.equal(gSrc.includes("Google Drive Photo Vault"), false, "Found legacy Drive Photo Vault in guides");
   assert.equal(gSrc.includes("+ Open in 3D Studio"), false, "Found legacy + Open in 3D Studio in guides");
-  assert.match(gSrc, /Open Projects Workspace/);
-  assert.match(gSrc, /Open Property Library/);
+  assert.match(gSrc, /Open projects/);
+  assert.match(gSrc, /Open library/);
 });
 
 check("68. Remaining pop-up tool dialogs use .ws-title and .btn-primary/.btn-secondary hierarchy", () => {
   const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
-  ["Compare Project Plans", "Project Roadmap", "Safety Checks", "Hardware Store Shopping List", "Inspection Checklist"].forEach((title) => {
+  ["Compare plans", "Project roadmap", "Project checks", "Shopping list", "Inspection checklist"].forEach((title) => {
     assert.match(html, new RegExp(`<div class="ws-title">${title}</div>`), `Expected .ws-title for "${title}"`);
   });
   assert.match(html, /id="btn-save-settings"[^>]*class="btn-primary"/);
@@ -1417,22 +1417,22 @@ check("68. Remaining pop-up tool dialogs use .ws-title and .btn-primary/.btn-sec
 
 check("69. Welcome Setup Wizard uses .btn-primary/.btn-secondary, v4.x navigation tips & plain-English buildings", () => {
   const onbSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_onboarding_ux.js"), "utf8");
-  assert.match(onbSrc, /Start Guided Setup/);
+  assert.match(onbSrc, /Set up my property/);
   assert.match(onbSrc, /Loads immediately after selecting your saved \.json file/);
-  assert.match(onbSrc, /Create &amp; Open 3D View/);
+  assert.match(onbSrc, /Create property/);
   assert.match(onbSrc, /class="btn-primary"/);
   assert.match(onbSrc, /class="btn-secondary"/);
   assert.equal(onbSrc.includes("Click <strong>My Land</strong> (top left)"), false, "Found legacy My Land tip in wizard");
 
   const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
-  assert.match(html, /Welcome to ParcelCraft &mdash; Set Up Your Property/);
+  assert.match(html, /Set up your property/);
 });
 
 check("70. Home Dashboard renders Setup Progress strip, collapsible maintenance form & plain-English cost summary", () => {
   const dashSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_dashboard.js"), "utf8");
   assert.match(dashSrc, /<details class="pc-form-card dash-mnt-form">/);
-  assert.match(dashSrc, /Maintenance &amp; Seasonal Reminders/);
-  assert.match(dashSrc, /Yearly Costs &amp; Tax Summary/);
+  assert.match(dashSrc, /Maintenance reminders/);
+  assert.match(dashSrc, /Yearly costs and tax summary/);
   assert.match(dashSrc, /computeOnboardingProgress/);
   assert.match(dashSrc, /Show in 3D/);
   assert.doesNotMatch(dashSrc, /Bldgs/);
@@ -1499,9 +1499,9 @@ check("74. Plain-language labels, High-Contrast theme, aria-live regions & modal
   assert.match(html, /id="lens-photo"[^>]*>Realistic</);
   assert.match(html, /id="btn-mep-xray"[^>]*>X-Ray</);
   assert.match(html, /id="ot-lens-similar"[^>]*>Parts</);
-  assert.match(html, /id="tab-btn-engcad"[^>]*>Plans &amp; Tools</);
+  assert.match(html, /id="tab-btn-engcad"[^>]*>Plans &amp; tools</);
   assert.match(html, /id="gis-legend-title"[^>]*>Map Overlay</);
-  assert.match(html, /value="high-contrast">High Contrast \(Accessibility\)</);
+  assert.match(html, /value="high-contrast">High contrast</);
   assert.match(html, /id="a11y-live-region"[^>]*role="status" aria-live="polite"/);
   assert.match(html, /id="a11y-alert-region"[^>]*role="alert" aria-live="assertive"/);
   assert.match(html, /id="desktop-toast"[^>]*role="status" aria-live="polite"/);
@@ -1676,10 +1676,10 @@ check("81. Plain-language Pro Mode labels & Why-This-Matters micro-hints", () =>
   assert.match(onbSrc, /"btn-mep-xray":\s*isSimple\s*\?\s*"Pipes & Wires"\s*:\s*"X-Ray"/);
   assert.match(onbSrc, /"btn-inspector-toggle":\s*"Details"/);
   assert.match(html, /\.pc-hint-dot\s*\{/);
-  assert.match(html, /Contingency \(%\)<span class="pc-hint-dot"/);
-  assert.match(html, /Default Rate \(\$\/hr\)<span class="pc-hint-dot"/);
-  assert.match(pmSrc, /Snow Load \(lbs\/sq ft\)<span class="pc-hint-dot"/);
-  assert.match(pmSrc, /Frost Depth \(in(?:ches)?\)<span class="pc-hint-dot"/);
+  assert.match(html, /for="set-contingency">Contingency \(%\)<\/label><p class="pc-set-desc">/);
+  assert.match(html, /for="set-default-labor-rate">Your hourly rate \(\$\/hr\)<\/label><p class="pc-set-desc">/);
+  assert.match(pmSrc, /Snow load \(lbs\/sq ft\)<span class="pc-hint-dot"/);
+  assert.match(pmSrc, /Frost depth \(in(?:ches)?\)<span class="pc-hint-dot"/);
 });
 
 check("82. Interactive on-screen Spotlight Walkthrough targets real DOM IDs & steps cleanly", () => {
@@ -2215,7 +2215,7 @@ check("106. Address/Lat-Lon parser, latitude climate defaults & Web Mercator sca
   assert.ok(fpp > 0.5 && fpp < 2.5, `Unexpected z18 ft/px: ${fpp}`);
   const card = sandbox.renderGisOnboardingCardHtml({ latitudeDeg: 44.76 });
   assert.match(card, /gis-addr-input/);
-  assert.match(card, /Try Sample GPX Fence Walk/);
+  assert.match(card, /Try a sample fence walk/);
 });
 
 check("107. On-canvas 3D direct edit handles include rotation handle & live sq ft callout", () => {
@@ -2253,7 +2253,8 @@ check("108. Land Stamp Library has 10 stamps & drops structures and site feature
   assert.equal(f1.name, "Drilled Wellhead");
   assert.equal(sandbox.__activePropertySiteFeatures.length, 1);
   const html = sandbox.renderLandStampLibraryHtml();
-  assert.match(html, /Permit Site Plan \(PDF\)/);
+  const pmSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_property_manager.js"), "utf8");
+  assert.match(pmSrc, /onclick="exportPermitSitePlanHtml\(\)">Export site plan \(PDF\)</);
   assert.match(html, /data-stamp-id="pole-barn"/);
 });
 
@@ -2424,10 +2425,10 @@ check("116. System-wide stacked label orientation, centered select padding & Lig
     assert.match(doc, /\.elev-select\s*\{[^}]*padding:\s*6px 10px/);
   });
   assert.match(html, />PRO TOOLS<\/div>/);
-  assert.match(html, /class="pc-field">Building View/);
-  assert.match(html, /class="pc-field">Map Overlay/);
+  assert.match(html, /class="pc-field">Building view/);
+  assert.match(html, /class="pc-field">Map overlay/);
   assert.match(html, /id="btn-open-guides"[^>]*grid-column:1 \/ -1/);
-  assert.match(html, /<div class="ws-title">App Settings<\/div>/);
+  assert.match(html, /<div class="ws-title">Settings<\/div>/);
   assert.match(html, /\.ot-search-input\s*\{[^}]*padding:\s*5px 26px 5px 9px/);
   assert.match(html, /\.filter-input\s*\{[^}]*padding:\s*5px 9px/);
   assert.match(html, /\.cmd-input\s*\{[^}]*padding:\s*10px 14px/);
@@ -2529,7 +2530,7 @@ check("118. WCAG-AA Light Mode accent tokens, floating UI theming, 2D canvas & c
   assert.match(wsSrc, /projects:\s*\{[\s\S]*?title:\s*"Projects"/);
   assert.match(wsSrc, /utilities:\s*\{[\s\S]*?title:\s*"Utilities"/);
   assert.match(wsSrc, /properties:\s*\{[\s\S]*?title:\s*"Properties"/);
-  ["Projects", "Help Guides", "Equipment", "Project Roadmap", "Safety Checks", "Inspection Checklist", "Price Book", "2D Floor Plan Editor"].forEach((t) => {
+  ["Projects", "Help", "Equipment", "Project roadmap", "Project checks", "Inspection checklist", "Price book", "Floor plan editor"].forEach((t) => {
     assert.ok(html.includes(`>${t}<`), `Expected clean title "${t}" in shell_template.html`);
   });
   const vsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_visual_studio.js"), "utf8");
@@ -2675,7 +2676,7 @@ check("120. Setup Wizard legal description intake & single/multi-page PDF deed s
 
   // Welcome step offers 'Start from a Legal Description'
   wizSb.openOnboardingWizard(0);
-  assert.match(domNodes["onb-body"].innerHTML, /Start from a Legal Description/);
+  assert.match(domNodes["onb-body"].innerHTML, /Start from a legal description/);
 
   // Step 1 offers pasted text, deed photo, or PDF upload + displays calculated acreage and closure status preview
   wizSb.__pcOnboardingApi.startOnbLegalDescriptionSetupUI();
@@ -2700,15 +2701,15 @@ check("120. Setup Wizard legal description intake & single/multi-page PDF deed s
   assert.equal(wizStructs.length, 2);
 });
 
-check("121. Keyboard arrow-key navigation & focus restoration for top-bar custom dropdowns + v7.0.0 version parity", () => {
+check("121. Keyboard arrow-key navigation & focus restoration for top-bar custom dropdowns + v7.1.0 version parity", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, "package.json"), "utf8"));
   const tauriConf = JSON.parse(fs.readFileSync(path.join(rootDir, "src-tauri", "tauri.conf.json"), "utf8"));
   const cargoToml = fs.readFileSync(path.join(rootDir, "src-tauri", "Cargo.toml"), "utf8");
   const bridgeSrc = fs.readFileSync(path.join(rootDir, "app-src", "tauri_desktop_bridge.js"), "utf8");
-  assert.equal(pkg.version, "7.0.0");
-  assert.equal(tauriConf.version, "7.0.0");
-  assert.match(cargoToml, /version\s*=\s*"7\.0\.0"/);
-  assert.match(bridgeSrc, /version:\s*"7\.0\.0"/);
+  assert.equal(pkg.version, "7.1.0");
+  assert.equal(tauriConf.version, "7.1.0");
+  assert.match(cargoToml, /version\s*=\s*"7\.1\.0"/);
+  assert.match(bridgeSrc, /version:\s*"7\.1\.0"/);
 
   const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
   assert.match(html, /id="preset-picker-wrap"[^>]*onkeydown="handleTopDropdownKeydown\(event, 'preset'\)"/);
@@ -3422,4 +3423,74 @@ check("132. Enterprise UI standards, zero emojis, flat sheet primitives & draft 
   assert.match(bridgeSrc, /no active property selected/i, "trackedSaveInvoke must map missing active property error to draft state");
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 132 test groups passed.`);
+check("133. v7.1 enterprise UI polish: codebase-wide zero emojis, single-purpose tabs, page primitives, dl.pc-facts cells & zero regional code leaks", () => {
+  const srcDirPath = path.join(rootDir, "app-src");
+  const html = fs.readFileSync(path.join(srcDirPath, "shell_template.html"), "utf8");
+  const distHtml = fs.readFileSync(path.join(rootDir, "dist", "index.html"), "utf8");
+  const dsText = fs.readFileSync(path.join(rootDir, "docs", "DESIGN_SYSTEM.md"), "utf8");
+
+  // 1. Codebase-wide zero decorative emojis across every file in app-src/
+  const fullEmojiRx = /[\u{1F300}-\u{1FAFF}\u{26A0}\u{26A1}\u{270F}\u{2728}\u{2B50}\u{2328}]/u;
+  for (const file of fs.readdirSync(srcDirPath)) {
+    if (!/\.(js|html)$/i.test(file)) continue;
+    const txt = fs.readFileSync(path.join(srcDirPath, file), "utf8");
+    const hit = txt.match(fullEmojiRx);
+    assert.equal(hit, null, `Decorative emoji "${hit && hit[0]}" found in app-src/${file}`);
+  }
+
+  // 2. Global search button sits inside .top-right after #btn-inspector-toggle
+  const topRightIdx = html.indexOf('<div class="top-right">');
+  const inspIdx = html.indexOf('id="btn-inspector-toggle"');
+  const searchIdx = html.indexOf('id="btn-search"');
+  assert.ok(topRightIdx > 0 && inspIdx > topRightIdx && searchIdx > inspIdx, "#btn-search must be anchored in .top-right after #btn-inspector-toggle");
+
+  // 3. Zero '&' combined labels across workspace tabs and Settings section navigation
+  const tabBtnRx = /<button\b[^>]*(?:id="(?:prop|wbs|util|fdoc|engcad)-tab-[^"]+"|data-settings-nav="[^"]+")[^>]*>([\s\S]*?)<\/button>/gi;
+  let tm;
+  while ((tm = tabBtnRx.exec(html)) !== null) {
+    const label = tm[1].replace(/<svg[\s\S]*?<\/svg>/gi, "").replace(/<[^>]+>/g, "").trim();
+    assert.ok(label.length > 0, `Empty workspace/settings tab label in: ${tm[0].slice(0, 80)}`);
+    assert.doesNotMatch(label, /&amp;|&/, `Combined '&' tab label forbidden in enterprise UI: "${label}"`);
+  }
+
+  // 4. Enterprise v7.1 CSS primitives & dirty-state contracts compiled and documented
+  [
+    "--pc-page-max",
+    ".pc-set-card",
+    ".pc-set-row",
+    ".pc-group-head",
+    ".pc-state",
+    ".pc-status-tag",
+    ".pc-alert",
+    ".pc-item-row",
+    ".pc-meter",
+    ".pc-facts",
+    "settings-save-note",
+    "markPropertyDetailsDirty"
+  ].forEach((tok) => {
+    assert.ok(distHtml.includes(tok), `dist/index.html missing v7.1 enterprise primitive/hook: ${tok}`);
+    assert.ok(dsText.includes(tok), `docs/DESIGN_SYSTEM.md missing v7.1 enterprise primitive/hook: ${tok}`);
+  });
+
+  // 5. Every dl.pc-facts block wraps <dt>/<dd> pairs in <div> cells (no bare <dt> children)
+  const bareDtInFactsRx = /<dl\s+class="pc-facts[^"]*">\s*<dt>/;
+  for (const file of fs.readdirSync(srcDirPath)) {
+    if (!/\.(js|html)$/i.test(file)) continue;
+    const txt = fs.readFileSync(path.join(srcDirPath, file), "utf8");
+    assert.doesNotMatch(txt, bareDtInFactsRx, `Bare <dt> inside dl.pc-facts (missing <div> cell wrapper) in app-src/${file}`);
+  }
+
+  // 6. Zero regional code prefixes & zero '+ ' button prefixes across app-src/
+  const regionalRx = /\b(MI\s+OSHA|MISS\s+DIG|MDOT\s+21AA|MI\s+IMC)\b/;
+  const plusBtnRx = />\s*\+\s+(?:Door|Window|Add\b)/;
+  for (const file of fs.readdirSync(srcDirPath)) {
+    if (!/\.(js|html)$/i.test(file)) continue;
+    const txt = fs.readFileSync(path.join(srcDirPath, file), "utf8");
+    const regHit = txt.match(regionalRx);
+    assert.equal(regHit, null, `Regional code prefix "${regHit && regHit[0]}" found in app-src/${file}`);
+    const plusHit = txt.match(plusBtnRx);
+    assert.equal(plusHit, null, `Redundant "+ " button prefix "${plusHit && plusHit[0]}" found in app-src/${file}`);
+  }
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 133 test groups passed.`);

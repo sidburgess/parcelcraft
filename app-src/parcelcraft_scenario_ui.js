@@ -201,7 +201,7 @@ function exportActiveScenarioBomCsv() {
   triggerCsvDownload(`${pSlug}_${slug}_Takeoff_${today}.csv`, csvText, "Scenarios");
   const btn = document.getElementById("btn-scen-bom");
   if (btn) {
-    btn.textContent = "BOM CSV ✓";
+    btn.textContent = "BOM CSV";
     setTimeout(() => { btn.textContent = "BOM CSV"; }, 1500);
   }
 }
@@ -270,7 +270,7 @@ function exportActiveScenarioReportMd() {
   triggerTextDownload(`${pSlug}_${slug}_Project_Brief.md`, mdText, "text/markdown", "Scenarios");
   const btn = document.getElementById("btn-scen-report");
   if (btn) {
-    btn.textContent = "Scope MD ✓";
+    btn.textContent = "Scope MD";
     setTimeout(() => { btn.textContent = "Scope MD"; }, 1500);
   }
 }
@@ -347,7 +347,7 @@ function captureViewportSnapshotPng() {
   }
   const btn = document.getElementById("btn-capture-snap");
   if (btn) {
-    btn.textContent = "Saved ✓";
+    btn.textContent = "Saved";
     setTimeout(() => { btn.textContent = "Snap"; }, 1500);
   }
 }
@@ -435,7 +435,7 @@ function exportActiveScenarioPlanSheetHtml() {
   const discRowsHtml = BUILD_DISCIPLINES.map(d => {
     const row = tk.byDisc && tk.byDisc[d.id];
     if (!row || row.count === 0) return "";
-    return `<tr><td>${escHtml(d.icon + " " + d.label)}</td><td>${row.count}</td><td>\$${Math.round(row.matCost).toLocaleString()}</td><td>${row.laborHrs.toFixed(1)}h</td></tr>`;
+    return `<tr><td>${escHtml(d.label)}</td><td>${row.count}</td><td>\$${Math.round(row.matCost).toLocaleString()}</td><td>${row.laborHrs.toFixed(1)}h</td></tr>`;
   }).join("");
   const orderRowsHtml = shop.items.map(it => `
     <tr><td>${escHtml(it.aisle)}</td><td><strong>${escHtml(it.item)}</strong></td><td>${it.orderQty} ${escHtml(it.unit)}</td><td>${escHtml(it.packNote)}</td><td>\$${it.estCost.toLocaleString()}</td></tr>
@@ -488,7 +488,7 @@ function exportActiveScenarioPlanSheetHtml() {
 <body>
   <div class="toolbar no-print">
     <div><strong>${propTitleHtml} &middot; 3-Sheet Architectural Contractor Drawing Package</strong> &mdash; Print / Save as PDF</div>
-    <button class="print-btn" onclick="window.print()">Print / Save as PDF (3 Sheets)</button>
+    <button class="print-btn" onclick="window.print()">Print / save as PDF (3 sheets)</button>
   </div>
 
   <section class="sheet">
@@ -538,7 +538,7 @@ function exportActiveScenarioPlanSheetHtml() {
   triggerTextDownload(`${pSlug}_${slug}_Plan_Sheet.html`, html, "text/html", "Sheets");
   const btn = document.getElementById("btn-scen-sheet");
   if (btn) {
-    btn.textContent = "3-Sheet ✓";
+    btn.textContent = "3-Sheet";
     setTimeout(() => { btn.textContent = "Plan Sheet"; }, 1500);
   }
 }
@@ -904,7 +904,7 @@ function renderPlannerPane() {
         eHtml += `
           <div class="scen-card ${isSel ? "active" : ""}" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" style="padding:6px 8px;" onclick="selectProposedElementUI('${escHtml(el.id)}', true)">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:5px; margin-bottom:2px;">
-              <strong style="font-size:12px;">${dInfo.icon} ${escHtml(el.name)}</strong>
+              <strong style="font-size:12px;">${escHtml(el.name)}</strong>
               <span class="scen-pill">${escHtml(el.phase)}</span>
             </div>
             <div style="display:flex; justify-content:space-between; align-items:center; gap:5px; font-size:12px; color:var(--muted-foreground);">
@@ -1070,7 +1070,7 @@ function updateBuildMeasurePill(clientX, clientY, visible) {
     txt += " · Snapped to wall";
   }
   if (clash) {
-    txt += ` · ⚠ ${clash.message}`;
+    txt += ` · Warning: ${clash.message}`;
     pill.style.borderColor = clash.level === "error" ? "#ef4444" : "#f59e0b";
   } else {
     pill.style.borderColor = "#38bdf8";
@@ -1310,7 +1310,7 @@ function buildSelectedProposedCardHtml() {
     : "";
   const clashHint = evaluateLiveProposedClashHint(el.tool, el.pts, el.z0, sc, el.id);
   const clashHtml = clashHint
-    ? `<div style="font-size:11px; font-weight:600; padding:5px 8px; border-radius:6px; margin-bottom:6px; border:1px solid ${clashHint.level === "error" ? "#ef4444" : "#f59e0b"}; color:${clashHint.level === "error" ? "#fca5a5" : "#fde68a"}; background:rgba(15,23,42,0.5);">⚠ ${escHtml(clashHint.message)}</div>`
+    ? `<div style="font-size:11px; font-weight:600; padding:5px 8px; border-radius:6px; margin-bottom:6px; border:1px solid ${clashHint.level === "error" ? "#ef4444" : "#f59e0b"}; color:${clashHint.level === "error" ? "#fca5a5" : "#fde68a"}; background:rgba(15,23,42,0.5);">${escHtml(clashHint.message)}</div>`
     : "";
   const curStep = getProposedNudgeStepFt();
   const isMoving3d = typeof SCEN_STATE !== "undefined" && SCEN_STATE.moveElementModeId === el.id;
@@ -1318,7 +1318,7 @@ function buildSelectedProposedCardHtml() {
     <div class="insp-card" style="border-color:${dInfo.hex}; box-shadow:0 0 0 1px ${dInfo.hex};">
       ${clashHtml}
       <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
-        <span class="equip-badge ACTIVE">${escHtml(dInfo.icon + " " + dInfo.label)}</span>
+        <span class="equip-badge ACTIVE">${escHtml(dInfo.label)}</span>
         <span class="gap-chip">${escHtml(el.phase)} · ~\$${tk.matCost}</span>
       </div>
       <div style="font-size:12px; color:var(--muted-foreground); margin-bottom:4px;">Planned Item (${escHtml(sc.name)})</div>
@@ -1378,9 +1378,9 @@ function buildSelectedProposedCardHtml() {
         <button onclick="rotateSelectedProposed(90)" class="ot-chip">&#8635; +90&deg;</button>
       </div>
       <div class="seg-grid c3">
-        <button onclick="startMoveProposedElement3D('${escHtml(el.id)}')" style="${isMoving3d ? "background:#38bdf8; color:#0f172a; font-weight:700;" : ""}">${isMoving3d ? "Cancel Move" : "✥ Move in 3D"}</button>
+        <button onclick="startMoveProposedElement3D('${escHtml(el.id)}')" style="${isMoving3d ? "background:#38bdf8; color:#0f172a; font-weight:700;" : ""}">${isMoving3d ? "Cancel Move" : "Move in 3D"}</button>
         <button onclick="duplicateSelectedProposedElement()">Duplicate</button>
-        <button onclick="deleteProposedElementUI('${escHtml(el.id)}')" style="color:#f87171;">Delete Item</button>
+        <button onclick="deleteProposedElementUI('${escHtml(el.id)}')" style="color:#f87171;">Delete item</button>
       </div>
     </div>`;
 }

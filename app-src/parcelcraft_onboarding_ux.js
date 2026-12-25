@@ -229,7 +229,7 @@ function applyUxModeToDom(mode) {
 
   const regLbl = document.getElementById("prop-registry-label");
   if (regLbl) {
-    regLbl.textContent = isSimple ? "Saved on this computer" : "SQLite Registry + Portable Database";
+    regLbl.textContent = "";
   }
 
   const treeLensLabels = {
@@ -694,7 +694,7 @@ function renderOnboardingWizard() {
   const footEl = document.getElementById("onb-footer");
   if (!stepsEl || !bodyEl || !footEl) return;
 
-  const titles = ["1. Welcome", "2. Land & Weather", "3. Buildings", "4. Ready"];
+  const titles = ["1. Start", "2. Location", "3. Buildings", "4. Finish"];
   stepsEl.innerHTML = titles.map((t, idx) =>
     `<span class="onb-step-pill" data-active="${_onbStep === idx}" data-done="${_onbStep > idx}">${t}</span>`
   ).join("");
@@ -710,46 +710,52 @@ function renderOnboardingWizard() {
       ? window.__pcLastWipeSummary
       : null;
     const wipeBannerHtml = wipeSum ? `
-      <div class="equip-row pc-card-accent-green" style="gap:8px;">
+      <div class="pc-alert" data-tone="info" role="status">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-          <strong style="font-size:1rem;">Personal Data Wipe Verified</strong>
-          <button type="button" class="ot-chip" onclick="window.__pcLastWipeSummary=null; renderOnboardingWizard();">Dismiss</button>
+          <strong class="pc-alert-title">Personal Data Wipe Verified</strong>
+          <button type="button" class="pc-btn-ghost" onclick="window.__pcLastWipeSummary=null; renderOnboardingWizard();">Dismiss</button>
         </div>
-        <div class="pc-wipe-steps" style="background:transparent; border:none; padding:2px 0;">
+        <div class="pc-wipe-steps" style="background:transparent; border:none; padding:4px 0 0 0;">
           ${wipeSum.steps.map((st) => `<div class="pc-wipe-step-row"><span class="pc-wipe-step-ok">&#10003;</span><span>${_onbEsc(st)}</span></div>`).join("")}
         </div>
       </div>` : "";
     bodyEl.innerHTML = `
       ${wipeBannerHtml}
-      <div style="font-size:1rem; color:var(--muted-foreground);">
-        Build a clear 3D map of your home, outbuildings, land, utilities, and projects — in under a minute.
+      <div style="font-size:var(--pc-fs-sm); color:var(--muted-foreground);">
+        Choose how you want to set up your property workspace. Everything stays stored locally on your computer.
       </div>
       <div class="onb-grid-2">
         <button type="button" class="onb-card" style="padding:18px 20px; gap:8px;" data-selected="${_onbDraft.landMode !== 'deed'}" onclick="_onbDraft.landMode='preset'; setOnboardingStep(1)">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="color:var(--muted-foreground);" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
-          <strong style="font-size:1.05rem;">Set Up My Property</strong>
-          <span style="font-size:0.9rem; color:var(--muted-foreground); line-height:1.45;">Enter your property name, land size, and starter buildings in 60 seconds.</span>
+          <div style="display:flex; width:100%; justify-content:space-between; align-items:center; gap:8px;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="color:var(--muted-foreground);" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+            ${_onbDraft.landMode !== "deed" ? `<span class="pc-status-tag">Selected</span>` : ""}
+          </div>
+          <strong style="font-size:1rem;">Set up my property</strong>
+          <span style="font-size:var(--pc-fs-sm); color:var(--muted-foreground); line-height:1.45;">Enter your property name, acreage, climate, and starter buildings in under a minute.</span>
         </button>
         <button type="button" class="onb-card" style="padding:18px 20px; gap:8px;" data-selected="${_onbDraft.landMode === 'deed'}" onclick="startOnbLegalDescriptionSetupUI()">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="color:var(--muted-foreground);" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
-          <strong style="font-size:1.05rem;">Start from a Legal Description</strong>
-          <span style="font-size:0.9rem; color:var(--muted-foreground); line-height:1.45;">Paste deed calls or upload a deed photo or multi-page PDF scan with deterministic survey math.</span>
+          <div style="display:flex; width:100%; justify-content:space-between; align-items:center; gap:8px;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="color:var(--muted-foreground);" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+            ${_onbDraft.landMode === "deed" ? `<span class="pc-status-tag">Selected</span>` : ""}
+          </div>
+          <strong style="font-size:1rem;">Start from a legal description</strong>
+          <span style="font-size:var(--pc-fs-sm); color:var(--muted-foreground); line-height:1.45;">Paste deed calls or upload a deed photo or multi-page PDF scan with deterministic survey math.</span>
         </button>
         <button type="button" class="onb-card" style="padding:18px 20px; gap:8px;" onclick="triggerOnbSeedButtonUI(this)">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="color:var(--muted-foreground);" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-          <strong style="font-size:1.05rem;">Import Property File (.json)</strong>
-          <span style="font-size:0.9rem; color:var(--muted-foreground); line-height:1.45;">Loads immediately after selecting your saved .json file — no extra step.</span>
+          <strong style="font-size:1rem;">Open a saved property file (.json)</strong>
+          <span style="font-size:var(--pc-fs-sm); color:var(--muted-foreground); line-height:1.45;">Loads immediately after selecting your saved .json file — no extra step.</span>
         </button>
         <input type="file" accept=".json" style="display:none;" class="onb-seed-file" onchange="triggerOnbSeedUploadUI(this)" />
         <button type="button" class="onb-card" style="padding:18px 20px; gap:8px;" onclick="exploreSamplePropertyUI()">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="color:var(--muted-foreground);" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
-          <strong style="font-size:1.05rem;">Explore Sample Homestead</strong>
-          <span style="font-size:0.9rem; color:var(--muted-foreground); line-height:1.45;">Jump straight into a 5-acre homestead with house, garage, and barn.</span>
+          <strong style="font-size:1rem;">Explore the sample property</strong>
+          <span style="font-size:var(--pc-fs-sm); color:var(--muted-foreground); line-height:1.45;">Open a prebuilt 5-acre homestead with a house, detached garage, and barn.</span>
         </button>
       </div>`;
     footEl.innerHTML = `
-      <button class="btn-secondary" onclick="closeOnboardingWizard(true)">Skip for Now</button>
-      <button class="btn-primary" onclick="setOnboardingStep(1)">Start Guided Setup &rarr;</button>`;
+      <button type="button" class="btn-secondary" onclick="closeOnboardingWizard(true)">Skip for now</button>
+      <button type="button" class="btn-primary" onclick="setOnboardingStep(1)">Continue</button>`;
     return;
   }
 
@@ -759,71 +765,73 @@ function renderOnboardingWizard() {
     const lotCards = Object.values(LOT_SIZE_PRESETS).map((l) => `
       <button type="button" class="onb-card" style="padding:12px 14px;" data-selected="${!isDeedMode && _onbDraft.lotKey === l.id}" onclick="selectOnbLotPresetUI('${l.id}')">
         <strong>${_onbEsc(l.label)}</strong>
-        <span style="font-size:0.85rem; color:var(--muted-foreground);">${_onbEsc(l.sub)}</span>
+        <span style="font-size:var(--pc-fs-xs); color:var(--muted-foreground);">${_onbEsc(l.sub)}</span>
       </button>`).join("");
     const climCards = Object.values(CLIMATE_PRESETS).map((c) => `
       <button type="button" class="onb-card" style="padding:12px 14px;" data-selected="${_onbDraft.climateKey === c.id}" onclick="selectOnbClimatePresetUI('${c.id}')">
         <strong>${_onbEsc(c.label)}</strong>
-        <span style="font-size:0.85rem; color:var(--muted-foreground);">${_onbEsc(c.summary)}</span>
+        <span style="font-size:var(--pc-fs-xs); color:var(--muted-foreground);">${_onbEsc(c.summary)}</span>
       </button>`).join("");
     bodyEl.innerHTML = `
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-        <label class="pc-field">Property Name
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+        <label class="pc-field">Property name
           <input type="text" class="build-input onb-in-name" value="${_onbEsc(_onbDraft.name)}" placeholder="e.g., Oak Ridge Homestead" />
         </label>
-        <label class="pc-field">Owner Name(s) <span style="font-weight:400;">(optional)</span>
-          <input type="text" class="build-input onb-in-owners" value="${_onbEsc(_onbDraft.owners)}" placeholder="e.g., Alex &amp; Sam Rivera" />
+        <label class="pc-field">Owner names <span style="font-weight:400; color:var(--muted-foreground);">(optional)</span>
+          <input type="text" class="build-input onb-in-owners" value="${_onbEsc(_onbDraft.owners)}" placeholder="Optional" />
         </label>
-        <label class="pc-field" style="grid-column:span 2;">Street Address or Location <span style="font-weight:400;">(optional)</span>
-          <input type="text" class="build-input onb-in-addr" value="${_onbEsc(_onbDraft.address)}" placeholder="e.g., 420 Country Rd, Springfield" />
+        <label class="pc-field" style="grid-column:span 2;">Street address or location <span style="font-weight:400; color:var(--muted-foreground);">(optional)</span>
+          <input type="text" class="build-input onb-in-addr" value="${_onbEsc(_onbDraft.address)}" placeholder="Optional street address or town" />
         </label>
       </div>
       <div>
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
-          <div style="font-size:12px; font-weight:700;">How big is your land?</div>
-          <div style="display:flex; gap:5px;">
-            <button type="button" class="ot-chip" data-active="${!isDeedMode}" onclick="setOnbLandModeUI('preset')">Lot Size Presets</button>
-            <button type="button" class="ot-chip" data-active="${isDeedMode}" onclick="setOnbLandModeUI('deed')">Start from a Legal Description</button>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+          <div style="font-size:var(--pc-fs-sm); font-weight:600;">Land size and boundary</div>
+          <div class="seg-bar">
+            <button type="button" class="seg-btn" data-active="${!isDeedMode}" onclick="setOnbLandModeUI('preset')">Lot size presets</button>
+            <button type="button" class="seg-btn" data-active="${isDeedMode}" onclick="setOnbLandModeUI('deed')">Legal description</button>
           </div>
         </div>
-        <div class="onb-grid-2" style="grid-template-columns:repeat(4,1fr); margin-bottom:8px;">${lotCards}</div>
-        <div class="equip-row onb-deed-intake-card" data-selected="${isDeedMode}" style="gap:8px; border-color:${isDeedMode ? "#10b981" : "var(--border)"};">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+        <div class="onb-grid-2" style="grid-template-columns:repeat(4,1fr); margin-bottom:10px;">${lotCards}</div>
+        <div class="pc-set-card onb-deed-intake-card" data-selected="${isDeedMode}" style="${isDeedMode ? "border-color:var(--primary);" : ""}">
+          <div class="pc-card-head">
             <div>
-              <strong style="font-size:12.5px;">Start from a Legal Description (Text, Deed Photo, or PDF)</strong>
-              <div class="equip-meta">Paste Metes &amp; Bounds or PLSS calls, or upload a deed photo or single/multi-page PDF scan. Deterministic survey math previews acreage and closure before creation.</div>
+              <h3 class="pc-card-title">Start from a legal description (text, deed photo, or PDF)</h3>
+              <div class="equip-meta">Paste metes and bounds or PLSS calls, or upload a deed photo or multi-page PDF. Deterministic survey math previews acreage and closure before creation.</div>
             </div>
-            <div style="display:flex; gap:5px; flex-wrap:wrap;">
-              <label class="ot-chip" data-active="true" style="cursor:pointer;">Upload Deed Photo or PDF<input type="file" class="onb-deed-file" accept="image/*,.pdf,application/pdf" style="display:none;" onchange="scanOnbDeedFileUI(this)" /></label>
-              <button type="button" class="ot-chip" onclick="loadOnbSampleDeedUI('metes')">Sample Metes</button>
-              <button type="button" class="ot-chip" onclick="loadOnbSampleDeedUI('plss')">Sample PLSS</button>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <label class="btn-secondary" style="cursor:pointer;">Upload deed photo or PDF<input type="file" class="onb-deed-file" accept="image/*,.pdf,application/pdf" style="display:none;" onchange="scanOnbDeedFileUI(this)" /></label>
+              <button type="button" class="btn-secondary" onclick="loadOnbSampleDeedUI('metes')">Sample metes</button>
+              <button type="button" class="btn-secondary" onclick="loadOnbSampleDeedUI('plss')">Sample PLSS</button>
             </div>
           </div>
-          <div class="equip-meta onb-deed-scan-status" style="min-height:12px;">${_onbEsc(_onbDraft.deedScanStatus || "")}</div>
-          <div style="display:grid; grid-template-columns:minmax(220px, 1.05fr) minmax(220px, 1fr); gap:10px; align-items:start;">
-            <label class="pc-field">Legal Description Text
-              <textarea class="build-input onb-in-deed" rows="4" style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:11.5px; resize:vertical;" placeholder="Paste deed legal description (e.g., thence N 89° 45' 12&quot; E, 660.00 feet...)" oninput="onOnbDeedTextInputUI(this.value)">${_onbEsc(_onbDraft.deedText)}</textarea>
-            </label>
-            <div class="onb-deed-preview-host">${_renderOnbDeedPreviewHtml(deedParsed)}</div>
+          <div style="padding:12px 16px; display:flex; flex-direction:column; gap:8px;">
+            ${_onbDraft.deedScanStatus ? `<div class="equip-meta onb-deed-scan-status">${_onbEsc(_onbDraft.deedScanStatus)}</div>` : `<div class="equip-meta onb-deed-scan-status" style="display:none;"></div>`}
+            <div style="display:grid; grid-template-columns:minmax(220px, 1.05fr) minmax(220px, 1fr); gap:12px; align-items:start;">
+              <label class="pc-field">Legal description text
+                <textarea class="build-input onb-in-deed" rows="4" style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:12px; resize:vertical;" placeholder="Paste deed legal description (e.g., thence N 89° 45' 12&quot; E, 660.00 feet...)" oninput="onOnbDeedTextInputUI(this.value)">${_onbEsc(_onbDraft.deedText)}</textarea>
+              </label>
+              <div class="onb-deed-preview-host">${_renderOnbDeedPreviewHtml(deedParsed)}</div>
+            </div>
           </div>
         </div>
       </div>
       <div>
-        <div style="font-size:12px; font-weight:700; margin-bottom:6px;">What are your winters like?</div>
+        <div style="font-size:var(--pc-fs-sm); font-weight:600; margin-bottom:8px;">Climate and winter loads</div>
         <div class="onb-grid">${climCards}</div>
       </div>`;
     footEl.innerHTML = `
-      <button class="btn-secondary" onclick="setOnboardingStep(0)">&larr; Back</button>
-      <button class="btn-primary" onclick="setOnboardingStep(2)">Next: Pick Buildings &rarr;</button>`;
+      <button type="button" class="btn-secondary" onclick="setOnboardingStep(0)">Back</button>
+      <button type="button" class="btn-primary" onclick="setOnboardingStep(2)">Continue</button>`;
     return;
   }
 
   if (_onbStep === 2) {
     const plainTypeMap = {
-      "IRC Light-Frame": "Wood Frame",
-      "NFBA Post-Frame": "Pole Barn / Post-Frame",
-      "Skid / Shelter": "Shed / Shelter",
-      "CMU / Masonry": "Masonry / Concrete"
+      "IRC Light-Frame": "Wood frame",
+      "NFBA Post-Frame": "Post-frame",
+      "Skid / Shelter": "Shed or shelter",
+      "CMU / Masonry": "Masonry or concrete"
     };
     const bCards = Object.values(STARTER_BUILDING_TEMPLATES).map((b) => {
       const sel = _onbDraft.buildings.includes(b.key);
@@ -832,19 +840,19 @@ function renderOnboardingWizard() {
         <button type="button" class="onb-card" data-selected="${sel}" onclick="toggleOnbBuildingTemplateUI('${b.key}')">
           <div style="display:flex; width:100%; justify-content:space-between; align-items:center;">
             <strong>${_onbEsc(b.name)}</strong>
-            <span class="gap-chip">${sel ? "Included" : "Click to add"}</span>
+            <span class="pc-status-tag">${sel ? "Included" : "Add"}</span>
           </div>
-          <span style="font-size:11.5px; color:var(--muted-foreground);">${b.widthFt}' × ${b.lengthFt}' · ${_onbEsc(niceType)}</span>
+          <span style="font-size:var(--pc-fs-xs); color:var(--muted-foreground);">${b.widthFt}' × ${b.lengthFt}' · ${_onbEsc(niceType)}</span>
         </button>`;
     }).join("");
     bodyEl.innerHTML = `
-      <div style="font-size:13px; color:var(--muted-foreground);">
-        Choose any starter buildings to place on your 3D map. You can resize, move, or add more anytime inside <strong>Properties</strong>.
+      <div style="font-size:var(--pc-fs-sm); color:var(--muted-foreground);">
+        Choose starter buildings to place on your 3D land. You can resize, move, or add buildings anytime in <strong>Properties</strong>.
       </div>
       <div class="onb-grid-2">${bCards}</div>`;
     footEl.innerHTML = `
-      <button class="btn-secondary" onclick="setOnboardingStep(1)">&larr; Back</button>
-      <button class="btn-primary" onclick="setOnboardingStep(3)">Next: Review &rarr;</button>`;
+      <button type="button" class="btn-secondary" onclick="setOnboardingStep(1)">Back</button>
+      <button type="button" class="btn-primary" onclick="setOnboardingStep(3)">Continue</button>`;
     return;
   }
 
@@ -855,38 +863,38 @@ function renderOnboardingWizard() {
     ? revDeed.traverse
     : null;
   const revClosure = revTrav
-    ? (revTrav.closureStatus === "closed" ? `Closed (${revTrav.closureErrorFt.toFixed(2)}' error)` : (revTrav.closureStatus === "minor_gap" ? `Minor Gap (${revTrav.closureErrorFt.toFixed(2)}')` : `Open Traverse (${revTrav.closureErrorFt.toFixed(2)}' gap)`))
+    ? (revTrav.closureStatus === "closed" ? `Closed (${revTrav.closureErrorFt.toFixed(2)}' error)` : (revTrav.closureStatus === "minor_gap" ? `Minor gap (${revTrav.closureErrorFt.toFixed(2)}')` : `Open traverse (${revTrav.closureErrorFt.toFixed(2)}' gap)`))
     : "";
   const landSummaryHtml = revTrav
-    ? `Deed Parcel (${revTrav.acreage.toFixed(2)} ac · ${revTrav.lotWidthFt}' × ${revTrav.lotDepthFt}' · ${_onbEsc(revClosure)})`
+    ? `Deed parcel (${revTrav.acreage.toFixed(2)} ac · ${revTrav.lotWidthFt}' × ${revTrav.lotDepthFt}' · ${_onbEsc(revClosure)})`
     : `${_onbEsc(lot.label)} (${lot.widthFt}' × ${lot.depthFt}')`;
   const bNames = (_onbDraft.buildings.length ? _onbDraft.buildings : ["house"])
     .map((k) => (STARTER_BUILDING_TEMPLATES[k] ? STARTER_BUILDING_TEMPLATES[k].name : k))
     .join(", ");
   bodyEl.innerHTML = `
-    <div class="equip-row" style="border-color:#10b981;">
-      <strong style="font-size:14px;">Ready to create your interactive property!</strong>
-      <div style="font-size:12.5px; margin-top:4px; line-height:1.5;">
-        <strong>Name:</strong> ${_onbEsc(_onbDraft.name || "My Homestead")}<br/>
-        <strong>Lot &amp; Weather:</strong> ${landSummaryHtml} · ${_onbEsc(clim.label)}<br/>
-        <strong>Starter Buildings:</strong> ${_onbEsc(bNames)}
+    <div class="pc-sheet">
+      <div class="pc-sheet-hdr"><span class="pc-sheet-title">Review property setup</span></div>
+      <div style="padding:14px 16px;">
+        <dl class="pc-facts pc-facts-wide">
+          <div><dt>Property name</dt><dd>${_onbEsc(_onbDraft.name || "My Homestead")}</dd></div>
+          <div><dt>Land and climate</dt><dd>${landSummaryHtml} · ${_onbEsc(clim.label)}</dd></div>
+          <div><dt>Starter buildings</dt><dd>${_onbEsc(bNames)}</dd></div>
+        </dl>
       </div>
     </div>`;
   if (revTrav) {
-    bodyEl.innerHTML += `<div class="equip-row">${_renderOnbDeedPreviewHtml(revDeed)}</div>`;
+    bodyEl.innerHTML += `<div class="pc-set-card" style="padding:14px 16px;">${_renderOnbDeedPreviewHtml(revDeed)}</div>`;
   }
   bodyEl.innerHTML += `
-    <div class="equip-row">
-      <strong style="font-size:12.5px;">Quick Navigation Tips</strong>
-      <div style="font-size:12px; color:var(--muted-foreground); line-height:1.55;">
-        &bull; Use the left sidebar to switch between <strong>Home</strong>, <strong>3D View</strong>, <strong>Projects</strong>, <strong>Utilities</strong>, <strong>Library</strong>, and <strong>Properties</strong>.<br/>
-        &bull; Use the bottom <strong>3D Dock</strong> to switch <strong>Exterior</strong>, <strong>Inside</strong>, or <strong>Underground</strong>, and click <strong>Panels</strong> in the top bar for Items, Renovate, Layers, and Photos.<br/>
-        &bull; Prefer engineering terms &amp; CAD tools? Click <strong>Simple</strong> in the top-right corner to toggle <strong>Pro Mode</strong>.
+    <div class="pc-sheet">
+      <div class="pc-sheet-hdr"><span class="pc-sheet-title">Where to find things</span></div>
+      <div style="padding:14px 16px; font-size:var(--pc-fs-sm); color:var(--muted-foreground); line-height:1.6;">
+        Use the left sidebar to move between <strong>Home</strong>, <strong>3D View</strong>, <strong>Projects</strong>, <strong>Utilities</strong>, <strong>Library</strong>, and <strong>Properties</strong>. Use the bottom 3D dock to switch <strong>Exterior</strong>, <strong>Inside</strong>, or <strong>Underground</strong>, and switch between <strong>Simple</strong> and <strong>Pro</strong> in the top bar anytime.
       </div>
     </div>`;
   footEl.innerHTML = `
-    <button class="btn-secondary" onclick="setOnboardingStep(2)">&larr; Back</button>
-    <button id="btn-onb-launch" class="btn-primary" onclick="completeOnboardingWizard()">Create &amp; Open 3D View</button>`;
+    <button type="button" class="btn-secondary" onclick="setOnboardingStep(2)">Back</button>
+    <button id="btn-onb-launch" type="button" class="btn-primary" onclick="completeOnboardingWizard()">Create property</button>`;
 }
 
 // ---------- C. Getting Started Checklist ----------

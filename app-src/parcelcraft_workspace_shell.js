@@ -67,7 +67,7 @@
     settings: {
       id: "settings",
       label: "Settings",
-      title: "App Settings",
+      title: "Settings",
       modalId: "settings-modal",
       railBtnId: "tab-btn-settings",
       renderFnName: null
@@ -83,7 +83,7 @@
     assistant: {
       id: "assistant",
       label: "Assistant",
-      title: "Local AI Assistant",
+      title: "Assistant",
       modalId: "ai-assistant-modal",
       railBtnId: null,
       renderFnName: null

@@ -699,7 +699,7 @@ function populatePresetSelect() {
   VIEW_PRESETS.forEach(vp => { (groups[vp.group] = groups[vp.group] || []).push(vp); });
   const customBms = (typeof window !== "undefined" && Array.isArray(window.__customBookmarks)) ? window.__customBookmarks : [];
   const customOptGroup = customBms.length > 0
-    ? `<optgroup label="Saved Views">` + customBms.map(bm => `<option value="BM::${escHtml(bm.id)}">★ ${escHtml(bm.label)}</option>`).join("") + `</optgroup>`
+    ? `<optgroup label="Saved Views">` + customBms.map(bm => `<option value="BM::${escHtml(bm.id)}">${escHtml(bm.label)}</option>`).join("") + `</optgroup>`
     : "";
   sel.innerHTML = customOptGroup + Object.entries(groups).map(([gName, list]) =>
     `<optgroup label="${escHtml(gName)}">` + list.map(v => `<option value="${escHtml(v.id)}">${escHtml(v.label)}</option>`).join("") + `</optgroup>`
@@ -715,7 +715,7 @@ function populatePresetSelect() {
       return `<button type="button" class="tb-dd-item" role="option" tabindex="${act ? "0" : "-1"}" aria-selected="${act ? "true" : "false"}" data-dd-val="${escHtml(val)}" onclick="selectTopPresetItem(this.getAttribute('data-dd-val'))"><span class="tb-dd-chk">${act ? "✓" : ""}</span><span class="tb-dd-lbl">${escHtml(label)}</span></button>`;
     };
     const bmHtml = customBms.length > 0
-      ? `<div class="tb-dd-group" role="presentation">Saved Views</div>` + customBms.map(bm => renderItem(`BM::${bm.id}`, `★ ${bm.label}`)).join("")
+      ? `<div class="tb-dd-group" role="presentation">Saved Views</div>` + customBms.map(bm => renderItem(`BM::${bm.id}`, bm.label)).join("")
       : "";
     const grpHtml = Object.entries(groups).map(([gName, list]) =>
       `<div class="tb-dd-group" role="presentation">${escHtml(gName)}</div>` + list.map(v => renderItem(String(v.id), String(v.label))).join("")
@@ -766,7 +766,7 @@ function openBookmarkModal() {
   if (typeof setWorkspaceBreadcrumb === "function") {
     setWorkspaceBreadcrumb([
       { label: "3D View", onClick: () => setActiveWorkspace("3d") },
-      { label: "Saved Camera Views" }
+      { label: "Saved views" }
     ]);
   }
   renderBookmarkList();
@@ -788,20 +788,20 @@ function renderBookmarkList() {
   if (!box) return;
   const list = (typeof window !== "undefined" && Array.isArray(window.__customBookmarks)) ? window.__customBookmarks : [];
   if (!list.length) {
-    box.innerHTML = `<div class="equip-row"><div class="equip-meta">No custom 3D camera views saved yet. Frame any room, barn, or elevation and click <strong>Save Current View</strong> above!</div></div>`;
+    box.innerHTML = `<div class="pc-sheet"><div class="pc-sheet-empty">No saved views yet. Frame an angle in 3D View, enter a name above, and choose Save current view.</div></div>`;
     return;
   }
-  box.innerHTML = list.map(bm => `
-    <div class="equip-row" style="flex-direction:row; align-items:center; justify-content:space-between; gap:8px;">
-      <div style="min-width:0;">
-        <div style="font-weight:700; font-size:13px;">★ ${escHtml(bm.label)}</div>
-        <div class="equip-meta">${escHtml(bm.createdAt || "")} · Level ${escHtml(bm.archLevel || "FULL")} · Zoom ${Math.round(Number(bm.dist || 0))}'</div>
+  box.innerHTML = `<div class="pc-sheet">` + list.map(bm => `
+    <div class="pc-item-row">
+      <div class="pc-item-row-main">
+        <div class="pc-item-row-name"><strong>${escHtml(bm.label)}</strong></div>
+        <div class="equip-meta">${[bm.createdAt || "", `Level ${bm.archLevel || "Full"}`, `Distance ${Math.round(Number(bm.dist || 0))} ft`].filter(Boolean).map(escHtml).join(" · ")}</div>
       </div>
-      <div style="display:flex; gap:5px; flex-shrink:0;">
-        <button onclick="jumpToCustomBookmarkUI('${escHtml(bm.id)}')" class="ot-chip" data-active="true">Jump</button>
-        <button onclick="deleteCustomBookmarkUI('${escHtml(bm.id)}')" class="ot-chip">Delete</button>
+      <div class="pc-item-row-actions">
+        <button type="button" onclick="jumpToCustomBookmarkUI('${escHtml(bm.id)}')" class="btn-secondary">Open view</button>
+        <button type="button" onclick="deleteCustomBookmarkUI('${escHtml(bm.id)}')" class="pc-btn-ghost pc-btn-ghost-danger" aria-label="Delete saved view ${escHtml(bm.label)}">Delete</button>
       </div>
-    </div>`).join("");
+    </div>`).join("") + `</div>`;
 }
 
 function saveCurrentCameraBookmarkUI() {
@@ -1080,7 +1080,7 @@ function syncGisLegendUI() {
     body.innerHTML =
       sw("#f59e0b", escHtml(p.soilPrimary || "Primary Parcel Soil Series & Bearing Zone")) +
       sw("#ea580c", escHtml(p.soilSecondary || "Secondary Slope / Timber Soil Strata")) +
-      `<div style="margin-top:5px; color:var(--muted-foreground);">${escHtml(p.soilNotes || "Configure NRCS SSURGO soil drainage, bearing, and well-seal notes in Property Hub -> Profile & Climate.")}</div>`;
+      `<div style="margin-top:5px; color:var(--muted-foreground);">${escHtml(p.soilNotes || "Configure soil drainage, bearing, and well-seal notes in Properties > Property details.")}</div>`;
   } else if (state.gisLens === "legal") {
     const p = (typeof getActivePropertyProfile === "function") ? getActivePropertyProfile() : {};
     title.textContent = "Setbacks, Easements, Leases & ROW";
@@ -1231,7 +1231,7 @@ const PART_CAT_LABELS = {
   FOOTING: "Concrete Strip / Frost Pad Footing",
   STEM_WALL: "CMU / Concrete Frost Stem Wall",
   ANCHOR_BOLT: "1/2\"×10\" HDG J-Bolt Sill Anchor",
-  SUBBASE: "4\" MDOT 21AA Granular Sub-Base",
+  SUBBASE: "4\" Crushed Granular Sub-Base",
   VAPOR_INSUL: "10-mil Vapor Barrier / Rigid XPS / Batt Insulation",
   FLOOR_SLAB: "Control-Jointed Floor Slab Bay",
   JOIST: "Dimensional Floor / Deck Joist",
@@ -1623,17 +1623,17 @@ function syncInspector() {
       const z = nd.verifyZone ? ps.byZone.get(nd.verifyZone) : null;
       const cnt = z ? { verified: z.verified.length, partial: z.partial.length, predicted: z.predicted.length, standard: z.standard.length } : ps.counts;
       const bar = ["verified", "partial", "predicted", "standard"].map(c => `<span style="display:inline-flex; align-items:center; gap:4px;"><span style="width:10px; height:10px; border-radius:2px; background:${PROV_CLASSES[c].hex};"></span>${cnt[c]}</span>`).join(" ");
-      const rows = shots.length ? shots.map(s => `<div style="padding:5px 0; border-bottom:1px solid var(--border); font-size:12px;"><div><strong>☐ ${escHtml(s.text)}</strong> <span class="gap-chip" style="font-size:12px;">${s.count}</span></div><div style="color:var(--muted-foreground); margin-top:2px;">e.g. ${escHtml(s.examples.join("; "))}</div></div>`).join("") : `<div class="insp-prose">Nothing left to photograph here — everything is verified or standard construction.</div>`;
+      const rows = shots.length ? shots.map(s => `<div style="padding:5px 0; border-bottom:1px solid var(--border); font-size:12px;"><div><strong>${escHtml(s.text)}</strong> <span class="gap-chip" style="font-size:12px;">${s.count}</span></div><div style="color:var(--muted-foreground); margin-top:2px;">e.g. ${escHtml(s.examples.join("; "))}</div></div>`).join("") : `<div class="insp-prose">Nothing left to photograph here — everything is verified or standard construction.</div>`;
       return `
         <div class="insp-card" style="border-color:#38bdf8; box-shadow:0 0 0 1px #38bdf8;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
-            <span class="insp-label" style="margin:0;">📷 Photo Shot List</span>
-            <button onclick="copySelectedZoneShotList()" style="background:none; border:none; color:var(--primary); font-weight:700; font-size:12px; cursor:pointer;">Copy List</button>
+            <span class="insp-label" style="margin:0;">Photo Shot List</span>
+            <button onclick="copySelectedZoneShotList()" style="background:none; border:none; color:var(--primary); font-weight:700; font-size:12px; cursor:pointer;">Copy list</button>
           </div>
           <div style="font-weight:700; font-size:13px; margin-bottom:4px;">${escHtml(headline)}</div>
           <div style="display:flex; gap:10px; flex-wrap:wrap; font-size:12px; margin-bottom:8px;">${bar}</div>
           <div class="seg-grid c2" style="margin-bottom:8px;">
-            <button onclick="zoomToSelectedGroup()">Fly To</button>
+            <button onclick="zoomToSelectedGroup()">Fly to</button>
             <button onclick="toggleProvenanceTint()" data-active="${state.provMode ? 'true' : 'false'}">${state.provMode ? "Tint 3D: On" : "Tint 3D (V)"}</button>
           </div>
           ${rows}
@@ -1657,7 +1657,7 @@ function syncInspector() {
         ${g.breadcrumb ? `<div style="font-size:12px; color:var(--muted-foreground); margin-bottom:4px;">${escHtml(g.breadcrumb)}</div>` : ""}
         ${coordLine ? `<div style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:12px; color:var(--muted-foreground); margin-bottom:8px;">${coordLine}</div>` : ""}
         <div class="seg-grid c3" style="margin-bottom:8px;">
-          <button onclick="zoomToSelectedGroup()" title="Smoothly fly camera to frame this entire group/cluster">Fly To</button>
+          <button onclick="zoomToSelectedGroup()" title="Smoothly fly camera to frame this entire group/cluster">Fly to</button>
           <button onclick="toggleIsolateSelectedGroup()" data-active="${isoSt === 2 ? 'true' : 'false'}" title="Ghost rest of scene in X-Ray so only this group stays solid">${isoSt === 2 ? "Un-Isolate" : "Isolate"}</button>
           <button onclick="toggleHideSelectedGroup()" data-active="${visSt === 0 ? 'true' : 'false'}" title="Hide or show all objects in this group">${visSt === 0 ? "Show All" : "Hide All"}</button>
         </div>
@@ -1708,7 +1708,7 @@ function syncInspector() {
         <div style="font-weight:700; font-size:13px; line-height:1.35; margin-bottom:3px;">${escHtml(sp.name)}</div>
         ${coordLine ? `<div style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:12px; color:var(--muted-foreground); margin-bottom:8px;">${coordLine}</div>` : ""}
         <div class="seg-grid c3" style="margin-bottom:8px;">
-          <button onclick="zoomToSelectedPart()" title="Fly camera right up to this individual part, wire, switch or screw (F)">Zoom In</button>
+          <button onclick="zoomToSelectedPart()" title="Fly camera right up to this individual part, wire, switch or screw (F)">Zoom in</button>
           <button onclick="toggleIsolatePart()" data-active="${isIso ? 'true' : 'false'}" title="Ghost rest of building to 10% opacity so only this element &amp; its connections stay solid (Shortcut: I)">${isIso ? "Un-Isolate" : "Isolate (I)"}</button>
           <button onclick="toggleHighlightSelectedCat()" data-active="${isHl ? 'true' : 'false'}" title="Highlight all ${sameCatCount} components of this exact type">${isHl ? "Clear Type" : `Type (${sameCatCount})`}</button>
         </div>
@@ -1733,10 +1733,10 @@ function syncInspector() {
       <div class="insp-card" style="padding:8px 10px; border-color:var(--primary);">
         <div class="insp-label" style="margin-bottom:5px;">1-Click Building Actions</div>
         <div class="seg-grid c2" style="gap:5px;">
-          <button onclick="if(typeof startDirectEditStructure3D==='function') startDirectEditStructure3D(state.selectedId)" title="Drag center to move, corners to resize, R to rotate in 3D">✥ Move / Resize</button>
-          <button onclick="if(typeof openFloorplanSketcherModal==='function') openFloorplanSketcherModal(state.selectedId)" title="Sketch interior rooms, doors, outlets &amp; plumbing on 2D grid">📐 2D Floor Plan</button>
-          <button onclick="if(typeof openIntakeInboxModal==='function') openIntakeInboxModal('photo')" title="Attach photo or field observation for this building">📸 Log Photo</button>
-          <button onclick="if(typeof openWbsPortfolioModal==='function') openWbsPortfolioModal()" title="View planned renovations &amp; work packages">📋 Projects</button>
+          <button onclick="if(typeof startDirectEditStructure3D==='function') startDirectEditStructure3D(state.selectedId)" title="Drag center to move, corners to resize, R to rotate in 3D">Move / Resize</button>
+          <button onclick="if(typeof openFloorplanSketcherModal==='function') openFloorplanSketcherModal(state.selectedId)" title="Sketch interior rooms, doors, outlets &amp; plumbing on 2D grid">2D Floor Plan</button>
+          <button onclick="if(typeof openIntakeInboxModal==='function') openIntakeInboxModal('photo')" title="Attach photo or field observation for this building">Log Photo</button>
+          <button onclick="if(typeof openWbsPortfolioModal==='function') openWbsPortfolioModal()" title="View planned renovations &amp; work packages">Projects</button>
         </div>
       </div>`;
   } else if (it.isSiteFeature) {
@@ -1744,8 +1744,8 @@ function syncInspector() {
       <div class="insp-card" style="padding:8px 10px; border-color:#10b981;">
         <div class="insp-label" style="margin-bottom:5px;">Site Feature Actions</div>
         <div class="seg-grid c2" style="gap:5px;">
-          <button onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('fence')">✏️ Draw Another</button>
-          <button onclick="if(typeof deletePropertySiteFeatureUI==='function'){deletePropertySiteFeatureUI(state.selectedId); selectItem('site_ground', false);}">🗑️ Delete Feature</button>
+          <button onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('fence')">Draw Another</button>
+          <button onclick="if(typeof deletePropertySiteFeatureUI==='function'){deletePropertySiteFeatureUI(state.selectedId); selectItem('site_ground', false);}">Delete Feature</button>
         </div>
       </div>`;
   }
@@ -1850,7 +1850,7 @@ function syncInspector() {
           <span class="kbd-tag">U / X</span>
         </div>
         <div class="seg-grid c2">
-          <button onclick="toggleMepXray()" data-active="${state.layers.mepXray ? 'true' : 'false'}">${state.layers.mepXray ? "⚡ Wall X-Ray: ON" : "⚡ Wall X-Ray (U)"}</button>
+          <button onclick="toggleMepXray()" data-active="${state.layers.mepXray ? 'true' : 'false'}">${state.layers.mepXray ? "Wall X-Ray: ON" : "Wall X-Ray (U)"}</button>
           <button onclick="toggleExplodeQuick()" data-active="${state.explodeAmt > 0.04 ? 'true' : 'false'}">${state.explodeAmt > 0.04 ? "Put Back Together" : "Pull Layers Apart (X)"}</button>
         </div>
       </div>

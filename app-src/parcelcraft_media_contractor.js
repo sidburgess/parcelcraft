@@ -7,10 +7,10 @@
   "use strict";
 
   const _beforeSvg = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="460" viewBox="0 0 900 460"><rect width="900" height="460" fill="#1e293b"/><rect x="40" y="40" width="820" height="380" rx="14" fill="none" stroke="#475569" stroke-width="2" stroke-dasharray="10 8"/><text x="450" y="215" fill="#cbd5e1" font-family="Segoe UI, Arial" font-size="28" font-weight="700" text-anchor="middle">BEFORE PHOTO</text><text x="450" y="254" fill="#94a3b8" font-family="Segoe UI, Arial" font-size="16" text-anchor="middle">Choose a photo above to compare your starting condition</text></svg>`
+    `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="460" viewBox="0 0 900 460"><rect width="900" height="460" fill="#f1f5f9"/><rect x="24" y="24" width="852" height="412" rx="10" fill="none" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="6 5"/><text x="675" y="218" fill="#0f172a" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="600" text-anchor="middle">Before photo</text><text x="675" y="244" fill="#475569" font-family="Segoe UI, Arial, sans-serif" font-size="13" text-anchor="middle">Choose a starting condition photo above</text></svg>`
   );
   const _afterSvg = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="460" viewBox="0 0 900 460"><rect width="900" height="460" fill="#0f2922"/><rect x="40" y="40" width="820" height="380" rx="14" fill="none" stroke="#10b981" stroke-width="2" stroke-dasharray="10 8"/><text x="450" y="215" fill="#a7f3d0" font-family="Segoe UI, Arial" font-size="28" font-weight="700" text-anchor="middle">AFTER PHOTO</text><text x="450" y="254" fill="#6ee7b7" font-family="Segoe UI, Arial" font-size="16" text-anchor="middle">Choose a finished photo or 3D snapshot to slide &amp; compare</text></svg>`
+    `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="460" viewBox="0 0 900 460"><rect width="900" height="460" fill="#e2e8f0"/><rect x="24" y="24" width="852" height="412" rx="10" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 5"/><text x="225" y="218" fill="#0f172a" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="600" text-anchor="middle">After photo</text><text x="225" y="244" fill="#475569" font-family="Segoe UI, Arial, sans-serif" font-size="13" text-anchor="middle">Choose a finished photo or 3D snapshot</text></svg>`
   );
 
   const _baState = {
@@ -70,30 +70,34 @@
   function renderBeforeAfterCompareHtml() {
     const pct = _baState.splitPct;
     return `
-      <div class="equip-row" style="gap:10px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+      <div class="pc-stack">
+        <div class="pc-group-head">
           <div>
-            <strong style="font-size:14px;">Before / After Photo Comparison</strong>
-            <div class="equip-meta">Pick any two local photos or drag a photo directly onto the window to compare progress side by side.</div>
+            <h2 class="pc-set-group-title">Before and after</h2>
+            <p class="pc-set-desc">Choose any two local photos or drag an image onto the window to compare progress side by side.</p>
           </div>
-          <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <label class="ot-chip" style="cursor:pointer;" data-active="true">Choose Before Photo<input type="file" accept="image/*" style="display:none;" onchange="onBeforeAfterFileChange('before', this)" /></label>
-            <label class="ot-chip" style="cursor:pointer;" data-active="true">Choose After Photo<input type="file" accept="image/*" style="display:none;" onchange="onBeforeAfterFileChange('after', this)" /></label>
+          <div class="pc-group-actions">
+            <label class="btn-secondary" style="cursor:pointer;">Choose before photo<input type="file" accept="image/*" style="display:none;" onchange="onBeforeAfterFileChange('before', this)" /></label>
+            <label class="btn-secondary" style="cursor:pointer;">Choose after photo<input type="file" accept="image/*" style="display:none;" onchange="onBeforeAfterFileChange('after', this)" /></label>
           </div>
         </div>
-        <div id="ba-stage" style="position:relative; width:100%; height:400px; border-radius:10px; overflow:hidden; border:1px solid var(--border); background:#0b1120;">
-          <img id="ba-before-img" src="${_baState.beforeSrc}" alt="Before photo" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block;" />
-          <div id="ba-after-wrap" style="position:absolute; inset:0; clip-path:inset(0 ${100 - pct}% 0 0); overflow:hidden;">
-            <img id="ba-after-img" src="${_baState.afterSrc}" alt="After photo" style="width:100%; height:100%; object-fit:cover; display:block;" />
+        <div class="pc-sheet">
+          <div id="ba-stage" style="position:relative; width:100%; height:400px; overflow:hidden; background:var(--surface-subtle);">
+            <img id="ba-before-img" src="${_baState.beforeSrc}" alt="Before photo" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block;" />
+            <div id="ba-after-wrap" style="position:absolute; inset:0; clip-path:inset(0 ${100 - pct}% 0 0); overflow:hidden;">
+              <img id="ba-after-img" src="${_baState.afterSrc}" alt="After photo" style="width:100%; height:100%; object-fit:cover; display:block;" />
+            </div>
+            <div id="ba-divider-line" style="position:absolute; top:0; bottom:0; left:${pct}%; width:2px; background:var(--primary); pointer-events:none;">
+              <span style="position:absolute; top:50%; left:50%; transform:translate(-50%, -50%); width:24px; height:24px; border-radius:999px; background:var(--surface-card); border:1.5px solid var(--primary); box-shadow:0 1px 4px rgba(15,23,42,0.18);"></span>
+            </div>
+            <span style="position:absolute; top:12px; left:12px; padding:3px 9px; border-radius:6px; background:rgba(15,23,42,0.82); color:#f8fafc; font-size:12px; font-weight:600;">${_mcEsc(_baState.afterLabel)}</span>
+            <span style="position:absolute; top:12px; right:12px; padding:3px 9px; border-radius:6px; background:rgba(15,23,42,0.82); color:#f8fafc; font-size:12px; font-weight:600;">${_mcEsc(_baState.beforeLabel)}</span>
           </div>
-          <div id="ba-divider-line" style="position:absolute; top:0; bottom:0; left:${pct}%; width:2px; background:#38bdf8; box-shadow:0 0 8px rgba(56,189,248,0.85); pointer-events:none;"></div>
-          <span style="position:absolute; top:10px; left:10px; padding:3px 8px; border-radius:6px; background:rgba(15,23,42,0.84); color:#f8fafc; font-size:11px; font-weight:700;">${_mcEsc(_baState.afterLabel)}</span>
-          <span style="position:absolute; top:10px; right:10px; padding:3px 8px; border-radius:6px; background:rgba(15,23,42,0.84); color:#f8fafc; font-size:11px; font-weight:700;">${_mcEsc(_baState.beforeLabel)}</span>
-        </div>
-        <div style="display:flex; align-items:center; gap:10px;">
-          <span style="font-size:12px; font-weight:600;">Slide to Compare:</span>
-          <input id="ba-split-slider" type="range" min="0" max="100" value="${pct}" oninput="setBeforeAfterSplit(this.value)" style="flex:1; accent-color:var(--primary);" aria-label="Before and after comparison position" />
-          <span id="ba-split-readout" class="gap-chip">${Math.round(pct)}%</span>
+          <div style="display:flex; align-items:center; gap:12px; padding:12px 16px; border-top:1px solid var(--border-subtle); background:var(--surface-card);">
+            <label for="ba-split-slider" style="font-size:var(--pc-fs-sm); font-weight:500; color:var(--foreground); white-space:nowrap;">Comparison split</label>
+            <input id="ba-split-slider" type="range" min="0" max="100" value="${pct}" oninput="setBeforeAfterSplit(this.value)" style="flex:1; accent-color:var(--primary);" aria-label="Before and after comparison position" />
+            <span id="ba-split-readout" class="pc-status-tag" style="font-variant-numeric:tabular-nums;">${Math.round(pct)}%</span>
+          </div>
         </div>
       </div>`;
   }
@@ -251,7 +255,7 @@
       <h1>Contractor Scope-of-Work &amp; Bid Packet</h1>
       <div>${_mcEsc(title)} &middot; ${_mcEsc(addr)} &middot; Prepared ${today}</div>
     </div>
-    <button class="print-btn no-print" onclick="window.print()">Print / Save PDF</button>
+    <button class="print-btn no-print" onclick="window.print()">Print / save PDF</button>
   </div>
   <div class="meta-grid">
     <div class="card"><strong>Ground Snow Load</strong><div>${snow} lbs/sq ft</div></div>
@@ -564,21 +568,23 @@
     return count;
   }
 
+  function _formatMonthHeading(monthKey) {
+    const m = /^(\d{4})-(\d{2})$/.exec(String(monthKey || ""));
+    if (!m) return String(monthKey || "Undated");
+    const names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const idx = Number(m[2]) - 1;
+    return names[idx] ? `${names[idx]} ${m[1]}` : String(monthKey);
+  }
+
   function _buildTimelineFallbackSvg(p) {
     const title = _mcEsc(p.fileName || "Photo");
     const cat = _mcEsc(p.category || "General");
     const dt = _mcEsc(p._isoDate || "Undated");
-    return `<svg viewBox="0 0 640 240" width="100%" style="max-height:260px; display:block; background:#0f172a;" role="img" aria-label="${title}">
-      <defs><linearGradient id="ptg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#0b1120"/></linearGradient></defs>
-      <rect width="640" height="240" fill="url(#ptg)"/>
-      <g stroke="#334155" stroke-width="1" opacity="0.55">
-        <line x1="0" y1="185" x2="640" y2="185"/><line x1="120" y1="0" x2="120" y2="240"/><line x1="520" y1="0" x2="520" y2="240"/>
-      </g>
-      <polygon points="210,130 320,66 430,130" fill="#1d4ed8" opacity="0.45" stroke="#60a5fa" stroke-width="2"/>
-      <rect x="230" y="130" width="180" height="55" fill="#1e293b" stroke="#60a5fa" stroke-width="2"/>
-      <rect x="302" y="148" width="36" height="37" fill="#38bdf8" opacity="0.35" stroke="#93c5fd" stroke-width="1.5"/>
-      <text x="320" y="212" text-anchor="middle" fill="#e2e8f0" font-size="14" font-family="system-ui,sans-serif" font-weight="600">${cat} · ${dt}</text>
-      <text x="320" y="229" text-anchor="middle" fill="#94a3b8" font-size="11" font-family="system-ui,sans-serif">Sample preview card — open your property folder in ParcelCraft Desktop for full-resolution photos</text>
+    return `<svg viewBox="0 0 640 240" width="100%" style="max-height:260px; display:block; background:#f1f5f9;" role="img" aria-label="${title}">
+      <rect width="640" height="240" fill="#f1f5f9"/>
+      <rect x="20" y="20" width="600" height="200" rx="8" fill="none" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="6 5"/>
+      <text x="320" y="114" text-anchor="middle" fill="#0f172a" font-size="15" font-family="Segoe UI, Arial, sans-serif" font-weight="600">${cat} · ${dt}</text>
+      <text x="320" y="138" text-anchor="middle" fill="#475569" font-size="12.5" font-family="Segoe UI, Arial, sans-serif">Sample preview — open your property folder in ParcelCraft Desktop for full-resolution photos</text>
     </svg>`;
   }
 
@@ -593,22 +599,22 @@
 
     const p = _ptLightboxItems[_ptLightboxIdx];
     const activeIdx = _ptLightboxIdx;
-    if (titleEl) titleEl.textContent = p.fileName || "Timeline Photo";
+    if (titleEl) titleEl.textContent = p.fileName || "Timeline photo";
     if (metaEl) metaEl.textContent = `${activeIdx + 1} of ${_ptLightboxItems.length} · ${p._isoDate || "Undated"} · ${p.category || "General"}`;
     if (detEl) {
       const cells = [
-        ["Date Taken", p._isoDate || "Undated"],
+        ["Date taken", p._isoDate || "Undated"],
         ["Category", p.category || "General"],
-        ["Building / Room", p.structTag || "Untagged"],
-        ["GPS Coordinates", formatGpsCoordPair(p.gpsLat, p.gpsLon) || "No GPS in EXIF"],
-        ["Size", `${Math.round(Number(p.sizeBytes || 0) / 1024)} KB`],
+        ["Building or room", p.structTag || "Untagged"],
+        ["GPS coordinates", formatGpsCoordPair(p.gpsLat, p.gpsLon) || "Not recorded"],
+        ["File size", `${Math.round(Number(p.sizeBytes || 0) / 1024)} KB`],
         ["Folder", p.folder || "Photos"],
-        ["Timeline Position", `${activeIdx + 1} of ${_ptLightboxItems.length}`]
+        ["Position", `${activeIdx + 1} of ${_ptLightboxItems.length}`]
       ];
       detEl.innerHTML = cells.map(([k, v]) => `
-        <div style="padding:6px 8px; border:1px solid var(--border); border-radius:6px; background:var(--card);">
-          <div style="font-size:10px; color:var(--muted-foreground); text-transform:uppercase;">${_mcEsc(k)}</div>
-          <div style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_mcEsc(v)}</div>
+        <div style="padding:8px 10px; border:1px solid var(--border); border-radius:6px; background:var(--surface-card);">
+          <div style="font-size:12px; color:var(--muted-foreground);">${_mcEsc(k)}</div>
+          <div style="font-weight:600; font-size:var(--pc-fs-sm); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_mcEsc(v)}</div>
         </div>`).join("");
     }
     if (visEl) {
@@ -618,7 +624,7 @@
         r.__readWorkspacePhotoDataUrl(p.relPath)
           .then((url) => {
             if (_ptLightboxIdx !== activeIdx || !url) return;
-            visEl.innerHTML = `<img src="${_mcEsc(url)}" alt="${_mcEsc(p.fileName || "Timeline Photo")}" class="pv-lightbox-img" />`;
+            visEl.innerHTML = `<img src="${_mcEsc(url)}" alt="${_mcEsc(p.fileName || "Timeline photo")}" class="pv-lightbox-img" />`;
           })
           .catch(() => {});
       }
@@ -787,67 +793,77 @@
     const selCount = _ptSelectedKeys.size;
 
     const groupsHtml = groups.length ? groups.map((g) => `
-      <div class="equip-row" style="gap:6px;">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <strong style="color:#38bdf8; font-size:13px;">${_mcEsc(g.monthKey)}</strong>
-          <span class="gap-chip">${g.items.length} photo${g.items.length === 1 ? "" : "s"}</span>
+      <div class="pc-sheet">
+        <div class="pc-sheet-hdr">
+          <span class="pc-sheet-title">${_mcEsc(_formatMonthHeading(g.monthKey))} <span class="pc-sheet-count">${g.items.length}</span></span>
+          <span class="equip-meta">${g.items.length} ${g.items.length === 1 ? "photo" : "photos"}</span>
         </div>
         ${g.items.map((p) => {
           const pk = _photoKey(p);
           const pkArg = _jsArgEsc(pk);
           const fnArg = _jsArgEsc(p.fileName);
           const checked = _ptSelectedKeys.has(pk) ? "checked" : "";
+          const gpsStr = formatGpsCoordPair(p.gpsLat, p.gpsLon);
           return `
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding:5px 0; border-top:1px solid var(--border); font-size:12px;">
-            <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
+          <div class="pc-item-row">
+            <div class="pc-item-main" style="display:flex; flex-direction:row; align-items:center; gap:10px;">
               <input type="checkbox" ${checked} aria-label="Select ${_mcEsc(p.fileName)}" onchange="toggleTimelinePhotoSelection('${pkArg}', this.checked)" />
               <div style="min-width:0; flex:1;">
-                <button type="button" onclick="openPhotoTimelineLightbox('${pkArg}')" style="background:none; border:none; padding:0; color:var(--foreground); font:inherit; font-weight:700; cursor:pointer; text-align:left;">${_mcEsc(p.fileName)}</button>${formatGpsCoordPair(p.gpsLat, p.gpsLon) ? ` <span class="gap-chip" title="${_mcEsc(formatGpsCoordPair(p.gpsLat, p.gpsLon))}">GPS</span>` : ""}
-                <div class="equip-meta">${_mcEsc(p._isoDate || "Undated")} · ${_mcEsc(p.category || "General")}${p.structTag ? ` · ${_mcEsc(p.structTag)}` : ""} · ${Math.round(Number(p.sizeBytes || 0) / 1024)} KB</div>
+                <div class="pc-item-title-row">
+                  <button type="button" onclick="openPhotoTimelineLightbox('${pkArg}')" style="background:none; border:none; padding:0; color:var(--foreground); font:inherit; font-weight:600; cursor:pointer; text-align:left;">${_mcEsc(p.fileName)}</button>
+                  <span class="pc-status-tag">${_mcEsc(p.category || "General")}</span>
+                  ${p.structTag ? `<span class="pc-status-tag">${_mcEsc(p.structTag)}</span>` : ""}
+                  ${gpsStr ? `<span class="pc-status-tag" title="${_mcEsc(gpsStr)}">GPS</span>` : ""}
+                </div>
+                <div class="pc-item-meta">${_mcEsc(p._isoDate || "Undated")} · ${Math.round(Number(p.sizeBytes || 0) / 1024)} KB</div>
               </div>
             </div>
-            <div style="display:flex; gap:4px; flex-shrink:0;">
-              <button class="ot-chip" onclick="openPhotoTimelineLightbox('${pkArg}')">View</button>
-              <button class="ot-chip" onclick="sendPhotoToBeforeAfter('before', '${fnArg}')">Set Before</button>
-              <button class="ot-chip" onclick="sendPhotoToBeforeAfter('after', '${fnArg}')">Set After</button>
+            <div class="pc-item-actions" style="display:flex; gap:6px; flex-shrink:0;">
+              <button type="button" class="pc-btn-ghost" onclick="openPhotoTimelineLightbox('${pkArg}')">View</button>
+              <button type="button" class="pc-btn-ghost" onclick="sendPhotoToBeforeAfter('before', '${fnArg}')">Set before</button>
+              <button type="button" class="pc-btn-ghost" onclick="sendPhotoToBeforeAfter('after', '${fnArg}')">Set after</button>
             </div>
           </div>`;
         }).join("")}
-      </div>`).join("") : `<div class="pc-empty-state">No photos match your current timeline filters.</div>`;
+      </div>`).join("") : `<div class="pc-sheet"><div class="pc-sheet-empty">No photos match these timeline filters.</div></div>`;
 
     return `
-      <div class="equip-row" style="gap:8px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+      <div class="pc-stack">
+        <div class="pc-group-head">
           <div>
-            <strong style="font-size:14px;">Photo Timeline (by EXIF Date Taken)</strong>
-            <div class="equip-meta">${isSample ? "Showing sample timeline entries. Open your property folder in ParcelCraft Desktop to index real EXIF dates." : `Showing ${totalShown} of ${photos.length} indexed photos grouped chronologically.`}</div>
+            <h2 class="pc-set-group-title">Photo timeline <span class="pc-sheet-count">${photos.length}</span></h2>
+            <p class="pc-set-desc">${isSample ? "Showing sample timeline entries. Open your property folder in ParcelCraft Desktop to index real camera dates." : `Showing ${totalShown} of ${photos.length} indexed photos grouped by month.`}</p>
           </div>
-          <span class="equip-badge ${isSample ? "MAINTENANCE" : "ACTIVE"}">${isSample ? "Sample Preview" : `${photos.length} Indexed`}</span>
+          <div class="pc-group-actions">
+            <span class="pc-status-tag">${isSample ? "Sample data" : `${photos.length} indexed`}</span>
+          </div>
         </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-          <select id="pt-flt-year" class="build-select" style="width:115px;" onchange="onPhotoTimelineFilterChange()">
-            <option value="ALL">All Years</option>
-            ${years.map((y) => `<option value="${_mcEsc(y)}" ${_ptFilters.year === y ? "selected" : ""}>${_mcEsc(y)}</option>`).join("")}
-          </select>
-          <select id="pt-flt-cat" class="build-select" style="width:140px;" onchange="onPhotoTimelineFilterChange()">
-            <option value="ALL">All Categories</option>
-            ${cats.map((c) => `<option value="${_mcEsc(c)}" ${_ptFilters.category === c ? "selected" : ""}>${_mcEsc(c)}</option>`).join("")}
-          </select>
-          <input id="pt-flt-query" type="text" class="build-input" style="flex:1; min-width:150px;" value="${_mcEsc(_ptFilters.query)}" placeholder="Search by filename, building, or date…" oninput="onPhotoTimelineFilterChange()" />
+        <div class="pc-sheet">
+          <div style="padding:12px 16px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; border-bottom:1px solid var(--border-subtle);">
+            <select id="pt-flt-year" aria-label="Filter photos by year" class="build-select" style="width:128px;" onchange="onPhotoTimelineFilterChange()">
+              <option value="ALL">All years</option>
+              ${years.map((y) => `<option value="${_mcEsc(y)}" ${_ptFilters.year === y ? "selected" : ""}>${_mcEsc(y)}</option>`).join("")}
+            </select>
+            <select id="pt-flt-cat" aria-label="Filter photos by category" class="build-select" style="width:158px;" onchange="onPhotoTimelineFilterChange()">
+              <option value="ALL">All categories</option>
+              ${cats.map((c) => `<option value="${_mcEsc(c)}" ${_ptFilters.category === c ? "selected" : ""}>${_mcEsc(c)}</option>`).join("")}
+            </select>
+            <input id="pt-flt-query" aria-label="Search timeline photos" type="text" class="build-input" style="flex:1; min-width:180px;" value="${_mcEsc(_ptFilters.query)}" placeholder="Search by filename, building, or date" oninput="onPhotoTimelineFilterChange()" />
+          </div>
+          <div style="padding:10px 16px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; background:var(--surface-subtle);">
+            <button type="button" class="btn-secondary" onclick="selectAllVisibleTimelinePhotos(true)">Select all</button>
+            <button type="button" class="btn-secondary" onclick="selectAllVisibleTimelinePhotos(false)">Clear</button>
+            <span class="pc-status-tag">${selCount} selected</span>
+            <select id="pt-batch-cat" aria-label="Batch category tag" class="build-select" style="width:168px;">
+              <option value="">Keep category</option>
+              ${baseCats.map((c) => `<option value="${_mcEsc(c)}">${_mcEsc(c)}</option>`).join("")}
+            </select>
+            <input id="pt-batch-struct" aria-label="Batch building or room tag" type="text" class="build-input" style="flex:1; min-width:160px;" placeholder="Building or room tag (e.g., Garage)" />
+            <button type="button" class="btn-secondary" onclick="applyTimelineBatchTags()">Apply tags</button>
+          </div>
         </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; padding-top:6px; border-top:1px solid var(--border); font-size:12px;">
-          <button class="ot-chip" onclick="selectAllVisibleTimelinePhotos(true)">Select All</button>
-          <button class="ot-chip" onclick="selectAllVisibleTimelinePhotos(false)">Clear</button>
-          <span class="gap-chip">${selCount} selected</span>
-          <select id="pt-batch-cat" class="build-select" style="width:135px;">
-            <option value="">Keep Category</option>
-            ${baseCats.map((c) => `<option value="${_mcEsc(c)}">${_mcEsc(c)}</option>`).join("")}
-          </select>
-          <input id="pt-batch-struct" type="text" class="build-input" style="flex:1; min-width:140px;" placeholder="Building or room tag (e.g., Pole Barn)" />
-          <button class="ot-chip" data-active="true" onclick="applyTimelineBatchTags()">Apply Tags</button>
-        </div>
-      </div>
-      ${groupsHtml}`;
+        ${groupsHtml}
+      </div>`;
   }
 
   const api = {

@@ -511,16 +511,17 @@ function renderSatCalCanvas() {
   if (_satCalState.imgObj) {
     c2.drawImage(_satCalState.imgObj, 0, 0, W, H);
   } else {
-    c2.fillStyle = "#0f172a";
+    const isLight = typeof document !== "undefined" && document.documentElement.classList.contains("light");
+    c2.fillStyle = isLight ? "#f8fafc" : "#0f172a";
     c2.fillRect(0, 0, W, H);
-    c2.strokeStyle = "#1e293b";
+    c2.strokeStyle = isLight ? "#e2e8f0" : "#1e293b";
     c2.lineWidth = 1;
     for (let x = 0; x <= W; x += 38) { c2.beginPath(); c2.moveTo(x, 0); c2.lineTo(x, H); c2.stroke(); }
     for (let y = 0; y <= H; y += 38) { c2.beginPath(); c2.moveTo(0, y); c2.lineTo(W, y); c2.stroke(); }
-    c2.fillStyle = "#94a3b8";
-    c2.font = "600 13px -apple-system, sans-serif";
+    c2.fillStyle = isLight ? "#475467" : "#94a3b8";
+    c2.font = "500 13px -apple-system, sans-serif";
     c2.textAlign = "center";
-    c2.fillText("Upload a satellite/drone photo above or click 2 reference points on this parcel grid", W * 0.5, H * 0.5);
+    c2.fillText("Choose a satellite or drone photo above, or click two reference points on this grid", W * 0.5, H * 0.5);
   }
 
   _satCalState.pts.forEach((p, idx) => {
@@ -1103,27 +1104,27 @@ function renderFloorplanCanvas() {
     const selRm = rooms.find((r) => r.id === _fpState.selectedRoomId) || rooms[0] || null;
     if (selRm && !_fpState.selectedRoomId) _fpState.selectedRoomId = selRm.id;
     insp.innerHTML = `
-      <div class="equip-row pc-card-accent-blue">
-        <strong>${_vsEsc(_fpState.level)} Rooms (${rooms.length})</strong>
-        <div class="equip-meta">Drag on canvas in <strong>Draw Room</strong> mode to sketch walls; click a room with <strong>+ Door / Outlet / Plumbing</strong> to place fixtures.</div>
+      <div class="equip-row">
+        <strong>Rooms on this floor (${rooms.length})</strong>
+        <div class="equip-meta">Drag on the grid in <strong>Draw room</strong> mode to add walls, or select <strong>Door</strong>, <strong>Window</strong>, <strong>Outlet</strong>, or <strong>Plumbing</strong> to place fixtures.</div>
       </div>
       ${selRm ? `
         <div class="equip-row">
-          <div style="font-weight:700; font-size:12px;">Selected: ${_vsEsc(selRm.name)}</div>
-          <label style="font-size:12.5px;">Room Name<input type="text" class="build-input fp-r-name" value="${_vsEsc(selRm.name)}" /></label>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
-            <label style="font-size:12.5px;">Width (ft)<input type="number" class="build-input fp-r-w" value="${selRm.widthFt}" /></label>
-            <label style="font-size:12.5px;">Length (ft)<input type="number" class="build-input fp-r-l" value="${selRm.lengthFt}" /></label>
+          <div style="font-weight:600; font-size:var(--pc-fs-sm);">Selected: ${_vsEsc(selRm.name)}</div>
+          <label class="pc-field">Room name<input type="text" class="build-input fp-r-name" value="${_vsEsc(selRm.name)}" /></label>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <label class="pc-field">Width (ft)<input type="number" class="build-input fp-r-w" value="${selRm.widthFt}" /></label>
+            <label class="pc-field">Length (ft)<input type="number" class="build-input fp-r-l" value="${selRm.lengthFt}" /></label>
           </div>
-          <div style="display:flex; gap:6px; margin-top:4px;">
-            <button class="ot-chip" data-active="true" onclick="updateSelectedFpRoomUI(this)">Update</button>
-            <button class="ot-chip" onclick="deleteSelectedFpRoomUI('${_vsEsc(selRm.id)}')">Delete</button>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:4px;">
+            <button type="button" class="pc-btn-ghost pc-btn-ghost-danger" onclick="deleteSelectedFpRoomUI('${_vsEsc(selRm.id)}')">Delete</button>
+            <button type="button" class="btn-secondary" onclick="updateSelectedFpRoomUI(this)">Update room</button>
           </div>
         </div>` : `<div class="equip-row"><div class="equip-meta">Drag across the floor grid to draw your first room.</div></div>`}
       ${rooms.map((r) => `
-        <button class="ot-chip" style="justify-content:space-between; display:flex; width:100%;" data-active="${r.id === _fpState.selectedRoomId}" onclick="_fpState.selectedRoomId='${_vsEsc(r.id)}'; renderFloorplanCanvas();">
+        <button type="button" class="ot-chip" style="justify-content:space-between; display:flex; width:100%;" data-active="${r.id === _fpState.selectedRoomId}" onclick="_fpState.selectedRoomId='${_vsEsc(r.id)}'; renderFloorplanCanvas();">
           <span>${_vsEsc(r.name)}</span>
-          <span>${r.widthFt}'×${r.lengthFt}'</span>
+          <span class="pc-num">${r.widthFt}' × ${r.lengthFt}'</span>
         </button>`).join("")}`;
   }
 }
@@ -1305,56 +1306,135 @@ function renderIntakeInboxModal() {
     document.getElementById(`intake-tab-${t}`)?.setAttribute("data-active", _intakeTab === t ? "true" : "false");
   });
   const today = new Date().toISOString().slice(0, 10);
-  const attachBadge = _intakeAttachmentName ? `<span class="equip-badge ACTIVE">Attached: ${_vsEsc(_intakeAttachmentName)}</span>` : "";
+  const attachBadge = _intakeAttachmentName
+    ? `<span class="pc-state" data-tone="ready">Attached: ${_vsEsc(_intakeAttachmentName)}</span>`
+    : "";
+
+  const structs = typeof getPropertyStructuresList === "function" ? getPropertyStructuresList() : [];
+  const structOptions = structs.length
+    ? structs.map((s) => `<option value="${_vsEsc(s.id)}">${_vsEsc(s.name || s.id)}</option>`).join("")
+    : `<option value="STR-01">Main building</option>`;
 
   if (_intakeTab === "photo") {
     body.innerHTML = `
-      <div class="equip-row">
-        <div style="display:flex; justify-content:space-between; align-items:center;"><strong>Log Field Photo / Measurement Note</strong>${attachBadge}</div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:6px;">
-          <label style="font-size:12.5px;">Building / Structure ID<input type="text" class="build-input in-struct" value="STR-01" /></label>
-          <label style="font-size:12.5px;">Close Open To-Do / GAP ID (optional)<input type="text" class="build-input in-gap" placeholder="e.g., GAP-014" /></label>
-          <label style="grid-column:span 2; font-size:12.5px;">Observation / Measurement Notes<textarea class="build-input in-notes" rows="3" placeholder="Describe what the photo shows, circuit label, dimensions, or condition..."></textarea></label>
+      <div class="pc-set-card">
+        <div class="pc-card-head">
+          <h3 class="pc-card-title">Save a photo or measurement note</h3>
+          ${attachBadge}
         </div>
-        <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; margin-top:6px;"><input type="checkbox" class="in-close-gap" checked /><span>Automatically mark matching GAP ID as Verified</span></label>
-        <div style="margin-top:8px;"><button class="hdr-btn" data-active="true" onclick="submitIntakeInboxUI()">Save Photo Observation</button></div>
+        <div style="padding:14px 16px; display:flex; flex-direction:column; gap:12px;">
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
+            <label class="pc-field">Building
+              <select class="build-select in-struct">${structOptions}</select>
+            </label>
+            <label class="pc-field">Checklist item (optional)
+              <input type="text" class="build-input in-gap" placeholder="Optional item code" />
+            </label>
+          </div>
+          <label class="pc-field">Notes
+            <textarea class="build-input in-notes" rows="3" style="resize:vertical;" placeholder="Describe measurements, breaker labels, equipment condition, or what the photo shows"></textarea>
+          </label>
+          <label style="display:inline-flex; align-items:center; gap:8px; font-size:var(--pc-fs-sm); cursor:pointer;">
+            <input type="checkbox" class="in-close-gap" checked />
+            <span>Mark matching checklist item as verified</span>
+          </label>
+        </div>
+        <div class="pc-card-foot">
+          <button type="button" class="btn-primary" onclick="submitIntakeInboxUI()">Save note</button>
+        </div>
       </div>`;
   } else if (_intakeTab === "receipt") {
     body.innerHTML = `
-      <div class="equip-row">
-        <div style="display:flex; justify-content:space-between; align-items:center;"><strong>Log Invoice / Capital Basis Receipt</strong>${attachBadge}</div>
-        <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-top:6px;">
-          <label style="font-size:12.5px;">Date<input type="text" class="build-input in-date" value="${today}" /></label>
-          <label style="font-size:12.5px;">Vendor / Contractor *<input type="text" class="build-input in-vendor" placeholder="e.g., Ace Hardware" /></label>
-          <label style="font-size:12.5px;">Amount ($)<input type="number" step="0.01" class="build-input in-amt" placeholder="0.00" /></label>
-          <label style="font-size:12.5px;">Category<input type="text" class="build-input in-cat" value="Capital Improvement" /></label>
-          <label style="font-size:12.5px;">Tax Basis Type<select class="build-select in-basis"><option value="CAPITAL_BASIS">Capital Improvement</option><option value="REPAIR_OPEX">Repair / OpEx</option></select></label>
-          <label style="font-size:12.5px;">Scope Description *<input type="text" class="build-input in-desc" placeholder="What was purchased or repaired?" /></label>
+      <div class="pc-set-card">
+        <div class="pc-card-head">
+          <h3 class="pc-card-title">Save a receipt or invoice</h3>
+          ${attachBadge}
         </div>
-        <div style="margin-top:8px;"><button class="hdr-btn" data-active="true" onclick="submitIntakeInboxUI()">Save to Expenses Ledger</button></div>
+        <div style="padding:14px 16px; display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px;">
+          <label class="pc-field">Date
+            <input type="text" class="build-input in-date" value="${today}" />
+          </label>
+          <label class="pc-field">Store or contractor *
+            <input type="text" class="build-input in-vendor" placeholder="e.g., Local hardware store" />
+          </label>
+          <label class="pc-field">Amount ($)
+            <input type="number" step="0.01" class="build-input in-amt" placeholder="0.00" />
+          </label>
+          <label class="pc-field">Category
+            <input type="text" class="build-input in-cat" value="Home improvement" />
+          </label>
+          <label class="pc-field">Tax category
+            <select class="build-select in-basis">
+              <option value="CAPITAL_BASIS">Home improvement (adds to tax basis)</option>
+              <option value="REPAIR_OPEX">Repair or maintenance</option>
+            </select>
+          </label>
+          <label class="pc-field">What was bought or done *
+            <input type="text" class="build-input in-desc" placeholder="Describe purchase or work" />
+          </label>
+        </div>
+        <div class="pc-card-foot">
+          <button type="button" class="btn-primary" onclick="submitIntakeInboxUI()">Save receipt</button>
+        </div>
       </div>`;
   } else {
     body.innerHTML = `
-      <div class="equip-row">
-        <div style="display:flex; justify-content:space-between; align-items:center;"><strong>Log Water / Soil / Radon Lab Report</strong>${attachBadge}</div>
-        <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-top:6px;">
-          <label style="font-size:12.5px;">Sample Type<input type="text" class="build-input in-ltype" value="Well Water" /></label>
-          <label style="font-size:12.5px;">Lab / Agency *<input type="text" class="build-input in-lab" placeholder="County Environmental Lab" /></label>
-          <label style="font-size:12.5px;">Report #<input type="text" class="build-input in-rpt" placeholder="WL-2026-01" /></label>
-          <label style="font-size:12.5px;">Sample Date<input type="text" class="build-input in-ldate" value="${today}" /></label>
-          <label style="font-size:12.5px;">Result<select class="build-select in-res"><option value="PASS">PASS</option><option value="ACTION">ACTION</option><option value="FAIL">FAIL</option></select></label>
-          <label style="font-size:12.5px;">Analytes / Readings<input type="text" class="build-input in-analytes" placeholder="Coliform ND, Nitrate 0.5 mg/L..." /></label>
+      <div class="pc-set-card">
+        <div class="pc-card-head">
+          <h3 class="pc-card-title">Save a water or soil lab test</h3>
+          ${attachBadge}
         </div>
-        <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; margin-top:6px;"><input type="checkbox" class="in-timeline" checked /><span>Also add milestone to Property Timeline</span></label>
-        <div style="margin-top:8px;"><button class="hdr-btn" data-active="true" onclick="submitIntakeInboxUI()">Save Lab Report</button></div>
+        <div style="padding:14px 16px; display:flex; flex-direction:column; gap:12px;">
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px;">
+            <label class="pc-field">Sample type
+              <input type="text" class="build-input in-ltype" value="Well water" />
+            </label>
+            <label class="pc-field">Lab or agency *
+              <input type="text" class="build-input in-lab" placeholder="Accredited testing lab" />
+            </label>
+            <label class="pc-field">Report number
+              <input type="text" class="build-input in-rpt" placeholder="Optional" />
+            </label>
+            <label class="pc-field">Test date
+              <input type="text" class="build-input in-ldate" value="${today}" />
+            </label>
+            <label class="pc-field">Result
+              <select class="build-select in-res">
+                <option value="PASS">Pass</option>
+                <option value="ACTION">Needs action</option>
+                <option value="FAIL">Fail</option>
+              </select>
+            </label>
+            <label class="pc-field">Findings
+              <input type="text" class="build-input in-analytes" placeholder="Bacteria, nitrate, hardness, or pH" />
+            </label>
+          </div>
+          <label style="display:inline-flex; align-items:center; gap:8px; font-size:var(--pc-fs-sm); cursor:pointer;">
+            <input type="checkbox" class="in-timeline" checked />
+            <span>Also add milestone to property history</span>
+          </label>
+        </div>
+        <div class="pc-card-foot">
+          <button type="button" class="btn-primary" onclick="submitIntakeInboxUI()">Save lab test</button>
+        </div>
       </div>`;
   }
 
   if (recent) {
     recent.innerHTML = _intakeRecent.length
-      ? `<div style="font-weight:700; font-size:12px; color:var(--muted-foreground);">RECENT INTAKE THIS SESSION (${_intakeRecent.length})</div>` +
-        _intakeRecent.slice(0, 6).map((r) => `<div class="equip-row" style="padding:6px 8px;"><span class="gap-chip">${_vsEsc(r.kind.toUpperCase())}</span> ${_vsEsc(r.summary)}</div>`).join("")
-      : `<div class="equip-meta">Submitted photos, receipts, and lab tests appear directly inside Notes, Portfolio Ledger, and Utilities Lab Reports.</div>`;
+      ? `<div class="pc-sheet">
+          <div class="pc-sheet-hdr"><span class="pc-sheet-title">Saved this session <span class="pc-sheet-count">${_intakeRecent.length}</span></span></div>
+          ${_intakeRecent.slice(0, 6).map((r) => `
+            <div class="pc-item-row">
+              <div class="pc-item-main">
+                <div class="pc-item-title-row">
+                  <span class="pc-status-tag">${_vsEsc(r.kind === "photo" ? "Note" : (r.kind === "receipt" ? "Receipt" : "Lab test"))}</span>
+                  <span style="font-size:var(--pc-fs-sm); color:var(--foreground);">${_vsEsc(r.summary)}</span>
+                </div>
+              </div>
+            </div>`).join("")}
+        </div>`
+      : `<div class="equip-meta">Saved items appear automatically in Field notes, Receipts, or Lab tests.</div>`;
   }
 }
 

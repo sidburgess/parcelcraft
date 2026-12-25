@@ -149,8 +149,13 @@ function _getActiveStructureFootprints() {
       if (w <= 0 || l <= 0) return null;
       const cx = Number(s.xFt) || 0;
       const cy = Number(s.yFt) || 0;
-      const labelParts = [s.id || "", s.name || "Building"].filter(Boolean).join(" ");
+      const name = s.name || "Building";
+      const dims = `${Math.round(w)}' × ${Math.round(l)}'`;
+      const labelParts = [s.id || "", name].filter(Boolean).join(" ");
       return {
+        id: s.id || "",
+        name,
+        dims,
         label: `${labelParts} (${Math.round(w)}x${Math.round(l)})`,
         x0: cx - w * 0.5,
         y0: cy - l * 0.5,
@@ -336,17 +341,46 @@ function buildScenarioSvgPlan(scenarioInput, opts) {
   const sx = (x) => (ox + (x - minX) * scale).toFixed(1);
   const sy = (y) => (oy + (maxY - y) * scale).toFixed(1);
 
+  const isLight = typeof document !== "undefined"
+    && document.documentElement
+    && document.documentElement.classList
+    && typeof document.documentElement.classList.contains === "function"
+    && document.documentElement.classList.contains("light");
+
+  const bgHex = isLight ? "#f8fafc" : "#0f172a";
+  const borderHex = isLight ? "#cbd5e1" : "#334155";
+  const titleBarBg = isLight ? "#f1f5f9" : "#1e293b";
+  const textHex = isLight ? "#0f172a" : "#f8fafc";
+  const mutedHex = isLight ? "#475569" : "#cbd5e1";
+  const bldgFill = isLight ? "rgba(2,132,199,0.08)" : "rgba(56,189,248,0.10)";
+  const bldgStroke = isLight ? "#64748b" : "#94a3b8";
+  const compassBg = isLight ? "rgba(255,255,255,0.95)" : "rgba(15,23,42,0.92)";
+  const scaleStroke = isLight ? "#0284c7" : "#38bdf8";
+  const pointStroke = isLight ? "#ffffff" : "#0f172a";
+
   const svgItems = [];
   if (isEmptyPlan) {
-    svgItems.push(`<text x="${(W * 0.5).toFixed(1)}" y="${(H * 0.48).toFixed(1)}" fill="#e2e8f0" font-size="14" text-anchor="middle" font-family="Segoe UI, Arial">No buildings or planned changes yet</text>`);
+    svgItems.push(`<text x="${(W * 0.5).toFixed(1)}" y="${(H * 0.48).toFixed(1)}" fill="${mutedHex}" font-size="14" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif">No buildings or planned changes yet</text>`);
   } else if (useRef) {
     activeFootprints.forEach((b) => {
       const rx = Number(sx(b.x0));
       const ry = Number(sy(b.y1));
       const rw = Math.abs(Number(sx(b.x1)) - rx);
       const rh = Math.abs(Number(sy(b.y0)) - ry);
-      svgItems.push(`<rect x="${rx}" y="${ry}" width="${rw.toFixed(1)}" height="${rh.toFixed(1)}" fill="rgba(56,189,248,0.12)" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 3" />`);
-      svgItems.push(`<text x="${(rx + 6).toFixed(1)}" y="${(ry + 18).toFixed(1)}" fill="#f8fafc" font-size="12" font-family="Segoe UI, Arial">${_ecEsc(b.label)}</text>`);
+      svgItems.push(`<rect x="${rx.toFixed(1)}" y="${ry.toFixed(1)}" width="${rw.toFixed(1)}" height="${rh.toFixed(1)}" fill="${bldgFill}" stroke="${bldgStroke}" stroke-width="1.5" stroke-dasharray="5 3" rx="2" />`);
+      if (rw >= 36 && rh >= 18) {
+        const cx = (rx + rw * 0.5).toFixed(1);
+        const maxChars = Math.max(6, Math.floor((rw - 10) / 6.5));
+        const rawName = String(b.name || b.label || "Building");
+        const cleanName = rawName.length > maxChars ? `${rawName.slice(0, Math.max(4, maxChars - 1))}…` : rawName;
+        if (rh >= 36 && b.dims) {
+          const cy = ry + rh * 0.5;
+          svgItems.push(`<text x="${cx}" y="${(cy - 2).toFixed(1)}" fill="${textHex}" font-size="12" font-weight="600" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif">${_ecEsc(cleanName)}</text>`);
+          svgItems.push(`<text x="${cx}" y="${(cy + 13).toFixed(1)}" fill="${mutedHex}" font-size="11" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif">${_ecEsc(b.dims)}</text>`);
+        } else {
+          svgItems.push(`<text x="${cx}" y="${(ry + rh * 0.5 + 4).toFixed(1)}" fill="${textHex}" font-size="11.5" font-weight="600" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif">${_ecEsc(cleanName)}</text>`);
+        }
+      }
     });
   }
 
@@ -357,8 +391,8 @@ function buildScenarioSvgPlan(scenarioInput, opts) {
     if (pts.length === 1) {
       const cx = sx(Number(pts[0][0]) || 0);
       const cy = sy(Number(pts[0][1]) || 0);
-      svgItems.push(`<circle cx="${cx}" cy="${cy}" r="5.5" fill="${info.hex}" stroke="#0f172a" stroke-width="1.4" />`);
-      svgItems.push(`<text x="${(Number(cx) + 8).toFixed(1)}" y="${(Number(cy) + 4).toFixed(1)}" fill="#f8fafc" font-size="12" font-family="Segoe UI, Arial">${_ecEsc(el.name || el.toolId)}</text>`);
+      svgItems.push(`<circle cx="${cx}" cy="${cy}" r="5.5" fill="${info.hex}" stroke="${pointStroke}" stroke-width="1.4" />`);
+      svgItems.push(`<text x="${(Number(cx) + 8).toFixed(1)}" y="${(Number(cy) + 4).toFixed(1)}" fill="${textHex}" font-size="12" font-family="Segoe UI, Arial, sans-serif">${_ecEsc(el.name || el.toolId)}</text>`);
     } else {
       let totalLen = 0;
       const poly = pts.map((p, idx) => {
@@ -370,27 +404,29 @@ function buildScenarioSvgPlan(scenarioInput, opts) {
       svgItems.push(`<polyline points="${poly}" fill="none" stroke="${info.hex}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />`);
       const mx = sx(((Number(pts[0][0]) || 0) + (Number(pts[pts.length - 1][0]) || 0)) * 0.5);
       const my = sy(((Number(pts[0][1]) || 0) + (Number(pts[pts.length - 1][1]) || 0)) * 0.5);
-      svgItems.push(`<text x="${mx}" y="${(Number(my) - 6).toFixed(1)}" fill="#f8fafc" font-size="12" text-anchor="middle" font-family="Consolas, monospace">${_ecEsc(_ecFmtFtIn(totalLen))}</text>`);
+      svgItems.push(`<text x="${mx}" y="${(Number(my) - 6).toFixed(1)}" fill="${textHex}" font-size="12" font-weight="600" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif">${_ecEsc(_ecFmtFtIn(totalLen))}</text>`);
     }
   });
 
   const barFt = spanX > 120 ? 50 : spanX > 40 ? 20 : 10;
-  const barPx = (barFt * scale).toFixed(1);
+  const clampedBarPx = Math.min(180, Math.max(28, Number((barFt * scale).toFixed(1))));
+  const scaleRightX = W - 22;
 
   const prof = _ecPropProfile();
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" height="100%" style="background:#0b1220; border-radius:8px; display:block;">
-  <rect x="0" y="0" width="${W}" height="${H}" fill="#0b1220" rx="8" />
-  <rect x="8" y="8" width="${W - 16}" height="${H - 16}" fill="none" stroke="#334155" stroke-width="1.2" />
+  const planTitle = `${prof.code || "PARCEL"} 2D True-Scale Plan — ${sc.name || sc.id} (${els.length} ${els.length === 1 ? "item" : "items"})`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" height="100%" style="background:${bgHex}; border-radius:6px; display:block;">
+  <rect x="0" y="0" width="${W}" height="${H}" fill="${bgHex}" rx="6" />
+  <rect x="8" y="8" width="${W - 16}" height="${H - 16}" fill="none" stroke="${borderHex}" stroke-width="1" />
   ${svgItems.join("\n  ")}
-  <g transform="translate(${W - 54}, 38)">
-    <circle cx="0" cy="0" r="16" fill="rgba(15,23,42,0.9)" stroke="#64748b" stroke-width="1.2" />
-    <polygon points="0,-12 5,5 0,2 -5,5" fill="#ef4444" />
-    <text x="0" y="13" fill="#f8fafc" font-size="11" font-weight="700" text-anchor="middle" font-family="Segoe UI, Arial">N</text>
+  <g transform="translate(${W - 42}, 36)">
+    <circle cx="0" cy="0" r="15" fill="${compassBg}" stroke="${bldgStroke}" stroke-width="1.1" />
+    <polygon points="0,-11 4.5,4 0,1.5 -4.5,4" fill="#dc2626" />
+    <text x="0" y="12" fill="${textHex}" font-size="10.5" font-weight="700" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif">N</text>
   </g>
-  <rect x="8" y="${H - 40}" width="${W - 16}" height="32" fill="#0f172a" stroke="#334155" stroke-width="1" />
-  <text x="18" y="${H - 20}" fill="#f8fafc" font-size="12" font-weight="700" font-family="Segoe UI, Arial">${_ecEsc(prof.code || "PARCEL")} 2D True-Scale Plan &mdash; ${_ecEsc(sc.name || sc.id)} (${els.length} elements)</text>
-  <line x1="${W - 210}" y1="${H - 22}" x2="${W - 210 + Number(barPx)}" y2="${H - 22}" stroke="#38bdf8" stroke-width="3" />
-  <text x="${W - 210}" y="${H - 27}" fill="#cbd5e1" font-size="11" font-family="Consolas, monospace">Scale: ${barFt}'-0" (${_ecEsc(prof.datumLabel || "EL. 0'-0\"")})</text>
+  <rect x="8" y="${H - 42}" width="${W - 16}" height="34" fill="${titleBarBg}" stroke="${borderHex}" stroke-width="1" />
+  <text x="18" y="${H - 21}" fill="${textHex}" font-size="12" font-weight="600" font-family="Segoe UI, Arial, sans-serif">${_ecEsc(planTitle)}</text>
+  <text x="${scaleRightX}" y="${H - 27}" fill="${mutedHex}" font-size="11" text-anchor="end" font-family="Segoe UI, Arial, sans-serif">Scale: ${barFt}'-0" · ${_ecEsc(prof.datumLabel || "Datum 0'-0\"")}</text>
+  <line x1="${(scaleRightX - clampedBarPx).toFixed(1)}" y1="${H - 17}" x2="${scaleRightX}" y2="${H - 17}" stroke="${scaleStroke}" stroke-width="2.5" />
 </svg>`;
 }
 
@@ -711,39 +747,56 @@ function renderEngCadModal() {
   });
 
   const sc = _getActiveScenarioSafe();
+  const isSimple = typeof getUxMode !== "function" || getUxMode() === "simple";
+  const elCount = (sc.elements || []).length;
   const badge = document.getElementById("engcad-badge");
   if (badge) {
     badge.className = "equip-badge ACTIVE";
-    badge.textContent = `${sc.id} · ${(sc.elements || []).length} CAD Elements`;
+    badge.textContent = isSimple
+      ? `${sc.name || sc.id} · ${elCount} ${elCount === 1 ? "added item" : "added items"}`
+      : `${sc.id} · ${elCount} CAD elements`;
   }
 
   if (_engActiveTab === "cad") {
-    _renderEngCadTab(body, sc);
+    _renderEngCadTab(body, sc, isSimple);
   } else if (_engActiveTab === "calc") {
     _renderEngCalcTab(body);
   } else if (_engActiveTab === "gantt") {
-    _renderEngGanttTab(body);
+    _renderEngGanttTab(body, isSimple);
   } else {
-    _renderEngBidsTab(body);
+    _renderEngBidsTab(body, isSimple);
   }
 }
 
-function _renderEngCadTab(body, sc) {
+function _renderEngCadTab(body, sc, isSimple) {
   const svg = buildScenarioSvgPlan(sc, _engCadState);
+  const subDesc = isSimple
+    ? "True-scale 2D architectural plan in feet and inches. Export DXF or SVG files to share with contractors."
+    : "Exports decimal-feet linework by trade layer (A-FRAM, E-ELEC, P-PLUM, M-HVAC, A-ENVL, C-SITE) to your workspace Exports/CAD/ folder.";
   body.innerHTML = `
-    <div class="equip-row" style="margin-bottom:10px;">
-      <div><strong>True-Scale 2D Architectural Plan Exporter (DXF R12 + SVG)</strong> &mdash; Exports exact Decimal-Feet CAD linework per discipline layer (<code>A-FRAM</code>, <code>E-ELEC</code>, <code>P-PLUM</code>, <code>M-HVAC</code>, <code>A-ENVL</code>, <code>C-SITE</code>) directly to your workspace <code>Exports/CAD/</code> folder.</div>
-      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:6px;">
-        <label style="display:inline-flex; align-items:center; gap:5px; font-size:12px;">
-          <input type="checkbox" ${_engCadState.includeRefBuildings ? "checked" : ""} onchange="onEngCadRefToggle(this.checked)" />
-          <span>Include Baseline Building Outlines when Scenario Empty</span>
-        </label>
-        <button class="ot-chip" data-active="true" onclick="exportActiveScenarioDxf()">Download AutoCAD .DXF</button>
-        <button class="ot-chip" data-active="true" onclick="exportActiveScenarioSvg()">Download Vector .SVG</button>
+    <div class="pc-stack">
+      <div class="pc-group-head">
+        <div>
+          <h2 class="pc-set-group-title">Floor plans</h2>
+          <p class="pc-set-desc">${subDesc}</p>
+        </div>
+        <div class="pc-group-actions">
+          <button type="button" class="btn-secondary" onclick="exportActiveScenarioDxf()">Export DXF</button>
+          <button type="button" class="btn-secondary" onclick="exportActiveScenarioSvg()">Export SVG</button>
+        </div>
       </div>
-    </div>
-    <div style="height:410px; border:1px solid var(--border); border-radius:8px; overflow:hidden; background:#0b1220;">
-      ${svg}
+      <div class="pc-sheet">
+        <div class="pc-sheet-hdr">
+          <label style="display:inline-flex; align-items:center; gap:8px; font-size:var(--pc-fs-sm); cursor:pointer;">
+            <input type="checkbox" ${_engCadState.includeRefBuildings ? "checked" : ""} onchange="onEngCadRefToggle(this.checked)" />
+            <span>Include existing building outlines when plan has no added items</span>
+          </label>
+          <span class="equip-meta">${_ecEsc(sc.name || sc.id)}</span>
+        </div>
+        <div style="height:430px; padding:12px; background:var(--surface-subtle);">
+          ${svg}
+        </div>
+      </div>
     </div>
   `;
 }
@@ -762,201 +815,276 @@ function _renderEngCalcTab(body) {
   });
   const util = computePropaneAndWellCalc(_engCalcInputs);
 
-  const snowBadge = snow.status === "PASS" ? "ACTIVE" : snow.status === "TIGHT" ? "MAINTENANCE" : "ALERT";
+  const snowTone = snow.status === "PASS" ? "ready" : (snow.status === "TIGHT" ? "waiting" : "danger");
+  const snowText = snow.status === "PASS"
+    ? `Pass (${snow.utilizationPct}%)`
+    : (snow.status === "TIGHT" ? `Near limit (${snow.utilizationPct}%)` : `Over span (${snow.utilizationPct}%)`);
   const reqFrostIn = Number(_ecPropProfile().climateFrostIn || 36);
-  const frostLabel = conc.depthIn >= reqFrostIn ? `${reqFrostIn}"+ FROST OK` : `< ${reqFrostIn}" SHALLOW`;
+  const isSlab = conc.mode === "slab";
+  const concTone = isSlab ? "neutral" : (conc.depthIn >= reqFrostIn ? "ready" : "danger");
+  const concText = isSlab
+    ? "Slab estimate"
+    : (conc.depthIn >= reqFrostIn ? `${reqFrostIn}"+ frost depth` : `Below ${reqFrostIn}" frost depth`);
+
   body.innerHTML = `
-    <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:10px;">
-      <div class="insp-card" style="margin:0; padding:10px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-          <strong style="font-size:12px;">❄️ Snow Load &amp; Span</strong>
-          <span class="equip-badge ${snowBadge}">${snow.status} (${snow.utilizationPct}%)</span>
-        </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:11px; margin-bottom:8px;">
-          <label>Ground Snow (psf)<input type="number" class="build-input" value="${_engCalcInputs.groundSnowPsf}" onchange="onEngCalcField('groundSnowPsf', this.value)" /></label>
-          <label>Roof Pitch (X:12)<input type="number" class="build-input" value="${_engCalcInputs.slopeRise}" onchange="onEngCalcField('slopeRise', this.value)" /></label>
-          <label>SPF #2 Member<select class="build-select" onchange="onEngCalcField('memberSize', this.value, true)">
-            ${["2x6", "2x8", "2x10", "2x12"].map((m) => `<option value="${m}" ${_engCalcInputs.memberSize === m ? "selected" : ""}>${m}</option>`).join("")}
-          </select></label>
-          <label>O.C. Spacing (in)<select class="build-select" onchange="onEngCalcField('spacingIn', this.value)">
-            ${[12, 16, 24].map((sp) => `<option value="${sp}" ${_engCalcInputs.spacingIn === sp ? "selected" : ""}>${sp}" O.C.</option>`).join("")}
-          </select></label>
-          <label style="grid-column:span 2;">Clear Span (ft)<input type="number" step="0.5" class="build-input" value="${_engCalcInputs.spanFt}" onchange="onEngCalcField('spanFt', this.value)" /></label>
-        </div>
-        <div class="insp-prose">
-          <strong>Roof Snow:</strong> ${snow.roofSnowPsf} psf · <strong>Total:</strong> ${snow.totalPsf} psf<br />
-          <strong>Allowable Clear Span:</strong> <span style="color:var(--primary-text); font-weight:700;">${_ecFmtFtIn(snow.allowableSpanFt)}</span>
+    <div class="pc-stack">
+      <div class="pc-group-head">
+        <div>
+          <h2 class="pc-set-group-title">Site calculators</h2>
+          <p class="pc-set-desc">Deterministic structural, concrete, propane, and well pump estimates using your property climate settings.</p>
         </div>
       </div>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:16px; align-items:start;">
+        <div class="pc-set-card">
+          <div class="pc-card-head">
+            <h3 class="pc-card-title">Snow load and roof span</h3>
+            <span class="pc-state" data-tone="${snowTone}">${_ecEsc(snowText)}</span>
+          </div>
+          <div style="padding:14px 16px; display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <label class="pc-field">Ground snow (psf)<input type="number" class="build-input" value="${_engCalcInputs.groundSnowPsf}" onchange="onEngCalcField('groundSnowPsf', this.value)" /></label>
+            <label class="pc-field">Roof pitch (rise per 12)<input type="number" class="build-input" value="${_engCalcInputs.slopeRise}" onchange="onEngCalcField('slopeRise', this.value)" /></label>
+            <label class="pc-field">Lumber size<select class="build-select" onchange="onEngCalcField('memberSize', this.value, true)">
+              ${["2x6", "2x8", "2x10", "2x12"].map((m) => `<option value="${m}" ${_engCalcInputs.memberSize === m ? "selected" : ""}>${m} SPF #2</option>`).join("")}
+            </select></label>
+            <label class="pc-field">Joist spacing (in)<select class="build-select" onchange="onEngCalcField('spacingIn', this.value)">
+              ${[12, 16, 24].map((sp) => `<option value="${sp}" ${_engCalcInputs.spacingIn === sp ? "selected" : ""}>${sp}" on center</option>`).join("")}
+            </select></label>
+            <label class="pc-field" style="grid-column:span 2;">Clear span (ft)<input type="number" step="0.5" class="build-input" value="${_engCalcInputs.spanFt}" onchange="onEngCalcField('spanFt', this.value)" /></label>
+          </div>
+          <div style="padding:12px 16px; border-top:1px solid var(--border-subtle); background:var(--surface-subtle);">
+            <dl class="pc-facts">
+              <div><dt>Roof snow load</dt><dd>${snow.roofSnowPsf} psf (${snow.totalPsf} psf total)</dd></div>
+              <div><dt>Max allowable span</dt><dd><strong>${_ecEsc(_ecFmtFtIn(snow.allowableSpanFt))}</strong></dd></div>
+            </dl>
+          </div>
+        </div>
 
-      <div class="insp-card" style="margin:0; padding:12px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <strong style="font-size:13px;">🧱 Frost &amp; Concrete Estimator</strong>
-          <span class="equip-badge ${conc.depthIn >= reqFrostIn || conc.mode === "slab" ? "ACTIVE" : "ALERT"}">${conc.mode === "slab" ? "SLAB ESTIMATE" : frostLabel}</span>
+        <div class="pc-set-card">
+          <div class="pc-card-head">
+            <h3 class="pc-card-title">Footings and concrete</h3>
+            <span class="pc-state" data-tone="${concTone}">${_ecEsc(concText)}</span>
+          </div>
+          <div style="padding:14px 16px; display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <label class="pc-field" style="grid-column:span 2;">Pour type<select class="build-select" onchange="onEngCalcField('concreteMode', this.value, true)">
+              <option value="pier" ${_engCalcInputs.concreteMode === "pier" ? "selected" : ""}>Post piers</option>
+              <option value="trench" ${_engCalcInputs.concreteMode === "trench" ? "selected" : ""}>Strip footing</option>
+              <option value="slab" ${_engCalcInputs.concreteMode === "slab" ? "selected" : ""}>Concrete slab</option>
+            </select></label>
+            <label class="pc-field">${_engCalcInputs.concreteMode === "pier" ? "Number of piers" : "Length (ft)"}<input type="number" class="build-input" value="${_engCalcInputs.concreteMode === "pier" ? _engCalcInputs.concreteCount : _engCalcInputs.lengthFt}" onchange="onEngCalcField(_engCalcInputs.concreteMode === 'pier' ? 'concreteCount' : 'lengthFt', this.value)" /></label>
+            <label class="pc-field">${_engCalcInputs.concreteMode === "slab" ? "Width (ft)" : "Diameter or width (in)"}<input type="number" class="build-input" value="${_engCalcInputs.concreteMode === "slab" ? _engCalcInputs.widthFt : _engCalcInputs.diameterIn}" onchange="onEngCalcField(_engCalcInputs.concreteMode === 'slab' ? 'widthFt' : 'diameterIn', this.value)" /></label>
+            <label class="pc-field">${_engCalcInputs.concreteMode === "slab" ? "Slab thickness (in)" : "Footing depth (in)"}<input type="number" class="build-input" value="${_engCalcInputs.concreteMode === "slab" ? _engCalcInputs.thickIn : _engCalcInputs.depthIn}" onchange="onEngCalcField(_engCalcInputs.concreteMode === 'slab' ? 'thickIn' : 'depthIn', this.value)" /></label>
+            <label class="pc-field">Waste allowance (%)<input type="number" class="build-input" value="${_engCalcInputs.wastePct}" onchange="onEngCalcField('wastePct', this.value)" /></label>
+          </div>
+          <div style="padding:12px 16px; border-top:1px solid var(--border-subtle); background:var(--surface-subtle);">
+            <dl class="pc-facts">
+              <div><dt>Ready-mix volume</dt><dd><strong>${conc.cubicYards} cu yd</strong> (~\$${conc.estReadyMixUsd})</dd></div>
+              <div><dt>80-lb bags</dt><dd>${conc.bags80lb} bags (${conc.cubicFeet} cu ft)</dd></div>
+            </dl>
+          </div>
         </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:12.5px; margin-bottom:8px;">
-          <label style="grid-column:span 2;">Pour Type<select class="build-select" onchange="onEngCalcField('concreteMode', this.value, true)">
-            <option value="pier" ${_engCalcInputs.concreteMode === "pier" ? "selected" : ""}>Frost Post Piers</option>
-            <option value="trench" ${_engCalcInputs.concreteMode === "trench" ? "selected" : ""}>Strip Footing</option>
-            <option value="slab" ${_engCalcInputs.concreteMode === "slab" ? "selected" : ""}>Shop / Apron Slab</option>
-          </select></label>
-          <label>Pier Count / Len'<input type="number" class="build-input" value="${_engCalcInputs.concreteMode === "pier" ? _engCalcInputs.concreteCount : _engCalcInputs.lengthFt}" onchange="onEngCalcField(_engCalcInputs.concreteMode === 'pier' ? 'concreteCount' : 'lengthFt', this.value)" /></label>
-          <label>${_engCalcInputs.concreteMode === "slab" ? "Width (ft)" : "Dia / Width (in)"}<input type="number" class="build-input" value="${_engCalcInputs.concreteMode === "slab" ? _engCalcInputs.widthFt : _engCalcInputs.diameterIn}" onchange="onEngCalcField(_engCalcInputs.concreteMode === 'slab' ? 'widthFt' : 'diameterIn', this.value)" /></label>
-          <label>${_engCalcInputs.concreteMode === "slab" ? "Slab Thick (in)" : "Frost Depth (in)"}<input type="number" class="build-input" value="${_engCalcInputs.concreteMode === "slab" ? _engCalcInputs.thickIn : _engCalcInputs.depthIn}" onchange="onEngCalcField(_engCalcInputs.concreteMode === 'slab' ? 'thickIn' : 'depthIn', this.value)" /></label>
-          <label>Waste (%)<input type="number" class="build-input" value="${_engCalcInputs.wastePct}" onchange="onEngCalcField('wastePct', this.value)" /></label>
-        </div>
-        <div class="insp-prose">
-          <strong>Ready-Mix:</strong> <span style="color:var(--primary-text); font-weight:700;">${conc.cubicYards} CY</span> (~$${conc.estReadyMixUsd})<br />
-          <strong>80-lb Bags:</strong> ${conc.bags80lb} bags (${conc.cubicFeet} cu ft)
-        </div>
-      </div>
 
-      <div class="insp-card" style="margin:0; padding:12px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <strong style="font-size:13px;">🔥 LP Autonomy &amp; Well TDH</strong>
-          <span class="equip-badge ACTIVE">${util.recommendedHp} Pump</span>
-        </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:12.5px; margin-bottom:8px;">
-          <label>LP Tank(s) Gal<input type="number" class="build-input" value="${_engCalcInputs.tankGal}" onchange="onEngCalcField('tankGal', this.value)" /></label>
-          <label>Burner BTU/hr<input type="number" step="5000" class="build-input" value="${_engCalcInputs.btuPerHr}" onchange="onEngCalcField('btuPerHr', this.value)" /></label>
-          <label>Duty Cycle (%)<input type="number" class="build-input" value="${_engCalcInputs.dutyPct}" onchange="onEngCalcField('dutyPct', this.value)" /></label>
-          <label>Well SWL (ft)<input type="number" class="build-input" value="${_engCalcInputs.staticWaterFt}" onchange="onEngCalcField('staticWaterFt', this.value)" /></label>
-          <label>Target PSI<input type="number" class="build-input" value="${_engCalcInputs.pressurePsi}" onchange="onEngCalcField('pressurePsi', this.value)" /></label>
-          <label>Flow (GPM)<input type="number" class="build-input" value="${_engCalcInputs.gpm}" onchange="onEngCalcField('gpm', this.value)" /></label>
-        </div>
-        <div class="insp-prose">
-          <strong>LP Burn:</strong> ${util.galPerDay} gal/day · <strong>Refill @:</strong> ~${util.refillTriggerDays} days (${util.autonomyDays}d max)<br />
-          <strong>Total Dynamic Head:</strong> <span style="color:var(--primary-text); font-weight:700;">${util.tdhFt} ft</span> &rarr; <strong>${util.recommendedHp}</strong>
+        <div class="pc-set-card">
+          <div class="pc-card-head">
+            <h3 class="pc-card-title">Propane and well pump</h3>
+            <span class="pc-state" data-tone="ready">${_ecEsc(util.recommendedHp)} pump</span>
+          </div>
+          <div style="padding:14px 16px; display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <label class="pc-field">Propane tank total (gal)<input type="number" class="build-input" value="${_engCalcInputs.tankGal}" onchange="onEngCalcField('tankGal', this.value)" /></label>
+            <label class="pc-field">Heater rating (BTU/hr)<input type="number" step="5000" class="build-input" value="${_engCalcInputs.btuPerHr}" onchange="onEngCalcField('btuPerHr', this.value)" /></label>
+            <label class="pc-field">Average run time (%)<input type="number" class="build-input" value="${_engCalcInputs.dutyPct}" onchange="onEngCalcField('dutyPct', this.value)" /></label>
+            <label class="pc-field">Well static water (ft)<input type="number" class="build-input" value="${_engCalcInputs.staticWaterFt}" onchange="onEngCalcField('staticWaterFt', this.value)" /></label>
+            <label class="pc-field">Target pressure (PSI)<input type="number" class="build-input" value="${_engCalcInputs.pressurePsi}" onchange="onEngCalcField('pressurePsi', this.value)" /></label>
+            <label class="pc-field">Flow rate (GPM)<input type="number" class="build-input" value="${_engCalcInputs.gpm}" onchange="onEngCalcField('gpm', this.value)" /></label>
+          </div>
+          <div style="padding:12px 16px; border-top:1px solid var(--border-subtle); background:var(--surface-subtle);">
+            <dl class="pc-facts">
+              <div><dt>Propane usage</dt><dd>${util.galPerDay} gal/day · Refill at ~${util.refillTriggerDays} days</dd></div>
+              <div><dt>Total dynamic head</dt><dd><strong>${util.tdhFt} ft</strong> (${_ecEsc(util.recommendedHp)})</dd></div>
+            </dl>
+          </div>
         </div>
       </div>
     </div>
   `;
 }
 
-function _renderEngGanttTab(body) {
+function _renderEngGanttTab(body, isSimple) {
   const sched = computeWbsGanttSchedule(null, null, _engGanttOpts);
   const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const cols = Math.max(6, Math.min(24, sched.totalMonths));
 
   const headerMonths = Array.from({ length: cols }, (_, i) => {
     const mName = monthNames[(sched.startCalendarMonth - 1 + i) % 12];
-    return `<div style="flex:1; min-width:42px; text-align:center; font-size:12px; font-weight:700; color:var(--muted-foreground); border-left:1px solid var(--border); padding:4px 0;">M${i + 1}<br/>${mName}</div>`;
+    return `<div style="flex:1; min-width:34px; text-align:center; font-size:12px; font-weight:600; color:var(--muted-foreground); border-left:1px solid var(--border-subtle); padding:4px 0;">M${i + 1}<br/><span style="font-weight:400;">${mName}</span></div>`;
   }).join("");
 
   const bars = sched.items.slice(0, 61).map((it) => {
-    const leftPct = Math.min(95, (it.startMonth / cols) * 100);
-    const widthPct = Math.max(4, (Math.max(1, it.durationMonths || 1) / cols) * 100);
-    const barCol = it.status === "Done" ? "#34d399" : it.season === "FROST_FREE" ? "#fbbf24" : "#38bdf8";
+    const leftPct = Math.min(96, (it.startMonth / cols) * 100);
+    const widthPct = Math.max(3.5, Math.min(100 - leftPct, (Math.max(1, it.durationMonths || 1) / cols) * 100));
+    const barCol = it.status === "Done" ? "var(--accent-green)" : (it.season === "FROST_FREE" ? "var(--accent-amber)" : "var(--primary)");
+    const startM = it.startMonth + 1;
+    const endM = Math.max(startM, it.endMonth);
+    const spanTxt = endM > startM ? `M${startM}–M${endM}` : `M${startM}`;
     return `
-      <div style="display:flex; align-items:center; gap:8px; padding:6px 8px; border-bottom:1px solid var(--border); font-size:12.5px;">
-        <div style="width:240px; flex-shrink:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${_ecEsc(it.title)}">
-          <strong>${_ecEsc(it.code)}</strong> <span style="color:var(--muted-foreground);">${_ecEsc(it.title)}</span>
+      <div style="display:flex; align-items:center; gap:12px; padding:8px 14px; border-bottom:1px solid var(--border-subtle); font-size:var(--pc-fs-sm);">
+        <div style="width:248px; flex-shrink:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${_ecEsc(it.title)}">
+          ${!isSimple ? `<span class="gap-chip" style="margin-right:6px;">${_ecEsc(it.code)}</span>` : ""}
+          <span style="font-weight:500; color:var(--foreground);">${_ecEsc(it.title)}</span>
         </div>
-        <div style="flex:1; height:22px; background:var(--surface-subtle, var(--card)); border-radius:4px; position:relative; overflow:hidden;">
-          <div style="position:absolute; top:2px; bottom:2px; left:${leftPct.toFixed(1)}%; width:${widthPct.toFixed(1)}%; background:${barCol}; border-radius:3px; display:flex; align-items:center; padding:0 6px; font-size:12px; font-weight:700; color:#0f172a; white-space:nowrap;">
-            M${it.startMonth + 1}..M${Math.max(it.startMonth + 1, it.endMonth)} ($${Math.round(it.estMid).toLocaleString()})
-          </div>
+        <div style="flex:1; height:14px; background:var(--surface-subtle); border-radius:999px; position:relative; overflow:hidden;">
+          <div style="position:absolute; top:2px; bottom:2px; left:${leftPct.toFixed(1)}%; width:${widthPct.toFixed(1)}%; background:${barCol}; border-radius:999px;"></div>
+        </div>
+        <div class="equip-meta" style="width:142px; flex-shrink:0; text-align:right; font-variant-numeric:tabular-nums;">
+          ${spanTxt} · <strong style="color:var(--foreground); font-weight:600;">\$${Math.round(it.estMid).toLocaleString()}</strong>
         </div>
       </div>
     `;
   }).join("");
 
   body.innerHTML = `
-    <div class="equip-row" style="margin-bottom:8px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-        <div><strong>Project Schedule Timeline (${sched.items.length} projects · ${sched.totalMonths} months)</strong> &mdash; Respects prerequisites and frost-free seasons.</div>
-        <div style="display:inline-flex; gap:6px; align-items:center;">
-          <select class="build-select" aria-label="Project kickoff month" style="width:140px;" onchange="onEngGanttStartMonth(this.value)">
-            ${monthNames.map((mn, i) => `<option value="${i + 1}" ${_engGanttOpts.startCalendarMonth === i + 1 ? "selected" : ""}>Kickoff: ${mn}</option>`).join("")}
+    <div class="pc-stack">
+      <div class="pc-group-head">
+        <div>
+          <h2 class="pc-set-group-title">Project schedule <span class="pc-sheet-count">${sched.items.length}</span></h2>
+          <p class="pc-set-desc">${sched.totalMonths}-month timeline ordered by prerequisites and seasonal weather windows.</p>
+        </div>
+        <div class="pc-group-actions">
+          <select class="build-select" aria-label="Schedule start month" style="width:auto; min-width:176px;" onchange="onEngGanttStartMonth(this.value)">
+            ${monthNames.map((mn, i) => `<option value="${i + 1}" ${_engGanttOpts.startCalendarMonth === i + 1 ? "selected" : ""}>Start month: ${mn}</option>`).join("")}
           </select>
-          <button type="button" class="ot-chip" data-active="true" onclick="exportWbsGanttCsv()">Export CSV</button>
-          <button type="button" class="ot-chip" onclick="exportWbsGanttMd()">Export Markdown</button>
+          <button type="button" class="btn-secondary" onclick="exportWbsGanttCsv()">Export CSV</button>
+          <button type="button" class="btn-secondary" onclick="exportWbsGanttMd()">Export summary</button>
         </div>
       </div>
-    </div>
-    <div style="border:1px solid var(--border); border-radius:8px; overflow:auto; background:var(--background);">
-      <div style="display:flex; align-items:center; gap:8px; padding:6px 8px; background:var(--card); border-bottom:1px solid var(--border);">
-        <div style="width:240px; flex-shrink:0; font-size:12.5px; font-weight:700;">Project (Amber = Frost-Free Only)</div>
-        <div style="flex:1; display:flex;">${headerMonths}</div>
+      <div class="pc-sheet" style="overflow:auto;">
+        <div class="pc-sheet-hdr">
+          <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap; font-size:var(--pc-fs-xs); color:var(--muted-foreground);">
+            <span class="pc-state" data-tone="active">Year-round work</span>
+            <span class="pc-state" data-tone="waiting">Warm-weather only</span>
+            <span class="pc-state" data-tone="ready">Completed</span>
+          </div>
+        </div>
+        <div style="min-width:680px;">
+          <div style="display:flex; align-items:center; gap:12px; padding:6px 14px; background:var(--surface-subtle); border-bottom:1px solid var(--border-subtle);">
+            <div style="width:248px; flex-shrink:0; font-size:12px; font-weight:600; color:var(--muted-foreground);">Project</div>
+            <div style="flex:1; display:flex;">${headerMonths}</div>
+            <div style="width:142px; flex-shrink:0; text-align:right; font-size:12px; font-weight:600; color:var(--muted-foreground);">Months · Estimate</div>
+          </div>
+          <div>${bars || `<div class="pc-sheet-empty">No scheduled projects yet.</div>`}</div>
+        </div>
       </div>
-      <div>${bars}</div>
     </div>
   `;
 }
 
-function _renderEngBidsTab(body) {
+function _renderEngBidsTab(body, isSimple) {
   const plan = _getWbsPlanSafe();
   const wps = Array.isArray(plan.work_packages) ? plan.work_packages : [];
+  const titleByCode = new Map(wps.map((w) => [w.project_code, w.project_title]));
   const rawQuotes = getContractorQuotesList();
   const compared = compareQuotesForTarget(rawQuotes, plan);
   const filtered = _engQuoteFilter === "ALL" ? compared : compared.filter((q) => q.status === _engQuoteFilter);
 
-  const wpOpts = wps.slice(0, 61).map((w) => `<option value="${_ecEsc(w.project_code)}">${_ecEsc(w.project_code)} — ${_ecEsc(w.project_title.slice(0, 42))}</option>`).join("");
+  const wpOpts = wps.slice(0, 61).map((w) => {
+    const label = isSimple
+      ? w.project_title.slice(0, 52)
+      : `${w.project_code} — ${w.project_title.slice(0, 42)}`;
+    return `<option value="${_ecEsc(w.project_code)}">${_ecEsc(label)}</option>`;
+  }).join("");
 
   const rowsHtml = filtered.length === 0
-    ? `<div class="insp-card"><div class="insp-prose">No contractor bids logged yet. Enter a vendor quote on the left to compare against your project baseline estimates.</div></div>`
+    ? `<div class="pc-sheet-empty">No contractor quotes saved yet. Add a quote on the left to compare it against your project estimate.</div>`
     : filtered.map((q) => {
         const sign = q.deltaUsd > 0 ? "+" : "";
-        const col = q.deltaUsd <= 0 ? "var(--accent-green)" : "var(--accent-amber)";
+        const projTitle = titleByCode.get(q.wpCode) || q.wpCode;
+        const deltaTone = q.deltaUsd <= 0 ? "ready" : "waiting";
+        const deltaLabel = q.estMid > 0
+          ? `${sign}\$${q.deltaUsd.toLocaleString()} (${sign}${q.deltaPct}%) vs estimate`
+          : "No baseline estimate";
         return `
-          <div class="equip-row">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-              <div>
-                <strong>${_ecEsc(q.vendor)}</strong>
-                <span class="gap-chip" style="margin-left:6px;">${_ecEsc(q.wpCode)}</span>
-                ${q.isLowestForWp ? `<span class="equip-badge ACTIVE" style="margin-left:5px;">LOWEST BID</span>` : ""}
+          <div class="pc-item-row">
+            <div class="pc-item-main">
+              <div class="pc-item-title-row">
+                <strong class="pc-item-title">${_ecEsc(q.vendor)}</strong>
+                ${!isSimple ? `<span class="gap-chip">${_ecEsc(q.wpCode)}</span>` : ""}
+                <span class="pc-status-tag">${_ecEsc(projTitle)}</span>
+                ${q.isLowestForWp ? `<span class="pc-state" data-tone="ready">Lowest bid</span>` : ""}
               </div>
-              <div style="display:inline-flex; gap:6px; align-items:center;">
-                <span style="font-weight:700; font-size:13.5px;">$${q.amountUsd.toLocaleString()}</span>
-                <span style="font-size:12px; color:${col}; font-weight:600;">${q.estMid > 0 ? `${sign}$${q.deltaUsd.toLocaleString()} (${sign}${q.deltaPct}%) vs est` : "No estimate"}</span>
-                <select class="build-select" aria-label="Quote status for ${_ecEsc(q.vendor)}" style="width:120px;" onchange="updateContractorQuoteStatus('${_ecEsc(q.id)}', this.value)">
-                  ${["Received", "Shortlisted", "Awarded", "Declined"].map((s) => `<option value="${s}" ${q.status === s ? "selected" : ""}>${s}</option>`).join("")}
-                </select>
-                <button type="button" class="ot-chip" data-active="true" onclick="acceptContractorQuoteToBudget('${_ecEsc(q.id)}')" title="Accept this quote and link it to your project budget">Accept &rarr; Budget</button>
-                <button type="button" class="ot-chip" onclick="deleteContractorQuote('${_ecEsc(q.id)}')">Delete</button>
+              <div class="pc-item-meta">
+                <span class="pc-state" data-tone="${q.estMid > 0 ? deltaTone : "neutral"}">${_ecEsc(deltaLabel)}</span>
+                ${q.notes ? ` · ${_ecEsc(q.notes)}` : ""}
               </div>
             </div>
-            ${q.notes ? `<div style="font-size:12.5px; color:var(--muted-foreground);">${_ecEsc(q.notes)}</div>` : ""}
+            <div class="pc-item-actions" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <strong style="font-size:0.95rem; font-weight:600; font-variant-numeric:tabular-nums;">\$${q.amountUsd.toLocaleString()}</strong>
+              <select class="build-select" aria-label="Quote status for ${_ecEsc(q.vendor)}" style="width:126px;" onchange="updateContractorQuoteStatus('${_ecEsc(q.id)}', this.value)">
+                ${["Received", "Shortlisted", "Awarded", "Declined"].map((s) => `<option value="${s}" ${q.status === s ? "selected" : ""}>${s}</option>`).join("")}
+              </select>
+              <button type="button" class="btn-secondary" onclick="acceptContractorQuoteToBudget('${_ecEsc(q.id)}')">Accept to budget</button>
+              <button type="button" class="pc-btn-ghost pc-btn-ghost-danger" onclick="deleteContractorQuote('${_ecEsc(q.id)}')" aria-label="Delete quote from ${_ecEsc(q.vendor)}">Delete</button>
+            </div>
           </div>
         `;
       }).join("");
 
   body.innerHTML = `
-    <div style="display:grid; grid-template-columns:340px 1fr; gap:12px;">
-      <div class="insp-card" style="margin:0; padding:12px;">
-        <div style="font-weight:700; font-size:13.5px; margin-bottom:8px;">Log Contractor Bid / Quote</div>
-        <div style="display:flex; flex-direction:column; gap:8px;">
-          <select data-eng-role="qt-wp" aria-label="Project for quote" class="build-select">${wpOpts}</select>
-          <input data-eng-role="qt-vendor" aria-label="Contractor or vendor name" type="text" class="build-input" placeholder="Contractor / Vendor Name (e.g., Summit Electric LLC)" />
-          <div style="display:flex; gap:6px;">
-            <input data-eng-role="qt-amount" aria-label="Quote amount in dollars" type="number" class="build-input" placeholder="Amount ($)" style="flex:1;" />
-            <select data-eng-role="qt-status" aria-label="Quote status" class="build-select" style="width:124px;">
-              <option value="Received">Received</option>
-              <option value="Shortlisted">Shortlisted</option>
-              <option value="Awarded">Awarded</option>
-              <option value="Declined">Declined</option>
-            </select>
-          </div>
-          <input data-eng-role="qt-notes" aria-label="Scope exclusions, warranty, or lead time" type="text" class="build-input" placeholder="Scope exclusions, warranty, or lead time…" />
-          <button type="button" class="ot-chip" data-active="true" onclick="submitContractorQuote()">+ Add Contractor Quote</button>
-          <button type="button" class="ot-chip" onclick="exportContractorQuotesCsv()">Export Quotes Comparison CSV</button>
-          <button type="button" class="ot-chip" data-active="true" onclick="exportContractorBidPacketHtml()">Print Bid Packet</button>
+    <div class="pc-stack">
+      <div class="pc-group-head">
+        <div>
+          <h2 class="pc-set-group-title">Contractor bids <span class="pc-sheet-count">${compared.length}</span></h2>
+          <p class="pc-set-desc">Compare contractor quotes against your project estimates and link awarded bids to your budget.</p>
+        </div>
+        <div class="pc-group-actions">
+          <button type="button" class="btn-secondary" onclick="exportContractorQuotesCsv()">Export CSV</button>
+          <button type="button" class="btn-secondary" onclick="exportContractorBidPacketHtml()">Print bid packet</button>
         </div>
       </div>
-      <div style="display:flex; flex-direction:column; gap:8px;">
-        <div class="equip-row" style="background:var(--surface-subtle, var(--card));">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <strong>Active Contractor Quotes (${filtered.length})</strong>
-            <select class="build-select" aria-label="Filter contractor quotes by status" style="width:150px;" onchange="onEngQuoteFilterChange(this.value)">
-              <option value="ALL" ${_engQuoteFilter === "ALL" ? "selected" : ""}>All Statuses</option>
+      <div style="display:grid; grid-template-columns:minmax(290px, 340px) minmax(0, 1fr); gap:16px; align-items:start;">
+        <div class="pc-set-card">
+          <div class="pc-card-head">
+            <h3 class="pc-card-title">Add contractor quote</h3>
+          </div>
+          <div style="padding:14px 16px; display:flex; flex-direction:column; gap:10px;">
+            <label class="pc-field">Project
+              <select data-eng-role="qt-wp" aria-label="Project for quote" class="build-select">${wpOpts}</select>
+            </label>
+            <label class="pc-field">Contractor or company *
+              <input data-eng-role="qt-vendor" aria-label="Contractor or vendor name" type="text" class="build-input" placeholder="e.g., Local electrical contractor" />
+            </label>
+            <div style="display:grid; grid-template-columns:1fr 132px; gap:10px;">
+              <label class="pc-field">Quote amount ($)
+                <input data-eng-role="qt-amount" aria-label="Quote amount in dollars" type="number" class="build-input" placeholder="0" />
+              </label>
+              <label class="pc-field">Status
+                <select data-eng-role="qt-status" aria-label="Quote status" class="build-select">
+                  <option value="Received">Received</option>
+                  <option value="Shortlisted">Shortlisted</option>
+                  <option value="Awarded">Awarded</option>
+                  <option value="Declined">Declined</option>
+                </select>
+              </label>
+            </div>
+            <label class="pc-field">Notes
+              <input data-eng-role="qt-notes" aria-label="Scope exclusions, warranty, or lead time" type="text" class="build-input" placeholder="Warranty, lead time, or exclusions" />
+            </label>
+          </div>
+          <div class="pc-card-foot">
+            <button type="button" class="btn-primary" onclick="submitContractorQuote()">Save quote</button>
+          </div>
+        </div>
+        <div class="pc-sheet">
+          <div class="pc-sheet-hdr">
+            <span class="pc-sheet-title">Saved quotes <span class="pc-sheet-count">${filtered.length}</span></span>
+            <select class="build-select" aria-label="Filter contractor quotes by status" style="width:154px;" onchange="onEngQuoteFilterChange(this.value)">
+              <option value="ALL" ${_engQuoteFilter === "ALL" ? "selected" : ""}>All statuses</option>
               <option value="Received" ${_engQuoteFilter === "Received" ? "selected" : ""}>Received</option>
               <option value="Shortlisted" ${_engQuoteFilter === "Shortlisted" ? "selected" : ""}>Shortlisted</option>
               <option value="Awarded" ${_engQuoteFilter === "Awarded" ? "selected" : ""}>Awarded</option>
               <option value="Declined" ${_engQuoteFilter === "Declined" ? "selected" : ""}>Declined</option>
             </select>
           </div>
+          ${rowsHtml}
         </div>
-        ${rowsHtml}
       </div>
     </div>
   `;

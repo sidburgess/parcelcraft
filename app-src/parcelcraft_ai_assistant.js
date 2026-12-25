@@ -23,8 +23,8 @@
   const _aiMessages = [
     {
       role: "assistant",
-      source: "Built-In Offline Copilot",
-      text: "Hi! I'm your private, offline ParcelCraft Assistant. I read your real property database and run ParcelCraft's verified calculators — and any change I propose waits for your Approve click (always undoable with Ctrl+Z)."
+      source: "Property assistant",
+      text: "Ask about your buildings, rooms, setbacks, breaker panels, or project budget. Every answer uses your saved property records and verified calculators, and any suggested change waits for your approval (Ctrl+Z to undo)."
     }
   ];
   let _aiDrafts = new Map();
@@ -119,7 +119,7 @@
       return {
         tool: "electrical_load",
         data: { circuits: panels.length, fpeWarn },
-        summary: `Electrical Summary:\n• Tracked circuit entries: ${panels.length}\n• ${fpeWarn ? "⚠ Safety Advisory: Legacy FPE / Federal Pacific panel noted — consult a licensed electrician." : "No legacy FPE panel hazard detected in current circuit records."}`
+        summary: `Electrical Summary:\n• Tracked circuit entries: ${panels.length}\n• ${fpeWarn ? "Safety advisory: Legacy FPE / Federal Pacific panel noted — consult a licensed electrician." : "No legacy FPE panel hazard detected in current circuit records."}`
       };
     }
 
@@ -293,7 +293,7 @@
     }
 
     let replyText = grounded.join("\n\n");
-    let source = "Built-In Offline Copilot";
+    let source = "Property assistant";
 
     // Optionally synthesize via loopback-only local LLM in Desktop app
     const hasTauri = Boolean(r.__TAURI__ && r.__TAURI__.core && typeof r.__TAURI__.core.invoke === "function");
@@ -332,7 +332,7 @@
       return;
     }
     el.style.display = "flex";
-    el.innerHTML = `<span>Attached photo: <strong>${_aiEsc(_aiPendingImage.fileName)}</strong> (${Math.max(1, Math.round(_aiPendingImage.sizeBytes / 1024))} KB)</span><button class="ot-chip" onclick="clearAiVisionAttachment()">Remove</button>`;
+    el.innerHTML = `<span>Attached photo: <strong>${_aiEsc(_aiPendingImage.fileName)}</strong> (${Math.max(1, Math.round(_aiPendingImage.sizeBytes / 1024))} KB)</span><button type="button" class="pc-btn-ghost" onclick="clearAiVisionAttachment()">Remove</button>`;
   }
 
   function onAiVisionFileSelected(inputEl) {
@@ -366,26 +366,24 @@
       let draftHtml = "";
       if (draft) {
         if (draft.status === "pending") {
-          draftHtml = `
-            <div style="margin-top:8px; padding:8px; border:1px solid #38bdf8; border-radius:7px; background:rgba(56,189,248,0.08);">
-              <div style="font-weight:700; font-size:0.933rem;">Draft Action: ${_aiEsc(draft.title)}</div>
-              <div style="font-size:0.867rem; color:var(--muted-foreground); margin:4px 0 8px 0;">${_aiEsc(draft.detail)}</div>
-              <div style="display:flex; gap:8px;">
-                <button class="ot-chip" data-active="true" onclick="approveAiDraftAction('${_aiEsc(draft.id)}')">Approve</button>
-                <button class="ot-chip" onclick="dismissAiDraftAction('${_aiEsc(draft.id)}')">Cancel</button>
-              </div>
-            </div>`;
+          draftHtml = `<div class="pc-set-card" style="padding:12px 14px; display:flex; flex-direction:column; gap:8px;">
+            <div style="font-weight:600; font-size:var(--pc-fs-sm);">Proposed change: ${_aiEsc(draft.title)}</div>
+            <div class="equip-meta">${_aiEsc(draft.detail)}</div>
+            <div style="display:flex; gap:8px;">
+              <button type="button" class="btn-primary" onclick="approveAiDraftAction('${_aiEsc(draft.id)}')">Approve</button>
+              <button type="button" class="btn-secondary" onclick="dismissAiDraftAction('${_aiEsc(draft.id)}')">Dismiss</button>
+            </div>
+          </div>`;
         } else {
-          draftHtml = `<div style="margin-top:6px; font-size:0.85rem; color:${draft.status === "approved" ? "var(--accent-green)" : "var(--muted-foreground)"};">${draft.status === "approved" ? "✓ Approved & Applied (Ctrl+Z to undo)" : "Canceled"}</div>`;
+          draftHtml = `<div class="pc-state" data-tone="${draft.status === "approved" ? "ready" : "neutral"}">${draft.status === "approved" ? "Approved and applied (Ctrl+Z to undo)" : "Dismissed"}</div>`;
         }
       }
-      return `
-        <div style="align-self:${isUser ? "flex-end" : "flex-start"}; max-width:86%; padding:12px 14px; border-radius:10px; border:1px solid ${isUser ? "var(--primary)" : "var(--border-subtle, var(--border))"}; background:${isUser ? "var(--primary-soft)" : "var(--surface-subtle, var(--card))"}; font-size:0.967rem; line-height:1.5; white-space:pre-line;">
-          ${!isUser && m.source ? `<div style="font-size:0.78rem; color:var(--accent-sky); font-weight:700; margin-bottom:3px;">${_aiEsc(m.source)}</div>` : ""}
-          ${m.imageName ? `<div style="font-size:0.78rem; color:var(--muted-foreground); margin-bottom:3px;">Photo: ${_aiEsc(m.imageName)}</div>` : ""}
-          <div>${_aiEsc(m.text)}</div>
-          ${draftHtml}
-        </div>`;
+      return `<div style="align-self:${isUser ? "flex-end" : "flex-start"}; max-width:86%; padding:12px 14px; border-radius:8px; border:1px solid ${isUser ? "var(--primary)" : "var(--border-subtle, var(--border))"}; background:${isUser ? "var(--primary-soft)" : "var(--surface-subtle, var(--card))"}; display:flex; flex-direction:column; gap:6px; font-size:var(--pc-fs-sm); line-height:1.55;">
+        ${!isUser && m.source ? `<div style="font-size:12px; color:var(--muted-foreground); font-weight:600;">${_aiEsc(m.source)}</div>` : ""}
+        ${m.imageName ? `<div style="font-size:12px; color:var(--muted-foreground);">Attached: ${_aiEsc(m.imageName)}</div>` : ""}
+        <div style="white-space:pre-line; color:var(--foreground);">${_aiEsc(m.text)}</div>
+        ${draftHtml}
+      </div>`;
     }).join("");
     thread.scrollTop = thread.scrollHeight;
   }
@@ -415,7 +413,7 @@
       m.style.display = "flex";
     }
     if (typeof setWorkspaceBreadcrumb === "function") {
-      setWorkspaceBreadcrumb([{ label: "Local AI Assistant" }]);
+      setWorkspaceBreadcrumb([{ label: "Assistant" }]);
     }
     renderAiAssistantChat();
     const inp = document.getElementById("ai-chat-input");

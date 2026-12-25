@@ -385,6 +385,7 @@ function updateGapRecordState(key, patch) {
 function buildGeminiPhoneCapturePrompt(targetKey, catalog, profileOverride) {
   const rows = Array.isArray(catalog) ? catalog : collectPropertyGapCatalog();
   const prof = profileOverride || _fdProfile();
+  const isSimple = typeof getUxMode !== "function" || getUxMode() === "simple";
   const propLabel = prof.address ? `${prof.name} (${prof.address})` : (prof.name || "Active Property");
   const key = String(targetKey || "ALL_OPEN");
   const filtered = rows.filter((r) => {
@@ -393,7 +394,7 @@ function buildGeminiPhoneCapturePrompt(targetKey, catalog, profileOverride) {
     return r.itemId === key || r.group === key;
   });
   const targetLabel = key === "ALL_OPEN"
-    ? `All Remaining Open Gaps (${propLabel})`
+    ? (isSimple ? `All remaining details (${propLabel})` : `All Remaining Open Gaps (${propLabel})`)
     : (filtered[0]?.itemName || filtered[0]?.group || key);
 
   const uniqueGaps = [];
@@ -402,12 +403,25 @@ function buildGeminiPhoneCapturePrompt(targetKey, catalog, profileOverride) {
     const k = `${r.gapId}::${r.itemName}`;
     if (seen.has(k)) return;
     seen.add(k);
-    uniqueGaps.push(`- ${r.gapId} (${r.itemName}): ${r.summary}`);
+    uniqueGaps.push(isSimple
+      ? `- ${r.itemName} (${r.gapId}): ${r.summary}`
+      : `- ${r.gapId} (${r.itemName}): ${r.summary}`);
   });
 
   const checklistLines = uniqueGaps.length > 0
     ? uniqueGaps.slice(0, 18).join("\n")
-    : "- All cataloged gaps for this scope are already marked Verified! Record any new measurements, serial plates, or framing notes observed on-site.";
+    : "- All listed items in this area are already verified. Record any new measurements, model numbers, or site notes observed.";
+
+  if (isSimple) {
+    return [
+      `Focus area: ${targetLabel}`,
+      `Review the attached photos or voice notes for "${propLabel}" and extract exact measurements, panel or equipment model numbers, wire sizes, pipe materials, and clearances for these items:`,
+      checklistLines,
+      ``,
+      `Return a concise bulleted list formatted as:`,
+      `- [Building or item] | Status: Verified or Partial | Measurement: <exact reading or spec> | Notes: <condition or follow-up>`
+    ].join("\n");
+  }
 
   return [
     `Focus Scope: ${targetLabel}`,
@@ -560,7 +574,7 @@ function buildPropertyMasterDossierHtml(opts) {
       <h1 style="margin:0; border:none; padding:0;">${_fdEsc(prof.code || "PROP")} Master Property Dossier &mdash; ${_fdEsc(prof.name || "Property")}</h1>
       <div style="font-size:12px; color:#475569; margin-top:3px;">Generated: ${_fdEsc(generatedAt)}</div>
     </div>
-    <button class="print-btn no-print" onclick="window.print()">Print / Save as PDF</button>
+    <button class="print-btn no-print" onclick="window.print()">Print / save as PDF</button>
   </div>
   <p><strong>Location:</strong> ${_fdEsc(prof.address || prof.municipality || "Unassigned")} ${prof.parcelId ? `(Parcel ID <code>${_fdEsc(prof.parcelId)}</code>, ` : "("}${Number(prof.acreage || 0).toFixed(2)} Acres)<br />
   ${ownerContact ? `<strong>Owner:</strong> ${_fdEsc(ownerContact)}<br />` : ""}
@@ -628,24 +642,24 @@ function renderEnhancedGapsPane() {
     scoreBox.innerHTML = `
       <div class="insp-card" style="padding:8px 9px; margin-bottom:8px;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
-          <strong style="font-size:13px;">Property Checklist Progress</strong>
+          <strong style="font-size:13px;">Property checklist progress</strong>
           <span class="equip-badge ${score.pct >= 80 ? 'ACTIVE' : 'MAINTENANCE'}">${score.pct}% (${score.closedCount}/${score.totalGaps})</span>
         </div>
-        <div style="height:6px; border-radius:4px; background:var(--muted); overflow:hidden; margin-bottom:6px;">
-          <div style="height:100%; width:${score.pct}%; background:var(--primary); transition:width .2s;"></div>
+        <div class="pc-meter" style="margin-bottom:6px;">
+          <div class="pc-meter-fill" style="width:${score.pct}%;"></div>
         </div>
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:12px; color:var(--muted-foreground); margin-bottom:6px;">
-          <span>${score.openCount} To Do · ${score.inProgressCount} In Progress · ${score.noteCount} Notes</span>
+          <span>${score.openCount} to check · ${score.inProgressCount} in progress · ${score.noteCount} notes</span>
           <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;">
             <input type="checkbox" ${_gapsPaneOpenOnly ? "checked" : ""} onchange="toggleGapsPaneOpenOnly(this.checked)" />
-            <span>To-Do only</span>
+            <span>To check only</span>
           </label>
         </div>
         <div style="display:flex; gap:5px; flex-wrap:wrap;">
-          <button onclick="openFieldDocsModal('gaps')" class="ot-chip" data-active="true">Open Checklist</button>
-          <button onclick="if(typeof openIntakeInboxModal==='function')openIntakeInboxModal('photo')" class="ot-chip" data-active="true" title="Quickly add photos, receipts, or water tests">Quick Add</button>
-          <button onclick="openFieldDocsModal('notes')" class="ot-chip">+ Add Note (${score.noteCount})</button>
-          <button onclick="openFieldDocsModal('binder')" class="ot-chip">Print Report</button>
+          <button type="button" onclick="openFieldDocsModal('gaps')" class="ot-chip" data-active="true">Open checklist</button>
+          <button type="button" onclick="if(typeof openIntakeInboxModal==='function')openIntakeInboxModal('photo')" class="ot-chip" data-active="true">Quick add</button>
+          <button type="button" onclick="openFieldDocsModal('notes')" class="ot-chip">Add note (${score.noteCount})</button>
+          <button type="button" onclick="openFieldDocsModal('binder')" class="ot-chip">Print report</button>
         </div>
       </div>
     `;
@@ -666,7 +680,7 @@ function renderEnhancedGapsPane() {
   filteredItems.sort((a, b) => (a.id === activeId ? -1 : b.id === activeId ? 1 : 0));
 
   if (filteredItems.length === 0) {
-    listBox.innerHTML = `<div class="insp-card"><div class="insp-prose">Everything in this view is verified! Open <strong>Checklist &amp; Notes</strong> to add extra measurements or print your Property Report.</div></div>`;
+    listBox.innerHTML = `<div class="insp-card"><div class="insp-prose">Everything in this view is verified. Open <strong>Library</strong> to add extra measurements or print your property report.</div></div>`;
     return;
   }
 
@@ -676,22 +690,21 @@ function renderEnhancedGapsPane() {
     const openRows = rows.filter((r) => r.status === "open" || r.status === "in_progress");
     const doneRows = rows.filter((r) => r.status === "verified" || r.status === "na");
     const firstOpen = openRows[0] || rows[0];
-    const badgeCol = openRows.length === 0 ? "background:#047857; color:#ffffff;" : "";
     const statusChipTxt = openRows.length === 0
-      ? "VERIFIED"
-      : (isSimpleGaps ? `${openRows.length} TO CHECK` : `${_fdEsc(firstOpen.gapId)}${openRows.length > 1 ? " +" + (openRows.length - 1) : ""}`);
+      ? "Verified"
+      : (isSimpleGaps ? `${openRows.length} to check` : `${_fdEsc(firstOpen.gapId)}${openRows.length > 1 ? " +" + (openRows.length - 1) : ""}`);
     return `
       <div class="insp-card" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" style="cursor:pointer; ${it.id === activeId ? 'border-color:var(--primary);' : ''}" onclick="selectItem('${_fdEsc(it.id)}', true)">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:3px;">
           <strong style="font-size:13px;">${_fdEsc(it.name)}</strong>
-          <span class="gap-chip" style="${badgeCol}">${statusChipTxt}</span>
+          <span class="pc-state" data-tone="${openRows.length === 0 ? "ready" : "waiting"}">${statusChipTxt}</span>
         </div>
         <div class="insp-prose" style="margin-bottom:5px;">${_fdEsc(it.gapsSummary)}</div>
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;" onclick="event.stopPropagation()">
           <span style="font-size:12px; color:var(--muted-foreground);">${doneRows.length} of ${rows.length} checked</span>
           <div style="display:inline-flex; gap:4px;">
-            <button class="ot-chip" onclick="openFieldDocsForTarget('${_fdEsc(it.id)}', 'gaps')">Verify</button>
-            <button class="ot-chip" onclick="openFieldDocsForTarget('${_fdEsc(it.id)}', 'notes')">+ Note</button>
+            <button type="button" class="ot-chip" onclick="openFieldDocsForTarget('${_fdEsc(it.id)}', 'gaps')">Verify</button>
+            <button type="button" class="ot-chip" onclick="openFieldDocsForTarget('${_fdEsc(it.id)}', 'notes')">Add note</button>
           </div>
         </div>
       </div>
@@ -737,14 +750,23 @@ function closeFieldDocsModal() {
   if (m) m.style.display = "none";
 }
 
+function _normalizeFdocTab(tab) {
+  if (!tab) return "gaps";
+  if (tab === "dossier" || tab === "report") return "binder";
+  if (tab === "beforeafter") return "compare";
+  if (tab === "quickadd") return "intake";
+  return ["gaps", "notes", "binder", "intake", "compare", "timeline"].includes(tab) ? tab : "gaps";
+}
+
 function setFieldDocsTab(tab) {
-  _fdocActiveTab = tab || "gaps";
+  _fdocActiveTab = _normalizeFdocTab(tab);
   renderFieldDocsModal();
 }
 
 function renderFieldDocsModal() {
   const body = document.getElementById("fdoc-body");
   if (!body) return;
+  _fdocActiveTab = _normalizeFdocTab(_fdocActiveTab);
 
   if (typeof restoreDockedPanels === "function") restoreDockedPanels();
 
@@ -766,18 +788,20 @@ function renderFieldDocsModal() {
   const score = computeDocumentationScorecard(catalog, notes);
   const badge = document.getElementById("fdoc-progress-badge");
   if (badge) {
-    badge.className = `equip-badge ${score.pct >= 80 ? "ACTIVE" : "MAINTENANCE"}`;
-    badge.textContent = `${score.pct}% Verified (${score.closedCount}/${score.totalGaps} Gaps · ${score.noteCount} Notes)`;
+    badge.className = "pc-hdr-meta";
+    badge.textContent = score.totalGaps > 0
+      ? `${score.pct}% complete · ${score.closedCount} of ${score.totalGaps} details confirmed`
+      : "Nothing to confirm yet";
   }
 
   if (typeof setWorkspaceBreadcrumb === "function") {
     const tabLabels = {
-      gaps: "Checklist",
-      notes: "Notes",
-      binder: "Reports",
-      intake: "Quick Add",
-      compare: "Before / After",
-      timeline: "Photo Timeline"
+      gaps: "Missing details",
+      notes: "Field notes",
+      binder: "Printable report",
+      intake: "Quick add",
+      compare: "Before and after",
+      timeline: "Photo timeline"
     };
     setWorkspaceBreadcrumb([
       { label: "Library", onClick: () => setFieldDocsTab("gaps") },
@@ -848,7 +872,9 @@ function _renderFdocGapsTab(body, catalog, score) {
     `).join("");
 
   const rowsHtml = filtered.length === 0
-    ? `<div class="pc-empty-state" style="border:none;"><div>No checklist items match this filter. Click All above to view all ${catalog.length} items.</div></div>`
+    ? (catalog.length === 0
+      ? `<div class="pc-sheet-empty">Nothing to confirm yet. As you add buildings, utilities, and equipment, details worth measuring or photographing will appear here. You can also add your own item.</div>`
+      : `<div class="pc-sheet-empty">No items match these filters. <button type="button" class="pc-link-btn" onclick="onFdocGapFilterSelect('ALL')">Show all ${catalog.length} items</button></div>`)
     : filtered.map((r) => `
       <div class="pc-list-row" data-gap-key="${_fdEsc(r.id)}" style="flex-direction:column; align-items:stretch; gap:8px;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
@@ -859,13 +885,13 @@ function _renderFdocGapsTab(body, catalog, score) {
           </div>
           <div style="display:inline-flex; gap:6px; align-items:center; flex-wrap:wrap;">
             <select aria-label="Checklist status for ${_fdEsc(r.itemName)}" class="build-select" style="width:148px;" onchange="updateGapRecordState('${_fdEsc(r.id)}', { status: this.value })">
-              <option value="open" ${r.status === "open" ? "selected" : ""}>To Check</option>
-              <option value="in_progress" ${r.status === "in_progress" ? "selected" : ""}>In Progress</option>
+              <option value="open" ${r.status === "open" ? "selected" : ""}>To check</option>
+              <option value="in_progress" ${r.status === "in_progress" ? "selected" : ""}>In progress</option>
               <option value="verified" ${r.status === "verified" ? "selected" : ""}>Verified</option>
-              <option value="na" ${r.status === "na" ? "selected" : ""}>Not Applicable</option>
+              <option value="na" ${r.status === "na" ? "selected" : ""}>Not applicable</option>
             </select>
             <button type="button" class="pc-btn-ghost" onclick="flyToGapZone('${_fdEsc(r.itemId)}')">${isSimple ? "Show in 3D" : "Fly 3D"}</button>
-            ${r.isCustom ? `<button type="button" class="pc-btn-ghost" onclick="deleteCustomDataGapUI('${_fdEsc(r.gapId)}')" title="Remove item" aria-label="Remove checklist item">&times;</button>` : ""}
+            ${r.isCustom ? `<button type="button" class="pc-btn-ghost pc-btn-ghost-danger" onclick="deleteCustomDataGapUI('${_fdEsc(r.gapId)}')" aria-label="Remove checklist item ${_fdEsc(r.itemName)}">Remove</button>` : ""}
           </div>
         </div>
         <div style="font-size:var(--pc-fs-sm); color:var(--muted-foreground);">${_fdEsc(r.summary)}</div>
@@ -876,43 +902,53 @@ function _renderFdocGapsTab(body, catalog, score) {
       </div>
     `).join("");
 
-  body.innerHTML = `<div class="pc-container">
-    <div class="pc-metric-strip">
-      ${groupCards}
-    </div>
+  const addGapFormHtml = `
     <details class="pc-form-card fdoc-add-gap-form">
-      <summary class="pc-form-summary"><span>+ Add Item to Check</span><span class="ws-sub">Click to open form</span></summary>
+      <summary class="pc-form-summary"><span>Add item to check</span><span class="pc-summary-chev" aria-hidden="true"></span></summary>
       <div class="pc-form-body">
         <div class="pc-form-grid">
-          <label class="pc-field">Item Code *<input type="text" class="build-input fg-id" placeholder="e.g., CHK-101 *" /></label>
-          <label class="pc-field">Building or Room<input type="text" class="build-input fg-target" placeholder="e.g., Main House / Basement" /></label>
-          <label class="pc-field">Category<input type="text" class="build-input fg-group" value="Property Check" placeholder="Category" /></label>
-          <label class="pc-field" style="grid-column:span 2;">What Needs to Be Measured or Checked? *<input type="text" class="build-input fg-summary" placeholder="Describe what to measure, photograph, or verify *" /></label>
+          <label class="pc-field">Item code *<input type="text" class="build-input fg-id" placeholder="e.g., CHK-101" /></label>
+          <label class="pc-field">Building or room<input type="text" class="build-input fg-target" placeholder="e.g., Main House / Basement" /></label>
+          <label class="pc-field">Category<input type="text" class="build-input fg-group" value="Property check" placeholder="Category" /></label>
+          <label class="pc-field" style="grid-column:span 2;">What needs to be measured or checked? *<input type="text" class="build-input fg-summary" placeholder="Describe what to measure, photograph, or verify" /></label>
         </div>
         <div class="pc-form-actions">
-          <button type="button" class="btn-primary" onclick="submitAddCustomGapUI(this)">+ Add Item</button>
+          <button type="button" class="btn-primary" onclick="submitAddCustomGapUI(this)">Add item</button>
         </div>
       </div>
-    </details>
+    </details>`;
+
+  body.innerHTML = `<div class="pc-container">
+    ${groupCards ? `<div class="pc-metric-strip">${groupCards}</div>` : ""}
+    <div class="pc-group-head">
+      <div>
+        <h2 class="pc-set-group-title">Details to confirm <span class="pc-sheet-count">${score.totalGaps}</span></h2>
+        <p class="pc-set-desc">Measurements, labels, and photos that make your plans and estimates accurate.</p>
+      </div>
+      <div class="pc-group-actions">
+        <button type="button" class="btn-secondary" onclick="exportFieldGapsCsv()">Export CSV</button>
+        <button type="button" class="btn-secondary" onclick="const d=this.closest('.pc-container').querySelector('.fdoc-add-gap-form'); if (d) { d.open = true; d.scrollIntoView({ block: 'nearest' }); const f = d.querySelector('input'); if (f) f.focus(); }">Add item</button>
+      </div>
+    </div>
     <div class="pc-sheet">
       <div class="pc-sheet-hdr" style="gap:8px;">
         <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
           <button type="button" class="ot-chip" data-active="${_fdocGapFilter === "ALL" ? "true" : "false"}" onclick="onFdocGapFilterSelect('ALL')">All (${score.totalGaps})</button>
-          <button type="button" class="ot-chip" data-active="${_fdocGapFilter === "OPEN" ? "true" : "false"}" onclick="onFdocGapFilterSelect('OPEN')">To Check (${score.openCount + score.inProgressCount})</button>
+          <button type="button" class="ot-chip" data-active="${_fdocGapFilter === "OPEN" ? "true" : "false"}" onclick="onFdocGapFilterSelect('OPEN')">To check (${score.openCount + score.inProgressCount})</button>
           <button type="button" class="ot-chip" data-active="${_fdocGapFilter === "VERIFIED" ? "true" : "false"}" onclick="onFdocGapFilterSelect('VERIFIED')">Verified (${score.verifiedCount})</button>
-          <button type="button" class="ot-chip" data-active="${_fdocGapFilter === "NA" ? "true" : "false"}" onclick="onFdocGapFilterSelect('NA')">Not Applicable (${score.naCount})</button>
+          <button type="button" class="ot-chip" data-active="${_fdocGapFilter === "NA" ? "true" : "false"}" onclick="onFdocGapFilterSelect('NA')">Not applicable (${score.naCount})</button>
         </div>
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
           <select aria-label="Filter checklist by category" class="build-select" style="width:175px;" onchange="onFdocGapGroupSelect(this.value, true)">
-            <option value="ALL">All Categories</option>
+            <option value="ALL">All categories</option>
             ${groups.map((g) => `<option value="${_fdEsc(g)}" ${_fdocGapGroup === g ? "selected" : ""}>${_fdEsc(g)}</option>`).join("")}
           </select>
-          <input type="text" aria-label="Search checklist items" class="build-input" style="width:200px;" placeholder="Search checklist…" value="${_fdEsc(_fdocGapQuery)}" oninput="onFdocGapQueryInput(this.value)" />
-          <button type="button" class="btn-secondary" style="min-height:30px; padding:4px 10px; font-size:var(--pc-fs-xs);" onclick="exportFieldGapsCsv()">Export CSV</button>
+          <input type="text" aria-label="Search checklist items" class="build-input" style="width:200px;" placeholder="Filter items" value="${_fdEsc(_fdocGapQuery)}" oninput="onFdocGapQueryInput(this.value)" />
         </div>
       </div>
       ${rowsHtml}
     </div>
+    ${addGapFormHtml}
   </div>`;
 }
 
@@ -921,7 +957,7 @@ function _renderFdocNotesTab(body, catalog, notes) {
   const dict = _getSourceItemsDict();
   const activeId = (typeof state !== "undefined" && state.selectedId) ? state.selectedId : Object.keys(dict)[0];
   const itemOptions = Object.values(dict)
-    .map((it) => `<option value="${_fdEsc(it.id)}" ${it.id === activeId ? "selected" : ""}>${_fdEsc(it.name)} (${_fdEsc(it.group || "")})</option>`)
+    .map((it) => `<option value="${_fdEsc(it.id)}" ${it.id === activeId ? "selected" : ""}>${_fdEsc(it.name)}${it.group ? ` (${_fdEsc(it.group)})` : ""}</option>`)
     .join("");
   const openGaps = catalog.filter((r) => r.status === "open" || r.status === "in_progress");
   const promptText = buildGeminiPhoneCapturePrompt(_fdocPromptTarget, catalog);
@@ -937,44 +973,56 @@ function _renderFdocNotesTab(body, catalog, notes) {
   });
 
   const notesRows = filteredNotes.length === 0
-    ? `<div class="pc-empty-state" style="border:none;"><div>No property notes saved yet. Add a measurement, photo note, or inspection reminder above — saved automatically to your property folder.</div></div>`
+    ? `<div class="pc-sheet-empty">No property notes saved yet. Add a measurement, photo note, or inspection reminder above — saved automatically to your property folder.</div>`
     : filteredNotes.map((n) => `
-      <div class="pc-list-row" style="flex-direction:column; align-items:stretch; gap:4px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <span class="equip-badge ACTIVE">${_fdEsc(n.category)}</span>
-            <strong style="font-size:0.95rem; font-weight:600;">${_fdEsc(n.targetName || n.targetId)}</strong>
+      <div class="pc-item-row">
+        <div class="pc-item-main">
+          <div class="pc-item-title-row">
+            <strong class="pc-item-title">${_fdEsc(n.targetName || n.targetId)}</strong>
+            <span class="pc-status-tag">${_fdEsc(n.category)}</span>
             ${(!isSimple && n.gapId) ? `<span class="gap-chip">${_fdEsc(n.gapId)}</span>` : ""}
             <span class="equip-meta" style="font-variant-numeric:tabular-nums;">${_fdEsc(n.createdAt || "")}</span>
           </div>
-          <div style="display:inline-flex; gap:6px;">
-            ${n.camera ? `<button type="button" class="pc-btn-ghost" onclick="flyToFieldNoteCamera('${_fdEsc(n.id)}')">${isSimple ? "Show in 3D" : "Fly Camera"}</button>` : `<button type="button" class="pc-btn-ghost" onclick="flyToGapZone('${_fdEsc(n.targetId)}')">${isSimple ? "Show in 3D" : "Fly Zone"}</button>`}
-            <button type="button" class="pc-btn-ghost" onclick="deleteFieldNoteRecord('${_fdEsc(n.id)}')">Delete</button>
-          </div>
+          <div class="pc-item-meta" style="color:var(--foreground);">${_fdEsc(n.text)}</div>
         </div>
-        <div style="font-size:var(--pc-fs-sm);">${_fdEsc(n.text)}</div>
+        <div class="pc-item-actions" style="display:inline-flex; gap:4px;">
+          ${n.camera
+            ? `<button type="button" class="pc-btn-ghost" onclick="flyToFieldNoteCamera('${_fdEsc(n.id)}')">Show in 3D</button>`
+            : `<button type="button" class="pc-btn-ghost" onclick="flyToGapZone('${_fdEsc(n.targetId)}')">Show in 3D</button>`}
+          <button type="button" class="pc-btn-ghost pc-btn-ghost-danger" onclick="deleteFieldNoteRecord('${_fdEsc(n.id)}')" aria-label="Delete note on ${_fdEsc(n.targetName || n.targetId)}">Delete</button>
+        </div>
       </div>
     `).join("");
 
   body.innerHTML = `<div class="pc-container">
-    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(330px, 1fr)); gap:14px;">
-      <div class="pc-sheet">
-        <div class="pc-sheet-hdr"><span class="pc-sheet-title">Add a Property Note or Measurement</span></div>
+    <div class="pc-group-head">
+      <div>
+        <h2 class="pc-set-group-title">Field notes <span class="pc-sheet-count">${notes.length}</span></h2>
+        <p class="pc-set-desc">Record room measurements, breaker labels, water pressure readings, and site observations.</p>
+      </div>
+      <div class="pc-group-actions">
+        <button type="button" class="btn-secondary" onclick="exportFieldNotesCsv()">Export CSV</button>
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(330px, 1fr)); gap:16px; align-items:start;">
+      <div class="pc-set-card">
+        <div class="pc-card-head"><h3 class="pc-card-title">Add a property note or measurement</h3></div>
         <div style="padding:14px 16px; display:flex; flex-direction:column; gap:12px;">
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-            <label class="pc-field">Building or Area<select data-fdoc-role="note-target" class="build-select">${itemOptions}</select></label>
-            <label class="pc-field">Note Type<select data-fdoc-role="note-cat" class="build-select">
+            <label class="pc-field">Building or area<select data-fdoc-role="note-target" class="build-select">${itemOptions}</select></label>
+            <label class="pc-field">Note type<select data-fdoc-role="note-cat" class="build-select">
               <option value="Measurement">Measurement</option>
-              <option value="Photo Check">Photo Check</option>
-              <option value="Utility Trace">Utility Note</option>
-              <option value="Safety / Hazard">Safety Note</option>
-              <option value="Material / Spec">Material / Model #</option>
-              <option value="WBS Field Note">Project Note</option>
+              <option value="Photo Check">Photo note</option>
+              <option value="Utility Trace">Utility note</option>
+              <option value="Safety / Hazard">Safety note</option>
+              <option value="Material / Spec">Material or model number</option>
+              <option value="WBS Field Note">Project note</option>
             </select></label>
           </div>
-          <label class="pc-field">Link to Checklist Item (optional)
+          <label class="pc-field">Link to checklist item (optional)
             <select data-fdoc-role="note-gap" class="build-select">
-              <option value="">(Optional) Link to checklist item…</option>
+              <option value="">None</option>
               ${openGaps.slice(0, 60).map((g) => `<option value="${_fdEsc(g.gapId)}">${_fdEsc(isSimple ? `${g.itemName} — ${g.summary.slice(0, 48)}` : `${g.gapId} — ${g.itemName}`)}</option>`).join("")}
             </select>
           </label>
@@ -982,41 +1030,37 @@ function _renderFdocNotesTab(body, catalog, notes) {
             <input data-fdoc-role="note-cam" type="checkbox" checked />
             <span>Save current 3D camera angle with this note</span>
           </label>
-          <textarea data-fdoc-role="note-text" class="build-input" style="width:100%; min-height:76px; resize:vertical;" placeholder="Write down measurements, breaker numbers, water pressure, model numbers, or photo notes…"></textarea>
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-            <span class="equip-meta">Saved automatically to your property folder</span>
-            <button type="button" class="btn-primary" onclick="submitNewFieldNote()">Save Note</button>
-          </div>
+          <label class="pc-field">Observation or measurement *
+            <textarea data-fdoc-role="note-text" class="build-input" style="width:100%; min-height:78px; resize:vertical;" placeholder="Write down measurements, breaker numbers, water pressure, model numbers, or photo notes"></textarea>
+          </label>
+        </div>
+        <div class="pc-card-foot" style="justify-content:space-between;">
+          <span class="equip-meta">Saved automatically to your property folder</span>
+          <button type="button" class="btn-primary" onclick="submitNewFieldNote()">Save note</button>
         </div>
       </div>
 
-      <div class="pc-sheet">
-        <div class="pc-sheet-hdr">
-          <span class="pc-sheet-title">Phone Walkthrough Prompt</span>
-          <button type="button" class="btn-secondary" style="min-height:28px; padding:3px 10px; font-size:var(--pc-fs-xs);" onclick="copyGeminiPhonePrompt()">Copy Prompt</button>
+      <div class="pc-set-card">
+        <div class="pc-card-head">
+          <h3 class="pc-card-title">Phone walkthrough prompt</h3>
+          <button type="button" class="btn-secondary" onclick="copyGeminiPhonePrompt()">Copy prompt</button>
         </div>
         <div style="padding:14px 16px; display:flex; flex-direction:column; gap:12px;">
-          <label class="pc-field">Focus Area
+          <label class="pc-field">Focus area
             <select class="build-select" onchange="onFdocPromptTargetChange(this.value)">
-              <option value="ALL_OPEN" ${_fdocPromptTarget === "ALL_OPEN" ? "selected" : ""}>All Remaining Items (${openGaps.length})</option>
+              <option value="ALL_OPEN" ${_fdocPromptTarget === "ALL_OPEN" ? "selected" : ""}>All remaining items (${openGaps.length})</option>
               ${promptScopes}
             </select>
           </label>
-          <textarea data-fdoc-role="gemini-prompt" readonly class="build-input" style="width:100%; min-height:130px; font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:var(--pc-fs-xs); line-height:1.5;">${_fdEsc(promptText)}</textarea>
+          <textarea data-fdoc-role="gemini-prompt" aria-label="Phone walkthrough checklist prompt" readonly class="build-input" style="width:100%; min-height:178px; font-size:var(--pc-fs-xs); line-height:1.55; resize:vertical;">${_fdEsc(promptText)}</textarea>
         </div>
       </div>
     </div>
 
     <div class="pc-sheet">
       <div class="pc-sheet-hdr">
-        <div style="display:flex; align-items:center; gap:8px;">
-          <span class="pc-sheet-title">Saved Property Notes</span>
-          <span class="pc-sheet-count">${filteredNotes.length}</span>
-        </div>
-        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-          <input type="text" class="build-input" style="width:220px;" placeholder="Search notes…" value="${_fdEsc(_fdocNoteQuery)}" oninput="onFdocNoteQueryInput(this.value)" />
-          <button type="button" class="btn-secondary" style="min-height:30px; padding:4px 10px; font-size:var(--pc-fs-xs);" onclick="exportFieldNotesCsv()">Export CSV</button>
-        </div>
+        <span class="pc-sheet-title">Saved property notes <span class="pc-sheet-count">${filteredNotes.length}</span></span>
+        <input type="text" aria-label="Search saved notes" class="build-input" style="width:220px;" placeholder="Filter notes" value="${_fdEsc(_fdocNoteQuery)}" oninput="onFdocNoteQueryInput(this.value)" />
       </div>
       ${notesRows}
     </div>
@@ -1025,45 +1069,62 @@ function _renderFdocNotesTab(body, catalog, notes) {
 
 function _renderFdocBinderTab(body, catalog, notes, score) {
   const prof = _fdProfile();
+  const zoneCount = Object.keys(_getSourceItemsDict()).filter((k) => k !== "site_ground").length;
   body.innerHTML = `<div class="pc-container">
-    <div class="insp-card pc-card-accent-blue" style="display:flex; flex-direction:column; gap:12px;">
+    <div class="pc-group-head">
       <div>
-        <h2 class="pc-section-title" style="font-size:1.1rem;">Printable Property Report &amp; Exports</h2>
-        <p class="pc-section-sub">Package verified specs, checklist progress (${score.pct}% closed), safety reminders, and saved notes for contractors, lenders, or your home binder.</p>
+        <h2 class="pc-set-group-title">Printable property report</h2>
+        <p class="pc-set-desc">Export verified specifications, checklist progress (${score.pct}% complete), climate settings, and saved notes for contractors, lenders, or your home binder.</p>
       </div>
-      <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button type="button" class="btn-primary" onclick="exportPropertyDossierHtml()">Export Printable Master Dossier (.html)</button>
-        <button type="button" class="btn-secondary" onclick="exportFieldGapsCsv()">Export Data Gaps CSV</button>
-        <button type="button" class="btn-secondary" onclick="exportFieldNotesCsv()">Export Field Notes CSV</button>
-        <button type="button" class="btn-secondary" onclick="if(typeof window.backupWorkspaceNow==='function'){window.backupWorkspaceNow();}">Backup Property DB Snapshot</button>
-      </div>
-    </div>
-
-    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
-      <div class="insp-card">
-        <div class="insp-label">Verification Coverage</div>
-        <div class="pc-kpi-val" style="color:var(--accent-sky);">${score.pct}%</div>
-        <div class="insp-prose">${score.verifiedCount} verified &middot; ${score.openCount} open &middot; ${score.totalGaps} total</div>
-      </div>
-      <div class="insp-card">
-        <div class="insp-label">Saved Property Notes</div>
-        <div class="pc-kpi-val" style="color:var(--accent-green);">${notes.length}</div>
-        <div class="insp-prose">Saved automatically to your property folder</div>
-      </div>
-      <div class="insp-card">
-        <div class="insp-label">Record Protection</div>
-        <div class="pc-kpi-val" style="color:var(--accent-amber); font-size:1.15rem;">Protected Baseline</div>
-        <div class="insp-prose">Notes and checklist updates are stored separately without modifying original files</div>
+      <div class="pc-group-actions">
+        <button type="button" class="btn-secondary" onclick="exportFieldGapsCsv()">Export checklist CSV</button>
+        <button type="button" class="btn-secondary" onclick="exportFieldNotesCsv()">Export field notes CSV</button>
+        <button type="button" class="btn-secondary" onclick="if(typeof window.backupWorkspaceNow==='function'){window.backupWorkspaceNow();}">Save backup</button>
+        <button type="button" class="btn-primary" onclick="exportPropertyDossierHtml()">Export printable report</button>
       </div>
     </div>
 
-    <div class="insp-card">
-      <h3 class="pc-section-title" style="font-size:1rem; margin-bottom:8px;">What Goes Into Your Printable Master Property Dossier</h3>
-      <div class="insp-prose" style="font-size:var(--pc-fs-sm); line-height:1.65;">
-        &bull; <strong>Property Legal &amp; Datum Block:</strong> ${_fdEsc(prof.name)} (${_fdEsc(prof.parcelId || "Local Parcel")}, ${Number(prof.acreage || 0).toFixed(2)} acres, ${_fdEsc(prof.datumLabel || "EL. 0'-0\"")}).<br />
-        &bull; <strong>Safety &amp; Climate Advisories:</strong> ${Number(prof.climateSnowPsf || 35)} psf snow load / ${Number(prof.climateFrostIn || 36)}" frost baseline and logged safety warnings.<br />
-        &bull; <strong>Structures Registry + Data Gaps Schedule:</strong> All ${Object.keys(_getSourceItemsDict()).length} property zones and ${catalog.length} tracked GAP items with captured values.<br />
-        &bull; <strong>Chronological Field Notes Log:</strong> All ${notes.length} field measurements and observations recorded in this workbench.
+    <div class="pc-metric-strip">
+      <div class="pc-metric-cell">
+        <div class="pc-metric-lbl">Checklist progress</div>
+        <div class="pc-metric-val">${score.pct}%</div>
+        <div class="pc-metric-sub">${score.verifiedCount} verified · ${score.openCount} to check · ${score.totalGaps} total</div>
+      </div>
+      <div class="pc-metric-cell">
+        <div class="pc-metric-lbl">Saved property notes</div>
+        <div class="pc-metric-val">${notes.length}</div>
+        <div class="pc-metric-sub">Saved automatically to your property folder</div>
+      </div>
+      <div class="pc-metric-cell">
+        <div class="pc-metric-lbl">Buildings and areas</div>
+        <div class="pc-metric-val">${zoneCount}</div>
+        <div class="pc-metric-sub">${Number(prof.acreage || 0).toFixed(2)} acres · ${Number(prof.climateSnowPsf || 35)} psf snow load</div>
+      </div>
+    </div>
+
+    <div class="pc-sheet">
+      <div class="pc-sheet-hdr">
+        <span class="pc-sheet-title">Included in the printable report</span>
+      </div>
+      <div style="padding:14px 16px;">
+        <dl class="pc-facts pc-facts-wide">
+          <div>
+            <dt>Property summary</dt>
+            <dd>${_fdEsc(prof.name || "My Property")} · ${_fdEsc(prof.parcelId || "Parcel ID not set")} · ${Number(prof.acreage || 0).toFixed(2)} acres</dd>
+          </div>
+          <div>
+            <dt>Climate and safety</dt>
+            <dd>${Number(prof.climateSnowPsf || 35)} psf ground snow load · ${Number(prof.climateFrostIn || 36)}-inch frost depth${prof.safetyNotes ? ` · ${_fdEsc(prof.safetyNotes)}` : ""}</dd>
+          </div>
+          <div>
+            <dt>Buildings and checklist</dt>
+            <dd>${zoneCount} buildings and site areas · ${catalog.length} checklist items with confirmed measurements</dd>
+          </div>
+          <div>
+            <dt>Records and history</dt>
+            <dd>${notes.length} field notes plus utility accounts, water and soil lab reports, receipts, and property history</dd>
+          </div>
+        </dl>
       </div>
     </div>
   </div>`;

@@ -336,9 +336,9 @@
   function appendPinBadgeIfPinned(box, relPath) {
     if (!box || !getPinByRelPath(relPath)) return;
     const badge = document.createElement("span");
-    badge.textContent = "📌";
+    badge.textContent = "Pinned";
     badge.title = "Pinned to 3D View";
-    badge.style.cssText = "position:absolute;top:4px;right:4px;background:#0284c7;color:#ffffff;font-size:11px;padding:1px 5px;border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,0.35);";
+    badge.style.cssText = "position:absolute;top:6px;right:6px;background:var(--primary);color:var(--primary-foreground);font-size:12px;font-weight:600;padding:2px 6px;border-radius:4px;";
     box.appendChild(badge);
   }
 
@@ -768,8 +768,12 @@
     document.documentElement.classList.toggle("high-contrast", norm === "high-contrast");
     const tBtn = document.getElementById("btn-theme-toggle");
     if (tBtn) {
-      tBtn.textContent = norm === "light" ? "Dark" : "Light";
-      tBtn.setAttribute("aria-label", norm === "light" ? "Switch to Dark theme" : "Switch to Light theme");
+      const toDark = norm === "light";
+      const moon = '<svg class="pc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+      const sun = '<svg class="pc-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+      tBtn.innerHTML = toDark ? moon : sun;
+      tBtn.setAttribute("aria-label", toDark ? "Switch to Dark theme" : "Switch to Light theme");
+      tBtn.title = toDark ? "Switch to Dark theme" : "Switch to Light theme";
     }
     if (typeof sceneDirty !== "undefined") sceneDirty = true;
     if (typeof requestRender === "function") requestRender();
@@ -812,7 +816,7 @@
     if (pathEl) pathEl.value = cfg.workspacePath || (st && st.workspacePath) || "";
     if (statEl) {
       if (!hasTauri) statEl.textContent = "Browser Mode";
-      else statEl.textContent = st && st.exists ? "Connected ✓" : "Path Missing";
+      else statEl.textContent = st && st.exists ? "Connected" : "Path Missing";
     }
     if (themeEl) themeEl.value = normalizeThemeName(cfg.theme);
     if (contEl) contEl.value = String(cfg.contingencyPct !== undefined ? cfg.contingencyPct : 15);
@@ -833,13 +837,22 @@
   }
 
   const SETTINGS_SECTION_TITLES = {
-    general: "General & Contact",
-    appearance: "Appearance & Text",
-    estimates: "Estimates & Units",
-    backups: "Folders & Backups",
-    ai: "Local AI Engine",
-    privacy: "Privacy & Reset",
-    updates: "Updates & Health"
+    general: "General",
+    appearance: "Appearance",
+    estimates: "Estimates",
+    backups: "Backups",
+    ai: "Local AI",
+    privacy: "Privacy",
+    updates: "Updates"
+  };
+
+  window.markSettingsDirty = function (isDirty) {
+    const note = document.getElementById("settings-save-note");
+    if (!note) return false;
+    const dirty = isDirty !== false;
+    note.textContent = dirty ? "You have unsaved changes" : "Changes apply after you save";
+    note.setAttribute("data-state", dirty ? "dirty" : "idle");
+    return dirty;
   };
 
   window.setSettingsSection = function (secId) {
@@ -888,6 +901,7 @@
     const wipeManaged = document.getElementById("set-wipe-managed-props");
     if (wipeManaged) wipeManaged.checked = false;
     populateSettingsModalFields();
+    window.markSettingsDirty(false);
     if (typeof setActiveWorkspace === "function") {
       setActiveWorkspace("settings", { silent: true });
     } else {
@@ -1137,10 +1151,15 @@
     if (rmModal && rmModal.style.display === "flex" && typeof renderRoadmapModal === "function") {
       renderRoadmapModal();
     }
-    window.closeDesktopSettingsModal();
+    const saveNote = document.getElementById("settings-save-note");
+    if (saveNote) {
+      const t = new Date();
+      saveNote.textContent = `Saved at ${t.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+      saveNote.setAttribute("data-state", "saved");
+    }
     showDesktopToast(
-      "Settings Saved",
-      `${window.__desktopAppSettings.ownerName || "Preferences"} · ${window.__desktopAppSettings.contingencyPct}% contingency`,
+      "Settings saved",
+      "Your preferences are stored on this computer.",
       { hideFileActions: true }
     );
   };
@@ -1198,7 +1217,7 @@
         </div>
         <div style="display:flex; gap:6px; align-items:center;">
           <span class="equip-badge ${intOk ? "ACTIVE" : "SAFETY"}">${intOk ? "Integrity OK" : "Check Failed"}</span>
-          <button class="ot-chip" onclick="closeBackupDiffPreviewUI()">Close Preview</button>
+          <button class="ot-chip" onclick="closeBackupDiffPreviewUI()">Close preview</button>
         </div>
       </div>
       ${row("Buildings", d.liveStructures, d.backupStructures, d.deltaStructures)}
@@ -1221,7 +1240,7 @@
     if (!el || !filename) return null;
     el.style.display = "block";
     if (!hasTauri) {
-      el.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px;"><span>Live SQLite backup diff preview runs in ParcelCraft Desktop.</span><button class="ot-chip" onclick="closeBackupDiffPreviewUI()">Close Preview</button></div>`;
+      el.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px;"><span>Live SQLite backup diff preview runs in ParcelCraft Desktop.</span><button class="ot-chip" onclick="closeBackupDiffPreviewUI()">Close preview</button></div>`;
       return null;
     }
     el.innerHTML = `<div style="color:var(--muted-foreground);">Inspecting snapshot ${_escBackupHtml(filename)} (read-only)…</div>`;
@@ -1230,7 +1249,7 @@
       el.innerHTML = window.formatBackupDiffSummaryHtml(diff);
       return diff;
     } catch (err) {
-      el.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px;"><span style="color:var(--accent-red);">Could not inspect backup: ${_escBackupHtml(err)}</span><button type="button" class="ot-chip" onclick="closeBackupDiffPreviewUI()">Close Preview</button></div>`;
+      el.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px;"><span style="color:var(--accent-red);">Could not inspect backup: ${_escBackupHtml(err)}</span><button type="button" class="ot-chip" onclick="closeBackupDiffPreviewUI()">Close preview</button></div>`;
       return null;
     }
   };
@@ -1256,9 +1275,9 @@
             <div style="color:var(--muted-foreground);">${_escBackupHtml(dt)} · ${_escBackupHtml(sizeStr)}</div>
           </div>
           <div style="display:flex; gap:4px; flex-shrink:0;">
-            <button type="button" class="ot-chip" onclick="previewWorkspaceBackupDiffUI('${_escBackupHtml(fn)}')">Preview Diff</button>
+            <button type="button" class="ot-chip" onclick="previewWorkspaceBackupDiffUI('${_escBackupHtml(fn)}')">Preview diff</button>
             ${isPending
-              ? `<button type="button" class="ot-chip" style="background:var(--danger); border-color:var(--danger); color:var(--danger-foreground);" onclick="restoreWorkspaceBackupUI('${_escBackupHtml(fn)}')">Confirm Restore</button><button type="button" class="ot-chip" onclick="promptRestoreBackupUI(null)">Cancel</button>`
+              ? `<button type="button" class="ot-chip" style="background:var(--danger); border-color:var(--danger); color:var(--danger-foreground);" onclick="restoreWorkspaceBackupUI('${_escBackupHtml(fn)}')">Confirm restore</button><button type="button" class="ot-chip" onclick="promptRestoreBackupUI(null)">Cancel</button>`
               : `<button type="button" class="ot-chip" onclick="promptRestoreBackupUI('${_escBackupHtml(fn)}')">Restore</button>`}
           </div>
         </div>`;
@@ -1271,7 +1290,7 @@
     if (!sumEl) return null;
     const diag = typeof window.getParcelCraftDiagnostics === "function"
       ? window.getParcelCraftDiagnostics()
-      : { version: "7.0.0", structureCount: 0, roomCount: 0, scenarioCount: 0, lastFrameMs: 0, frameCount: 0, renderErrors: 0 };
+      : { version: "7.1.0", structureCount: 0, roomCount: 0, scenarioCount: 0, lastFrameMs: 0, frameCount: 0, renderErrors: 0 };
     if (!hasTauri) {
       if (badgeEl) {
         badgeEl.textContent = diag.renderErrors === 0 ? "Healthy" : `${diag.renderErrors} Render Warn`;
@@ -1311,30 +1330,37 @@
     if (!hwEl || !listEl) return null;
 
     const renderCatalog = (models, recId) => {
-      listEl.innerHTML = models.map((m) => {
-        const isRec = m.id === recId;
-        const statusTxt = m.installed
-          ? (m.validGguf ? `Installed (${m.sizeGb} GB)` : "Invalid GGUF")
-          : `${m.sizeGb} GB · min ${m.minRamGb} GB RAM`;
-        const delBtn = m.installed && hasTauri
-          ? `<button class="ot-chip" onclick="deleteLocalAiModelUI('${_escBackupHtml(m.filename)}')">Remove</button>`
-          : "";
-        return `
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:5px 8px; border:1px solid var(--border); border-radius:6px; background:var(--background);">
-            <div style="min-width:0;">
-              <strong>${_escBackupHtml(m.name)}</strong>${isRec ? ' <span class="equip-badge ACTIVE">Best Fit</span>' : ""}${m.supportsVision ? ' <span class="gap-chip">Vision</span>' : ""}
-              <div style="color:var(--muted-foreground); font-size:12px;">${_escBackupHtml(m.filename)} · ${_escBackupHtml(statusTxt)}</div>
-            </div>
-            <div style="display:flex; gap:4px; flex-shrink:0;">${delBtn}</div>
-          </div>`;
-      }).join("");
+      listEl.innerHTML = `<div class="pc-set-group">
+        <h3 class="pc-set-group-title">Suggested local models</h3>
+        <div class="pc-set-card">${models.map((m) => {
+          const isRec = m.id === recId;
+          const statusTxt = m.installed
+            ? (m.validGguf ? `Installed (${m.sizeGb} GB)` : "Invalid model file")
+            : `${m.sizeGb} GB · requires ${m.minRamGb} GB memory`;
+          const delBtn = m.installed && hasTauri
+            ? `<button type="button" class="pc-btn-ghost pc-btn-ghost-danger" onclick="deleteLocalAiModelUI('${_escBackupHtml(m.filename)}')">Remove</button>`
+            : "";
+          return `
+            <div class="pc-item-row">
+              <div class="pc-item-row-main">
+                <div class="pc-item-row-name">
+                  <strong>${_escBackupHtml(m.name)}</strong>
+                  ${isRec ? '<span class="pc-status-tag">Recommended</span>' : ""}
+                  ${m.supportsVision ? '<span class="pc-status-tag">Photo reading</span>' : ""}
+                </div>
+                <div class="equip-meta">${_escBackupHtml(m.filename)} · ${_escBackupHtml(statusTxt)}</div>
+              </div>
+              ${delBtn ? `<div class="pc-item-row-actions">${delBtn}</div>` : ""}
+            </div>`;
+        }).join("")}</div>
+      </div>`;
     };
 
     if (!hasTauri) {
       window.__localAiEngineOnline = false;
-      hwEl.textContent = "Browser Preview · Built-in offline copilot active (zero cloud calls). Open ParcelCraft Desktop to detect RAM, Ollama, LM Studio, or local GGUF models.";
-      if (stEl) { stEl.textContent = "Built-In Copilot"; stEl.className = "equip-badge ACTIVE"; }
-      if (badgeEl) badgeEl.textContent = "Offline Built-In Copilot";
+      hwEl.textContent = "Using the built-in assistant. Open the desktop app to detect local AI engines and models on this computer.";
+      if (stEl) { stEl.textContent = "Built-in assistant"; stEl.className = "equip-badge ACTIVE"; }
+      if (badgeEl) badgeEl.textContent = "Built-in assistant";
       renderCatalog([
         { id: "qwen3-4b-q4", name: "Fast Laptop (Qwen3 4B Q4)", filename: "qwen3-4b-instruct-q4_k_m.gguf", sizeGb: 2.5, minRamGb: 8, supportsVision: false, installed: false, validGguf: false },
         { id: "qwen3-8b-q4", name: "Recommended (Qwen3 8B Q4)", filename: "qwen3-8b-instruct-q4_k_m.gguf", sizeGb: 5.2, minRamGb: 12, supportsVision: false, installed: false, validGguf: false },
@@ -1350,10 +1376,10 @@
       if (running && epEl) epEl.value = running.baseUrl;
       hwEl.textContent = `${rep.hardware.summary} · Models folder: ${rep.modelsDir}`;
       if (stEl) {
-        stEl.textContent = running ? `Connected: ${running.label}` : "Built-In Copilot";
+        stEl.textContent = running ? `Connected: ${running.label}` : "Built-in assistant";
         stEl.className = `equip-badge ${running ? "ACTIVE" : "MAINTENANCE"}`;
       }
-      if (badgeEl) badgeEl.textContent = running ? `Local AI: ${running.label}` : "Offline Built-In Copilot";
+      if (badgeEl) badgeEl.textContent = running ? `Local AI: ${running.label}` : "Built-in assistant";
       renderCatalog(rep.models || [], rep.hardware.recommendedModelId);
       return rep;
     } catch (err) {
@@ -1435,7 +1461,7 @@
     if (statEl) statEl.textContent = "Restoring…";
     try {
       const res = await invoke("restore_workspace_backup", { filename });
-      if (statEl) statEl.textContent = "✓ Restored";
+      if (statEl) statEl.textContent = "Restored";
       if (_hydrateWorkspaceFn) await _hydrateWorkspaceFn(true);
       await window.refreshWorkspaceBackupsUI();
       showDesktopToast("Backup Restored", `Restored ${filename}. Safety copy saved to ${res.relPath}`, { hideFileActions: true });
@@ -1470,7 +1496,7 @@
     if (statEl) statEl.textContent = "Backing up…";
     try {
       const res = await invoke("backup_workspace_metadata");
-      if (statEl) statEl.textContent = `✓ Saved (${_formatBackupBytes(res.totalBytes)})`;
+      if (statEl) statEl.textContent = `Saved (${_formatBackupBytes(res.totalBytes)})`;
       showDesktopToast("Backup Complete", `Saved snapshot -> ${res.relPath}`, { hideFileActions: true });
       await window.refreshWorkspaceBackupsUI();
     } catch (err) {
@@ -1990,11 +2016,11 @@
     const brand = document.getElementById("brand-property-btn") || document.querySelector(".brand-pill");
     const prof = (typeof getActivePropertyProfile === "function") ? getActivePropertyProfile() : (window.__activePropertyProfile || {});
     if (brand) {
-      const codeTxt = (prof && prof.code) || (status && status.propertyCode) || "PROP-01";
-      brand.textContent = codeTxt;
+      const nameTxt = String((prof && prof.name) || (status && status.propertyName) || "My Property").trim() || "My Property";
+      brand.textContent = nameTxt.length > 20 ? nameTxt.slice(0, 18) + "…" : nameTxt;
       if (status && status.exists) {
         const photoCnt = status.totalPhotoCount || status.photoCount || 0;
-        brand.title = `ParcelCraft Desktop · ${prof.name || status.propertyName || codeTxt} · ${status.workspacePath} (${photoCnt} photos)`;
+        brand.title = `${nameTxt} · ${status.workspacePath} (${photoCnt} photos) — Click to switch or edit your property`;
       } else {
         brand.title = "Switch, Create, or Configure Active Property";
       }

@@ -18,390 +18,390 @@ function _firstUnlockedScenarioId() {
 const STUDIO_GUIDES = [
   {
     id: "tour",
-    icon: "🧭",
-    short: "Start Here: Tour",
-    title: "Start Here: 5-Step ParcelCraft Tour",
-    subtitle: "Learn how to set up your property, look inside walls, plan projects safely, and export contractor shopping lists and plans.",
+    icon: "",
+    short: "Getting started",
+    title: "Getting started with ParcelCraft",
+    subtitle: "Learn how to set up your property, look inside walls, plan projects safely, and export shopping lists and drawings.",
     steps: [
       {
         id: "tour_1",
-        title: "Move Around Your Property & Saved Views",
-        detail: "Drag in 3D View to rotate around your yard. Hold Shift+Drag to pan, scroll to zoom, and use the bottom Dock (Exterior / Inside / Underground) or Panels -> Views to jump cleanly between angles.",
-        tip: "Click any building, room, switch, or pipe directly in 3D to see details on the right.",
-        actionLabel: "Open Saved Views ★",
+        title: "Move around your property and saved views",
+        detail: "Drag in 3D View to rotate around your land. Hold Shift+Drag to pan, scroll to zoom, and use the bottom dock (Exterior, Inside, Underground) or Panels › Views to jump between camera angles.",
+        tip: "Click any building, room, switch, or pipe directly in 3D to inspect details on the right.",
+        actionLabel: "Open saved views",
         actionKey: "open_bookmarks"
       },
       {
         id: "tour_2",
-        title: "See Inside Walls, Attic & Underground",
-        detail: "Click Inside or Underground on the bottom 3D dock (or press U for See-Through Walls) to view interior rooms, wires, outlets, pipes, and buried utilities. Drag Pull Layers Apart (X) in Panels -> Layers to separate walls and roof.",
-        tip: "Double-click any internal wire, switch, or pipe while inspecting to zoom right to it.",
-        actionLabel: "See Inside Rooms Now",
+        title: "See inside walls, attics, and underground",
+        detail: "Click Inside or Underground on the bottom 3D dock (or press U) to view interior rooms, wiring, outlets, pipes, and buried lines. Drag Pull layers apart (X) in Panels › Layers to separate roofs and walls.",
+        tip: "Double-click any wire, switch, or pipe while inspecting to focus the camera on it.",
+        actionLabel: "See inside rooms",
         actionKey: "cut_l1"
       },
       {
         id: "tour_3",
-        title: "Protect Existing Buildings — Plan Safely in Projects",
-        detail: "Your existing property baseline stays read-only so real measurements are never overwritten. Open Panels -> Renovate or Projects on the left sidebar to copy or start a project plan for additions, outlets, plumbing, or walls.",
-        tip: "Switch View Mode to Compare Differences in Panels -> Renovate to highlight new and removed items.",
-        actionLabel: "Open Renovation Panel",
+        title: "Plan changes without touching existing buildings",
+        detail: "Your existing property baseline stays read-only so real measurements are never overwritten. Open Panels › Renovate or Projects on the left sidebar to start a plan for additions, outlets, plumbing, or walls.",
+        tip: "Switch View mode to Compare differences in Panels › Renovate to highlight added and removed items.",
+        actionLabel: "Open renovation planner",
         actionKey: "open_planner"
       },
       {
         id: "tour_4",
-        title: "Manage Property Photos, Manuals & Checklist",
-        detail: "Open Panels -> Photos (H) to browse property photos and pin them to 3D angles, or click Library on the left sidebar to verify remaining property details and add room notes.",
-        tip: "In Photo Preview, click 'Overlay on 3D' to compare a real photo directly against the 3D view.",
-        actionLabel: "Open Photos Panel",
+        title: "Organize photos, notes, and missing details",
+        detail: "Open Panels › Photos (H) to browse property photos and pin them to 3D viewpoints, or open Library on the left sidebar to confirm remaining property details and record room notes.",
+        tip: "In photo preview, click Overlay on 3D to compare a real photo directly against the 3D model.",
+        actionLabel: "Open photos panel",
         actionKey: "open_photos"
       },
       {
         id: "tour_5",
-        title: "Export Shopping Lists, Checklists & Backups",
-        detail: "Every project plan builds a Hardware Store Shopping List with waste allowance, a permit inspection checklist, and printable drawings — all saved locally to your property folder.",
-        tip: "Open Settings on the bottom-left sidebar anytime to create an instant property backup.",
-        actionLabel: "Open Shopping List",
+        title: "Export shopping lists, checklists, and backups",
+        detail: "Every project plan generates a shopping list with waste allowance, an inspection checklist, and printable drawings — all stored locally in your property folder.",
+        tip: "Open Settings on the bottom-left sidebar anytime to save an instant backup.",
+        actionLabel: "Open shopping list",
         actionKey: "open_shop"
       }
     ]
   },
   {
     id: "doc_room",
-    icon: "📸",
-    short: "Document a Room",
-    title: "How to Document a Room or Outbuilding",
-    subtitle: "Check off missing details, link property photos to 3D rooms, and verify measurements cleanly.",
+    icon: "",
+    short: "Document a room",
+    title: "Document a room or outbuilding",
+    subtitle: "Confirm missing details, link property photos to 3D rooms, and record measurements cleanly.",
     steps: [
       {
         id: "doc_1",
-        title: "Focus on the Room in 3D",
-        detail: "Use the top Jump selector or click Inside on the bottom dock to slice roofs away and inspect rooms inside any building.",
-        tip: "Click any wall, switch, or pipe inside a room to see whether it is Confirmed or Estimated on the right.",
-        actionLabel: "Open Property Library",
+        title: "Focus on the room in 3D",
+        detail: "Use the top Jump menu or click Inside on the bottom dock to slice roofs away and inspect rooms inside any building.",
+        tip: "Click any wall, switch, or pipe inside a room to see its recorded dimensions on the right.",
+        actionLabel: "Open library",
         actionKey: "open_gaps"
       },
       {
         id: "doc_2",
-        title: "Check Evidence Levels in Panels -> Items",
-        detail: "Click Panels -> Items -> Photos/Verify to see which rooms still need real measurements or photos.",
+        title: "Check photo coverage in Panels › Items",
+        detail: "Open Panels › Items › Photos to see which rooms still need confirmed measurements or photos.",
         tip: "Use Search (/) anytime to jump straight to any room, breaker panel, or project.",
-        actionLabel: "Open Photo Coverage Lens",
+        actionLabel: "Open photo coverage",
         actionKey: "open_tree_verify"
       },
       {
         id: "doc_3",
-        title: "Filter Property Photos & Pin 3D Angles",
-        detail: "Press H for Photos, enable 'Match Active' to show photos for the selected building or room, click any photo, and click 'Pin to 3D View' to place a clickable camera pin.",
-        tip: "Any photos added to your property folder appear automatically on rescan.",
-        actionLabel: "Open Photos Panel (Match Active)",
+        title: "Pin property photos to 3D angles",
+        detail: "Press H for Photos, filter to the active building or room, open any photo, and click Pin to 3D view to place a clickable camera marker.",
+        tip: "Photos added to your property folder appear automatically when rescanned.",
+        actionLabel: "Open photos panel",
         actionKey: "open_photos"
       }
     ]
   },
   {
     id: "xray_explode",
-    icon: "⚡",
-    short: "See Inside Walls",
-    title: "See Inside Walls, Framing & Utilities",
-    subtitle: "Inspect hidden wires, plumbing lines, vents, and construction layers without changing your saved property.",
+    icon: "",
+    short: "See inside walls",
+    title: "See inside walls, framing, and utilities",
+    subtitle: "Inspect hidden wiring, plumbing lines, vents, and framing layers without altering your saved property.",
     steps: [
       {
         id: "xray_1",
-        title: "See Through Walls & Roofs (U)",
-        detail: "Press U (or switch to Pro Mode and click See-Through Walls) to make siding, drywall, and roofing semi-transparent while keeping studs, breaker panels, switches, pipes, and vents solid and clickable.",
-        tip: "While planning electrical, plumbing, or HVAC additions, Wall See-Through turns on automatically.",
-        actionLabel: "Toggle Wall See-Through Now",
+        title: "See through walls and roofs (U)",
+        detail: "Press U (or click Pipes & Wires in the top bar) to make siding, drywall, and roofing semi-transparent while keeping studs, breaker panels, outlets, pipes, and vents solid and clickable.",
+        tip: "While placing electrical, plumbing, or HVAC items, wall see-through turns on automatically.",
+        actionLabel: "Toggle wall see-through",
         actionKey: "toggle_mep"
       },
       {
         id: "xray_2",
-        title: "Pull Layers Apart (X) & Browse Utilities",
-        detail: "Press X (or drag Pull Layers Apart in Panels -> Layers) to separate roofs, siding, trusses, and framing. Switch Panels -> Items -> Systems to follow wiring and water lines end to end.",
-        tip: "Use Checks in Panels -> Items to catch switches or wires passing through doorways or windows.",
-        actionLabel: "Open Object Tree -> Systems",
+        title: "Pull layers apart (X) and trace systems",
+        detail: "Press X (or use Panels › Layers) to separate roofs, siding, trusses, and framing. Switch Panels › Items › Systems to trace wiring and water runs end to end.",
+        tip: "Use Checks in Panels › Items to spot outlets or lines passing through doorways or windows.",
+        actionLabel: "Open systems tree",
         actionKey: "open_tree_systems"
       }
     ]
   },
   {
     id: "plan_project",
-    icon: "🛠️",
-    short: "Plan a Project",
-    title: "Plan & Cost a Renovation End-to-End",
-    subtitle: "Clone a starter scenario or create a fresh one, place 1-click kits or custom framing/MEP runs, run QA, and generate store orders.",
+    icon: "",
+    short: "Plan a project",
+    title: "Plan and price a renovation",
+    subtitle: "Start an editable plan, place rooms or utility runs in 3D, run project checks, and build material orders.",
     steps: [
       {
         id: "plan_1",
-        title: "Pick or Clone an Unlocked Scenario",
-        detail: "Open Projects (B), choose a starter scenario like 'Garage Finish & EV Drop' (or click Clone / + New Scenario) so As-Built remains untouched. Use Undo (Ctrl+Z) / Redo (Ctrl+Y) freely.",
-        tip: "Use Phase tags (P1 / P2 / P3) to sequence demolition, rough-in, and finish trim within one scenario.",
-        actionLabel: "Open Starter Scenario",
+        title: "Select or copy an editable plan",
+        detail: "Open Panels › Renovate (B) and choose an editable plan (or create a new one) so your existing property baseline remains untouched. Undo (Ctrl+Z) and Redo (Ctrl+Y) work on every change.",
+        tip: "Assign stages to organize preparation, rough-in, and finish work inside one plan.",
+        actionLabel: "Open starter plan",
         actionKey: "clone_garage"
       },
       {
         id: "plan_2",
-        title: "Drop a 1-Click Quick Kit or Draw Individually",
-        detail: "Switch to Build Modes, pick a trade (Framing, Elec, Plumb, HVAC, Env, Site), and either click a 1-Click Quick Assembly Kit (drops at your current camera focus!) or select an individual tool (1-Click, 2-Pt Wall/Beam, Area Slab, Multi-Pt Pipe/Wire).",
-        tip: "Hover near existing scenario corners to magnetically SNAP within 1.5' (hold Alt anytime to disable snapping).",
-        actionLabel: "Open Build Modes & Kits",
+        title: "Place starter kits or draw runs in 3D",
+        detail: "Switch to Build tools, choose a trade (Framing, Electrical, Plumbing, HVAC, Envelope, or Site), and drop a quick assembly kit or draw walls, slabs, pipes, and circuits point by point.",
+        tip: "Corners snap automatically within 1.5 ft; hold Alt while drawing to move freely.",
+        actionLabel: "Open build tools",
         actionKey: "open_build_kits"
       },
       {
         id: "plan_3",
-        title: "Adjust Elements Directly in 3D",
-        detail: "With Select/Edit active (or Alt+Drag anytime), drag cyan V1/V2 corner handles to stretch walls, pipes, or wires live with cost readouts, or drag the body to relocate on the snapped workplane.",
-        tip: "Click any proposed item in the Scope list or Info drawer to edit exact Z0/Z1 elevations, Rotation, Material Spec, or Contractor Notes.",
-        actionLabel: "Run Code & Clash QA",
+        title: "Adjust dimensions and specs in 3D",
+        detail: "Drag corner handles in 3D to stretch walls, pipes, or wires with live material updates, or select any added item to edit exact heights, specifications, and notes.",
+        tip: "Run Project checks anytime to catch doorway clearances, panel heights, and frost depth issues.",
+        actionLabel: "Open project checks",
         actionKey: "open_qa"
       },
       {
         id: "plan_4",
-        title: "Generate Permit Checklists & Hardware Orders",
-        detail: "Run 'Code QA' to catch opening clashes, NEC panel heights, and frost depth issues; open 'Permit Checklist' for local inspector sign-offs; and open 'Order List' to group SKUs by hardware store aisle with waste allowance.",
-        tip: "Use 'Plans' in Projects to generate a printable contractor drawing package with 3D view, Ortho Plan, Elevation & BOM.",
-        actionLabel: "Open Permit Checklist",
+        title: "Review inspection stages and shopping lists",
+        detail: "Open Inspection checklist to track sign-offs from site prep through final walkthrough, and open Shopping list to group materials by store department with waste allowance.",
+        tip: "Export CSV shopping lists or printable summaries directly to your property folder.",
+        actionLabel: "Open inspection checklist",
         actionKey: "open_checklist"
       }
     ]
   },
   {
     id: "tape_build",
-    icon: "📏",
-    short: "Tape -> Build",
-    title: "Measure 3D Distances & Convert Tape to Build",
-    subtitle: "Survey existing spans or clearances in 3D, then turn your measured polyline directly into walls, conduit, piping, or fencing.",
+    icon: "",
+    short: "Measure and build",
+    title: "Measure distances and build along the tape",
+    subtitle: "Measure spans or clearances in 3D, then convert your measured path directly into walls, conduit, piping, or fencing.",
     steps: [
       {
         id: "tape_1",
-        title: "Start Survey Tape (M) & Pick 2+ Points",
-        detail: "Press M (or click Tape in the top bar), click point A on any floor, wall, or ground surface, then click point B (or multiple corners). The bottom-right readout shows exact feet-inches, ΔW, ΔN, and ΔEL.",
-        tip: "Hold Shift while measuring walls or runs if you want clean orthogonal readings in 3D.",
-        actionLabel: "Activate Survey Tape (M)",
+        title: "Start the tape measure (M) and click points",
+        detail: "Press M (or click Tape in the top bar), click a start point on any floor, wall, or ground surface, then click one or more end points to read exact feet and inches.",
+        tip: "Hold Shift while measuring to lock along straight horizontal or vertical axes.",
+        actionLabel: "Start tape measure",
         actionKey: "start_tape"
       },
       {
         id: "tape_2",
-        title: "Click 'Build Along Tape'",
-        detail: "Whenever an unlocked Scenario is active and 2+ tape points are placed, a 'Build Along Tape' control appears right inside the green measurement pill. Pick Stud Wall, Wire/Conduit, PEX, PVC DWV, LP Gas, Duct, Fence, or Trench and click Build Along Tape.",
-        tip: "You can still Undo (Ctrl+Z) or drag cyan V1/V2 vertex handles afterward to fine-tune.",
-        actionLabel: "Open Projects Studio",
+        title: "Convert measurements into 3D runs",
+        detail: "When an editable plan is active and two or more tape points are placed, select a wall, wire, pipe, duct, fence, or trench type in the measurement bar and click Build along tape.",
+        tip: "Use Ctrl+Z to undo or drag corner handles afterward to fine-tune the run.",
+        actionLabel: "Open renovation planner",
         actionKey: "open_planner"
       }
     ]
   },
   {
     id: "budget_backup",
-    icon: "💲",
-    short: "Prices & Backups",
-    title: "Local Price Book, Roadmap & SQLite Snapshots",
-    subtitle: "Calibrate pricing to local supplier quotes, track multi-project budgets with contingency, and snapshot your property database.",
+    icon: "",
+    short: "Prices and backups",
+    title: "Price book, project roadmap, and backups",
+    subtitle: "Match unit prices to local quotes, combine multiple plans into one roadmap, and save local backups.",
     steps: [
       {
         id: "bgt_1",
-        title: "Customize Material Rates & Labor Rate",
-        detail: "Open Projects -> Price Book to override default unit costs ($/LF, $/SF, $/ea) for any stud, wire spool, PEX coil, concrete mix, or fixture, and optionally enter your $/hr DIY or contractor labor valuation.",
-        tip: "Saving Price Book recalculates every Scenario card, Compare table, Order List, and Roadmap immediately inside SQLite.",
-        actionLabel: "Open Local Price Book",
+        title: "Customize material and labor rates",
+        detail: "Open Projects › Planning tools › Price book to override unit costs for lumber, wire, pipe, concrete, or fixtures, and set your hourly labor rate.",
+        tip: "Saving the price book updates every plan estimate, comparison, shopping list, and roadmap immediately.",
+        actionLabel: "Open price book",
         actionKey: "open_costbook"
       },
       {
         id: "bgt_2",
-        title: "Combine Projects in Master Roadmap",
-        detail: "Open Roadmap to check/uncheck which scenarios are in scope, see Phase 1->3 roll-ups, inspect contingency (configured in Settings), and catch overlapping demolition targets across scenarios.",
-        tip: "Click 'Order List' inside Roadmap to merge shopping SKUs across ALL checked projects at once.",
-        actionLabel: "Open Master Roadmap",
+        title: "Roll up plans in Project roadmap",
+        detail: "Open Project roadmap to choose which plans are in scope, review totals by stage with contingency, and spot overlapping demolition items.",
+        tip: "Open Shopping list from Project roadmap to combine materials across all selected plans.",
+        actionLabel: "Open project roadmap",
         actionKey: "open_roadmap"
       },
       {
         id: "bgt_3",
-        title: "Create Instant Property DB Backups",
-        detail: "Open Settings on the bottom-left rail and click 'Backup Property DB Snapshot' to write an atomic SQLite snapshot into your workspace Backups/ folder.",
-        tip: "Backups folders are automatically excluded from Photo Vault and Docs Vault indexes so your libraries stay clutter-free.",
-        actionLabel: "Open Desktop Settings",
+        title: "Save instant property backups",
+        detail: "Open Settings › Backups on the bottom-left sidebar and click Save backup to create a verified snapshot in your property Backups folder.",
+        tip: "You can preview differences against your live property before restoring any backup.",
+        actionLabel: "Open settings",
         actionKey: "open_settings"
       }
     ]
   },
   {
     id: "portfolio",
-    icon: "📊",
-    short: "Projects & Budget",
-    title: "Manage Home Projects, Budgets & Savings",
-    subtitle: "Track project readiness, compare contractor vs DIY options, simulate monthly savings timelines, and launch any project in 3D.",
+    icon: "",
+    short: "Projects and budget",
+    title: "Manage projects, budgets, and savings",
+    subtitle: "Track project readiness, compare DIY and contractor options, plan monthly savings, and open any project in 3D.",
     steps: [
       {
         id: "port_1",
-        title: "Track Readiness & Step Order",
-        detail: "Open Projects on the left sidebar to see all planned improvements. Each project updates Ready vs Waiting automatically — marking an earlier step Done unlocks the projects after it.",
-        tip: "Click any Waiting On or Enables Next button inside a card to jump right to the linked project.",
-        actionLabel: "Open Projects Workspace",
+        title: "Track project readiness and prerequisites",
+        detail: "Open Projects on the left sidebar to review all planned improvements. Marking an earlier project Done automatically unlocks the projects that depend on it.",
+        tip: "Filter by Ready to focus on work that has no remaining prerequisites.",
+        actionLabel: "Open projects",
         actionKey: "open_portfolio"
       },
       {
         id: "port_2",
-        title: "Compare Options & Monthly Savings Timeline",
-        detail: "Pick DIY vs Contractor options on any card, enter Paid $ amounts, and drag the monthly budget slider in Budget & Timeline to recalculate time to save and improvement vs repair totals.",
-        tip: "All choices, statuses, receipts, and budget settings save automatically in your property database.",
-        actionLabel: "Open Projects Workspace",
+        title: "Plan monthly budgets and track receipts",
+        detail: "Enter your monthly savings target on the Budget tab to calculate timeline length, and log invoices on the Receipts tab to separate home improvements from routine repairs.",
+        tip: "All statuses, receipts, and budget settings save automatically to your property folder.",
+        actionLabel: "Open projects",
         actionKey: "open_portfolio"
       },
       {
         id: "port_3",
-        title: "Open Any Project Directly in 3D",
-        detail: "Click 'Show in 3D' to zoom straight to that building or room, or click 'Plan in 3D' to open its renovation plan in the 3D builder.",
-        tip: "Export projects to CSV or print a Summary anytime from the Projects header.",
-        actionLabel: "Open Projects Workspace",
+        title: "Jump from any project straight into 3D",
+        detail: "Click Show in 3D on any project row to focus on that building or room, or click Plan in 3D to open its editable plan in the 3D viewport.",
+        tip: "Use the Export menu in Projects to download CSV spreadsheets or printable bid packets.",
+        actionLabel: "Open projects",
         actionKey: "open_portfolio"
       }
     ]
   },
   {
     id: "utilities",
-    icon: "⚡",
-    short: "Utilities & Water",
-    title: "Check Breaker Panels, Power Capacity & Water Lines",
-    subtitle: "View breaker boards, test main panel room for EVs or shop tools, and track outdoor water line winterizing.",
+    icon: "",
+    short: "Utilities and water",
+    title: "Breaker panels, power capacity, and water lines",
+    subtitle: "Document breaker directories, check main service capacity, and track seasonal water shutoffs.",
     steps: [
       {
         id: "util_1",
-        title: "Browse Breaker Panels & Circuits",
-        detail: "Open Utilities on the left sidebar to view every main and sub-panel side by side, log traced breakers, or print a panel directory card for the breaker box door.",
-        tip: "Click 'Show in 3D' on any panel to highlight that building and open its utilities list.",
-        actionLabel: "Open Breaker Panels",
+        title: "Document breaker panels and circuits",
+        detail: "Open Utilities on the left sidebar to view odd and even breaker slots side by side, update circuit labels, or print a door directory card.",
+        tip: "Click Show in 3D on any panel to highlight that building in the 3D view.",
+        actionLabel: "Open breaker panels",
         actionKey: "open_util_panels"
       },
       {
         id: "util_2",
-        title: "Check Home Power Capacity",
-        detail: "Open Power Capacity to compare 100A vs 200A main service with optional 50A EV chargers or shop tools, including any loads added in your active 3D project plan.",
-        tip: "Keep estimated utilization under 85% before adding large continuous loads.",
-        actionLabel: "Check Power Capacity",
+        title: "Check main electrical service capacity",
+        detail: "Open Power capacity to estimate electrical demand across your home and test large additions such as EV chargers, shop tools, or heat pumps.",
+        tip: "Keep estimated demand comfortably below your main breaker rating before adding continuous loads.",
+        actionLabel: "Check power capacity",
         actionKey: "open_util_nec"
       },
       {
         id: "util_3",
-        title: "Track Winter Water Shutoffs & Freeze Risk",
-        detail: "Open Water & Winterizing to filter seasonal lines, mark drains/blowouts with dates, and click 'Show Pipe in 3D' to see buried lines underground.",
-        tip: "Always drain or blow out shallow outdoor lines before the first hard freeze.",
-        actionLabel: "Open Water & Winterizing",
+        title: "Track buried water lines and winterizing",
+        detail: "Open Water lines to filter seasonal runs, mark lines drained before freezing weather, and view buried runs in 3D.",
+        tip: "Shallow lines buried 3 feet deep or less are flagged automatically until winterized.",
+        actionLabel: "Open water lines",
         actionKey: "open_util_water"
       }
     ]
   },
   {
     id: "field_docs",
-    icon: "📋",
-    short: "Property Library",
-    title: "Property Checklist, Notes & Printable Report",
-    subtitle: "Check off missing property details, copy phone photo prompts, log notes, and export a printable property binder.",
+    icon: "",
+    short: "Property library",
+    title: "Checklist, field notes, and printable report",
+    subtitle: "Confirm missing measurements, record notes with camera angles, compare photos, and print a property report.",
     steps: [
       {
         id: "fdoc_1",
-        title: "Check Off Missing Building & Room Details",
-        detail: "Open Library on the left sidebar to see your completion progress, add measurements to any item, and mark items Verified as you confirm them.",
-        tip: "All updates save automatically to your property folder.",
-        actionLabel: "Open Property Library",
+        title: "Confirm missing building and site details",
+        detail: "Open Library on the left sidebar to view items worth measuring or photographing, enter confirmed values, and mark items Verified.",
+        tip: "Click any category summary at the top of Missing details to filter the list.",
+        actionLabel: "Open library",
         actionKey: "open_field_docs"
       },
       {
         id: "fdoc_2",
-        title: "Save Notes & Copy Phone Walkthrough Prompts",
-        detail: "Switch to Notes & Photo List to record measurements with a 3D camera angle, or copy the phone walkthrough prompt while taking photos on-site.",
-        tip: "Clicking 'Show in 3D' on a saved note jumps right back to that room or saved angle.",
-        actionLabel: "Open Notes & Photo List",
+        title: "Record field notes and walkthrough prompts",
+        detail: "Switch to Field notes to save measurements alongside your current 3D camera angle, or copy a walkthrough checklist before taking photos outside.",
+        tip: "Click Show in 3D on any saved note to return to that exact building or camera view.",
+        actionLabel: "Open field notes",
         actionKey: "open_field_notes"
       },
       {
         id: "fdoc_3",
-        title: "Print Your Property Summary Binder",
-        detail: "Switch to Printable Report to open a formatted HTML property binder covering buildings, equipment, utilities, projects, maintenance, and notes.",
-        tip: "Great for contractors, insurance renewals, or selling your home.",
-        actionLabel: "Open Printable Report",
+        title: "Export your printable property report",
+        detail: "Switch to Printable report to export a formatted document covering buildings, climate settings, utilities, maintenance schedules, receipts, and notes.",
+        tip: "Useful for contractor walkthroughs, insurance records, or home binders.",
+        actionLabel: "Open printable report",
         actionKey: "open_field_binder"
       }
     ]
   },
   {
     id: "eng_cad",
-    icon: "📐",
-    short: "CAD, Calc & Bids",
-    title: "2D CAD DXF/SVG, Engineering Calculators, Gantt & Quotes",
-    subtitle: "Export true-scale CAD DXF/SVG plans, size rafters for local snow loads & frost footings, view Gantt schedules, and compare vendor quotes.",
+    icon: "",
+    short: "Drawings and bids",
+    title: "2D plans, site calculators, schedules, and bids",
+    subtitle: "Export true-scale 2D DXF and SVG drawings, run snow and footing calculations, review project schedules, and compare contractor bids.",
     steps: [
       {
         id: "eng_1",
-        title: "Export 2D DXF & Vector SVG Architectural Plans",
-        detail: "Switch to Pro Mode and open Panels -> CAD/Eng to preview your active plan in 2D with dimensions and export layered .DXF or .SVG.",
-        tip: "Select any project plan before opening CAD/Eng to generate trade-layered drawings immediately.",
-        actionLabel: "Open 2D CAD Exporter",
+        title: "Export 2D DXF and SVG floor plans",
+        detail: "Open Projects › Planning tools › Drawings and calculators to preview your active plan in true scale and export AutoCAD DXF or vector SVG drawings.",
+        tip: "Enable existing building outlines to include reference footprints when starting a new plan.",
+        actionLabel: "Open floor plans",
         actionKey: "open_eng_cad"
       },
       {
         id: "eng_2",
-        title: "Check Local Snow Load, Frost Concrete & Well/LP Sizing",
-        detail: "Switch to Calculators to validate rafter spans for your local snow load, estimate concrete with frost footing depth, and check propane/well sizing.",
-        tip: "Update local snow load & frost depth anytime inside Properties -> Profile & Climate.",
-        actionLabel: "Open Engineering Calculators",
+        title: "Run snow load, concrete, and pump calculators",
+        detail: "Switch to Site calculators to check rafter clear spans for your snow load, estimate ready-mix concrete or 80-lb bags, and size well pumps.",
+        tip: "Climate snow load and frost depth sync automatically from Properties › Property details.",
+        actionLabel: "Open site calculators",
         actionKey: "open_eng_calc"
       },
       {
         id: "eng_3",
-        title: "Review Schedule & Compare Contractor Quotes",
-        detail: "Use Gantt Schedule to sequence projects by prerequisites and warm-ground seasons, then record bids in Contractor Bids against project estimates.",
-        tip: "All contractor bids save automatically in your property database.",
-        actionLabel: "Open Gantt Scheduler",
+        title: "Review the multi-month project schedule",
+        detail: "Switch to Project schedule to see projects sequenced by prerequisites and seasonal warm-weather windows.",
+        tip: "Change the start month to align outdoor concrete and trench work with frost-free months.",
+        actionLabel: "Open project schedule",
         actionKey: "open_eng_gantt"
       },
       {
         id: "eng_4",
-        title: "Track Vendor Bids Side-by-Side",
-        detail: "Compare Shortlisted, Awarded, and Received contractor quotes per WP-code with automatic Lowest Bid badges and CSV export.",
-        tip: "Export Quotes Comparison CSV for lender or partner review.",
-        actionLabel: "Open Contractor Bids",
+        title: "Compare contractor quotes side by side",
+        detail: "Switch to Contractor bids to log quotes against any project, compare differences vs your estimate, and accept awarded bids to your budget.",
+        tip: "Click Print bid packet to generate a clean scope-of-work handout for local contractors.",
+        actionLabel: "Open contractor bids",
         actionKey: "open_eng_bids"
       }
     ]
   },
   {
     id: "shortcuts",
-    icon: "⌨️",
-    short: "Controls & Keys",
-    title: "Mouse, Camera & Keyboard Cheat Sheet",
-    subtitle: "Complete quick-reference for fluid 3D navigation, lens switching, and CAD build shortcuts.",
+    icon: "",
+    short: "Keyboard shortcuts",
+    title: "Mouse, camera, and keyboard shortcuts",
+    subtitle: "Quick reference for 3D navigation, workspace switching, inspection modes, and drawing tools.",
     isShortcuts: true,
     groups: [
       {
-        title: "Mouse & 3D Camera",
+        title: "Mouse and 3D camera",
         rows: [
-          ["Left Drag", "Orbit camera around target (Look around in Walk mode)"],
-          ["Shift + Drag / Right Drag", "Pan horizontally & vertically across compound"],
-          ["Scroll Wheel", "Zoom to cursor / step forward in Walk mode"],
-          ["Click / Double-Click Part", "Inspect component specs / Fly & zoom directly to part"],
-          ["W A S D / Q E", "Pan or walk horizontal & vertical (+ Shift Fast, + Alt Fine)"]
+          ["Left Drag", "Orbit camera around target (or look around in Walk mode)"],
+          ["Shift + Drag / Right Drag", "Pan across your property"],
+          ["Scroll Wheel", "Zoom toward cursor (or move forward in Walk mode)"],
+          ["Click / Double-Click", "Select item for details / Focus camera on item"],
+          ["W A S D / Q E", "Move horizontally and vertically (Shift faster, Alt finer)"]
         ]
       },
       {
-        title: "View Lenses & Panels",
+        title: "Workspaces and views",
         rows: [
-          ["?", "Open Interactive Studio Guides & Workflows"],
-          ["/ or Ctrl+K", "Global Search (Pages, Buildings, Parts, Plans & Actions)"],
-          ["Alt+1 to Alt+6 / Alt+,", "Switch workspaces (Home, 3D, Properties, Projects, Utilities, Library) / Settings"],
-          ["[ / ]", "Toggle Left Buildings & Items Tree / Right Inspector Drawer"],
-          ["U / X / P", "Wall X-Ray / Exploded Building / Photoreal Sun Lens"],
-          ["H / J / B", "Photo Vault / Docs & Manuals Vault / Build Studio"],
-          ["L / R / O", "Floor Level Pole / Cycle Cuts / Cycle Map Layers"],
-          ["M / C / N / I / F", "Measure Tape / Save 3D Snapshot / North-Up / Isolate / Frame"]
+          ["?", "Open Help guides and keyboard shortcuts"],
+          ["/ or Ctrl+K", "Search pages, buildings, rooms, plans, and actions"],
+          ["Alt+1 to Alt+6 / Alt+,", "Switch workspaces (Home, 3D View, Properties, Projects, Utilities, Library) or Settings"],
+          ["[ / ]", "Toggle left 3D panel / Toggle right details drawer"],
+          ["U / X / P", "Wall see-through / Pull layers apart / Realistic sun"],
+          ["H / J / B", "Photos panel / Files panel / Renovation planner"],
+          ["L / R / O", "Floor levels / Cycle cutaways / Cycle map overlays"],
+          ["M / C / N / I / F", "Tape measure / Snapshot / North-up / Isolate / Fit view"]
         ]
       },
       {
-        title: "Build Mode & Direct 3D Editing",
+        title: "Drawing and editing",
         rows: [
-          ["Drag Cyan V1/V2 Handles", "Stretch wall, beam, slab corner, or pipe/wire endpoint live"],
-          ["Drag Proposed / Alt+Drag", "Relocate proposed element on snapped workplane"],
-          ["Hold Alt (while drawing)", "Temporarily bypass 1.5' magnetic corner snap"],
-          ["Enter / Double-Click", "Finish multi-point polyline pipe, wire, duct, or trench run"],
-          ["Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y", "Undo / Redo on any screen (Home, Properties, Projects, Utilities, Library, or 3D)"],
-          ["Esc", "Cancel active draw / Step back from sub-form / Close active view"]
+          ["Drag corner handles", "Stretch wall, beam, slab corner, or pipe/wire endpoint"],
+          ["Drag item / Alt+Drag", "Move added item across the snapped workplane"],
+          ["Hold Alt (while drawing)", "Temporarily bypass 1.5 ft corner snap"],
+          ["Enter / Double-Click", "Finish multi-point pipe, wire, duct, or path"],
+          ["Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y", "Undo or redo on any workspace page or in 3D View"],
+          ["Esc", "Cancel active tool, step back from a sub-view, or close dialog"]
         ]
       }
     ]
@@ -486,8 +486,8 @@ function renderGuidesModal() {
 
   const { done, total, doneSet } = getTourCompletionStats();
   if (progEl) {
-    progEl.textContent = `Quick Tour: ${done} / ${total} Complete`;
-    progEl.className = `equip-badge ${done === total && total > 0 ? "ACTIVE" : "MAINTENANCE"}`;
+    progEl.textContent = `${done} of ${total} tour steps complete`;
+    progEl.className = "pc-hdr-meta";
   }
 
   navEl.innerHTML = STUDIO_GUIDES.map(g => {
@@ -495,14 +495,13 @@ function renderGuidesModal() {
     let subMeta = g.steps ? `${g.steps.length} steps` : "Reference";
     if (g.steps) {
       const gDone = g.steps.filter(s => doneSet.has(s.id)).length;
-      if (gDone > 0) subMeta = `${gDone}/${g.steps.length} done`;
+      if (gDone > 0) subMeta = `${gDone} of ${g.steps.length} done`;
     }
     return `
-      <button class="guide-topic-btn ${isAct ? "active" : ""}" onclick="selectGuideTopic('${escGuide(g.id)}')">
-        <span style="font-size:17px; flex-shrink:0;">${g.icon}</span>
+      <button type="button" class="guide-topic-btn ${isAct ? "active" : ""}" onclick="selectGuideTopic('${escGuide(g.id)}')">
         <span style="min-width:0; flex:1; text-align:left;">
           <div style="font-weight:600; font-size:0.933rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escGuide(g.short)}</div>
-          <div style="font-size:0.8rem; opacity:0.8;">${escGuide(subMeta)}</div>
+          <div style="font-size:0.8rem; color:var(--muted-foreground);">${escGuide(subMeta)}</div>
         </span>
       </button>`;
   }).join("");
@@ -515,23 +514,20 @@ function renderGuidesModal() {
     ]);
   }
   let html = `
-    <div style="margin-bottom:8px; padding-bottom:12px; border-bottom:1px solid var(--border-subtle, var(--border));">
-      <div style="font-size:1.35rem; font-weight:700; display:flex; align-items:center; gap:9px; letter-spacing:-0.01em;">
-        <span>${active.icon}</span>
-        <span>${escGuide(active.title)}</span>
-      </div>
-      <div style="font-size:0.95rem; color:var(--muted-foreground); margin-top:4px; line-height:1.5;">${escGuide(active.subtitle)}</div>
+    <div style="margin-bottom:6px; padding-bottom:14px; border-bottom:1px solid var(--border-subtle, var(--border));">
+      <h2 style="margin:0; font-size:1.25rem; font-weight:600; letter-spacing:-0.01em; color:var(--foreground);">${escGuide(active.title)}</h2>
+      <p style="margin:4px 0 0 0; font-size:var(--pc-fs-sm); color:var(--muted-foreground); line-height:1.5;">${escGuide(active.subtitle)}</p>
     </div>`;
 
   if (active.isShortcuts && Array.isArray(active.groups)) {
     html += active.groups.map(grp => `
       <div class="guide-step-card">
-        <div style="font-weight:700; color:var(--accent-sky); margin-bottom:8px; font-size:1rem;">${escGuide(grp.title)}</div>
+        <div style="font-weight:600; color:var(--foreground); margin-bottom:10px; font-size:0.95rem;">${escGuide(grp.title)}</div>
         <div class="kbd-grid">
           ${grp.rows.map(([keys, desc]) => `
             <div class="kbd-row">
               <span class="kbd-chip">${escGuide(keys)}</span>
-              <span style="color:var(--foreground); font-size:0.933rem;">${escGuide(desc)}</span>
+              <span style="color:var(--foreground); font-size:var(--pc-fs-sm);">${escGuide(desc)}</span>
             </div>`).join("")}
         </div>
       </div>`).join("");
@@ -540,21 +536,21 @@ function renderGuidesModal() {
       const isDone = doneSet.has(st.id);
       return `
         <div class="guide-step-card ${isDone ? "done" : ""}">
-          <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:8px; margin-bottom:5px;">
-            <div style="display:flex; align-items:center; gap:8px;">
+          <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:8px;">
+            <div style="display:flex; align-items:center; gap:10px;">
               <span class="guide-step-num">${isDone ? "✓" : idx + 1}</span>
-              <strong style="font-size:13px;">${escGuide(st.title)}</strong>
+              <strong style="font-size:0.95rem; font-weight:600;">${escGuide(st.title)}</strong>
             </div>
-            <label style="display:inline-flex; align-items:center; gap:5px; font-size:11px; color:var(--muted-foreground); cursor:pointer; flex-shrink:0;">
+            <label style="display:inline-flex; align-items:center; gap:6px; font-size:var(--pc-fs-xs); color:var(--muted-foreground); cursor:pointer; flex-shrink:0;">
               <input type="checkbox" ${isDone ? "checked" : ""} onchange="toggleGuideStepDone('${escGuide(st.id)}')" />
               <span>Done</span>
             </label>
           </div>
-          <div style="font-size:12px; line-height:1.5; margin-bottom:6px; color:var(--foreground);">${escGuide(st.detail)}</div>
-          <div style="font-size:11px; color:var(--muted-foreground); padding:6px 8px; border-radius:6px; background:var(--card); border:1px solid var(--border); margin-bottom:7px;">
-            <strong>Tip:</strong> ${escGuide(st.tip)}
+          <div style="font-size:var(--pc-fs-sm); line-height:1.55; margin-bottom:10px; color:var(--foreground);">${escGuide(st.detail)}</div>
+          <div style="font-size:var(--pc-fs-xs); color:var(--muted-foreground); padding:8px 10px; border-radius:6px; background:var(--surface-subtle); border:1px solid var(--border-subtle); margin-bottom:10px;">
+            <strong style="color:var(--foreground);">Tip:</strong> ${escGuide(st.tip)}
           </div>
-          ${st.actionKey ? `<button class="ot-chip" data-active="true" onclick="runGuideAction('${escGuide(st.actionKey)}')">${escGuide(st.actionLabel || "Try This Now")} &rarr;</button>` : ""}
+          ${st.actionKey ? `<button type="button" class="btn-secondary" onclick="runGuideAction('${escGuide(st.actionKey)}')">${escGuide(st.actionLabel || "Open")}</button>` : ""}
         </div>`;
     }).join("");
   }
@@ -690,7 +686,7 @@ function getContextCoachMessage(ctx) {
       badge: "TAPE",
       badgeColor: "#10b981",
       text: c.unlockedScenario
-        ? "Measurement ready — pick a type and click 'Build Along Tape' below, or add more points"
+        ? "Measurement ready — pick a type and click 'Build along tape' below, or add more points"
         : "Switch to a Scenario to convert this measurement into walls, pipes, or wires",
       keys: ["Continue Clicking", "Reset", "Esc Exit"]
     };

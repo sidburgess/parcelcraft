@@ -46,7 +46,7 @@ const fullJs = jsOrder
   .map((f) => fs.readFileSync(path.join(srcDir, f), "utf8"))
   .join("\n");
 
-const themeBtn = `<button type="button" onclick="if(window.openDriveWorkspaceFolder){window.openDriveWorkspaceFolder();}" class="hdr-btn hide-md" title="Open Active Property Workspace Folder">Folder</button><button id="btn-theme-toggle" type="button" onclick="if(window.toggleDesktopTheme){window.toggleDesktopTheme();}else{const isL=document.documentElement.classList.toggle('light');this.textContent=isL?'Dark':'Light';sceneDirty=true;requestRender();}" class="hdr-btn hide-sm" title="Switch between Light and Dark theme">Dark</button>`;
+const themeBtn = `<button id="btn-open-folder" type="button" onclick="if(window.openDriveWorkspaceFolder){window.openDriveWorkspaceFolder();}" class="hdr-btn hdr-icon-btn hide-md" aria-label="Open property folder" title="Open property folder"><svg class="pc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button><button id="btn-theme-toggle" type="button" onclick="if(window.toggleDesktopTheme){window.toggleDesktopTheme();}else{document.documentElement.classList.toggle('light');sceneDirty=true;requestRender();}" class="hdr-btn hdr-icon-btn hide-sm" aria-label="Switch to Dark theme" title="Switch between Light and Dark theme"><svg class="pc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>`;
 
 const idMatches = [...fullJs.matchAll(/getElementById\("([a-zA-Z0-9_-]+)"\)/g)].map((m) => m[1]);
 const shellPlusInjected = shell.replace("__THEME_BTN__", themeBtn);
@@ -64,8 +64,8 @@ const offlineVars = `<style>
     --danger: #dc2626; --danger-foreground: #ffffff;
     --accent-sky: #38bdf8; --accent-green: #34d399; --accent-amber: #fbbf24; --accent-red: #f87171;
     --surface-page: #0c0e12; --surface-card: #13161c; --surface-subtle: #1a1e26;
-    --surface-sidebar: #0f1116; --sidebar-active: #1d222c;
-    --surface-hover: rgba(255, 255, 255, 0.055); --border-subtle: #222730;
+    --surface-sidebar: #0f1116; --sidebar-active: #222834;
+    --surface-hover: rgba(255, 255, 255, 0.06); --border-subtle: #262c36;
     --primary-soft: rgba(96, 165, 250, 0.12); --shadow-card: none; --shadow-popover: 0 10px 28px rgba(0, 0, 0, 0.48);
     --status-ok-bg: rgba(16, 185, 129, 0.12); --status-ok-bd: rgba(52, 211, 153, 0.28); --status-ok-fg: #6ee7b7;
     --status-warn-bg: rgba(245, 158, 11, 0.12); --status-warn-bd: rgba(251, 191, 36, 0.28); --status-warn-fg: #fcd34d;
@@ -77,14 +77,14 @@ const offlineVars = `<style>
   }
   html.light {
     color-scheme: light;
-    --background: #f5f6f8; --foreground: #101828; --card: #ffffff;
+    --background: #f2f4f7; --foreground: #101828; --card: #ffffff;
     --border: #d0d5dd; --muted-foreground: #475467; --primary: #182230; --primary-foreground: #ffffff;
     --primary-text: #1d4ed8; --on-accent-green: #ffffff; --pc-focus-ring: #1d4ed8;
     --danger: #b91c1c; --danger-foreground: #ffffff;
     --accent-sky: #0369a1; --accent-green: #047857; --accent-amber: #b45309; --accent-red: #b91c1c;
-    --surface-page: #f5f6f8; --surface-card: #ffffff; --surface-subtle: #eff1f4;
-    --surface-sidebar: #f8f9fb; --sidebar-active: #eaedf2;
-    --surface-hover: rgba(16, 24, 40, 0.045); --border-subtle: #e4e7ec;
+    --surface-page: #f2f4f7; --surface-card: #ffffff; --surface-subtle: #eef0f4;
+    --surface-sidebar: #f9fafb; --sidebar-active: #e4e8ee;
+    --surface-hover: rgba(16, 24, 40, 0.05); --border-subtle: #dde2e8;
     --primary-soft: rgba(29, 78, 216, 0.08); --shadow-card: none; --shadow-popover: 0 8px 24px rgba(16, 24, 40, 0.12);
     --status-ok-bg: #ecfdf3; --status-ok-bd: #abefc6; --status-ok-fg: #065f46;
     --status-warn-bg: #fffbeb; --status-warn-bd: #fde68a; --status-warn-fg: #92400e;

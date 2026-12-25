@@ -405,26 +405,33 @@
 
   function renderGisOnboardingCardHtml(prof) {
     const lat = Number((prof && prof.latitudeDeg) || 0);
-    const defVal = lat ? `${lat.toFixed(4)}, ` : "";
+    const status = lat
+      ? `Current latitude ${lat.toFixed(4)}° · map scale at zoom 18: ${computeWebMercatorFeetPerPixel(lat, 18)} ft per pixel`
+      : "Works offline with decimal coordinates, for example 44.7631, -85.6206.";
     return `
-      <div class="equip-row" style="gap:8px; margin-bottom:10px; border-color:rgba(56,189,248,0.45);">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-          <div>
-            <strong style="font-size:13px;">Instant Location Lookup &amp; GIS Boundary Import</strong>
-            <div class="equip-meta">Type an address or lat/lon to set snow/frost defaults, or import GeoJSON, KML, or GPX fence walks straight onto your 3D land.</div>
+      <div class="pc-set-card">
+        <div class="pc-set-row pc-set-row-stack">
+          <div class="pc-set-text">
+            <div class="pc-set-label"><label for="gis-addr-input">Look up location</label></div>
+            <p class="pc-set-desc">Enter an address or coordinates to fill in snow load and frost depth for your area.</p>
           </div>
-          <span class="gap-chip">GeoJSON · KML · GPX</span>
+          <div class="pc-set-control pc-set-control-full">
+            <input id="gis-addr-input" type="text" class="build-input" placeholder="Street address or lat, lon" value="" />
+            <button type="button" class="btn-secondary" onclick="lookupAddressOrCoordsUI()">Look up</button>
+          </div>
+          <div id="gis-lookup-status" class="pc-set-desc" role="status">${status}</div>
         </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-          <input id="gis-addr-input" type="text" aria-label="Property address or coordinates" class="build-input" style="flex:1; min-width:200px;" placeholder="Street address or lat, lon (e.g., 44.7631, -85.6206)" value="${_giEsc(defVal ? "" : "")}" />
-          <button class="ot-chip" data-active="true" onclick="lookupAddressOrCoordsUI()">Lookup &amp; Apply Climate</button>
-        </div>
-        <div id="gis-lookup-status" class="equip-meta" style="min-height:14px;">${lat ? `Current latitude: ${lat.toFixed(4)}° · Scale @ z18: ${computeWebMercatorFeetPerPixel(lat, 18)} ft/px` : "Tip: Enter decimal coordinates offline (e.g., 44.7631, -85.6206) or import a GPS track below."}</div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-          <label class="ot-chip" style="cursor:pointer;">Import GeoJSON / KML / GPX<input type="file" accept=".geojson,.json,.kml,.gpx" style="display:none;" onchange="triggerGisFileImportUI(this)" /></label>
-          <button class="ot-chip" data-active="true" onclick="setPropertyHubTab('land')">From Legal Description</button>
-          <button class="ot-chip" onclick="importSampleGpxWalkUI()">Try Sample GPX Fence Walk</button>
-          <button class="ot-chip" onclick="openSatCalibratorModal()">Trace Over Satellite</button>
+        <div class="pc-set-row pc-set-row-stack">
+          <div class="pc-set-text">
+            <div class="pc-set-label">Draw property boundary</div>
+            <p class="pc-set-desc">Bring in a boundary from a GPS file (GeoJSON, KML, or GPX), type it from your deed, or trace it over a satellite image.</p>
+          </div>
+          <div class="pc-set-control pc-set-control-start">
+            <button type="button" class="btn-secondary" onclick="this.nextElementSibling.click()">Import GPS file</button><input type="file" accept=".geojson,.json,.kml,.gpx" style="display:none;" aria-label="GPS file to import" onchange="triggerGisFileImportUI(this)" />
+            <button type="button" class="btn-secondary" onclick="setPropertyHubTab('land')">From legal description</button>
+            <button type="button" class="btn-secondary" onclick="openSatCalibratorModal()">Trace over satellite</button>
+            <button type="button" class="pc-btn-ghost" onclick="importSampleGpxWalkUI()">Try a sample fence walk</button>
+          </div>
         </div>
       </div>`;
   }

@@ -8,12 +8,12 @@ const AS_BUILT_SCENARIO_ID = "as-built";
 const SCENARIO_STORAGE_KEY = "parcelcraft_scenarios_v1";
 
 const BUILD_DISCIPLINES = [
-  { id: "framing",    label: "Framing",    short: "Frame", hex: "#f59e0b", icon: "🪵", desc: "2×4 / 2×6 stud walls, openings, LVL beams, posts & joist decks" },
-  { id: "electrical", label: "Electrical", short: "Elec",  hex: "#eab308", icon: "⚡", desc: "Panels, outlets, switches, GFCIs, LED fixtures, NM-B & EMT conduit" },
-  { id: "plumbing",   label: "Plumbing",   short: "Plumb", hex: "#38bdf8", icon: "💧", desc: "PEX-B water lines, Sch 40 PVC DWV drains, LP gas runs & fixtures" },
-  { id: "hvac",       label: "HVAC",       short: "HVAC",  hex: "#fb923c", icon: "🌡️", desc: "Furnaces, mini-splits, dehumidifiers, ducts, flues & registers" },
-  { id: "envelope",   label: "Envelope",   short: "Env",   hex: "#a855f7", icon: "🏠", desc: "Rockwool, XPS foam, 20-mil vapor barriers, Type-X drywall & concrete" },
-  { id: "site",       label: "Site/Civil", short: "Site",  hex: "#10b981", icon: "🌲", desc: "Fencing & gates, utility trenches & MDOT 21AA gravel pads" }
+  { id: "framing",    label: "Framing",    short: "Frame", hex: "#f59e0b", icon: "", desc: "2×4 / 2×6 stud walls, openings, LVL beams, posts & joist decks" },
+  { id: "electrical", label: "Electrical", short: "Elec",  hex: "#eab308", icon: "", desc: "Panels, outlets, switches, GFCIs, LED fixtures, NM-B & EMT conduit" },
+  { id: "plumbing",   label: "Plumbing",   short: "Plumb", hex: "#38bdf8", icon: "", desc: "PEX-B water lines, Sch 40 PVC DWV drains, LP gas runs & fixtures" },
+  { id: "hvac",       label: "HVAC",       short: "HVAC",  hex: "#fb923c", icon: "", desc: "Furnaces, mini-splits, dehumidifiers, ducts, flues & registers" },
+  { id: "envelope",   label: "Envelope",   short: "Env",   hex: "#a855f7", icon: "", desc: "Rockwool, XPS foam, 20-mil vapor barriers, Type-X drywall & concrete" },
+  { id: "site",       label: "Site/Civil", short: "Site",  hex: "#10b981", icon: "", desc: "Fencing, gates, utility trenches, and crushed gravel pads" }
 ];
 
 const TOOL_SPECS = {
@@ -133,7 +133,7 @@ const TOOL_SPECS = {
     { id: "48\" Buried Water/Power Corridor", radFt: 0.42, unitCostLf: 18.0, hex: "#0284c7" }
   ],
   gravel_pad: [
-    { id: "6\" MDOT 21AA Gravel Pad", thkFt: 0.50, unitCostSf: 3.1, hex: "#9ca3af" }
+    { id: "6\" 21AA Crushed Gravel Pad", thkFt: 0.50, unitCostSf: 3.1, hex: "#9ca3af" }
   ]
 };
 
@@ -161,7 +161,7 @@ const BUILD_TOOLS = [
   { id: "concrete_slab",disc: "envelope",   mode: "rect2",    label: "Concrete Slab",  hint: "2 opposite corners: Pours 4\" or 6\" reinforced concrete slab" },
   { id: "fence_run",    disc: "site",       mode: "line2",    label: "Fence Run",      hint: "2 clicks: Woven-wire or privacy fence with posts @ 8'-0\" O.C." },
   { id: "trench",       disc: "site",       mode: "poly",     label: "Utility Trench", hint: "Multi-click site trench corridor -> Enter / Dbl-Click to commit" },
-  { id: "gravel_pad",   disc: "site",       mode: "rect2",    label: "Gravel Pad",     hint: "2 opposite corners: Compacts 6\" MDOT 21AA gravel pad" }
+  { id: "gravel_pad",   disc: "site",       mode: "rect2",    label: "Gravel Pad",     hint: "2 opposite corners: Compacts 6\" crushed gravel pad" }
 ];
 
 const SCEN_STATE = {
@@ -769,7 +769,7 @@ function buildAggregatedShoppingList(scenarios, wastePct = 10) {
         addSku(`conc-${el.spec}`, "Site & Concrete", `${el.spec} Ready-Mix`, "CY", tk.concreteCy, 175.0, sName);
       } else if (el.tool === "gravel_pad") {
         const tons = tk.concreteCy * 1.4;
-        addSku("gravel-21aa", "Site & Concrete", "MDOT 21AA Crushed Limestone Gravel", "ton", tons, 32.0, sName);
+        addSku("gravel-21aa", "Site & Concrete", "21AA Crushed Limestone Gravel", "ton", tons, 32.0, sName);
       } else if (el.tool === "fence_run") {
         const posts = Math.ceil((tk.pipeWireLf / 1.1) / 8) + 1;
         addSku(`fence-${el.spec}`, "Site & Concrete", `${el.spec}`, "LF", tk.pipeWireLf, getEffectiveSpecCost(el.tool, spec) || 10.5, sName, 100, "100' roll");
@@ -1206,46 +1206,47 @@ function buildScenarioInspectionChecklist(scen) {
   const steps = [];
 
   if (demos.length > 0) {
+    const cleanDemos = demos.slice(0, 3).map((d) => String(d || "").replace(/^[A-Z0-9-]+::/, "").replace(/[-_]+/g, " ").toLowerCase());
     steps.push(
-      { stepKey: "demo_isolation", stage: "1. Demo & Make-Safe", codeRef: "MI OSHA / Safety", title: "Lockout/Tagout & Disconnect Utilities Before Demo", detail: `Verify zero voltage / capped water / closed LP gas before removing ${demos.length} baseline item(s).` },
-      { stepKey: "demo_disposal", stage: "1. Demo & Make-Safe", codeRef: "Scope Verification", title: "Verify Safe Removal of Flagged As-Built Equipment", detail: `Confirm clean demolition of ${demos.slice(0, 3).join(", ")}${demos.length > 3 ? "…" : ""}.` }
+      { stepKey: "demo_isolation", stage: "Demolition and make-safe", codeRef: "OSHA / Safety", title: "Disconnect and lock out utilities before removal", detail: `Verify zero voltage, capped water, and closed fuel valves before removing ${demos.length} existing ${demos.length === 1 ? "item" : "items"}.` },
+      { stepKey: "demo_disposal", stage: "Demolition and make-safe", codeRef: "Scope check", title: "Confirm safe removal of existing equipment", detail: `Confirm clean removal of ${cleanDemos.join(", ")}${demos.length > 3 ? "…" : ""}.` }
     );
   }
   if (discs.has("site") || tools.has("trench") || tools.has("concrete_slab") || tools.has("gravel_pad")) {
     steps.push(
-      { stepKey: "site_missdig", stage: "2. Site & Underground", codeRef: "MISS DIG 811", title: "Call 811 Utility Locate & Private Line Stakeout", detail: "Mark well line, septic field, buried fuel tank lines & underground feeders before digging." },
-      { stepKey: "site_frost", stage: "2. Site & Underground", codeRef: "IPC 305.4", title: "42\" Frost Depth / Compacted Base Verification", detail: "Verify ≥42\" (-3.5') burial depth for water trenches or compacted MDOT 21AA slab base prior to backfill." }
+      { stepKey: "site_missdig", stage: "Site and underground", codeRef: "811 Utility Locate", title: "Call 811 and mark private buried lines", detail: "Mark well lines, septic field, buried fuel lines, and underground electric feeders before digging." },
+      { stepKey: "site_frost", stage: "Site and underground", codeRef: "IPC 305.4", title: "Verify frost depth and compacted base", detail: "Confirm water lines sit below the local frost line and gravel base is compacted before backfill." }
     );
   }
   if (discs.has("framing")) {
     steps.push(
-      { stepKey: "frame_structural", stage: "3. Framing Rough-In", codeRef: "IRC R602", title: "Plate Anchor, Stud Spacing & Header Schedule Check", detail: "Verify sole/double top plates, king/jack studs at openings, and Simpson fasteners on beams/posts." },
-      { stepKey: "frame_fireblock", stage: "3. Framing Rough-In", codeRef: "IRC R302.11", title: "Draftstop & Fireblocking Concealed Cavities", detail: "Install approved blocking at top/bottom plates, soffits, and vertical chase penetrations." }
+      { stepKey: "frame_structural", stage: "Framing rough-in", codeRef: "IRC R602", title: "Check plate anchors, stud spacing, and headers", detail: "Verify sill and double top plates, king and jack studs at openings, and rated structural connectors on beams and posts." },
+      { stepKey: "frame_fireblock", stage: "Framing rough-in", codeRef: "IRC R302.11", title: "Install draftstopping and fireblocking", detail: "Seal concealed cavities at top and bottom plates, soffits, and vertical chase penetrations." }
     );
   }
   if (discs.has("electrical")) {
     steps.push(
-      { stepKey: "elec_permit_rough", stage: "4. Electrical Rough-In", codeRef: "NEC 110.26 / 300.4", title: "Electrical Rough-In & Stud Nail Plates", detail: "Verify 36\"×30\" working clearance at panels, 1/16\" steel stud nail plates, and box fill." },
-      { stepKey: "elec_gfci_afci", stage: "4. Electrical Rough-In", codeRef: "NEC 210.8 / 210.12", title: "GFCI/AFCI Protection & Grounding Electrode Continuity", detail: "Verify WR-GFCI in wet/garage bays, dedicated 240V 50A breaker sizing & panel grounding." }
+      { stepKey: "elec_permit_rough", stage: "Electrical rough-in", codeRef: "NEC 110.26 / 300.4", title: "Verify panel clearance, box fill, and nail plates", detail: "Confirm 36 in × 30 in clear working space at panels, 1/16 in steel nail plates over bored studs, and box fill." },
+      { stepKey: "elec_gfci_afci", stage: "Electrical rough-in", codeRef: "NEC 210.8 / 210.12", title: "Check GFCI/AFCI protection and grounding", detail: "Verify weather-resistant GFCI outlets in wet or garage areas, dedicated 240V breaker sizing, and equipment grounding." }
     );
   }
   if (discs.has("plumbing")) {
     steps.push(
-      { stepKey: "plumb_pressure", stage: "5. Plumbing & LP Rough-In", codeRef: "IPC 312 / IFGC", title: "80 PSI Hydro / Air Pressure & DWV Slope Test", detail: "Hold working pressure on PEX manifolds/lines, verify 1/4\"/ft DWV slope, and 10 PSI LP gas leak test." }
+      { stepKey: "plumb_pressure", stage: "Plumbing and gas rough-in", codeRef: "IPC 312 / IFGC", title: "Run supply pressure, drain slope, and gas leak tests", detail: "Hold working pressure on water lines, confirm 1/4 in per ft drain slope, and pressure-test fuel gas piping." }
     );
   }
   if (discs.has("hvac")) {
     steps.push(
-      { stepKey: "hvac_venting", stage: "6. HVAC Rough-In", codeRef: "MI IMC 504 / M1801", title: "Flue Clearance, Condensate Routing & Equipment Drain", detail: "Verify 2\" PVC exhaust slope/termination clearance and positive condensate slope to sump/drain." }
+      { stepKey: "hvac_venting", stage: "Heating and cooling rough-in", codeRef: "IMC 504 / M1801", title: "Check exhaust clearances and condensate drain slope", detail: "Verify vent termination clearances and continuous downward slope on condensate drain piping." }
     );
   }
   if (discs.has("envelope")) {
     steps.push(
-      { stepKey: "env_fire_vapor", stage: "7. Insulation & Fire Liner", codeRef: "IRC R302.6", title: "Garage Fire Separation & Vapor Seam Inspection", detail: "Inspect 5/8\" Type-X drywall fastening or 20-mil crawlspace liner seam tape & rim spray foam before paint/cover." }
+      { stepKey: "env_fire_vapor", stage: "Insulation and fire separation", codeRef: "IRC R302.6", title: "Inspect fire-rated drywall and vapor barrier seams", detail: "Check 5/8 in Type-X drywall fastening, taped vapor barrier seams, and rim-joist air sealing before paint or cover." }
     );
   }
   steps.push(
-    { stepKey: "final_commission", stage: "8. Final Trim & Sign-Off", codeRef: "Local Final / Archive", title: "Functional Load Test & Workspace Photo Archive", detail: "Test GFCIs, fixtures, and equipment under load; archive closed-wall photos and file permit sign-off." }
+    { stepKey: "final_commission", stage: "Final walkthrough and sign-off", codeRef: "Final inspection", title: "Test equipment under load and save photos", detail: "Test GFCI outlets, fixtures, and equipment under load; save before-cover photos and file final permit sign-off." }
   );
   return steps;
 }

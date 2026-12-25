@@ -42,27 +42,42 @@ function renderScenarioCompareBody() {
   const idA = document.getElementById("cmp-scen-a")?.value || AS_BUILT_SCENARIO_ID;
   const idB = document.getElementById("cmp-scen-b")?.value || SCEN_STATE.activeId;
   const cmp = computeScenarioComparison(idA, idB);
+  const dEl = cmp.tkB.elementCount - cmp.tkA.elementCount;
+  const dDemo = cmp.tkB.demoCount - cmp.tkA.demoCount;
   const dCost = cmp.tkB.totalMatCost - cmp.tkA.totalMatCost;
   const dHrs = Number((cmp.tkB.totalLaborHrs - cmp.tkA.totalLaborHrs).toFixed(1));
   box.innerHTML = `
-    <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:8px;">
-      <div class="equip-row"><span class="equip-meta">Elements Delta</span><strong style="font-size:15px;">${cmp.tkB.elementCount - cmp.tkA.elementCount >= 0 ? "+" : ""}${cmp.tkB.elementCount - cmp.tkA.elementCount}</strong></div>
-      <div class="equip-row"><span class="equip-meta">Demolished Delta</span><strong style="font-size:15px;">${cmp.tkB.demoCount - cmp.tkA.demoCount}</strong></div>
-      <div class="equip-row"><span class="equip-meta">Est. Material Cost Δ</span><strong style="font-size:15px; color:#38bdf8;">${dCost >= 0 ? "+" : ""}\$${dCost.toLocaleString()}</strong></div>
-      <div class="equip-row"><span class="equip-meta">Est. DIY Hours Δ</span><strong style="font-size:15px;">${dHrs >= 0 ? "+" : ""}${dHrs}h</strong></div>
+    <div class="pc-metric-strip">
+      <div class="pc-metric-cell"><span class="pc-metric-lbl">Items added</span><strong class="pc-metric-val">${dEl >= 0 ? "+" : ""}${dEl}</strong></div>
+      <div class="pc-metric-cell"><span class="pc-metric-lbl">Items removed</span><strong class="pc-metric-val">${dDemo}</strong></div>
+      <div class="pc-metric-cell"><span class="pc-metric-lbl">Material cost difference</span><strong class="pc-metric-val">${dCost >= 0 ? "+" : ""}\$${dCost.toLocaleString()}</strong></div>
+      <div class="pc-metric-cell"><span class="pc-metric-lbl">DIY time difference</span><strong class="pc-metric-val">${dHrs >= 0 ? "+" : ""}${dHrs} hours</strong></div>
     </div>
-    <div class="equip-row">
-      <div style="font-weight:700; margin-bottom:4px;">Discipline Breakdown (${escHtml(cmp.scA.name)} vs ${escHtml(cmp.scB.name)})</div>
-      <table class="cmp-table">
-        <thead><tr><th>Discipline</th><th>A Count</th><th>B Count</th><th>A Est. ($)</th><th>B Est. ($)</th><th>Cost Delta</th></tr></thead>
-        <tbody>
-          ${cmp.discRows.map(r => `<tr><td>${r.icon} ${escHtml(r.label)}</td><td>${r.countA}</td><td>${r.countB}</td><td>\$${r.costA.toLocaleString()}</td><td>\$${r.costB.toLocaleString()}</td><td><strong>${r.deltaCost >= 0 ? "+" : ""}\$${r.deltaCost.toLocaleString()}</strong></td></tr>`).join("")}
-        </tbody>
-      </table>
+    <div class="pc-sheet">
+      <div class="pc-sheet-hdr">
+        <span class="pc-sheet-title">Difference by trade</span>
+        <span class="equip-meta">${escHtml(cmp.scA.name)} vs. ${escHtml(cmp.scB.name)}</span>
+      </div>
+      <div style="padding:4px 16px 12px;">
+        <table class="cmp-table">
+          <thead><tr><th>Trade</th><th>Baseline</th><th>Comparison</th><th>Baseline cost</th><th>Comparison cost</th><th>Difference</th></tr></thead>
+          <tbody>
+            ${cmp.discRows.map(r => `<tr><td>${escHtml(r.label)}</td><td class="pc-num">${r.countA}</td><td class="pc-num">${r.countB}</td><td class="pc-num">\$${r.costA.toLocaleString()}</td><td class="pc-num">\$${r.costB.toLocaleString()}</td><td class="pc-num"><strong>${r.deltaCost >= 0 ? "+" : ""}\$${r.deltaCost.toLocaleString()}</strong></td></tr>`).join("")}
+          </tbody>
+        </table>
+      </div>
     </div>
-    <div class="equip-row">
-      <div style="font-weight:700; margin-bottom:4px;">Scenario B Material Quantity Roll-Up (${escHtml(cmp.scB.name)})</div>
-      <div class="equip-meta">Studs: <strong>${cmp.tkB.studs} ea</strong> · Plates: <strong>${cmp.tkB.plateLf} LF</strong> · Drywall/OSB Sheets: <strong>${cmp.tkB.drySheets}</strong> · Wire/Pipe/Duct Runs: <strong>${cmp.tkB.pipeWireLf} LF</strong> · Concrete/Gravel: <strong>${cmp.tkB.concreteCy} CY</strong></div>
+    <div class="pc-set-card">
+      <div class="pc-set-row pc-set-row-stack">
+        <div class="pc-set-label">Estimated material quantities (${escHtml(cmp.scB.name)})</div>
+        <dl class="pc-facts">
+          <div><dt>Wall studs</dt><dd class="pc-num">${cmp.tkB.studs} pcs</dd></div>
+          <div><dt>Framing plates</dt><dd class="pc-num">${cmp.tkB.plateLf} ft</dd></div>
+          <div><dt>Drywall and sheathing</dt><dd class="pc-num">${cmp.tkB.drySheets} sheets</dd></div>
+          <div><dt>Wire, pipe, and duct</dt><dd class="pc-num">${cmp.tkB.pipeWireLf} ft</dd></div>
+          <div><dt>Concrete and gravel</dt><dd class="pc-num">${cmp.tkB.concreteCy} cu yd</dd></div>
+        </dl>
+      </div>
     </div>`;
 }
 
@@ -85,8 +100,8 @@ function exportScenarioComparisonCsv() {
   triggerCsvDownload(`${pSlug}_Scenario_Compare_${today}.csv`, lines.join("\r\n"), "Scenarios");
   const btn = document.getElementById("btn-cmp-export");
   if (btn) {
-    btn.textContent = "Exported ✓";
-    setTimeout(() => { btn.textContent = "Export Compare CSV"; }, 1600);
+    btn.textContent = "Exported";
+    setTimeout(() => { btn.textContent = "Export CSV"; }, 1600);
   }
 }
 
@@ -227,65 +242,78 @@ function renderRoadmapModal() {
 
   const custom = ensureRoadmapSelectionInit();
   checksEl.innerHTML =
-    `<span style="font-weight:700;">Include Projects:</span>` +
-    custom.map(sc => `
-      <label class="ot-chip" style="gap:5px; cursor:pointer;" data-active="${_roadmapSelectedIds.has(sc.id)}">
-        <input type="checkbox" ${_roadmapSelectedIds.has(sc.id) ? "checked" : ""} onchange="toggleRoadmapScenario('${escHtml(sc.id)}')" />
-        <span>${escHtml(sc.name)}</span>
-      </label>`).join("") +
-    `<button class="ot-chip" onclick="setAllRoadmapScenarios(true)">Select All</button>` +
-    `<button class="ot-chip" onclick="setAllRoadmapScenarios(false)">Clear</button>`;
+    `<span class="equip-meta" style="font-weight:500; color:var(--foreground);">Plans included</span>` +
+    (custom.length
+      ? custom.map(sc => `
+          <label class="ot-chip" style="gap:6px; cursor:pointer;" data-active="${_roadmapSelectedIds.has(sc.id)}">
+            <input type="checkbox" ${_roadmapSelectedIds.has(sc.id) ? "checked" : ""} onchange="toggleRoadmapScenario('${escHtml(sc.id)}')" />
+            <span>${escHtml(sc.name)}</span>
+          </label>`).join("") +
+        `<button type="button" class="pc-btn-ghost" onclick="setAllRoadmapScenarios(true)">Select all</button>` +
+        `<button type="button" class="pc-btn-ghost" onclick="setAllRoadmapScenarios(false)">Clear</button>`
+      : `<span class="equip-meta">No project plans created yet.</span>`);
 
   const r = computeRoadmapRollup();
-  const maxPhaseCost = Math.max(1, ...Object.values(r.phases).map(p => p.matCost));
+  const totalPhaseCost = Math.max(1, Object.values(r.phases).reduce((s, p) => s + (p.matCost || 0), 0));
   const phaseHtml = Object.entries(r.phases).map(([name, info]) => {
-    const pct = Math.round((info.matCost / maxPhaseCost) * 100);
+    const pct = Math.round(((info.matCost || 0) / totalPhaseCost) * 100);
     return `
-      <div style="margin-bottom:7px;">
-        <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:2px;">
-          <strong>${escHtml(name)} (${info.count} items)</strong>
-          <span>\$${Math.round(info.matCost).toLocaleString()} · ${info.laborHrs.toFixed(1)}h DIY</span>
+      <div class="pc-item-row">
+        <div class="pc-item-row-main">
+          <div class="pc-item-row-name"><strong>${escHtml(name)}</strong></div>
+          <div class="equip-meta">${info.count} ${info.count === 1 ? "item" : "items"} · ${info.laborHrs.toFixed(1)} DIY hours</div>
+          <div class="pc-meter" role="img" aria-label="${pct}% of planned materials"><span style="width:${pct}%"></span></div>
         </div>
-        <div style="height:8px; border-radius:999px; background:var(--card); border:1px solid var(--border); overflow:hidden;">
-          <div style="width:${pct}%; height:100%; background:#38bdf8;"></div>
-        </div>
+        <div class="pc-item-row-actions"><strong class="pc-num">\$${Math.round(info.matCost).toLocaleString()}</strong></div>
       </div>`;
   }).join("");
 
   const discRows = Object.values(r.byDisc)
     .filter(d => d.count > 0)
-    .map(d => `<tr><td>${escHtml(d.icon + " " + d.label)}</td><td>${d.count}</td><td>\$${Math.round(d.matCost).toLocaleString()}</td><td>${d.laborHrs.toFixed(1)}h</td></tr>`)
+    .map(d => `<tr><td>${escHtml(d.label)}</td><td class="pc-num">${d.count}</td><td class="pc-num">\$${Math.round(d.matCost).toLocaleString()}</td><td class="pc-num">${d.laborHrs.toFixed(1)} hrs</td></tr>`)
     .join("");
 
   const conflictHtml = r.demolishedOverlaps.length > 0
-    ? `<div class="equip-row pc-card-accent-amber">
-        <div style="font-weight:700; color:#f59e0b;">Shared Demolition Targets (${r.demolishedOverlaps.length})</div>
-        ${r.demolishedOverlaps.map(o => `<div class="equip-meta"><code>${escHtml(o.partId)}</code> marked in: ${escHtml(o.owners.join(", "))}</div>`).join("")}
+    ? `<div class="pc-alert" data-tone="warning" role="note">
+        <div class="pc-alert-title">Items marked for removal in more than one plan (${r.demolishedOverlaps.length})</div>
+        <div class="pc-alert-body">${r.demolishedOverlaps.map(o => `${escHtml(o.partId)} (${escHtml(o.owners.join(", "))})`).join(" · ")}</div>
       </div>`
     : "";
 
   const rmLaborRate = typeof getCostBookLaborRate === "function" ? getCostBookLaborRate() : 0;
   const rmLaborTotal = Math.round(r.grandLaborHrs * rmLaborRate);
   body.innerHTML = `
-    <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:8px;">
-      <div class="equip-row"><div class="equip-meta">Selected Scenarios</div><div style="font-size:16px;font-weight:700;">${r.scenarios.length} / ${custom.length}</div></div>
-      <div class="equip-row"><div class="equip-meta">Combined Material Budget</div><div style="font-size:16px;font-weight:700;color:#38bdf8;">\$${Math.round(r.grandMatCost).toLocaleString()}</div><div class="equip-meta">With ${r.contingencyPct}% Contingency: <strong>\$${(r.grandTotalWithContingency + rmLaborTotal).toLocaleString()}</strong></div></div>
-      <div class="equip-row"><div class="equip-meta">Combined DIY Labor</div><div style="font-size:16px;font-weight:700;">${r.grandLaborHrs} hrs</div>${rmLaborRate > 0 ? `<div class="equip-meta">+\$${rmLaborTotal.toLocaleString()} @ \$${rmLaborRate}/hr</div>` : ""}</div>
-      <div class="equip-row"><div class="equip-meta">Total Scope Items</div><div style="font-size:16px;font-weight:700;">${r.totalElements} (+${r.totalDemolished} demo)</div></div>
+    <div class="pc-metric-strip">
+      <div class="pc-metric-cell"><span class="pc-metric-lbl">Plans included</span><strong class="pc-metric-val">${r.scenarios.length} of ${custom.length}</strong></div>
+      <div class="pc-metric-cell"><span class="pc-metric-lbl">Estimated materials</span><strong class="pc-metric-val">\$${Math.round(r.grandMatCost).toLocaleString()}</strong><span class="pc-metric-sub">With ${r.contingencyPct}% contingency: \$${(r.grandTotalWithContingency + rmLaborTotal).toLocaleString()}</span></div>
+      <div class="pc-metric-cell"><span class="pc-metric-lbl">DIY time</span><strong class="pc-metric-val">${r.grandLaborHrs} hours</strong>${rmLaborRate > 0 ? `<span class="pc-metric-sub">+\$${rmLaborTotal.toLocaleString()} at \$${rmLaborRate}/hr</span>` : `<span class="pc-metric-sub">Materials only (0 $/hr labor)</span>`}</div>
+      <div class="pc-metric-cell"><span class="pc-metric-lbl">Items planned</span><strong class="pc-metric-val">${r.totalElements}</strong><span class="pc-metric-sub">${r.totalDemolished} marked for removal</span></div>
     </div>
-    <div class="equip-row">
-      <div style="font-weight:700; margin-bottom:6px;">Phased Capital Roll-Up (Phase 1 -> Phase 3)</div>
+    ${conflictHtml}
+    <div class="pc-sheet">
+      <div class="pc-sheet-hdr">
+        <span class="pc-sheet-title">Cost by phase</span>
+      </div>
       ${phaseHtml}
     </div>
-    <div class="equip-row">
-      <div style="font-weight:700; margin-bottom:4px;">Combined Discipline Breakdown</div>
-      ${discRows ? `<table class="cmp-table"><thead><tr><th>Discipline</th><th>Items</th><th>Est. Materials</th><th>Est. DIY Labor</th></tr></thead><tbody>${discRows}</tbody></table>` : `<div class="equip-meta">Select one or more scenarios above to roll up costs.</div>`}
+    <div class="pc-sheet">
+      <div class="pc-sheet-hdr">
+        <span class="pc-sheet-title">By trade</span>
+      </div>
+      ${discRows ? `<div style="padding:4px 16px 12px;"><table class="cmp-table"><thead><tr><th>Trade</th><th>Items</th><th>Estimated materials</th><th>DIY time</th></tr></thead><tbody>${discRows}</tbody></table></div>` : `<div class="pc-sheet-empty">Select one or more plans above to total materials by trade.</div>`}
     </div>
-    <div class="equip-row">
-      <div style="font-weight:700; margin-bottom:4px;">Combined Bulk Material Quantities</div>
-      <div class="equip-meta">Studs: <strong>${r.studs} ea</strong> · Plates: <strong>${r.plateLf} LF</strong> · Drywall/OSB Sheets: <strong>${r.drySheets}</strong> · Wire/Pipe/Duct Runs: <strong>${r.pipeWireLf} LF</strong> · Concrete/Gravel: <strong>${r.concreteCy} CY</strong></div>
-    </div>
-    ${conflictHtml}`;
+    <div class="pc-set-card">
+      <div class="pc-set-row pc-set-row-stack">
+        <div class="pc-set-label">Combined material quantities</div>
+        <dl class="pc-facts">
+          <div><dt>Wall studs</dt><dd class="pc-num">${r.studs} pcs</dd></div>
+          <div><dt>Framing plates</dt><dd class="pc-num">${r.plateLf} ft</dd></div>
+          <div><dt>Drywall and sheathing</dt><dd class="pc-num">${r.drySheets} sheets</dd></div>
+          <div><dt>Wire, pipe, and duct</dt><dd class="pc-num">${r.pipeWireLf} ft</dd></div>
+          <div><dt>Concrete and gravel</dt><dd class="pc-num">${r.concreteCy} cu yd</dd></div>
+        </dl>
+      </div>
+    </div>`;
 }
 
 function exportRoadmapCsv() {
@@ -311,8 +339,8 @@ function exportRoadmapCsv() {
   triggerCsvDownload(`${pSlug}_Master_Roadmap_${today}.csv`, lines.join("\r\n"), "Roadmap");
   const btn = document.getElementById("btn-roadmap-csv");
   if (btn) {
-    btn.textContent = "Exported ✓";
-    setTimeout(() => { btn.textContent = "Export Roadmap CSV"; }, 1600);
+    btn.textContent = "Exported";
+    setTimeout(() => { btn.textContent = "Export CSV"; }, 1600);
   }
 }
 
@@ -347,8 +375,8 @@ function exportRoadmapBriefMd() {
   triggerTextDownload(`${pSlug}_Master_Roadmap_${today}.md`, lines.join("\r\n") + "\r\n", "text/markdown", "Roadmap");
   const btn = document.getElementById("btn-roadmap-md");
   if (btn) {
-    btn.textContent = "Exported ✓";
-    setTimeout(() => { btn.textContent = "Export Roadmap MD"; }, 1600);
+    btn.textContent = "Exported";
+    setTimeout(() => { btn.textContent = "Export summary"; }, 1600);
   }
 }
 
@@ -451,45 +479,92 @@ function closePreflightQaModal() {
   if (modal) modal.style.display = "none";
 }
 
+let _toolInspectScenarioId = null;
+
+function _getUnlockedToolScenarios() {
+  return (typeof SCEN_STATE !== "undefined" && Array.isArray(SCEN_STATE.scenarios))
+    ? SCEN_STATE.scenarios.filter(s => s && !s.locked)
+    : [];
+}
+
+function _resolveToolInspectScenario() {
+  const proposed = _getUnlockedToolScenarios();
+  if (_toolInspectScenarioId) {
+    const picked = proposed.find(s => s.id === _toolInspectScenarioId);
+    if (picked) return picked;
+  }
+  const active = getActiveScenario();
+  if (active && !active.locked) {
+    _toolInspectScenarioId = active.id;
+    return active;
+  }
+  if (proposed.length) {
+    _toolInspectScenarioId = proposed[0].id;
+    return proposed[0];
+  }
+  return active;
+}
+
+function setToolInspectScenarioUI(id) {
+  _toolInspectScenarioId = id || null;
+  renderPreflightQaModal();
+  renderInspectionChecklistModal();
+}
+
 function renderPreflightQaModal() {
   const bar = document.getElementById("qa-summary-bar");
   const body = document.getElementById("qa-body");
   if (!bar || !body) return;
-  const sc = getActiveScenario();
+  const isSimple = typeof getUxMode === "function" ? getUxMode() !== "pro" : true;
+  const proposed = _getUnlockedToolScenarios();
+  const sc = _resolveToolInspectScenario();
   if (!sc || sc.locked) {
-    bar.innerHTML = `<span class="gap-chip">Select a Proposed Scenario first</span>`;
-    body.innerHTML = `<div class="equip-row"><div class="equip-prose">As-Built Baseline is locked. Switch to any planned project scenario (e.g. <strong>PRJ-2026-06</strong>) to run automated clash and IRC/NEC Pre-Flight checks.</div></div>`;
+    bar.innerHTML = `<span class="equip-meta">No project plans created yet</span>`;
+    body.innerHTML = `<div class="pc-sheet"><div class="pc-sheet-empty">Create a project plan in 3D View (Panels &rsaquo; Renovate) to check clearances, frost depth, and opening conflicts.</div></div>`;
     return;
   }
   const qa = runScenarioPreflightQA(sc);
+  const planOpts = proposed.map(p => `<option value="${escHtml(p.id)}" ${p.id === sc.id ? "selected" : ""}>${escHtml(p.name)}</option>`).join("");
+  const summaryTone = qa.errorCount > 0 ? "danger" : (qa.warnCount > 0 ? "waiting" : "ready");
+  const summaryText = qa.errorCount > 0
+    ? `${qa.errorCount} ${qa.errorCount === 1 ? "error" : "errors"}`
+    : (qa.warnCount > 0 ? `${qa.warnCount} ${qa.warnCount === 1 ? "warning" : "warnings"}` : `${qa.passedCount} of ${(sc.elements || []).length} items clear`);
   bar.innerHTML = `
-    <span style="font-weight:700;">${escHtml(sc.name)}</span>
-    <span class="equip-badge SAFETY">${qa.errorCount} Errors</span>
-    <span class="equip-badge MAINTENANCE">${qa.warnCount} Warnings</span>
-    <span class="gap-chip">${qa.infoCount} Notes</span>
-    <span class="equip-badge ACTIVE">${qa.passedCount} / ${sc.elements.length} Clear</span>`;
+    <span class="equip-meta" style="font-weight:500; color:var(--foreground);">Plan</span>
+    <select aria-label="Project plan to check" class="build-select" style="flex:1; min-width:200px; max-width:340px;" onchange="setToolInspectScenarioUI(this.value)">${planOpts}</select>
+    <span class="pc-state" data-tone="${summaryTone}">${escHtml(summaryText)}</span>
+    ${qa.infoCount > 0 ? `<span class="equip-meta">${qa.infoCount} ${qa.infoCount === 1 ? "note" : "notes"}</span>` : ""}`;
 
   if (!qa.findings.length) {
-    body.innerHTML = `<div class="equip-row pc-card-accent-green"><div style="font-weight:700;color:var(--accent-green);">All Clear — Zero Code or Opening Clashes Found</div><div class="equip-meta">All ${sc.elements.length} elements in ${escHtml(sc.name)} passed geometry, opening clearance, NEC height, frost depth, and scope note checks.</div></div>`;
+    body.innerHTML = `<div class="pc-sheet"><div class="pc-sheet-empty">All ${(sc.elements || []).length} items in ${escHtml(sc.name)} passed clearance, height, frost-depth, and note checks.</div></div>`;
     return;
   }
-  const sevBadge = { ERROR: "SAFETY", WARN: "MAINTENANCE", INFO: "RETIRED" };
-  body.innerHTML = qa.findings.map(f => `
-    <div class="equip-row">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-          <span class="equip-badge ${sevBadge[f.severity] || "RETIRED"}">${escHtml(f.severity)}</span>
-          <span class="gap-chip">${escHtml(f.code)}</span>
+  const sevMap = {
+    ERROR: { tone: "danger", label: "Error" },
+    WARN: { tone: "waiting", label: "Warning" },
+    INFO: { tone: "neutral", label: "Note" }
+  };
+  body.innerHTML = `<div class="pc-sheet">` + qa.findings.map(f => {
+    const sv = sevMap[f.severity] || sevMap.INFO;
+    return `
+    <div class="pc-item-row">
+      <div class="pc-item-row-main">
+        <div class="pc-item-row-name">
           <strong>${escHtml(f.elName)}</strong>
+          <span class="pc-state" data-tone="${sv.tone}">${sv.label}</span>
+          ${(!isSimple && f.code) ? `<span class="gap-chip">${escHtml(f.code)}</span>` : ""}
         </div>
-        <button onclick="closePreflightQaModal(); selectProposedElementUI('${escHtml(f.elId)}', true);" class="ot-chip" data-active="true">Fly To &rarr;</button>
+        <div class="equip-meta">${escHtml(f.detail)}</div>
       </div>
-      <div class="equip-meta">${escHtml(f.detail)}</div>
-    </div>`).join("");
+      <div class="pc-item-row-actions">
+        <button type="button" onclick="if(typeof selectScenarioById==='function')selectScenarioById('${escHtml(sc.id)}', false); closePreflightQaModal(); selectProposedElementUI('${escHtml(f.elId)}', true);" class="pc-btn-ghost">Show in 3D</button>
+      </div>
+    </div>`;
+  }).join("") + `</div>`;
 }
 
 function exportPreflightQaCsv() {
-  const sc = getActiveScenario();
+  const sc = _resolveToolInspectScenario();
   if (!sc) return;
   const qa = runScenarioPreflightQA(sc);
   const lines = [["Severity", "Code Rule", "Element", "Discipline", "Element ID", "Finding"].map(csvEsc).join(",")];
@@ -501,15 +576,15 @@ function exportPreflightQaCsv() {
   triggerCsvDownload(`${pSlug}_${slug}_Preflight_QA.csv`, lines.join("\r\n"), "Scenarios");
   const btn = document.getElementById("btn-qa-export");
   if (btn) {
-    btn.textContent = "Exported ✓";
-    setTimeout(() => { btn.textContent = "Export QA CSV"; }, 1600);
+    btn.textContent = "Exported";
+    setTimeout(() => { btn.textContent = "Export CSV"; }, 1600);
   }
 }
 
 // ============================================================================
 // Smart Hardware Store Order List & Purchase Tracker Modal
 // ============================================================================
-let _shopScopeMode = "active";
+let _shopScopeMode = "roadmap";
 
 function getShoppingCheckedSet() {
   const list = (typeof window !== "undefined" && Array.isArray(window.__shoppingChecklist)) ? window.__shoppingChecklist : [];
@@ -529,11 +604,17 @@ function persistShoppingListChecks(checkedSet) {
 }
 
 function getShoppingScopeScenarios() {
+  if (String(_shopScopeMode || "").startsWith("plan:")) {
+    const id = _shopScopeMode.slice(5);
+    const match = _getUnlockedToolScenarios().find(s => s.id === id);
+    return match ? [match] : [];
+  }
   if (_shopScopeMode === "roadmap") {
     return ensureRoadmapSelectionInit().filter(s => _roadmapSelectedIds.has(s.id));
   }
   const sc = getActiveScenario();
-  return (sc && !sc.locked) ? [sc] : [];
+  if (sc && !sc.locked) return [sc];
+  return ensureRoadmapSelectionInit().filter(s => _roadmapSelectedIds.has(s.id));
 }
 
 function openShoppingListModal(scopeMode) {
@@ -561,7 +642,7 @@ function closeShoppingListModal() {
 }
 
 function onShoppingScopeChange(mode) {
-  _shopScopeMode = mode || "active";
+  _shopScopeMode = mode || "roadmap";
   renderShoppingListModal();
 }
 
@@ -582,12 +663,26 @@ function renderShoppingListModal() {
   const body = document.getElementById("shopping-body");
   const statEl = document.getElementById("shop-progress-stat");
   const wasteSel = document.getElementById("shop-waste-select");
+  const scopeSel = document.getElementById("shop-scope-select");
   if (!body || !statEl) return;
+  const proposed = _getUnlockedToolScenarios();
+  if (scopeSel) {
+    const active = getActiveScenario();
+    const opts = [
+      `<option value="roadmap">Selected roadmap plans</option>`,
+      ...(active && !active.locked ? [`<option value="active">Active 3D plan (${escHtml(active.name)})</option>`] : []),
+      ...proposed.map(p => `<option value="plan:${escHtml(p.id)}">${escHtml(p.name)}</option>`)
+    ];
+    scopeSel.innerHTML = opts.join("");
+    const validVals = ["roadmap", ...(active && !active.locked ? ["active"] : []), ...proposed.map(p => `plan:${p.id}`)];
+    if (!validVals.includes(_shopScopeMode)) _shopScopeMode = "roadmap";
+    scopeSel.value = _shopScopeMode;
+  }
   const wastePct = parseFloat(wasteSel ? wasteSel.value : "10") || 0;
   const scens = getShoppingScopeScenarios();
   if (!scens.length) {
-    statEl.textContent = "0 SKUs";
-    body.innerHTML = `<div class="equip-row"><div class="equip-prose">Select a proposed scenario (or check scenarios in Roadmap) to build your hardware store order list.</div></div>`;
+    statEl.textContent = "0 items";
+    body.innerHTML = `<div class="pc-sheet"><div class="pc-sheet-empty">No materials yet. Select one or more plans in Project roadmap, or add items to a plan in 3D View.</div></div>`;
     return;
   }
   const shop = buildAggregatedShoppingList(scens, wastePct);
@@ -601,31 +696,39 @@ function renderShoppingListModal() {
     if (!byAisle.has(it.aisle)) byAisle.set(it.aisle, []);
     byAisle.get(it.aisle).push(it);
   });
-  statEl.textContent = `${boughtCount}/${shop.totalSkus} purchased · \$${remainingCost.toLocaleString()} left (of \$${shop.grandEstCost.toLocaleString()})`;
+  statEl.textContent = `${boughtCount} of ${shop.totalSkus} bought · \$${remainingCost.toLocaleString()} left (of \$${shop.grandEstCost.toLocaleString()})`;
 
   let html = "";
   for (const [aisle, rows] of byAisle.entries()) {
+    const cleanAisle = String(aisle || "").replace(/\s*&\s*/g, " and ");
     html += `
-      <div class="equip-row">
-        <div style="font-weight:700; margin-bottom:4px; color:#38bdf8;">${escHtml(aisle)} (${rows.length} SKUs)</div>
-        <table class="cmp-table">
-          <thead><tr><th style="width:28px;">Got</th><th>SKU / Material</th><th>Order Qty</th><th>Pack / Purchasing Note</th><th>Est. Cost</th></tr></thead>
-          <tbody>
-            ${rows.map(it => {
-              const isBought = checked.has(it.skuKey);
-              return `<tr style="${isBought ? "opacity:0.48; text-decoration:line-through;" : ""}">
-                <td><input type="checkbox" ${isBought ? "checked" : ""} onchange="toggleShoppingSkuChecked('${escHtml(it.skuKey)}')" /></td>
-                <td><strong>${escHtml(it.item)}</strong><div style="font-size:11px;color:var(--muted-foreground);">${escHtml(it.sources.join(", "))}</div></td>
-                <td><strong>${it.orderQty} ${escHtml(it.unit)}</strong></td>
-                <td>${escHtml(it.packNote)}</td>
-                <td>\$${it.estCost.toLocaleString()}</td>
-              </tr>`;
-            }).join("")}
-          </tbody>
-        </table>
+      <div class="pc-sheet">
+        <div class="pc-sheet-hdr">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span class="pc-sheet-title">${escHtml(cleanAisle)}</span>
+            <span class="pc-sheet-count">${rows.length}</span>
+          </div>
+        </div>
+        <div style="padding:4px 16px 12px;">
+          <table class="cmp-table">
+            <thead><tr><th style="width:36px;">Bought</th><th>Material</th><th>Quantity</th><th>Order note</th><th>Estimated cost</th></tr></thead>
+            <tbody>
+              ${rows.map(it => {
+                const isBought = checked.has(it.skuKey);
+                return `<tr style="${isBought ? "opacity:0.5; text-decoration:line-through;" : ""}">
+                  <td><input type="checkbox" aria-label="Mark ${escHtml(it.item)} bought" ${isBought ? "checked" : ""} onchange="toggleShoppingSkuChecked('${escHtml(it.skuKey)}')" /></td>
+                  <td><strong>${escHtml(it.item)}</strong><div class="equip-meta">${escHtml(it.sources.join(", "))}</div></td>
+                  <td class="pc-num"><strong>${it.orderQty} ${escHtml(it.unit)}</strong></td>
+                  <td>${escHtml(it.packNote)}</td>
+                  <td class="pc-num">\$${it.estCost.toLocaleString()}</td>
+                </tr>`;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
       </div>`;
   }
-  body.innerHTML = html || `<div class="equip-row"><div class="equip-meta">No billable SKUs found.</div></div>`;
+  body.innerHTML = html || `<div class="pc-sheet"><div class="pc-sheet-empty">No materials in this plan yet.</div></div>`;
 }
 
 function exportShoppingListCsv() {
@@ -639,11 +742,11 @@ function exportShoppingListCsv() {
     lines.push([checked.has(it.skuKey) ? "YES" : "NO", it.aisle, it.item, it.orderQty, it.unit, it.packNote, it.unitPrice, it.estCost, it.sources.join(" | ")].map(csvEsc).join(","));
   });
   const pSlug = typeof getActivePropertySlug === "function" ? getActivePropertySlug() : "parcel";
-  triggerCsvDownload(`${pSlug}_Order_List_${_shopScopeMode}_${today}.csv`, lines.join("\r\n"), "Orders");
+  triggerCsvDownload(`${pSlug}_Order_List_${String(_shopScopeMode).replace(/[^A-Za-z0-9_-]/g, "_")}_${today}.csv`, lines.join("\r\n"), "Orders");
   const btn = document.getElementById("btn-shop-export");
   if (btn) {
-    btn.textContent = "Exported ✓";
-    setTimeout(() => { btn.textContent = "Export Order CSV"; }, 1600);
+    btn.textContent = "Exported";
+    setTimeout(() => { btn.textContent = "Export CSV"; }, 1600);
   }
 }
 
@@ -728,10 +831,11 @@ function renderInspectionChecklistModal() {
   const bar = document.getElementById("chk-summary-bar");
   const body = document.getElementById("chk-body");
   if (!bar || !body) return;
-  const sc = getActiveScenario();
+  const proposed = _getUnlockedToolScenarios();
+  const sc = _resolveToolInspectScenario();
   if (!sc || sc.locked) {
-    bar.innerHTML = `<span class="gap-chip">Select a Proposed Scenario first</span>`;
-    body.innerHTML = `<div class="equip-row"><div class="equip-prose">As-Built Baseline is locked. Select any proposed project scenario to generate its sequenced local building dept / IRC / NEC rough-in and final inspection checklist.</div></div>`;
+    bar.innerHTML = `<span class="equip-meta">No project plans created yet</span>`;
+    body.innerHTML = `<div class="pc-sheet"><div class="pc-sheet-empty">Create a project plan in 3D View (Panels &rsaquo; Renovate) to generate rough-in and final inspection steps.</div></div>`;
     return;
   }
   const steps = buildScenarioInspectionChecklist(sc);
@@ -742,37 +846,47 @@ function renderInspectionChecklistModal() {
     const rec = map.get(`${sc.id}::${st.stepKey}`);
     const isDone = Boolean(rec && rec.done);
     if (isDone) doneCnt++;
-    if (!byStage.has(st.stage)) byStage.set(st.stage, []);
-    byStage.get(st.stage).push({ st, isDone, checkedAt: rec ? rec.checkedAt : "" });
+    const cleanStage = String(st.stage || "").replace(/^\d+\.\s*/, "");
+    if (!byStage.has(cleanStage)) byStage.set(cleanStage, []);
+    byStage.get(cleanStage).push({ st, isDone, checkedAt: rec ? rec.checkedAt : "" });
   });
 
+  const planOpts = proposed.map(p => `<option value="${escHtml(p.id)}" ${p.id === sc.id ? "selected" : ""}>${escHtml(p.name)}</option>`).join("");
+  const doneTone = doneCnt === steps.length && steps.length ? "ready" : (doneCnt > 0 ? "active" : "neutral");
   bar.innerHTML = `
-    <span style="font-weight:700;">${escHtml(sc.name)}</span>
-    <span class="equip-badge ${doneCnt === steps.length && steps.length ? "ACTIVE" : "MAINTENANCE"}">${doneCnt} / ${steps.length} Signed Off</span>`;
+    <span class="equip-meta" style="font-weight:500; color:var(--foreground);">Plan</span>
+    <select aria-label="Project plan for inspection checklist" class="build-select" style="flex:1; min-width:200px; max-width:340px;" onchange="setToolInspectScenarioUI(this.value)">${planOpts}</select>
+    <span class="pc-state" data-tone="${doneTone}">${doneCnt} of ${steps.length} signed off</span>`;
 
   let html = "";
+  let stageIdx = 0;
   for (const [stage, rows] of byStage.entries()) {
+    stageIdx += 1;
     html += `
-      <div class="equip-row">
-        <div style="font-weight:700; color:#38bdf8; margin-bottom:4px;">${escHtml(stage)}</div>
+      <div class="pc-sheet">
+        <div class="pc-sheet-hdr">
+          <span class="pc-sheet-title">${stageIdx}. ${escHtml(stage)}</span>
+        </div>
         ${rows.map(({ st, isDone, checkedAt }) => `
-          <label style="display:flex; align-items:flex-start; gap:8px; padding:5px 0; border-bottom:1px solid var(--border); cursor:pointer; ${isDone ? "opacity:0.65;" : ""}">
-            <input type="checkbox" ${isDone ? "checked" : ""} onchange="toggleInspectionStepUI('${escHtml(sc.id)}', '${escHtml(st.stepKey)}')" style="margin-top:3px;" />
-            <div style="flex:1;">
-              <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-                <strong>${escHtml(st.title)}</strong>
-                <span class="gap-chip">${escHtml(st.codeRef)}${checkedAt ? ` · ✓ ${escHtml(checkedAt)}` : ""}</span>
-              </div>
-              <div class="equip-meta">${escHtml(st.detail)}</div>
+          <div class="pc-item-row" style="${isDone ? "opacity:0.65;" : ""}">
+            <label class="pc-check-row" style="flex:1; min-width:0;">
+              <input type="checkbox" ${isDone ? "checked" : ""} onchange="toggleInspectionStepUI('${escHtml(sc.id)}', '${escHtml(st.stepKey)}')" />
+              <span>
+                <span class="pc-check-title">${escHtml(st.title)}</span>
+                <span class="pc-check-sub">${escHtml(st.detail)}</span>
+              </span>
+            </label>
+            <div class="pc-item-row-actions">
+              <span class="pc-status-tag">${escHtml(st.codeRef)}${checkedAt ? ` · ${escHtml(checkedAt)}` : ""}</span>
             </div>
-          </label>`).join("")}
+          </div>`).join("")}
       </div>`;
   }
-  body.innerHTML = html || `<div class="equip-row"><div class="equip-meta">Add elements to this scenario to populate trade inspection steps.</div></div>`;
+  body.innerHTML = html || `<div class="pc-sheet"><div class="pc-sheet-empty">Add items to this plan in 3D View to populate trade inspection steps.</div></div>`;
 }
 
 function exportInspectionChecklistCsv() {
-  const sc = getActiveScenario();
+  const sc = _resolveToolInspectScenario();
   if (!sc || sc.locked) return;
   const steps = buildScenarioInspectionChecklist(sc);
   const map = getInspectionCheckedMap();
@@ -786,8 +900,8 @@ function exportInspectionChecklistCsv() {
   triggerCsvDownload(`${pSlug}_${slug}_Inspections.csv`, lines.join("\r\n"), "Checklists");
   const btn = document.getElementById("btn-chk-export");
   if (btn) {
-    btn.textContent = "Exported ✓";
-    setTimeout(() => { btn.textContent = "Export Checklist CSV"; }, 1600);
+    btn.textContent = "Exported";
+    setTimeout(() => { btn.textContent = "Export CSV"; }, 1600);
   }
 }
 
@@ -828,7 +942,7 @@ function renderCostBookModal() {
     tools.forEach(t => {
       TOOL_SPECS[t.id].forEach(spec => {
         const key = `${t.id}::${spec.id}`;
-        const unitLbl = spec.unitCostLf !== undefined ? "$/LF" : (spec.unitCostSf !== undefined ? "$/SF" : "$/ea");
+        const unitLbl = spec.unitCostLf !== undefined ? "per ft" : (spec.unitCostSf !== undefined ? "per sq ft" : "each");
         const baseP = getSpecBaseUnitPrice(spec);
         const curOv = cb.overrides[key];
         const hay = `${d.label} ${t.label} ${spec.id}`.toLowerCase();
@@ -838,24 +952,31 @@ function renderCostBookModal() {
     });
     if (!rows.length) return;
     html += `
-      <div class="equip-row">
-        <div style="font-weight:700; color:var(--accent-sky); margin-bottom:4px;">${d.icon} ${escHtml(d.label)}</div>
-        <table class="cmp-table">
-          <thead><tr><th>Tool</th><th>Material / Spec</th><th>Unit</th><th>Default</th><th>Custom Price Override</th></tr></thead>
-          <tbody>
-            ${rows.map(r => `
-              <tr>
-                <td>${escHtml(r.toolLabel)}</td>
-                <td><strong>${escHtml(r.specId)}</strong></td>
-                <td>${escHtml(r.unitLbl)}</td>
-                <td>\$${r.baseP.toFixed(2)}</td>
-                <td><input type="number" step="0.05" min="0" aria-label="${escHtml(r.specId || r.toolLabel)} unit price in dollars" class="build-input" style="width:110px;" data-cb-key="${escHtml(r.key)}" value="${r.curOv > 0 ? r.curOv : ""}" placeholder="${r.baseP.toFixed(2)}" /></td>
-              </tr>`).join("")}
-          </tbody>
-        </table>
+      <div class="pc-sheet">
+        <div class="pc-sheet-hdr">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span class="pc-sheet-title">${escHtml(d.label)}</span>
+            <span class="pc-sheet-count">${rows.length}</span>
+          </div>
+        </div>
+        <div style="padding:4px 16px 12px;">
+          <table class="cmp-table">
+            <thead><tr><th>Category</th><th>Material</th><th>Unit</th><th>Default price</th><th>Your price ($)</th></tr></thead>
+            <tbody>
+              ${rows.map(r => `
+                <tr>
+                  <td>${escHtml(r.toolLabel)}</td>
+                  <td><strong>${escHtml(r.specId)}</strong></td>
+                  <td>${escHtml(r.unitLbl)}</td>
+                  <td class="pc-num">\$${r.baseP.toFixed(2)}</td>
+                  <td><input type="number" step="0.05" min="0" aria-label="${escHtml(r.specId || r.toolLabel)} unit price in dollars" class="build-input pc-num" style="width:116px;" data-cb-key="${escHtml(r.key)}" value="${r.curOv > 0 ? r.curOv : ""}" placeholder="${r.baseP.toFixed(2)}" /></td>
+                </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>
       </div>`;
   });
-  body.innerHTML = html || `<div class="equip-row"><div class="equip-meta">No matching materials found.</div></div>`;
+  body.innerHTML = html || `<div class="pc-sheet"><div class="pc-sheet-empty">No matching materials found.</div></div>`;
 }
 
 function applyCostBookRefreshAndPersist(saved) {
