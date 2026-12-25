@@ -153,6 +153,12 @@ function createEmptyWbsPlan() {
   };
 }
 
+function _wbsAllowLocalCache() {
+  return typeof isLocalPropertyCacheAllowed === "function"
+    ? isLocalPropertyCacheAllowed()
+    : !(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime());
+}
+
 function getWbsPlanData() {
   const root = getWbsRoot();
   if (typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime()) {
@@ -165,13 +171,15 @@ function getWbsPlanData() {
   if (root.__wbsPlanData && Array.isArray(root.__wbsPlanData.work_packages)) {
     return { plan: root.__wbsPlanData, isLiveDrive: true };
   }
-  try {
-    const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(WBS_PLAN_STORAGE_KEY) || "null") : null;
-    if (saved && Array.isArray(saved.work_packages)) {
-      root.__wbsPlanData = saved;
-      return { plan: saved, isLiveDrive: true };
-    }
-  } catch (e) {}
+  if (_wbsAllowLocalCache()) {
+    try {
+      const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(WBS_PLAN_STORAGE_KEY) || "null") : null;
+      if (saved && Array.isArray(saved.work_packages)) {
+        root.__wbsPlanData = saved;
+        return { plan: saved, isLiveDrive: true };
+      }
+    } catch (e) {}
+  }
   return { plan: FALLBACK_WBS_PLAN, isLiveDrive: false };
 }
 
@@ -181,7 +189,7 @@ function saveWbsPlanData(nextPlan, persistRemote = true) {
     ? nextPlan
     : createEmptyWbsPlan();
   root.__wbsPlanData = clean;
-  if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+  if (_wbsAllowLocalCache()) {
     try {
       if (typeof localStorage !== "undefined") localStorage.setItem(WBS_PLAN_STORAGE_KEY, JSON.stringify(clean));
     } catch (e) {}
@@ -195,7 +203,7 @@ function saveWbsPlanData(nextPlan, persistRemote = true) {
 function getPropertyExpensesList() {
   const root = getWbsRoot();
   if (Array.isArray(root.__propertyExpenses)) return root.__propertyExpenses;
-  if (typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime()) {
+  if (!_wbsAllowLocalCache()) {
     root.__propertyExpenses = [];
     return root.__propertyExpenses;
   }
@@ -213,7 +221,7 @@ function savePropertyExpensesList(list, persistRemote = true) {
   const root = getWbsRoot();
   const clean = Array.isArray(list) ? list.filter(Boolean) : [];
   root.__propertyExpenses = clean;
-  if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+  if (_wbsAllowLocalCache()) {
     try {
       if (typeof localStorage !== "undefined") localStorage.setItem(EXPENSES_STORAGE_KEY, JSON.stringify(clean));
     } catch (e) {}
@@ -253,7 +261,7 @@ function deletePropertyExpense(id) {
 function getPropertyHistoryList() {
   const root = getWbsRoot();
   if (Array.isArray(root.__propertyHistory)) return root.__propertyHistory;
-  if (typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime()) {
+  if (!_wbsAllowLocalCache()) {
     root.__propertyHistory = [];
     return root.__propertyHistory;
   }
@@ -271,7 +279,7 @@ function savePropertyHistoryList(list, persistRemote = true) {
   const root = getWbsRoot();
   const clean = Array.isArray(list) ? list.filter(Boolean) : [];
   root.__propertyHistory = clean;
-  if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+  if (_wbsAllowLocalCache()) {
     try {
       if (typeof localStorage !== "undefined") localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(clean));
     } catch (e) {}
@@ -463,12 +471,17 @@ function addOrUpdateWbsWorkPackage(wpInput) {
   const matchedStruct = typeof getPropertyStructuresList === "function"
     ? (getPropertyStructuresList() || []).find((s) => s && s.id === sid)
     : null;
+  const rawTrade = String(wpInput.trade_discipline || "General Construction").trim();
+  const csiResolved = typeof resolveCsiMasterFormatTrade === "function"
+    ? resolveCsiMasterFormatTrade(wpInput.csi_division || wpInput.csiDivision || rawTrade)
+    : null;
   const item = {
     project_code: code,
     wbs_zone: String(wpInput.wbs_zone || "WBS-01").trim(),
     legacy_parent_prj: String(wpInput.legacy_parent_prj || "").trim(),
     project_title: String(wpInput.project_title || code).trim(),
-    trade_discipline: String(wpInput.trade_discipline || "General Construction").trim(),
+    trade_discipline: rawTrade,
+    csi_division: csiResolved ? csiResolved.division : String(wpInput.csi_division || "01"),
     structure_id: sid,
     building_name: String(wpInput.building_name || (matchedStruct && matchedStruct.name) || sid || "Main Property").trim(),
     zone_or_room: String(wpInput.zone_or_room || "General").trim(),
@@ -645,7 +658,7 @@ function getWbsState() {
   const root = getWbsRoot();
   if (!root.__wbsState) {
     let parsed = null;
-    if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+    if (_wbsAllowLocalCache()) {
       try {
         if (typeof localStorage !== "undefined") {
           parsed = JSON.parse(localStorage.getItem(WBS_STATE_STORAGE_KEY) || "null");
@@ -661,7 +674,7 @@ function setWbsState(nextState, persistLocal = true, persistDrive = false) {
   const clean = normalizeWbsState(nextState || {});
   const root = getWbsRoot();
   root.__wbsState = clean;
-  if (persistLocal && !(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+  if (persistLocal && _wbsAllowLocalCache()) {
     try {
       if (typeof localStorage !== "undefined") {
         localStorage.setItem(WBS_STATE_STORAGE_KEY, JSON.stringify(clean));
@@ -1473,6 +1486,9 @@ function renderWbsPortfolioModal() {
       const seasonChoices = ["Any Season", "Any Season (Interior)", "Any Season (Priority)", "Spring / Summer", "Summer / Early Fall", "Frost-Free Trenching Window (Apr–Oct)"];
       if (valSeason && !seasonChoices.includes(valSeason)) seasonChoices.unshift(valSeason);
 
+      const csiDatalistOpts = (typeof CSI_MASTERFORMAT_TRADES !== "undefined" && Array.isArray(CSI_MASTERFORMAT_TRADES))
+        ? CSI_MASTERFORMAT_TRADES.map((t) => `<option value="${escWbs(t.label)}"></option>`).join("")
+        : "";
       body.innerHTML = `<div class="pc-container-narrow">
         <div class="pc-subpage-head">
           <button type="button" class="pc-back-link" onclick="toggleAddWbsPackageForm()">&larr; Projects</button>
@@ -1487,7 +1503,7 @@ function renderWbsPortfolioModal() {
               <select class="build-select wbs-f-struct">${structChoices.map(([v, l]) => `<option value="${escWbs(v)}" ${v === valStruct ? "selected" : ""}>${escWbs(l)}</option>`).join("")}</select>
             </label>
             <label class="pc-field">Room or area<input type="text" class="build-input wbs-f-zone" placeholder="e.g., Garage Bay" value="${escWbs(valZone)}" /></label>
-            <label class="pc-field">Trade / type<input type="text" class="build-input wbs-f-trade" placeholder="e.g., Electrical" value="${escWbs(valTrade)}" /></label>
+            <label class="pc-field">Trade / type<input type="text" list="wbs-csi-trades-list" class="build-input wbs-f-trade" placeholder="e.g., Electrical — Division 26" value="${escWbs(valTrade)}" /><datalist id="wbs-csi-trades-list">${csiDatalistOpts}</datalist></label>
             <label class="pc-field">${isSimple ? "Stage" : "Phase / tier"}
               <select class="build-select wbs-f-tier">${tierChoices.map((t) => `<option value="${escWbs(t)}" ${t === valTier ? "selected" : ""}>${escWbs(fmtTierOpt(t))}</option>`).join("")}</select>
             </label>
@@ -1552,9 +1568,13 @@ function renderWbsPortfolioModal() {
         chosenOptLabel || cleanStage,
         wp.season_window || ""
       ].filter(Boolean).map((x) => escWbs(x)).join(" · ");
+      const csiTrade = typeof resolveCsiMasterFormatTrade === "function"
+        ? resolveCsiMasterFormatTrade(wp.csi_division || wp.csiDivision || wp.trade_discipline)
+        : null;
+      const tradeDisplay = csiTrade ? csiTrade.label : (wp.trade_discipline || "");
       const trayMetaParts = [
         (chosenOptLabel && cleanStage) ? cleanStage : "",
-        wp.trade_discipline ? `Trade: ${wp.trade_discipline}` : "",
+        tradeDisplay ? `Trade: ${tradeDisplay}` : "",
         (!isSimple && wp.legacy_parent_prj) ? `Parent: ${wp.legacy_parent_prj}` : ""
       ].filter(Boolean).map((x) => escWbs(x)).join(" · ");
       return `
@@ -1729,8 +1749,31 @@ function renderWbsPortfolioModal() {
   const capBasisSum = expenses.filter(e => e.basisType === "CAPITAL_BASIS").reduce((s, e) => s + (Number(e.amountUsd) || 0), 0);
   const repairSum = expenses.filter(e => e.basisType !== "CAPITAL_BASIS").reduce((s, e) => s + (Number(e.amountUsd) || 0), 0);
   const bldgNames = _getWbsBuildingNameMap(plan);
+  if (typeof window !== "undefined" && typeof window.setWbsBudgetLensUI !== "function") {
+    window._wbsBudgetLens = "cashflow";
+    window.setWbsBudgetLensUI = function (lens) {
+      window._wbsBudgetLens = lens === "appraisal" ? "appraisal" : "cashflow";
+      renderWbsPortfolioModal();
+    };
+  }
+  const activeBudgetLens = (typeof window !== "undefined" && window._wbsBudgetLens === "appraisal") ? "appraisal" : "cashflow";
+  const budgetLensBarHtml = `
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px;">
+      <div class="seg-bar" role="group" aria-label="Budget view">
+        <button type="button" data-active="${activeBudgetLens === "cashflow"}" onclick="setWbsBudgetLensUI('cashflow')">Spending plan</button>
+        <button type="button" data-active="${activeBudgetLens === "appraisal"}" onclick="setWbsBudgetLensUI('appraisal')">Appraisal ROI</button>
+      </div>
+    </div>`;
+
+  if (activeBudgetLens === "appraisal" && typeof renderForm1004AppraisalRoiViewHtml === "function") {
+    body.innerHTML = `<div class="pc-container">${budgetLensBarHtml}${renderForm1004AppraisalRoiViewHtml(plan, st)}</div>`;
+    return;
+  }
+
+  const expCsvImportHtml = typeof renderGuidedCsvImportCardHtml === "function" ? renderGuidedCsvImportCardHtml("expenses") : "";
 
   body.innerHTML = `<div class="pc-container">
+    ${budgetLensBarHtml}
     <div class="pc-group-head">
       <div>
         <h2 class="pc-set-group-title">${isSimple ? "Monthly savings plan" : "Monthly self-funding simulation"}</h2>
@@ -1809,6 +1852,7 @@ function renderWbsPortfolioModal() {
         </div>
       </div>
     </details>
+    ${expCsvImportHtml}
   </div>`;
 }
 
@@ -1820,12 +1864,15 @@ function exportWbsPortfolioCsv() {
     const s = String(v == null ? "" : v).replace(/\r?\n/g, " ").trim();
     return (s.indexOf(",") !== -1 || s.indexOf('"') !== -1) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const lines = [["Code", "Zone", "Structure", "Room/Location", "Tier", "Discipline", "Title", "Selected Option", "Status", "Readiness", "Unmet Prerequisites", "Low ($)", "Mid ($)", "High ($)", "Actual Paid ($)", "DIY Hrs", "Season Window"].map(escCsv).join(",")];
+  const lines = [["Code", "Zone", "Structure", "Room/Location", "Tier", "Discipline", "CSI_MasterFormat", "Title", "Selected Option", "Status", "Readiness", "Unmet Prerequisites", "Low ($)", "Mid ($)", "High ($)", "Actual Paid ($)", "DIY Hrs", "Season Window"].map(escCsv).join(",")];
   (plan.work_packages || []).forEach(wp => {
     const r = metrics.byCode[wp.project_code];
+    const csi = typeof resolveCsiMasterFormatTrade === "function"
+      ? resolveCsiMasterFormatTrade(wp.csi_division || wp.csiDivision || wp.trade_discipline)
+      : { label: wp.trade_discipline || "" };
     lines.push([
       wp.project_code, wp.wbs_zone, wp.structure_id, wp.zone_or_room, wp.phase_tier,
-      wp.trade_discipline, wp.project_title, r.activeOpt ? `${r.activeOpt.opt_id}: ${r.activeOpt.name}` : "",
+      wp.trade_discipline, csi.label, wp.project_title, r.activeOpt ? `${r.activeOpt.opt_id}: ${r.activeOpt.name}` : "",
       r.status, r.readiness, r.unmetPrereqs.join("; "), r.low, r.mid, r.high, r.actualSpend, r.diyHrs, wp.season_window
     ].map(escCsv).join(","));
   });

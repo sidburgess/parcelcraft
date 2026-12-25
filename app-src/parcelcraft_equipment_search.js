@@ -353,8 +353,11 @@ function renderEquipmentRegister() {
           <button type="button" onclick="saveNewEquipmentEntryUI(this)" class="btn-primary">Save equipment</button>
         </div>
       </div>` : "";
+  const equipCsvImportHtml = typeof renderGuidedCsvImportCardHtml === "function"
+    ? `<div style="margin-top:14px;">${renderGuidedCsvImportCardHtml("equipment")}</div>`
+    : "";
   if (!rows.length) {
-    box.innerHTML = addFormHtml + `<div class="pc-sheet"><div class="pc-sheet-empty">${allEquip.length ? `No equipment matches these filters. <button type="button" class="pc-link-btn" onclick="resetEquipFiltersUI()">Show all ${allEquip.length} items</button>` : "No equipment yet. Use Add equipment to record your furnace, water heater, well pump, or panels."}</div></div>`;
+    box.innerHTML = addFormHtml + `<div class="pc-sheet"><div class="pc-sheet-empty">${allEquip.length ? `No equipment matches these filters. <button type="button" class="pc-link-btn" onclick="resetEquipFiltersUI()">Show all ${allEquip.length} items</button>` : "No equipment yet. Use Add equipment to record your furnace, water heater, well pump, or panels."}</div></div>` + equipCsvImportHtml;
     return;
   }
   const STATE = {
@@ -414,7 +417,7 @@ function renderEquipmentRegister() {
       </div>
       ${logsHtml || formHtml ? `<div class="pc-item-row-extra">${logsHtml}${formHtml}</div>` : ""}
     </div>`;
-  }).join("") + `</div>`;
+  }).join("") + `</div>` + equipCsvImportHtml;
 }
 
 function flyToEquipmentRow(idx) {
@@ -647,8 +650,9 @@ function updateSearchResults(qRaw) {
     });
   }
   Object.values(ITEMS).forEach(it => {
-    const hay = `${it.id} ${it.name} ${it.group} ${it.elevations||""} ${it.materials} ${it.mep} ${(it.gapIds||[]).join(" ")} ${it.notes}`.toLowerCase();
-    if (!q || hay.includes(q)) list.push({ kind: "item", cat: "Building", id: it.id, title: it.name, sub: `${it.group}${it.elevations ? ` · ${it.elevations}` : ""}` });
+    const formerTxt = Array.isArray(it.formerCodes) && it.formerCodes.length ? `Formerly: ${it.formerCodes.join(", ")}` : "";
+    const hay = `${it.id} ${it.uuid||""} ${it.code||""} ${it.buildingNumber!=null?"building "+it.buildingNumber:""} ${formerTxt} ${it.name} ${it.group} ${it.elevations||""} ${it.materials} ${it.mep} ${(it.gapIds||[]).join(" ")} ${it.notes}`.toLowerCase();
+    if (!q || hay.includes(q)) list.push({ kind: "item", cat: "Building", id: it.id, title: it.name, sub: `${it.group}${formerTxt ? ` · ${formerTxt}` : ""}${it.elevations ? ` · ${it.elevations}` : ""}` });
   });
   VIEW_PRESETS.forEach(vp => {
     if (q && `${vp.label} ${vp.group}`.toLowerCase().includes(q)) list.push({ kind: "preset", cat: "View", id: vp.id, title: vp.label, sub: vp.group });

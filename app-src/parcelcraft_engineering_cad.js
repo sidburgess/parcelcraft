@@ -705,7 +705,7 @@ function computeWbsGanttSchedule(planData, wbsStateInput, opts) {
 function getContractorQuotesList() {
   const root = _ecRoot();
   if (!Array.isArray(root.__contractorQuotes)) {
-    if (typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime()) {
+    if (!(typeof isLocalPropertyCacheAllowed === "function" ? isLocalPropertyCacheAllowed() : !(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime()))) {
       root.__contractorQuotes = [];
     } else {
       try {
@@ -725,7 +725,7 @@ function saveContractorQuotesList(list) {
     (q) => q && String(q.id || "").trim() && String(q.wpCode || "").trim() && String(q.vendor || "").trim()
   );
   root.__contractorQuotes = clean;
-  if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+  if (typeof isLocalPropertyCacheAllowed === "function" ? isLocalPropertyCacheAllowed() : !(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
     try {
       localStorage.setItem(CONTRACTOR_QUOTES_STORAGE_KEY, JSON.stringify(clean));
     } catch (e) {}
@@ -881,9 +881,10 @@ function renderEngCadModal() {
 function _renderEngCadTab(body, sc, isSimple) {
   const svg = buildScenarioSvgPlan(sc, _engCadState);
   const subDesc = isSimple
-    ? "True-scale 2D architectural sheet in feet and inches. Export DXF or SVG files to share with contractors."
-    : "Exports decimal-feet linework by trade layer (A-FRAM, E-ELEC, P-PLUM, M-HVAC, A-ENVL, C-SITE) to your workspace Exports/CAD/ folder.";
+    ? "True-scale 2D architectural sheet in feet and inches. Export CAD or 3D model files to share with architects, engineers, and contractors."
+    : "Exports decimal-feet linework by NCS CAD layer (C-PROP, C-TOPO, C-BLDG, C-UTIL, A-WALL, E-ELEC, P-PLUM, M-HVAC) plus 3D glTF (.glb) and Wavefront (.obj) meshes.";
   const icoDlCad = `<svg class="pc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
+  const cad3dGuideHtml = typeof renderCad3dExportGuideCardHtml === "function" ? renderCad3dExportGuideCardHtml() : "";
   body.innerHTML = `
     <div class="pc-stack">
       <div class="pc-group-head">
@@ -892,7 +893,7 @@ function _renderEngCadTab(body, sc, isSimple) {
           <p class="pc-set-desc">${subDesc}</p>
         </div>
         <div class="pc-group-actions">
-          <button type="button" class="btn-secondary" onclick="exportActiveScenarioDxf()" data-tip="Download AutoCAD DXF">${icoDlCad}<span>DXF</span></button>
+          <button type="button" class="btn-secondary" onclick="exportActiveScenarioDxf()" data-tip="Download active option DXF">${icoDlCad}<span>Option DXF</span></button>
           <button type="button" class="btn-secondary" onclick="exportActiveScenarioSvg()" data-tip="Download vector SVG">${icoDlCad}<span>SVG</span></button>
         </div>
       </div>
@@ -908,6 +909,7 @@ function _renderEngCadTab(body, sc, isSimple) {
           ${svg}
         </div>
       </div>
+      ${cad3dGuideHtml}
     </div>
   `;
 }
@@ -936,13 +938,14 @@ function _renderEngCalcTab(body) {
   const concText = isSlab
     ? "Slab estimate"
     : (conc.depthIn >= reqFrostIn ? `${reqFrostIn}"+ frost depth` : `Below ${reqFrostIn}" frost depth`);
+  const plowCardHtml = typeof renderDrivewayPlowMarkerCardHtml === "function" ? renderDrivewayPlowMarkerCardHtml() : "";
 
   body.innerHTML = `
     <div class="pc-stack">
       <div class="pc-group-head">
         <div>
           <h2 class="pc-set-group-title">Site calculators</h2>
-          <p class="pc-set-desc">Deterministic structural, concrete, propane, and well pump estimates using your property climate settings.</p>
+          <p class="pc-set-desc">Deterministic structural, concrete, propane, well pump, and winter driveway stake estimates using your property climate settings.</p>
         </div>
       </div>
       <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:16px; align-items:start;">
@@ -1015,6 +1018,7 @@ function _renderEngCalcTab(body) {
           </div>
         </div>
       </div>
+      ${plowCardHtml}
     </div>
   `;
 }
@@ -1059,12 +1063,13 @@ function _renderEngGanttTab(body, isSimple) {
       <div class="pc-group-head">
         <div>
           <h2 class="pc-set-group-title">Project schedule <span class="pc-sheet-count">${sched.items.length}</span></h2>
-          <p class="pc-set-desc">${sched.totalMonths}-month timeline ordered by prerequisites and seasonal weather windows.</p>
+          <p class="pc-set-desc">${sched.totalMonths}-month timeline ordered by prerequisites and seasonal weather windows. Export .ics to open milestones in Google, Apple, or Outlook Calendar.</p>
         </div>
         <div class="pc-group-actions">
           <select class="build-select" aria-label="Schedule start month" style="width:auto; min-width:176px;" onchange="onEngGanttStartMonth(this.value)">
             ${monthNames.map((mn, i) => `<option value="${i + 1}" ${_engGanttOpts.startCalendarMonth === i + 1 ? "selected" : ""}>Start month: ${mn}</option>`).join("")}
           </select>
+          <button type="button" class="btn-secondary" onclick="if(typeof exportPropertyCalendarIcsUI==='function') exportPropertyCalendarIcsUI()">Export calendar (.ics)</button>
           <button type="button" class="pc-icon-btn pc-icon-btn-outline" onclick="exportWbsGanttCsv()" data-tip="Export schedule CSV" aria-label="Export schedule CSV">${icoGanttDl}</button>
           <button type="button" class="pc-icon-btn pc-icon-btn-outline" onclick="exportWbsGanttMd()" data-tip="Export schedule summary" aria-label="Export schedule summary">${icoGanttDoc}</button>
         </div>
@@ -1143,6 +1148,7 @@ function _renderEngBidsTab(body, isSimple) {
 
   const icoBidsDl = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
   const isHostedInProjects = Boolean(_engHostContainer && _engHostContainer === body);
+  const csvImportHtml = typeof renderGuidedCsvImportCardHtml === "function" ? renderGuidedCsvImportCardHtml("quotes") : "";
   body.innerHTML = `
     <div class="pc-stack">
       <div class="pc-group-head">
@@ -1202,6 +1208,7 @@ function _renderEngBidsTab(body, isSimple) {
           ${rowsHtml}
         </div>
       </div>
+      ${csvImportHtml}
     </div>
   `;
 }

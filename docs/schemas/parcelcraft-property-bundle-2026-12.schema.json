@@ -1,0 +1,205 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://parcelcraft.app/schemas/parcelcraft-property-bundle-2026-12.schema.json",
+  "title": "ParcelCraft Portable Property Bundle",
+  "description": "Formal JSON Schema (Draft 2020-12) for ParcelCraft Full_Property_Bundle.json exports, reflecting immutable structure UUIDs, WGS84 georeference anchors, APWA 811 utility types, ASCE 38-22 subsurface quality levels, CSI MasterFormat trade divisions, Form 1004 appraisal models, and snow-plow marker plans.",
+  "type": "object",
+  "required": ["schema_version", "exported_at", "profile", "structures"],
+  "additionalProperties": true,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "URI of this JSON Schema (Draft 2020-12)."
+    },
+    "schema_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "exported_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "profile": {
+      "$ref": "#/$defs/PropertyProfile"
+    },
+    "structures": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/PropertyStructure" }
+    },
+    "rooms": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/PropertyRoom" }
+    },
+    "siteFeatures": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/SiteFeature" }
+    },
+    "equipment": {
+      "type": "array",
+      "items": { "type": "object" }
+    },
+    "customGaps": {
+      "type": "array",
+      "items": { "type": "object" }
+    },
+    "accounts": {
+      "type": "array",
+      "items": { "type": "object" }
+    },
+    "labTests": {
+      "type": "array",
+      "items": { "type": "object" }
+    },
+    "expenses": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/ExpenseRecord" }
+    },
+    "history": {
+      "type": "array",
+      "items": { "type": "object" }
+    },
+    "wbsPlan": {
+      "type": ["object", "null"]
+    },
+    "panelsRows": {
+      "type": "array",
+      "items": { "type": "object" }
+    },
+    "waterRows": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/UtilityRunRecord" }
+    },
+    "contractorQuotes": {
+      "type": "array",
+      "items": { "type": "object" }
+    },
+    "scenarios": {
+      "type": "array",
+      "items": { "type": "object" }
+    },
+    "maintenanceTasks": {
+      "type": "array",
+      "items": { "type": "object" }
+    }
+  },
+  "$defs": {
+    "PropertyProfile": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": true,
+      "properties": {
+        "code": { "type": "string" },
+        "name": { "type": "string", "minLength": 1 },
+        "address": { "type": "string" },
+        "municipality": { "type": "string" },
+        "parcelId": { "type": "string" },
+        "acreage": { "type": "number", "minimum": 0 },
+        "lotWidthFt": { "type": "number", "minimum": 0 },
+        "lotDepthFt": { "type": "number", "minimum": 0 },
+        "latitudeDeg": { "type": "number", "minimum": -90, "maximum": 90 },
+        "originLat": { "type": ["number", "null"], "minimum": -90, "maximum": 90 },
+        "originLon": { "type": ["number", "null"], "minimum": -180, "maximum": 180 },
+        "northDeclinationDeg": { "type": "number", "minimum": -180, "maximum": 180 },
+        "crsEpsg": { "type": "string", "default": "EPSG:4326" },
+        "climateSnowPsf": { "type": "number", "minimum": 0 },
+        "climateFrostIn": { "type": "number", "minimum": 0 },
+        "appraisalJson": { "type": "string" },
+        "plowMarkerJson": { "type": "string" }
+      }
+    },
+    "PropertyStructure": {
+      "type": "object",
+      "required": ["id", "uuid", "name"],
+      "additionalProperties": true,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "uuid": {
+          "type": "string",
+          "minLength": 16,
+          "description": "Immutable internal structure UUID preserved across user-facing Structure Code or Building Number renumbering."
+        },
+        "code": { "type": "string" },
+        "buildingNumber": { "type": ["integer", "null"], "minimum": 0 },
+        "formerCodes": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Searchable audit trail of prior structure codes (Formerly: STR-XX)."
+        },
+        "name": { "type": "string", "minLength": 1 },
+        "category": { "type": "string" },
+        "xFt": { "type": "number" },
+        "yFt": { "type": "number" },
+        "zFt": { "type": "number" },
+        "widthFt": { "type": "number", "minimum": 0 },
+        "lengthFt": { "type": "number", "minimum": 0 },
+        "eaveFt": { "type": "number", "minimum": 0 },
+        "ridgeFt": { "type": "number", "minimum": 0 },
+        "rotDeg": { "type": "number" },
+        "roofType": { "type": "string" },
+        "hasBasement": { "type": "boolean" }
+      }
+    },
+    "PropertyRoom": {
+      "type": "object",
+      "required": ["id", "name"],
+      "additionalProperties": true,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "structId": { "type": "string" },
+        "structureUuid": { "type": "string" },
+        "level": { "type": "string" },
+        "name": { "type": "string", "minLength": 1 },
+        "widthFt": { "type": "number", "minimum": 0 },
+        "lengthFt": { "type": "number", "minimum": 0 },
+        "ceilingFt": { "type": "number", "minimum": 0 }
+      }
+    },
+    "SiteFeature": {
+      "type": "object",
+      "required": ["id", "name"],
+      "additionalProperties": true,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "kind": { "type": "string" },
+        "utilityType": {
+          "type": "string",
+          "enum": ["", "electric", "gas", "telecom", "water_potable", "water_nonpotable", "sewer"]
+        },
+        "qualityLevel": {
+          "type": "string",
+          "enum": ["", "QL-A", "QL-B", "QL-C", "QL-D"]
+        }
+      }
+    },
+    "UtilityRunRecord": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "run_id": { "type": "string" },
+        "utilityType": {
+          "type": "string",
+          "enum": ["", "electric", "gas", "telecom", "water_potable", "water_nonpotable", "sewer"]
+        },
+        "qualityLevel": {
+          "type": "string",
+          "enum": ["", "QL-A", "QL-B", "QL-C", "QL-D"]
+        }
+      }
+    },
+    "ExpenseRecord": {
+      "type": "object",
+      "required": ["id"],
+      "additionalProperties": true,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "date": { "type": "string" },
+        "vendor": { "type": "string" },
+        "category": { "type": "string" },
+        "csiDivision": { "type": "string" },
+        "amountUsd": { "type": "number" },
+        "description": { "type": "string" }
+      }
+    }
+  }
+}

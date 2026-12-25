@@ -140,13 +140,15 @@ function getMaintenanceTasksList() {
     root.__maintenanceTasks = [];
     return root.__maintenanceTasks;
   }
-  try {
-    const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(MAINTENANCE_STORAGE_KEY) || "null") : null;
-    if (Array.isArray(saved)) {
-      root.__maintenanceTasks = saved;
-      return saved;
-    }
-  } catch (e) {}
+  if (typeof isLocalPropertyCacheAllowed === "function" ? isLocalPropertyCacheAllowed() : !(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+    try {
+      const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(MAINTENANCE_STORAGE_KEY) || "null") : null;
+      if (Array.isArray(saved)) {
+        root.__maintenanceTasks = saved;
+        return saved;
+      }
+    } catch (e) {}
+  }
   root.__maintenanceTasks = DEFAULT_MAINTENANCE_TASKS.map((t) => ({ ...t }));
   return root.__maintenanceTasks;
 }
@@ -155,7 +157,7 @@ function saveMaintenanceTasksList(list, persistRemote = true) {
   const root = _dashRoot();
   const clean = Array.isArray(list) ? list.filter(Boolean) : [];
   root.__maintenanceTasks = clean;
-  if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+  if (typeof isLocalPropertyCacheAllowed === "function" ? isLocalPropertyCacheAllowed() : !(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
     try {
       if (typeof localStorage !== "undefined") localStorage.setItem(MAINTENANCE_STORAGE_KEY, JSON.stringify(clean));
     } catch (e) {}
@@ -664,9 +666,13 @@ function renderDashboardModal() {
         <div class="pc-sheet">
           <div class="pc-sheet-hdr">
             <span class="pc-sheet-title">Maintenance reminders <span class="pc-sheet-count">${s.maintenance.tasks.length}</span></span>
-            <button type="button" class="pc-icon-btn pc-icon-btn-outline" onclick="openDashMaintDetailsUI()" data-tip="Add reminder" aria-label="Add reminder">${icoPlus}</button>
+            <div style="display:inline-flex; align-items:center; gap:6px;">
+              <button type="button" class="pc-btn-ghost" onclick="if(typeof exportPropertyCalendarIcsUI==='function') exportPropertyCalendarIcsUI()" data-tip="Open reminders and winterization deadlines in Google, Apple, or Outlook Calendar">Calendar (.ics)</button>
+              <button type="button" class="pc-icon-btn pc-icon-btn-outline" onclick="openDashMaintDetailsUI()" data-tip="Add reminder" aria-label="Add reminder">${icoPlus}</button>
+            </div>
           </div>
           <div>${taskRows}</div>
+          <div class="equip-meta" style="padding:8px 14px; border-top:1px solid var(--border-subtle);">Tip: Export Calendar (.ics) to add recurring maintenance, fall water-line winterization, and project milestones to Google, Apple, or Outlook Calendar.</div>
           <details class="pc-form-card dash-mnt-form">
             <summary class="pc-form-summary"><span>Add a reminder</span><span class="pc-summary-chev" aria-hidden="true"></span></summary>
             <div class="pc-form-body">

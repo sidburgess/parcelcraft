@@ -953,12 +953,16 @@ function renderCostBookModal() {
       });
     });
     if (!rows.length) return;
+    const csiTag = typeof resolveCsiMasterFormatTrade === "function"
+      ? resolveCsiMasterFormatTrade(d.label)
+      : null;
     html += `
       <div class="pc-sheet">
         <div class="pc-sheet-hdr">
-          <div style="display:flex; align-items:center; gap:8px;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
             <span class="pc-sheet-title">${escHtml(d.label)}</span>
             <span class="pc-sheet-count">${rows.length}</span>
+            ${csiTag ? `<span class="pc-status-tag">${escHtml(csiTag.label)}</span>` : ""}
           </div>
         </div>
         <div style="padding:4px 16px 12px;">

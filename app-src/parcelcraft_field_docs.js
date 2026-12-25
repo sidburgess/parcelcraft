@@ -95,10 +95,16 @@ function _fdCsvCell(v) {
   return s;
 }
 
+function _fdAllowLocalCache() {
+  return typeof isLocalPropertyCacheAllowed === "function"
+    ? isLocalPropertyCacheAllowed()
+    : !(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime());
+}
+
 function getGapStateList() {
   const root = _fdRoot();
   if (!Array.isArray(root.__dataGapsState)) {
-    if (typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime()) {
+    if (!_fdAllowLocalCache()) {
       root.__dataGapsState = [];
     } else {
       try {
@@ -118,7 +124,7 @@ function saveGapStateList(list) {
     (x) => x && String(x.id || "").trim() && String(x.gapId || "").trim()
   );
   root.__dataGapsState = clean;
-  if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+  if (_fdAllowLocalCache()) {
     try {
       localStorage.setItem(GAP_STATE_STORAGE_KEY, JSON.stringify(clean));
     } catch (e) {}
@@ -132,7 +138,7 @@ function saveGapStateList(list) {
 function getFieldNotesList() {
   const root = _fdRoot();
   if (!Array.isArray(root.__fieldCaptureNotes)) {
-    if (typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime()) {
+    if (!_fdAllowLocalCache()) {
       root.__fieldCaptureNotes = [];
     } else {
       try {
@@ -152,7 +158,7 @@ function saveFieldNotesList(list) {
     (x) => x && String(x.id || "").trim() && String(x.targetId || "").trim() && String(x.category || "").trim()
   );
   root.__fieldCaptureNotes = clean;
-  if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+  if (_fdAllowLocalCache()) {
     try {
       localStorage.setItem(FIELD_NOTES_STORAGE_KEY, JSON.stringify(clean));
     } catch (e) {}
@@ -179,7 +185,7 @@ function _getSourceItemsDict(customDict) {
 function getCustomGapsList() {
   const root = _fdRoot();
   if (!Array.isArray(root.__customDataGaps)) {
-    if (typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime()) {
+    if (!_fdAllowLocalCache()) {
       root.__customDataGaps = [];
     } else {
       try {
@@ -199,7 +205,7 @@ function saveCustomGapsList(list, persistRemote = true) {
     (x) => x && String(x.id || "").trim() && String(x.gapId || "").trim()
   );
   root.__customDataGaps = clean;
-  if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+  if (_fdAllowLocalCache()) {
     try {
       if (typeof localStorage !== "undefined") localStorage.setItem(CUSTOM_GAPS_STORAGE_KEY, JSON.stringify(clean));
     } catch (e) {}
@@ -826,6 +832,12 @@ function triggerLibraryAddPhotosUI() {
 function onLibraryAddPhotosSelectedUI(inp) {
   const files = inp && inp.files ? Array.from(inp.files) : [];
   if (!files.length) return;
+  const root = _fdRoot();
+  if (_fdocPhotosMode !== "compare" && typeof root.__pcCloudUploadPhotos === "function") {
+    root.__pcCloudUploadPhotos(files);
+    inp.value = "";
+    return;
+  }
   if (_fdocPhotosMode !== "compare") {
     _fdocPhotosMode = "compare";
     renderFieldDocsModal();
@@ -836,6 +848,27 @@ function onLibraryAddPhotosSelectedUI(inp) {
   } else if (typeof handleDroppedFiles === "function") {
     handleDroppedFiles(files);
   }
+}
+
+function triggerLibraryAddDocsUI() {
+  if (typeof document !== "undefined") {
+    const inp = document.querySelector("#fdoc-body [data-fdoc-role='add-docs-input']");
+    if (inp && typeof inp.click === "function") {
+      inp.click();
+      return;
+    }
+  }
+  openLibraryDocsFolderUI();
+}
+
+function onLibraryAddDocsSelectedUI(inp) {
+  const files = inp && inp.files ? Array.from(inp.files) : [];
+  if (!files.length) return;
+  const root = _fdRoot();
+  if (typeof root.__pcCloudUploadDocuments === "function") {
+    root.__pcCloudUploadDocuments(files);
+  }
+  inp.value = "";
 }
 
 function setFdocDocsFilterUI(cat, query) {
@@ -876,14 +909,15 @@ function syncFieldDocsContextualHeaderCta() {
   if (typeof document === "undefined") return;
   const cta = document.getElementById("btn-fdoc-primary");
   if (!cta) return;
+  const isCloudWeb = Boolean(_fdRoot().__PARCELCRAFT_WEB_APP__);
   if (_fdocActiveTab === "photos") {
     cta.style.display = "";
     cta.textContent = "Add photos";
     cta.onclick = () => triggerLibraryAddPhotosUI();
   } else if (_fdocActiveTab === "docs") {
     cta.style.display = "";
-    cta.textContent = "Open docs folder";
-    cta.onclick = () => openLibraryDocsFolderUI();
+    cta.textContent = isCloudWeb ? "Add document" : "Open docs folder";
+    cta.onclick = () => (isCloudWeb ? triggerLibraryAddDocsUI() : openLibraryDocsFolderUI());
   } else if (_fdocActiveTab === "notes") {
     cta.style.display = "none";
   } else if (_fdocActiveTab === "gaps") {
@@ -1025,6 +1059,8 @@ function _renderFdocDocsTab(body) {
   const root = _fdRoot();
   const bridge = root.__pcMediaVaultBridge;
   const hasTauriDocs = !!(bridge && bridge.hasTauri && typeof bridge.getDocsState === "function");
+  const hasCloudDocs = !hasTauriDocs && typeof root.__pcCloudListDocs === "function";
+  const cloudDocs = hasCloudDocs ? root.__pcCloudListDocs() : [];
   let rawDocs = [];
   let isSample = false;
   let isLoading = false;
@@ -1036,6 +1072,8 @@ function _renderFdocDocsTab(body) {
     }
     isLoading = !!dv.loading;
     rawDocs = Array.isArray(dv.docs) ? dv.docs : [];
+  } else if (hasCloudDocs && Array.isArray(cloudDocs) && cloudDocs.length > 0) {
+    rawDocs = cloudDocs;
   } else {
     isSample = true;
     rawDocs = [
@@ -1065,21 +1103,25 @@ function _renderFdocDocsTab(body) {
 
   let rowsHtml = "";
   if (isLoading) {
-    rowsHtml = `<div class="pc-sheet-empty">Indexing documents in your active property folder…</div>`;
+    rowsHtml = `<div class="pc-sheet-empty">Indexing documents in your active property…</div>`;
   } else if (filtered.length === 0) {
     rowsHtml = `<div class="pc-sheet-empty">${rawDocs.length === 0
-      ? "No PDFs, manuals, surveys, or exported sheets found in this property folder yet."
+      ? "No PDFs, manuals, surveys, or exported sheets saved for this property yet."
       : `No documents match ${_fdocDocQuery.trim() ? `"${_fdEsc(_fdocDocQuery.trim())}"` : `category "${_fdEsc(_fdocDocCat)}"`}. <button type="button" class="pc-link-btn" onclick="setFdocDocsFilterUI('ALL', '')">Show all ${rawDocs.length} documents</button>`}</div>`;
   } else {
     rowsHtml = filtered.slice(0, 200).map((d) => {
       const dt = fmtDt(d.modifiedSecs);
       const relEsc = _fdEsc(String(d.relPath || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'"));
+      const idEsc = _fdEsc(String(d.mediaId || "").replace(/'/g, "\\'"));
       const actionsHtml = hasTauriDocs
         ? `<button type="button" class="btn-secondary" onclick="if(typeof openWorkspaceDocByPath==='function')openWorkspaceDocByPath('${relEsc}')">Open</button>
            <button type="button" class="pc-btn-ghost" onclick="if(typeof revealWorkspaceDocByPath==='function')revealWorkspaceDocByPath('${relEsc}')">Show in folder</button>`
-        : (d.actionType === "report"
-          ? `<button type="button" class="btn-secondary" onclick="exportPropertyDossierHtml()">Export report</button>`
-          : `<button type="button" class="pc-btn-ghost" onclick="setFieldDocsTab('binder')">Include in report</button>`);
+        : (d.mediaId
+          ? `<button type="button" class="btn-secondary" onclick="if(typeof window.__pcCloudOpenDoc==='function')window.__pcCloudOpenDoc('${idEsc}')">Open</button>
+             <button type="button" class="pc-btn-ghost" onclick="if(typeof window.__pcCloudDeleteDoc==='function')window.__pcCloudDeleteDoc('${idEsc}')">Remove</button>`
+          : (d.actionType === "report"
+            ? `<button type="button" class="btn-secondary" onclick="exportPropertyDossierHtml()">Export report</button>`
+            : `<button type="button" class="pc-btn-ghost" onclick="setFieldDocsTab('binder')">Include in report</button>`));
       return `
       <div class="pc-item-row">
         <div class="pc-item-main">
@@ -1098,13 +1140,14 @@ function _renderFdocDocsTab(body) {
   }
 
   body.innerHTML = `<div class="pc-container-wide pc-stack">
+    <input type="file" accept=".pdf,.txt,.md,.csv,.json,.html,.svg,image/*" multiple data-fdoc-role="add-docs-input" style="display:none;" onchange="onLibraryAddDocsSelectedUI(this)" />
     <div class="pc-group-head">
       <div>
         <h2 class="pc-set-group-title">Documents and manuals <span class="pc-sheet-count">${rawDocs.length}</span></h2>
-        <p class="pc-set-desc">Equipment manuals, warranties, boundary surveys, receipts, and printable drawing sheets stored in your property folder.</p>
+        <p class="pc-set-desc">Equipment manuals, warranties, boundary surveys, receipts, and printable drawing sheets saved with your property.</p>
       </div>
       <div class="pc-group-actions">
-        <span class="pc-status-tag">${isSample ? "Sample data" : `${rawDocs.length} indexed`}</span>
+        <span class="pc-status-tag">${isSample ? "Sample data" : `${rawDocs.length} saved`}</span>
       </div>
     </div>
 

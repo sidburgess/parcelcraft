@@ -57,6 +57,15 @@ function isDesktopTauriRuntime() {
   return Boolean(root && (root.__TAURI_INTERNALS__ || root.__TAURI__));
 }
 
+function isCloudWebRuntime() {
+  const root = _pmRoot();
+  return Boolean(root && root.__PARCELCRAFT_WEB_APP__);
+}
+
+function isLocalPropertyCacheAllowed() {
+  return !isDesktopTauriRuntime() && !isCloudWebRuntime();
+}
+
 function purgePropertyBrowserCache() {
   let cleared = 0;
   try {
@@ -228,13 +237,22 @@ const DEFAULT_PROPERTY_PROFILE = {
   royaltyMonthlyEst: 0,
   propertyTaxEst: 0,
   insuranceCarrier: "",
-  telecomProviders: ""
+  telecomProviders: "",
+  originLat: null,
+  originLon: null,
+  northDeclinationDeg: 0,
+  crsEpsg: "EPSG:4326",
+  appraisalJson: "{}",
+  plowMarkerJson: "{}"
 };
 
 const DEFAULT_SAMPLE_STRUCTURES = [
   {
     id: "STR-RES-1",
-    code: "MAIN",
+    uuid: "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+    code: "HSE-01",
+    buildingNumber: 0,
+    formerCodes: ["MAIN"],
     name: "Main Residence",
     category: "Residence",
     xFt: 105,
@@ -255,7 +273,10 @@ const DEFAULT_SAMPLE_STRUCTURES = [
   },
   {
     id: "STR-GAR-1",
-    code: "GAR",
+    uuid: "1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed",
+    code: "STR-01",
+    buildingNumber: 1,
+    formerCodes: ["GAR"],
     name: "Detached Garage / Shop",
     category: "Outbuildings",
     xFt: 165,
@@ -296,12 +317,35 @@ function _pmEsc(s) {
     .replace(/'/g, "&#39;");
 }
 
+function _pmNormalizeStructures(arr) {
+  const list = Array.isArray(arr) ? arr : [];
+  const root = _pmRoot();
+  if (typeof root.normalizeStructuresWithUuids === "function") {
+    return root.normalizeStructuresWithUuids(list);
+  }
+  return list.map((s, idx) => {
+    if (!s || typeof s !== "object") return s;
+    const id = String(s.id || `STR-${idx + 1}`).trim();
+    const uuid = String(s.uuid || "").trim().length >= 16
+      ? String(s.uuid).trim()
+      : `00000000-0000-4000-8000-${id.replace(/[^a-zA-Z0-9]/g, "0").padEnd(12, "0").slice(0, 12).toLowerCase()}`;
+    return {
+      ...s,
+      id,
+      uuid,
+      code: String(s.code || id).trim() || id,
+      buildingNumber: s.buildingNumber != null && s.buildingNumber !== "" ? Number(s.buildingNumber) : null,
+      formerCodes: Array.isArray(s.formerCodes) ? s.formerCodes : []
+    };
+  });
+}
+
 function getActivePropertyProfile() {
   const root = _pmRoot();
   if (!root.__activePropertyProfile) {
     if (isDesktopTauriRuntime()) {
       root.__activePropertyProfile = { ...DEFAULT_PROPERTY_PROFILE, address: "", municipality: "", parcelId: "", owners: "" };
-    } else {
+    } else if (isLocalPropertyCacheAllowed()) {
       try {
         const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(PROP_PROFILE_KEY) || "null") : null;
         root.__activePropertyProfile = saved && typeof saved === "object"
@@ -310,6 +354,8 @@ function getActivePropertyProfile() {
       } catch (e) {
         root.__activePropertyProfile = { ...DEFAULT_PROPERTY_PROFILE };
       }
+    } else {
+      root.__activePropertyProfile = { ...DEFAULT_PROPERTY_PROFILE };
     }
   }
   return root.__activePropertyProfile;
@@ -319,7 +365,7 @@ function setActivePropertyProfile(prof, persistRemote = true) {
   const clean = { ...DEFAULT_PROPERTY_PROFILE, ...(prof || {}) };
   const root = _pmRoot();
   root.__activePropertyProfile = clean;
-  if (!isDesktopTauriRuntime()) {
+  if (isLocalPropertyCacheAllowed()) {
     try {
       if (typeof localStorage !== "undefined") localStorage.setItem(PROP_PROFILE_KEY, JSON.stringify(clean));
     } catch (e) {}
@@ -346,31 +392,38 @@ function getPropertyStructuresList() {
   if (!Array.isArray(root.__activePropertyStructures)) {
     if (isDesktopTauriRuntime()) {
       root.__activePropertyStructures = [];
-    } else {
+    } else if (isLocalPropertyCacheAllowed()) {
       try {
         const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(PROP_STRUCTS_KEY) || "null") : null;
         root.__activePropertyStructures = Array.isArray(saved)
-          ? saved
-          : JSON.parse(JSON.stringify(DEFAULT_SAMPLE_STRUCTURES));
+          ? _pmNormalizeStructures(saved)
+          : _pmNormalizeStructures(JSON.parse(JSON.stringify(DEFAULT_SAMPLE_STRUCTURES)));
       } catch (e) {
-        root.__activePropertyStructures = JSON.parse(JSON.stringify(DEFAULT_SAMPLE_STRUCTURES));
+        root.__activePropertyStructures = _pmNormalizeStructures(JSON.parse(JSON.stringify(DEFAULT_SAMPLE_STRUCTURES)));
       }
+    } else {
+      root.__activePropertyStructures = _pmNormalizeStructures(JSON.parse(JSON.stringify(DEFAULT_SAMPLE_STRUCTURES)));
     }
+  } else {
+    root.__activePropertyStructures = _pmNormalizeStructures(root.__activePropertyStructures);
   }
   return root.__activePropertyStructures;
 }
 
-function setPropertyStructuresList(list) {
-  const clean = Array.isArray(list) ? list : [];
+function setPropertyStructuresList(list, persistRemote = true) {
+  const clean = _pmNormalizeStructures(Array.isArray(list) ? list : []);
   const root = _pmRoot();
   root.__activePropertyStructures = clean;
-  if (!isDesktopTauriRuntime()) {
+  if (isLocalPropertyCacheAllowed()) {
     try {
       if (typeof localStorage !== "undefined") localStorage.setItem(PROP_STRUCTS_KEY, JSON.stringify(clean));
     } catch (e) {}
   }
   if (typeof syncParametricPropertyRegistries === "function") {
     syncParametricPropertyRegistries(getActivePropertyProfile(), clean);
+  }
+  if (persistRemote && typeof root.__persistPropertyStructures === "function") {
+    root.__persistPropertyStructures(clean);
   }
   if (typeof sceneDirty !== "undefined") {
     sceneDirty = true;
@@ -382,7 +435,7 @@ function setPropertyStructuresList(list) {
 function getPropertyRoomsList() {
   const root = _pmRoot();
   if (!Array.isArray(root.__activePropertyRooms)) {
-    if (isDesktopTauriRuntime()) {
+    if (!isLocalPropertyCacheAllowed()) {
       root.__activePropertyRooms = [];
     } else {
       try {
@@ -400,7 +453,7 @@ function savePropertyRoomsList(list, persistRemote = true) {
   const clean = Array.isArray(list) ? list : [];
   const root = _pmRoot();
   root.__activePropertyRooms = clean;
-  if (!isDesktopTauriRuntime()) {
+  if (isLocalPropertyCacheAllowed()) {
     try {
       if (typeof localStorage !== "undefined") localStorage.setItem(PROP_ROOMS_KEY, JSON.stringify(clean));
     } catch (e) {}
@@ -414,7 +467,7 @@ function savePropertyRoomsList(list, persistRemote = true) {
 function getPropertySiteFeaturesList() {
   const root = _pmRoot();
   if (!Array.isArray(root.__activePropertySiteFeatures)) {
-    if (isDesktopTauriRuntime()) {
+    if (!isLocalPropertyCacheAllowed()) {
       root.__activePropertySiteFeatures = [];
     } else {
       try {
@@ -432,7 +485,7 @@ function savePropertySiteFeaturesList(list, persistRemote = true) {
   const clean = Array.isArray(list) ? list : [];
   const root = _pmRoot();
   root.__activePropertySiteFeatures = clean;
-  if (!isDesktopTauriRuntime()) {
+  if (isLocalPropertyCacheAllowed()) {
     try {
       if (typeof localStorage !== "undefined") localStorage.setItem(PROP_SITE_FEAT_KEY, JSON.stringify(clean));
     } catch (e) {}
@@ -449,7 +502,7 @@ function savePropertySiteFeaturesList(list, persistRemote = true) {
 function getRegisteredPropertiesList() {
   const root = _pmRoot();
   if (!Array.isArray(root.__registeredProperties)) {
-    if (isDesktopTauriRuntime()) {
+    if (!isLocalPropertyCacheAllowed()) {
       root.__registeredProperties = [];
     } else {
       try {
@@ -710,6 +763,7 @@ function renderPropertyHubModal() {
 function _renderPropSwitchTab(body, prof) {
   const regList = getRegisteredPropertiesList();
   const isDesktop = typeof window !== "undefined" && Boolean(window.__TAURI_INTERNALS__);
+  const isCloudWeb = isCloudWebRuntime();
 
   if (_propSwitchSubView === "new") {
     body.innerHTML = `<div class="pc-container-narrow">
@@ -725,7 +779,7 @@ function _renderPropSwitchTab(body, prof) {
           <label class="pc-field">Property name<input data-prop-role="new-name" type="text" class="build-input" placeholder="e.g., Oak Creek Ranch" /></label>
           <label class="pc-field">Short label (optional)<input data-prop-role="new-code" type="text" class="build-input" placeholder="e.g., PROP-02" /></label>
           <label class="pc-field" style="grid-column:span 2;">Street address, city, state<input data-prop-role="new-addr" type="text" class="build-input" placeholder="e.g., 420 Country Rd, Springfield" /></label>
-          <label class="pc-field" style="grid-column:span 2;">Save folder on your computer (optional)<input data-prop-role="new-ws" type="text" class="build-input" placeholder="e.g., C:\\Users\\Name\\Documents\\ParcelCraft\\OakCreek" /></label>
+          ${isCloudWeb ? "" : `<label class="pc-field" style="grid-column:span 2;">Save folder on your computer (optional)<input data-prop-role="new-ws" type="text" class="build-input" placeholder="e.g., C:\\Users\\Name\\Documents\\ParcelCraft\\OakCreek" /></label>`}
           <label class="pc-field">Lot width (ft)<input data-prop-role="new-w" type="number" class="build-input" value="240" /></label>
           <label class="pc-field">Lot depth (ft)<input data-prop-role="new-d" type="number" class="build-input" value="240" /></label>
           <label class="pc-field"><span>Snow load (lbs/sq ft)<span class="pc-hint-dot" tabindex="0" title="Weight of winter snow your roof must support—used in roof and beam calculators.">?</span></span><input data-prop-role="new-snow" type="number" class="build-input" value="35" /></label>
@@ -746,12 +800,15 @@ function _renderPropSwitchTab(body, prof) {
 
   const emptyMsg = isDesktop
     ? `No other properties saved yet. Use <strong>Open folder</strong> to add an existing property folder, or <strong>Import file</strong> to bring in a backup.`
-    : `This browser preview keeps one property. Open the desktop app to save several properties in their own folders.`;
+    : (isCloudWeb
+      ? `No saved properties yet. Select <strong>New property</strong> above or <strong>Import file</strong> to save properties to your account.`
+      : `This browser preview keeps one property. Open the desktop app to save several properties in their own folders.`);
+  const activeId = String((typeof window !== "undefined" && window.__activeCloudPropertyId) || "").trim();
   const activeName = String((prof && prof.name) || "").trim().toLowerCase();
   const cardsHtml = regList.length === 0
     ? `<div class="pc-sheet-empty">${emptyMsg}</div>`
     : regList.map((r) => {
-      const isCurrent = activeName && String(r.name || "").trim().toLowerCase() === activeName;
+      const isCurrent = activeId ? (String(r.id || "") === activeId) : (activeName && String(r.name || "").trim().toLowerCase() === activeName);
       return `
       <div class="pc-item-row">
         <div class="pc-item-row-main">
@@ -760,7 +817,7 @@ function _renderPropSwitchTab(body, prof) {
             ${isCurrent ? `<span class="pc-status-tag">Open now</span>` : ""}
           </div>
           ${r.address ? `<div class="equip-meta">${_pmEsc(r.address)}</div>` : ""}
-          <div class="pc-item-row-path">${_pmEsc(r.workspacePath)}</div>
+          ${r.workspacePath ? `<div class="pc-item-row-path">${_pmEsc(r.workspacePath)}</div>` : ""}
         </div>
         <div class="pc-item-row-actions">
           ${isCurrent ? "" : `<button type="button" class="btn-secondary" onclick="switchRegisteredProperty('${_pmEsc(r.id)}')">Open</button>`}
@@ -769,22 +826,26 @@ function _renderPropSwitchTab(body, prof) {
       </div>`;
     }).join("");
 
+  const savedDesc = isCloudWeb
+    ? "Switch between your saved properties, start a new property, or import a backup file."
+    : "Each property keeps its own folder of buildings, projects, photos, and backups.";
+
   body.innerHTML = `<div class="pc-container pc-stack">
     <section class="pc-set-group" aria-labelledby="prop-saved-title">
       <div class="pc-group-head">
         <div>
           <h2 id="prop-saved-title" class="pc-set-group-title">Saved properties <span class="pc-sheet-count">${regList.length}</span></h2>
-          <p class="pc-set-desc">Each property keeps its own folder of buildings, projects, photos, and backups.</p>
+          <p class="pc-set-desc">${savedDesc}</p>
         </div>
         <div class="pc-group-actions">
-          <button type="button" class="btn-secondary" onclick="browseAndOpenPropertyFolderUI()">Open folder…</button>
+          ${isCloudWeb ? "" : `<button type="button" class="btn-secondary" onclick="browseAndOpenPropertyFolderUI()">Open folder…</button>`}
           <button type="button" class="btn-secondary" onclick="triggerPropertySeedFilePicker(this)" title="Import a saved property file (.json)">Import file</button>
           <input data-prop-role="seed-file" type="file" accept=".json" style="display:none;" onchange="onPropertySeedFileSelected(this)" aria-label="Property file to import" />
         </div>
       </div>
       <div class="pc-set-card">
         ${cardsHtml}
-        <details class="pc-form-card pc-inline-details">
+        ${isCloudWeb ? "" : `<details class="pc-form-card pc-inline-details">
           <summary class="pc-form-summary"><span>Open a folder by typing its path</span><span class="pc-summary-chev" aria-hidden="true"></span></summary>
           <div class="pc-form-body">
             <label class="pc-field">Property folder path
@@ -795,7 +856,7 @@ function _renderPropSwitchTab(body, prof) {
               <button type="button" class="btn-primary" onclick="submitOpenExistingProperty()">Open path</button>
             </div>
           </div>
-        </details>
+        </details>`}
       </div>
     </section>
 
@@ -805,9 +866,12 @@ function _renderPropSwitchTab(body, prof) {
         <div class="pc-set-row">
           <div class="pc-set-text">
             <div class="pc-set-label">Backup file</div>
-            <p class="pc-set-desc">Save everything about this property into one file you can keep somewhere safe or move to another computer.</p>
+            <p class="pc-set-desc">Save everything about this property into one file you can keep somewhere safe, save directly to a cloud drive, or move to another computer.</p>
           </div>
-          <div class="pc-set-control"><button type="button" class="btn-secondary" onclick="exportFullPropertyBundleUI()">Save backup file</button></div>
+          <div class="pc-set-control">
+            <button type="button" class="btn-secondary" onclick="exportFullPropertyBundleUI()">Save backup file</button>
+            <button type="button" class="btn-secondary" onclick="if(typeof savePropertyBundleAsUI==='function') savePropertyBundleAsUI(); else exportFullPropertyBundleUI();">Save backup as…</button>
+          </div>
         </div>
         <div class="pc-set-row">
           <div class="pc-set-text">
@@ -851,10 +915,12 @@ function _renderPropSiteTab(body, prof) {
       <div class="insp-card" style="display:flex; flex-direction:column; gap:14px;">
         <div>
           <h3 class="pc-section-title" style="font-size:1rem;">Basics</h3>
-          <p class="pc-section-sub">Name, category, roof shape, and construction style.</p>
+          <p class="pc-section-sub">Name, editable building code, category, roof shape, and construction style.</p>
         </div>
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
           <label class="pc-field" style="grid-column:1 / -1;">Building name<input data-prop-role="st-name" type="text" class="build-input" value="${_pmEsc(editObj ? editObj.name : "")}" placeholder="e.g., Timber Shop / Barn" /></label>
+          <label class="pc-field">Building code<input data-prop-role="st-code" type="text" class="build-input" value="${_pmEsc(editObj ? (editObj.code || "") : "")}" placeholder="e.g., STR-01 or HSE-01" /></label>
+          <label class="pc-field">Building number (optional)<input data-prop-role="st-bnum" type="number" min="0" class="build-input" value="${editObj && editObj.buildingNumber != null ? editObj.buildingNumber : ""}" placeholder="e.g., 1" /></label>
           <label class="pc-field">Category<select data-prop-role="st-cat" class="build-select">
             ${["Residence", "Outbuildings", "Workshop", "Barn", "Shed", "Utility", "Grounds"].map((c) => `<option value="${c}" ${editObj && editObj.category === c ? "selected" : ""}>${c}</option>`).join("")}
           </select></label>
@@ -864,6 +930,7 @@ function _renderPropSiteTab(body, prof) {
           <label class="pc-field">Construction type<select data-prop-role="st-const" class="build-select">${constOpts}</select></label>
           <label class="pc-field">Build / phase year(s)<input data-prop-role="st-year" type="text" class="build-input" value="${_pmEsc(editMeta.yearBuilt || "")}" placeholder="e.g., 1960 / 1990" /></label>
         </div>
+        ${editObj ? `<div class="equip-meta pc-pro-only">Immutable internal UUID: ${_pmEsc(editObj.uuid)}${Array.isArray(editObj.formerCodes) && editObj.formerCodes.length ? ` · Formerly: ${_pmEsc(editObj.formerCodes.join(", "))}` : ""}</div>` : ""}
       </div>
 
       <div class="insp-card" style="display:flex; flex-direction:column; gap:14px;">
@@ -921,13 +988,18 @@ function _renderPropSiteTab(body, prof) {
       let sm = {};
       try { sm = JSON.parse(s.metaJson || "{}") || {}; } catch (e) {}
       const sqFt = sm.grossSqFt ? sm.grossSqFt : Math.round(s.widthFt * s.lengthFt);
-      const tags = [s.category || "Building", sm.constructionType].filter(Boolean)
+      const bNumTag = s.buildingNumber != null && s.buildingNumber > 0 ? `Building ${s.buildingNumber}` : "";
+      const tags = [s.code || "", bNumTag, s.category || "Building", sm.constructionType].filter(Boolean)
         .map((t) => `<span class="pc-status-tag">${_pmEsc(t)}</span>`).join("");
+      const formerLine = Array.isArray(s.formerCodes) && s.formerCodes.length
+        ? `<div class="equip-meta">Formerly: ${_pmEsc(s.formerCodes.join(", "))}</div>`
+        : "";
       return `
       <div class="pc-item-row">
         <div class="pc-item-row-main">
           <div class="pc-item-row-name"><span>${_pmEsc(s.name)}</span>${tags}</div>
           <div class="equip-meta pc-num">${s.widthFt}' × ${s.lengthFt}' · ${sqFt.toLocaleString()} sq ft · wall ${s.eaveFt}' · peak ${s.ridgeFt}'</div>
+          ${formerLine}
           ${s.notes ? `<div class="equip-meta">${_pmEsc(s.notes)}</div>` : ""}
         </div>
         <div class="pc-item-row-actions" style="gap:6px;">
@@ -940,14 +1012,18 @@ function _renderPropSiteTab(body, prof) {
       </div>`;
     }).join("");
 
+  const renumberPanelHtml = typeof renderBuildingRenumberPanelHtml === "function" ? renderBuildingRenumberPanelHtml(structs) : "";
+
   body.innerHTML = `<div class="pc-container pc-stack">
     <section class="pc-set-group" aria-labelledby="prop-bld-title">
       <div class="pc-group-head">
         <h2 id="prop-bld-title" class="pc-set-group-title">Buildings <span class="pc-sheet-count">${structs.length}</span></h2>
         <div class="pc-group-actions">
+          ${structs.length > 0 ? `<button type="button" class="btn-secondary" onclick="if(typeof toggleBuildingRenumberDialogUI==='function') toggleBuildingRenumberDialogUI();">Renumber by direction</button>` : ""}
           <button type="button" class="pc-btn-ghost" onclick="exportAllStructuresAndRebuild()" title="Redraw every building in the 3D view from this list">Refresh 3D view</button>
         </div>
       </div>
+      ${renumberPanelHtml}
       <div class="pc-set-card">${listHtml}</div>
     </section>
 
@@ -1214,17 +1290,25 @@ function _renderPropLandTab(body, prof, structs) {
     .join("");
   const featHtml = features.length === 0
     ? `<div class="pc-sheet-empty">No land features yet. Draw a line in the 3D view, or add one with the form below.</div>`
-    : features.map((f) => `
+    : features.map((f) => {
+      const apwa = typeof inferApwa811FromFeature === "function" ? inferApwa811FromFeature(f) : null;
+      const apwaTag = apwa && typeof renderApwa811BadgeHtml === "function" ? renderApwa811BadgeHtml(apwa.key) : "";
+      const qlTag = f.qualityLevel ? `<span class="pc-status-tag">${_pmEsc(f.qualityLevel)}</span>` : "";
+      return `
       <div class="pc-item-row">
         <div class="pc-item-row-main">
-          <div class="pc-item-row-name"><span>${_pmEsc(f.name)}</span><span class="pc-status-tag">${_pmEsc(f.kind || "Site")}</span></div>
+          <div class="pc-item-row-name"><span>${_pmEsc(f.name)}</span><span class="pc-status-tag">${_pmEsc(f.kind || "Site")}</span>${apwaTag}${qlTag}</div>
           <div class="equip-meta">${[f.dimsOrQty, f.location, f.status].filter(Boolean).map(_pmEsc).join(" · ")}</div>
           ${f.notes ? `<div class="equip-meta">${_pmEsc(f.notes)}</div>` : ""}
         </div>
         <div class="pc-item-row-actions">
           <button type="button" class="pc-btn-ghost pc-btn-ghost-danger" onclick="deletePropertySiteFeatureUI('${_pmEsc(f.id)}')" aria-label="Delete ${_pmEsc(f.name)}">Delete</button>
         </div>
-      </div>`).join("");
+      </div>`;
+    }).join("");
+
+  const apwaKeyHtml = typeof renderApwa811AndAsceKeyHtml === "function" ? renderApwa811AndAsceKeyHtml() : "";
+  const gisRoundTripHtml = typeof renderGisRoundTripExportCardHtml === "function" ? renderGisRoundTripExportCardHtml(prof) : "";
 
   body.innerHTML = `<div class="pc-container pc-stack">
     <section class="pc-set-group" aria-labelledby="prop-land-title">
@@ -1251,6 +1335,7 @@ function _renderPropLandTab(body, prof, structs) {
           </div>
         </div>
       </div>
+      ${apwaKeyHtml}
       <details class="pc-form-card prop-feat-add-form">
         <summary class="pc-form-summary"><span id="prop-feat-add-title">Add a land feature</span><span class="pc-summary-chev" aria-hidden="true"></span></summary>
         <div class="pc-form-body">
@@ -1282,8 +1367,9 @@ function _renderPropLandTab(body, prof, structs) {
     </section>
 
     <section class="pc-set-group" aria-labelledby="prop-loc-title">
-      <h2 id="prop-loc-title" class="pc-set-group-title">Location lookup</h2>
+      <h2 id="prop-loc-title" class="pc-set-group-title">Location lookup and GPS map sharing</h2>
       ${typeof renderGisOnboardingCardHtml === "function" ? renderGisOnboardingCardHtml(prof) : ""}
+      ${gisRoundTripHtml}
     </section>
   </div>`;
 }
@@ -1316,7 +1402,7 @@ function submitCreateNewProperty() {
   const root = _pmRoot();
   root.__parcelCraftActiveRichPack = null;
 
-  if (typeof root.__createPropertyWorkspace === "function" && wsPath) {
+  if (typeof root.__createPropertyWorkspace === "function" && (wsPath || isCloudWebRuntime())) {
     root.__createPropertyWorkspace(wsPath, prof, structs);
   } else {
     purgePropertyBrowserCache();
@@ -1402,6 +1488,17 @@ function submitPropertyStructureUI() {
   if (!body) return;
   const name = String(body.querySelector("[data-prop-role='st-name']")?.value || "").trim();
   if (!name) return;
+  const cur = getPropertyStructuresList().slice();
+  const existingIdx = _editingStructId ? cur.findIndex((s) => s.id === _editingStructId) : -1;
+  const existing = existingIdx >= 0 ? cur[existingIdx] : null;
+  const rawCode = String(body.querySelector("[data-prop-role='st-code']")?.value || "").trim();
+  const fallbackCode = existing ? existing.code : `STR-${String(cur.length + 1).padStart(2, "0")}`;
+  const newCode = rawCode || fallbackCode;
+  const rawBnum = body.querySelector("[data-prop-role='st-bnum']")?.value;
+  const newBuildingNumber = rawBnum !== undefined && rawBnum !== "" && Number.isFinite(Number(rawBnum))
+    ? Math.max(0, Math.round(Number(rawBnum)))
+    : (existing ? existing.buildingNumber : null);
+
   const floorType = String(body.querySelector("[data-prop-role='st-floor']")?.value || "slab").trim();
   const metaObj = {
     constructionType: String(body.querySelector("[data-prop-role='st-const']")?.value || "IRC Light-Frame").trim(),
@@ -1412,9 +1509,13 @@ function submitPropertyStructureUI() {
     confidence: String(body.querySelector("[data-prop-role='st-conf']")?.value || "VERIFIED").trim(),
     parentStructId: String(body.querySelector("[data-prop-role='st-parent']")?.value || "").trim()
   };
+  const root = _pmRoot();
   const item = {
-    id: _editingStructId || `STR-${Date.now().toString(36).toUpperCase()}`,
-    code: name.slice(0, 6).toUpperCase().replace(/[^A-Z0-9]/g, ""),
+    id: existing ? existing.id : (_editingStructId || `STR-${Date.now().toString(36).toUpperCase()}`),
+    uuid: existing && existing.uuid ? existing.uuid : (typeof root.generateStructureUuid === "function" ? root.generateStructureUuid(name) : undefined),
+    code: existing ? existing.code : newCode,
+    buildingNumber: existing ? existing.buildingNumber : newBuildingNumber,
+    formerCodes: existing && Array.isArray(existing.formerCodes) ? existing.formerCodes.slice() : [],
     name,
     category: String(body.querySelector("[data-prop-role='st-cat']")?.value || "Outbuildings"),
     roofType: String(body.querySelector("[data-prop-role='st-roof']")?.value || "gable"),
@@ -1435,17 +1536,21 @@ function submitPropertyStructureUI() {
     metaJson: JSON.stringify(metaObj)
   };
 
-  const cur = getPropertyStructuresList().slice();
-  const idx = cur.findIndex((s) => s.id === item.id);
-  if (idx >= 0) cur[idx] = item;
+  if (existingIdx >= 0) cur[existingIdx] = item;
   else cur.push(item);
 
   _propBuildingView = "list";
   _editingStructId = null;
-  setPropertyStructuresList(cur);
-  const root = _pmRoot();
-  if (typeof root.__savePropertyStructureRemote === "function") {
-    root.__savePropertyStructureRemote(item);
+  const savedList = setPropertyStructuresList(cur);
+  const savedItem = savedList.find((s) => s.id === item.id) || item;
+  if (existing && (existing.code !== newCode || existing.buildingNumber !== newBuildingNumber) && typeof root.cascadeStructureRenumbering === "function") {
+    root.cascadeStructureRenumbering([{
+      uuid: savedItem.uuid,
+      newCode,
+      newBuildingNumber
+    }]);
+  } else if (typeof root.__savePropertyStructureRemote === "function") {
+    root.__savePropertyStructureRemote(savedItem);
   }
   renderPropertyHubModal();
 }
@@ -1747,7 +1852,7 @@ function applyPropertySeedBundle(seedObj, persistRemote = true) {
   }
   if (Array.isArray(seedObj.equipment)) {
     root.__activePropertyEquipment = seedObj.equipment.slice();
-    if (!isDesktopTauriRuntime()) {
+    if (isLocalPropertyCacheAllowed()) {
       try { if (typeof localStorage !== "undefined") localStorage.setItem("parcelcraft_equipment_v1", JSON.stringify(root.__activePropertyEquipment)); } catch (e) {}
     }
     if (persistRemote && typeof root.__persistPropertyEquipment === "function") {
@@ -1857,7 +1962,8 @@ function buildFullPropertyExportBundle() {
   const root = _pmRoot();
   const prof = getActivePropertyProfile();
   return {
-    schema_version: "2026-12-17-v3.7.0",
+    $schema: "https://parcelcraft.app/schemas/parcelcraft-property-bundle-2026-12.schema.json",
+    schema_version: "2026-12-25-v7.6.0",
     exported_at: new Date().toISOString(),
     profile: prof,
     structures: getPropertyStructuresList(),
@@ -1872,6 +1978,7 @@ function buildFullPropertyExportBundle() {
     wbsPlan: typeof getWbsPlanData === "function" ? getWbsPlanData().plan : null,
     panelsRows: typeof getEditablePanelsRows === "function" ? getEditablePanelsRows() : [],
     waterRows: typeof getEditableWaterRows === "function" ? getEditableWaterRows() : [],
+    contractorQuotes: Array.isArray(root.__contractorQuotes) ? root.__contractorQuotes : [],
     scenarios: typeof getState === "function" ? (getState()?.scenarios || []) : [],
     maintenanceTasks: typeof getMaintenanceTasksList === "function" ? getMaintenanceTasksList() : []
   };
@@ -1890,6 +1997,8 @@ function exportFullPropertyBundleUI() {
 if (typeof window !== "undefined") {
   const _privacyExports = {
     isDesktopTauriRuntime,
+    isCloudWebRuntime,
+    isLocalPropertyCacheAllowed,
     PROPERTY_LOCAL_STORAGE_KEYS,
     APP_PREF_LOCAL_STORAGE_KEYS,
     purgePropertyBrowserCache,
@@ -1931,10 +2040,14 @@ if (typeof window !== "undefined") {
     globalThis.stepBackPropertySubView = stepBackPropertySubView;
     globalThis.setPropRoomsModeUI = setPropRoomsModeUI;
     globalThis.setPropLandModeUI = setPropLandModeUI;
+    globalThis.isCloudWebRuntime = isCloudWebRuntime;
+    globalThis.isLocalPropertyCacheAllowed = isLocalPropertyCacheAllowed;
   }
   window.stepBackPropertySubView = stepBackPropertySubView;
   window.setPropRoomsModeUI = setPropRoomsModeUI;
   window.setPropLandModeUI = setPropLandModeUI;
+  window.isCloudWebRuntime = isCloudWebRuntime;
+  window.isLocalPropertyCacheAllowed = isLocalPropertyCacheAllowed;
   if (!isDesktopTauriRuntime() && typeof setTimeout === "function") {
     setTimeout(() => {
       try {

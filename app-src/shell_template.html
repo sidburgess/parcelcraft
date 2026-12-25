@@ -2027,10 +2027,11 @@ __HEAD_EXTRA__
             <label class="chk-line"><span><strong>See Through Walls (U)</strong></span><input id="chk-mep-xray" type="checkbox" onchange="toggleLayer('mepXray', this.checked)" /></label>
             <label class="chk-line"><span>Rooms &amp; Fixtures</span><input id="chk-furn" type="checkbox" checked onchange="toggleLayer('furniture', this.checked)" /></label>
             <label class="chk-line"><span>Fences &amp; Gates</span><input id="chk-fences" type="checkbox" checked onchange="toggleLayer('fences', this.checked)" /></label>
-            <label class="chk-line"><span>Year-Round Water Lines</span><input id="chk-wblue" type="checkbox" checked onchange="toggleLayer('waterBlue', this.checked)" /></label>
-            <label class="chk-line"><span>Seasonal Water Lines</span><input id="chk-wred" type="checkbox" checked onchange="toggleLayer('waterRed', this.checked)" /></label>
+            <label class="chk-line"><span>Year-Round Water Lines (811 Blue)</span><input id="chk-wblue" type="checkbox" checked onchange="toggleLayer('waterBlue', this.checked)" /></label>
+            <label class="chk-line"><span>Seasonal Water Lines (811 Purple)</span><input id="chk-wred" type="checkbox" checked onchange="toggleLayer('waterRed', this.checked)" /></label>
             <label class="chk-line"><span>Well, Septic &amp; Propane</span><input id="chk-septic" type="checkbox" onchange="toggleLayer('septicLp', this.checked)" /></label>
-            <label class="chk-line"><span>Power Poles &amp; Lines</span><input id="chk-elec" type="checkbox" checked onchange="toggleLayer('electrical', this.checked)" /></label>
+            <label class="chk-line"><span>Power Poles &amp; Lines (811 Red)</span><input id="chk-elec" type="checkbox" checked onchange="toggleLayer('electrical', this.checked)" /></label>
+            <label class="chk-line"><span>Snow-Plow Driveway Stakes</span><input id="chk-plow-markers" type="checkbox" checked onchange="toggleLayer('plowMarkers', this.checked)" /></label>
           </div>
         </div>
 
@@ -2716,6 +2717,13 @@ __HEAD_EXTRA__
                     <div class="pc-set-text"><label class="pc-set-label" for="set-default-props-dir">Location for new properties</label><p class="pc-set-desc">The setup wizard creates new property folders here.</p></div>
                     <div class="pc-set-control pc-set-control-full"><input id="set-default-props-dir" type="text" class="build-input" placeholder="Documents folder (default)" /></div>
                   </div>
+                  <div class="pc-set-row pc-set-row-stack">
+                    <div class="pc-set-text"><label class="pc-set-label" for="set-backup-dest-dir">Backup and export destination folder</label><p class="pc-set-desc">Optional separate folder (such as Google Drive, OneDrive, or a USB drive) where ParcelCraft automatically mirrors daily and manual backups while keeping your active property fast on local disk.</p></div>
+                    <div class="pc-set-control pc-set-control-full">
+                      <input id="set-backup-dest-dir" type="text" class="build-input" placeholder="Optional synced cloud or USB folder" />
+                      <button id="btn-browse-backup-dest" type="button" onclick="browseBackupDestinationFolderUI()" class="btn-secondary">Browse folder&hellip;</button>
+                    </div>
+                  </div>
                   <div class="pc-set-row">
                     <div class="pc-set-text"><label class="pc-set-label" for="set-auto-watch">Watch for new files</label><p class="pc-set-desc">Automatically pick up photos and documents added to the property folder.</p></div>
                     <div class="pc-set-control"><input id="set-auto-watch" type="checkbox" class="pc-check" checked /></div>
@@ -2728,12 +2736,15 @@ __HEAD_EXTRA__
                   <div class="pc-set-row">
                     <div class="pc-set-text">
                       <div class="pc-set-label">Local backups<span id="set-backup-status" class="gap-chip">Ready</span></div>
-                      <p class="pc-set-desc">Save a copy of all property records to your Backups folder.</p>
+                      <p class="pc-set-desc">Save a copy of all property records to your Backups folder (and mirror to your external backup folder when configured).</p>
                     </div>
-                    <div class="pc-set-control"><button id="btn-backup-now" type="button" onclick="runWorkspaceBackupUI()" class="btn-secondary">Back up now</button></div>
+                    <div class="pc-set-control" style="flex-wrap:wrap;">
+                      <button id="btn-backup-now" type="button" onclick="runWorkspaceBackupUI()" class="btn-secondary">Back up now</button>
+                      <button id="btn-save-backup-as" type="button" onclick="savePropertyBundleAsUI()" class="btn-secondary">Save backup as&hellip;</button>
+                    </div>
                   </div>
                   <div class="pc-set-row">
-                    <div class="pc-set-text"><label class="pc-set-label" for="set-backup-retention">Backups to keep</label><p class="pc-set-desc">Cleaning up removes the oldest snapshots beyond this number.</p></div>
+                    <div class="pc-set-text"><label class="pc-set-label" for="set-backup-retention">Backups to keep</label><p class="pc-set-desc">Cleaning up removes the oldest snapshots beyond this number without touching unrelated files.</p></div>
                     <div class="pc-set-control">
                       <input id="set-backup-retention" type="number" min="3" max="200" step="1" value="20" class="build-input pc-input-num" />
                       <button id="btn-prune-backups" type="button" onclick="pruneWorkspaceBackupsUI()" class="btn-secondary">Clean up</button>
@@ -2746,6 +2757,27 @@ __HEAD_EXTRA__
                     </div>
                     <div id="set-backup-list" class="pc-set-list"></div>
                     <div id="set-backup-diff-preview" class="pc-set-callout" style="display:none;"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="pc-set-group">
+                <h3 class="pc-set-group-title">Portable property archive (.zip)</h3>
+                <div class="pc-set-card">
+                  <div class="pc-set-row pc-set-row-stack">
+                    <div class="pc-set-text">
+                      <div class="pc-set-label">Full property archive<span id="set-zip-size-est" class="gap-chip">Ready</span></div>
+                      <p class="pc-set-desc">Packages one self-contained .zip archive containing your SQLite property database (<code>parcelcraft.db</code> with read-only relational views), human-readable <code>Full_Property_Bundle.json</code> (JSON Schema 2020-12), georeferenced <code>Parcel_Boundary.geojson</code>, and optional photos and PDF documents. Restoring an archive automatically saves a safety snapshot of your current property first.</p>
+                    </div>
+                    <label style="display:inline-flex; align-items:center; gap:8px; cursor:pointer; font-size:var(--pc-fs-sm);">
+                      <input id="set-zip-include-media" type="checkbox" class="pc-check" checked onchange="refreshPropertyZipEstimateUI()" />
+                      <span>Include photos, PDFs, deeds, and survey files</span>
+                    </label>
+                    <div class="pc-set-control pc-set-control-start" style="flex-wrap:wrap;">
+                      <button id="btn-export-zip-archive" type="button" onclick="exportFullPropertyArchiveZipUI(false)" class="btn-primary">Export Full Property Archive (.zip)</button>
+                      <button id="btn-export-zip-save-as" type="button" onclick="exportFullPropertyArchiveZipUI(true)" class="btn-secondary">Save archive as&hellip;</button>
+                      <button id="btn-restore-zip-archive" type="button" onclick="restorePropertyArchiveZipUI()" class="btn-secondary">Restore Property Archive (.zip)</button>
+                      <input id="set-zip-restore-input" type="file" accept=".zip,application/zip" style="display:none;" onchange="onRestorePropertyZipFilePickedUI(this)" />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -2812,6 +2844,9 @@ __HEAD_EXTRA__
                     </div>
                   </div>
                   <div id="set-wipe-progress-box" class="pc-wipe-steps" style="display:none;"></div>
+                  <div id="set-wipe-done-row" style="display:none; padding:10px 14px 14px; justify-content:flex-start;">
+                    <button id="btn-wipe-done-start-fresh" type="button" onclick="finishWipeAndStartFreshUI()" class="btn-primary">Done — Start Fresh</button>
+                  </div>
                 </div>
               </div>
             </section>

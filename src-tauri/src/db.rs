@@ -108,6 +108,18 @@ pub struct PropertyProfile {
     #[serde(default)]
     pub telecom_providers: String,
     #[serde(default)]
+    pub origin_lat: Option<f64>,
+    #[serde(default)]
+    pub origin_lon: Option<f64>,
+    #[serde(default)]
+    pub north_declination_deg: f64,
+    #[serde(default = "default_crs_epsg")]
+    pub crs_epsg: String,
+    #[serde(default)]
+    pub appraisal_json: String,
+    #[serde(default)]
+    pub plow_marker_json: String,
+    #[serde(default)]
     pub updated_at: u64,
 }
 
@@ -158,6 +170,18 @@ struct PropertyProfileExtra {
     insurance_carrier: String,
     #[serde(default)]
     telecom_providers: String,
+    #[serde(default)]
+    origin_lat: Option<f64>,
+    #[serde(default)]
+    origin_lon: Option<f64>,
+    #[serde(default)]
+    north_declination_deg: f64,
+    #[serde(default = "default_crs_epsg")]
+    crs_epsg: String,
+    #[serde(default)]
+    appraisal_json: String,
+    #[serde(default)]
+    plow_marker_json: String,
 }
 
 fn default_profile_code() -> String { "PROP-01".to_string() }
@@ -171,6 +195,7 @@ fn default_frost() -> f64 { 36.0 }
 fn default_ff_start() -> i64 { 4 }
 fn default_ff_end() -> i64 { 10 }
 fn default_scene_mode() -> String { "parametric".to_string() }
+fn default_crs_epsg() -> String { "EPSG:4326".to_string() }
 
 impl Default for PropertyProfile {
     fn default() -> Self {
@@ -218,6 +243,12 @@ impl Default for PropertyProfile {
             property_tax_est: 0.0,
             insurance_carrier: String::new(),
             telecom_providers: String::new(),
+            origin_lat: None,
+            origin_lon: None,
+            north_declination_deg: 0.0,
+            crs_epsg: default_crs_epsg(),
+            appraisal_json: String::new(),
+            plow_marker_json: String::new(),
             updated_at: 0,
         }
     }
@@ -228,7 +259,13 @@ impl Default for PropertyProfile {
 pub struct PropertyStructure {
     pub id: String,
     #[serde(default)]
+    pub uuid: String,
+    #[serde(default)]
     pub code: String,
+    #[serde(default)]
+    pub building_number: Option<i64>,
+    #[serde(default)]
+    pub former_codes: Vec<String>,
     pub name: String,
     #[serde(default = "default_struct_cat")]
     pub category: String,
@@ -264,6 +301,27 @@ pub struct PropertyStructure {
     pub notes: String,
     #[serde(default)]
     pub meta_json: String,
+}
+
+pub fn generate_structure_uuid(seed_id: &str) -> String {
+    let mut h1: u64 = 0xcbf2_9ce4_8422_2325;
+    let mut h2: u64 = 0x8422_2325_cbf2_9ce4;
+    for (idx, b) in seed_id.as_bytes().iter().enumerate() {
+        h1 ^= (*b as u64).wrapping_add(idx as u64);
+        h1 = h1.wrapping_mul(0x0000_0100_0000_01b3);
+        h2 ^= (*b as u64).rotate_left((idx % 31) as u32);
+        h2 = h2.wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    }
+    let versioned_hi = (h1 & 0xFFFF_FFFF_0FFF_FFFF) | 0x0000_0000_4000_0000;
+    let variant_lo = (h2 & 0x3FFF_FFFF_FFFF_FFFF) | 0x8000_0000_0000_0000;
+    format!(
+        "{:08x}-{:04x}-{:04x}-{:04x}-{:012x}",
+        (versioned_hi >> 32) as u32,
+        ((versioned_hi >> 16) & 0xFFFF) as u16,
+        (versioned_hi & 0xFFFF) as u16,
+        (variant_lo >> 48) as u16,
+        variant_lo & 0x0000_FFFF_FFFF_FFFF
+    )
 }
 
 fn default_struct_cat() -> String { "Residence".to_string() }
@@ -379,7 +437,10 @@ pub fn open_property_db(db_path: &Path) -> Result<Connection, String> {
          );
          CREATE TABLE IF NOT EXISTS structures (
            id TEXT PRIMARY KEY,
+           uuid TEXT NOT NULL DEFAULT '',
            code TEXT NOT NULL DEFAULT '',
+           building_number INTEGER,
+           former_codes_json TEXT NOT NULL DEFAULT '[]',
            name TEXT NOT NULL,
            category TEXT NOT NULL DEFAULT 'Residence',
            x_ft REAL NOT NULL DEFAULT 0.0,
@@ -419,11 +480,130 @@ pub fn open_property_db(db_path: &Path) -> Result<Connection, String> {
          );
          CREATE INDEX IF NOT EXISTS idx_kv_collections_ns_updated ON kv_collections(ns, updated_at DESC);
          CREATE INDEX IF NOT EXISTS idx_structures_name ON structures(name);
-         CREATE INDEX IF NOT EXISTS idx_scenarios_updated ON scenarios(updated_at DESC);",
+         CREATE INDEX IF NOT EXISTS idx_scenarios_updated ON scenarios(updated_at DESC);
+         DROP VIEW IF EXISTS v_rooms;
+         CREATE VIEW v_rooms AS
+           SELECT
+             record_id,
+             json_extract(payload_json, '$.id') AS id,
+             json_extract(payload_json, '$.structId') AS struct_id,
+             COALESCE(json_extract(payload_json, '$.structureUuid'), '') AS structure_uuid,
+             json_extract(payload_json, '$.level') AS level,
+             json_extract(payload_json, '$.name') AS name,
+             CAST(COALESCE(json_extract(payload_json, '$.widthFt'), 0) AS REAL) AS width_ft,
+             CAST(COALESCE(json_extract(payload_json, '$.lengthFt'), 0) AS REAL) AS length_ft,
+             CAST(COALESCE(json_extract(payload_json, '$.sqft'), COALESCE(json_extract(payload_json, '$.widthFt'), 0) * COALESCE(json_extract(payload_json, '$.lengthFt'), 0)) AS REAL) AS area_sqft,
+             CAST(COALESCE(json_extract(payload_json, '$.ceilingFt'), 0) AS REAL) AS ceiling_ft,
+             json_extract(payload_json, '$.floorType') AS floor_type,
+             json_extract(payload_json, '$.notes') AS notes,
+             updated_at
+           FROM kv_collections
+           WHERE ns = 'rooms';
+         DROP VIEW IF EXISTS v_site_features;
+         CREATE VIEW v_site_features AS
+           SELECT
+             record_id,
+             json_extract(payload_json, '$.id') AS id,
+             COALESCE(json_extract(payload_json, '$.kind'), json_extract(payload_json, '$.type'), '') AS kind,
+             COALESCE(json_extract(payload_json, '$.type'), json_extract(payload_json, '$.kind'), '') AS feature_type,
+             json_extract(payload_json, '$.name') AS name,
+             COALESCE(json_extract(payload_json, '$.utilityType'), '') AS utility_type,
+             COALESCE(json_extract(payload_json, '$.qualityLevel'), '') AS quality_level,
+             json_extract(payload_json, '$.dimsOrQty') AS dims_or_qty,
+             json_extract(payload_json, '$.status') AS status,
+             CAST(COALESCE(json_extract(payload_json, '$.xFt'), 0) AS REAL) AS x_ft,
+             CAST(COALESCE(json_extract(payload_json, '$.yFt'), 0) AS REAL) AS y_ft,
+             CAST(COALESCE(json_extract(payload_json, '$.widthFt'), 0) AS REAL) AS width_ft,
+             CAST(COALESCE(json_extract(payload_json, '$.lengthFt'), 0) AS REAL) AS length_ft,
+             json_extract(payload_json, '$.notes') AS notes,
+             updated_at
+           FROM kv_collections
+           WHERE ns = 'site_features';
+         DROP VIEW IF EXISTS v_equipment;
+         CREATE VIEW v_equipment AS
+           SELECT
+             record_id,
+             COALESCE(json_extract(payload_json, '$.id'), json_extract(payload_json, '$.code')) AS id,
+             json_extract(payload_json, '$.code') AS code,
+             json_extract(payload_json, '$.name') AS name,
+             json_extract(payload_json, '$.category') AS category,
+             COALESCE(json_extract(payload_json, '$.structureId'), json_extract(payload_json, '$.structId'), json_extract(payload_json, '$.location')) AS structure_id,
+             COALESCE(json_extract(payload_json, '$.structureUuid'), '') AS structure_uuid,
+             json_extract(payload_json, '$.status') AS status,
+             json_extract(payload_json, '$.manufacturer') AS manufacturer,
+             json_extract(payload_json, '$.model') AS model,
+             json_extract(payload_json, '$.serial') AS serial,
+             updated_at
+           FROM kv_collections
+           WHERE ns IN ('equipment', 'equipment_register');
+         DROP VIEW IF EXISTS v_expenses;
+         CREATE VIEW v_expenses AS
+           SELECT
+             record_id,
+             json_extract(payload_json, '$.id') AS id,
+             json_extract(payload_json, '$.date') AS date,
+             json_extract(payload_json, '$.vendor') AS vendor,
+             json_extract(payload_json, '$.category') AS category,
+             COALESCE(json_extract(payload_json, '$.csiDivision'), '') AS csi_division,
+             json_extract(payload_json, '$.basisType') AS basis_type,
+             COALESCE(json_extract(payload_json, '$.projectCode'), json_extract(payload_json, '$.wpCode'), '') AS project_code,
+             json_extract(payload_json, '$.structureId') AS structure_id,
+             COALESCE(json_extract(payload_json, '$.structureUuid'), '') AS structure_uuid,
+             CAST(COALESCE(json_extract(payload_json, '$.amountUsd'), 0) AS REAL) AS amount_usd,
+             json_extract(payload_json, '$.description') AS description,
+             updated_at
+           FROM kv_collections
+           WHERE ns IN ('expenses_ledger', 'expenses');
+         DROP VIEW IF EXISTS v_utility_accounts;
+         CREATE VIEW v_utility_accounts AS
+           SELECT
+             record_id,
+             json_extract(payload_json, '$.id') AS id,
+             COALESCE(json_extract(payload_json, '$.serviceType'), json_extract(payload_json, '$.type'), '') AS service_type,
+             json_extract(payload_json, '$.provider') AS provider,
+             json_extract(payload_json, '$.accountNumber') AS account_number,
+             json_extract(payload_json, '$.meterOrId') AS meter_or_id,
+             CAST(COALESCE(json_extract(payload_json, '$.monthlyEstUsd'), json_extract(payload_json, '$.monthlyAvgUsd'), 0) AS REAL) AS monthly_est_usd,
+             json_extract(payload_json, '$.status') AS status,
+             updated_at
+           FROM kv_collections
+           WHERE ns = 'utility_accounts';",
     )
     .map_err(|e| format!("Failed initializing property schema: {e}"))?;
     let _ = conn.execute(
         "ALTER TABLE property_profile ADD COLUMN extra_json TEXT NOT NULL DEFAULT '{}'",
+        [],
+    );
+    let _ = conn.execute(
+        "ALTER TABLE structures ADD COLUMN uuid TEXT NOT NULL DEFAULT ''",
+        [],
+    );
+    let _ = conn.execute(
+        "ALTER TABLE structures ADD COLUMN building_number INTEGER",
+        [],
+    );
+    let _ = conn.execute(
+        "ALTER TABLE structures ADD COLUMN former_codes_json TEXT NOT NULL DEFAULT '[]'",
+        [],
+    );
+    if let Ok(mut stmt) = conn.prepare("SELECT id FROM structures WHERE uuid = ''") {
+        let missing_ids: Vec<String> = stmt
+            .query_map([], |r| r.get::<_, String>(0))
+            .ok()
+            .into_iter()
+            .flatten()
+            .flatten()
+            .collect();
+        for sid in missing_ids {
+            let gen_uuid = generate_structure_uuid(&sid);
+            let _ = conn.execute(
+                "UPDATE structures SET uuid = ?1 WHERE id = ?2 AND uuid = ''",
+                params![gen_uuid, sid],
+            );
+        }
+    }
+    let _ = conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_structures_uuid ON structures(uuid)",
         [],
     );
     Ok(conn)
@@ -726,6 +906,12 @@ pub fn get_profile_db(db_path: &Path) -> Result<PropertyProfile, String> {
                     property_tax_est: extra.property_tax_est,
                     insurance_carrier: extra.insurance_carrier,
                     telecom_providers: extra.telecom_providers,
+                    origin_lat: extra.origin_lat,
+                    origin_lon: extra.origin_lon,
+                    north_declination_deg: extra.north_declination_deg,
+                    crs_epsg: if extra.crs_epsg.trim().is_empty() { default_crs_epsg() } else { extra.crs_epsg },
+                    appraisal_json: extra.appraisal_json,
+                    plow_marker_json: extra.plow_marker_json,
                     updated_at: r.get::<_, i64>(22)? as u64,
                 })
             },
@@ -748,6 +934,22 @@ pub fn save_profile_db(db_path: &Path, profile: &PropertyProfile) -> Result<Prop
     clean.climate_frost_in = clean.climate_frost_in.clamp(0.0, 120.0);
     clean.frost_free_start_month = clean.frost_free_start_month.clamp(1, 12);
     clean.frost_free_end_month = clean.frost_free_end_month.clamp(1, 12);
+    if let Some(lat) = clean.origin_lat {
+        clean.origin_lat = if lat.is_finite() { Some(lat.clamp(-85.0, 85.0)) } else { None };
+    }
+    if let Some(lon) = clean.origin_lon {
+        clean.origin_lon = if lon.is_finite() { Some(lon.clamp(-180.0, 180.0)) } else { None };
+    }
+    clean.north_declination_deg = if clean.north_declination_deg.is_finite() {
+        clean.north_declination_deg.clamp(-45.0, 45.0)
+    } else {
+        0.0
+    };
+    if clean.crs_epsg.trim().is_empty() {
+        clean.crs_epsg = default_crs_epsg();
+    } else {
+        clean.crs_epsg = clean.crs_epsg.trim().to_string();
+    }
     clean.updated_at = now_secs();
 
     let extra = PropertyProfileExtra {
@@ -773,6 +975,12 @@ pub fn save_profile_db(db_path: &Path, profile: &PropertyProfile) -> Result<Prop
         property_tax_est: clean.property_tax_est,
         insurance_carrier: clean.insurance_carrier.clone(),
         telecom_providers: clean.telecom_providers.clone(),
+        origin_lat: clean.origin_lat,
+        origin_lon: clean.origin_lon,
+        north_declination_deg: clean.north_declination_deg,
+        crs_epsg: clean.crs_epsg.clone(),
+        appraisal_json: clean.appraisal_json.clone(),
+        plow_marker_json: clean.plow_marker_json.clone(),
     };
     let extra_json = serde_json::to_string(&extra).unwrap_or_else(|_| "{}".to_string());
 
@@ -811,35 +1019,48 @@ pub fn list_structures_db(db_path: &Path) -> Result<Vec<PropertyStructure>, Stri
     let conn = open_property_db(db_path)?;
     let mut stmt = conn
         .prepare(
-            "SELECT id, code, name, category, x_ft, y_ft, z_ft, width_ft, length_ft,
+            "SELECT id, uuid, code, building_number, former_codes_json, name, category, x_ft, y_ft, z_ft, width_ft, length_ft,
                     eave_ft, ridge_ft, rot_deg, roof_type, wall_color, roof_color, floor_type,
                     has_basement, basement_depth_ft, notes, meta_json
-             FROM structures ORDER BY code, name",
+             FROM structures
+             ORDER BY CASE WHEN building_number IS NULL THEN 1 ELSE 0 END, building_number ASC, code ASC, name ASC",
         )
         .map_err(|e| format!("Prepare structures query failed: {e}"))?;
     let rows = stmt
         .query_map([], |r| {
+            let id: String = r.get(0)?;
+            let raw_uuid: String = r.get(1)?;
+            let uuid = if raw_uuid.trim().is_empty() {
+                generate_structure_uuid(&id)
+            } else {
+                raw_uuid
+            };
+            let former_raw: String = r.get(4)?;
+            let former_codes: Vec<String> = serde_json::from_str(&former_raw).unwrap_or_default();
             Ok(PropertyStructure {
-                id: r.get(0)?,
-                code: r.get(1)?,
-                name: r.get(2)?,
-                category: r.get(3)?,
-                x_ft: r.get(4)?,
-                y_ft: r.get(5)?,
-                z_ft: r.get(6)?,
-                width_ft: r.get(7)?,
-                length_ft: r.get(8)?,
-                eave_ft: r.get(9)?,
-                ridge_ft: r.get(10)?,
-                rot_deg: r.get(11)?,
-                roof_type: r.get(12)?,
-                wall_color: r.get(13)?,
-                roof_color: r.get(14)?,
-                floor_type: r.get(15)?,
-                has_basement: r.get::<_, i64>(16)? != 0,
-                basement_depth_ft: r.get(17)?,
-                notes: r.get(18)?,
-                meta_json: r.get(19)?,
+                id,
+                uuid,
+                code: r.get(2)?,
+                building_number: r.get(3)?,
+                former_codes,
+                name: r.get(5)?,
+                category: r.get(6)?,
+                x_ft: r.get(7)?,
+                y_ft: r.get(8)?,
+                z_ft: r.get(9)?,
+                width_ft: r.get(10)?,
+                length_ft: r.get(11)?,
+                eave_ft: r.get(12)?,
+                ridge_ft: r.get(13)?,
+                rot_deg: r.get(14)?,
+                roof_type: r.get(15)?,
+                wall_color: r.get(16)?,
+                roof_color: r.get(17)?,
+                floor_type: r.get(18)?,
+                has_basement: r.get::<_, i64>(19)? != 0,
+                basement_depth_ft: r.get(20)?,
+                notes: r.get(21)?,
+                meta_json: r.get(22)?,
             })
         })
         .map_err(|e| format!("Query structures failed: {e}"))?;
@@ -858,18 +1079,58 @@ pub fn save_structure_db(db_path: &Path, s: &PropertyStructure) -> Result<Proper
     }
     let conn = open_property_db(db_path)?;
     let mut clean = s.clone();
+    if clean.uuid.trim().is_empty() {
+        let existing_uuid: Option<String> = conn
+            .query_row(
+                "SELECT uuid FROM structures WHERE id = ?1",
+                params![clean.id.trim()],
+                |r| r.get(0),
+            )
+            .optional()
+            .ok()
+            .flatten()
+            .filter(|u: &String| !u.trim().is_empty());
+        clean.uuid = existing_uuid.unwrap_or_else(|| generate_structure_uuid(clean.id.trim()));
+    } else {
+        clean.uuid = clean.uuid.trim().to_string();
+    }
+    // Preserve prior non-empty code in former_codes automatically if code changed on an existing record
+    if let Ok(Some(prev_code)) = conn
+        .query_row(
+            "SELECT code FROM structures WHERE id = ?1",
+            params![clean.id.trim()],
+            |r| r.get::<_, String>(0),
+        )
+        .optional()
+    {
+        let prev_trim = prev_code.trim();
+        let next_trim = clean.code.trim();
+        if !prev_trim.is_empty()
+            && !prev_trim.eq_ignore_ascii_case(next_trim)
+            && !clean.former_codes.iter().any(|c| c.eq_ignore_ascii_case(prev_trim))
+        {
+            clean.former_codes.push(prev_trim.to_string());
+        }
+    }
+    clean.former_codes.retain(|c| !c.trim().is_empty() && !c.trim().eq_ignore_ascii_case(clean.code.trim()));
+    let former_json = serde_json::to_string(&clean.former_codes).unwrap_or_else(|_| "[]".to_string());
+
     clean.width_ft = clean.width_ft.clamp(4.0, 600.0);
     clean.length_ft = clean.length_ft.clamp(4.0, 600.0);
     clean.eave_ft = clean.eave_ft.clamp(4.0, 60.0);
     clean.ridge_ft = clean.ridge_ft.max(clean.eave_ft).clamp(4.0, 80.0);
     conn.execute(
         "INSERT INTO structures (
-           id, code, name, category, x_ft, y_ft, z_ft, width_ft, length_ft,
+           id, uuid, code, building_number, former_codes_json, name, category, x_ft, y_ft, z_ft, width_ft, length_ft,
            eave_ft, ridge_ft, rot_deg, roof_type, wall_color, roof_color, floor_type,
            has_basement, basement_depth_ft, notes, meta_json
-         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23)
          ON CONFLICT(id) DO UPDATE SET
-           code=excluded.code, name=excluded.name, category=excluded.category,
+           uuid=CASE WHEN structures.uuid != '' THEN structures.uuid ELSE excluded.uuid END,
+           code=excluded.code,
+           building_number=excluded.building_number,
+           former_codes_json=excluded.former_codes_json,
+           name=excluded.name, category=excluded.category,
            x_ft=excluded.x_ft, y_ft=excluded.y_ft, z_ft=excluded.z_ft,
            width_ft=excluded.width_ft, length_ft=excluded.length_ft,
            eave_ft=excluded.eave_ft, ridge_ft=excluded.ridge_ft, rot_deg=excluded.rot_deg,
@@ -877,7 +1138,8 @@ pub fn save_structure_db(db_path: &Path, s: &PropertyStructure) -> Result<Proper
            floor_type=excluded.floor_type, has_basement=excluded.has_basement,
            basement_depth_ft=excluded.basement_depth_ft, notes=excluded.notes, meta_json=excluded.meta_json",
         params![
-            clean.id.trim(), clean.code.trim(), clean.name.trim(), clean.category.trim(),
+            clean.id.trim(), clean.uuid.trim(), clean.code.trim(), clean.building_number, former_json,
+            clean.name.trim(), clean.category.trim(),
             clean.x_ft, clean.y_ft, clean.z_ft, clean.width_ft, clean.length_ft,
             clean.eave_ft, clean.ridge_ft, clean.rot_deg, clean.roof_type, clean.wall_color,
             clean.roof_color, clean.floor_type, if clean.has_basement { 1 } else { 0 },
@@ -1473,7 +1735,10 @@ mod tests {
 
         let st = PropertyStructure {
             id: "STR-MAIN".to_string(),
+            uuid: String::new(),
             code: "B1".to_string(),
+            building_number: Some(1),
+            former_codes: Vec::new(),
             name: "Main Timber Barn".to_string(),
             category: "Barn / Shop".to_string(),
             x_ft: 25.0,
@@ -1632,7 +1897,10 @@ mod tests {
 
         let st = PropertyStructure {
             id: "STR-1".to_string(),
+            uuid: String::new(),
             code: "B1".to_string(),
+            building_number: None,
+            former_codes: Vec::new(),
             name: "Main House".to_string(),
             category: "Residence".to_string(),
             x_ft: 0.0,
@@ -1746,6 +2014,191 @@ mod tests {
         assert!(!raw_bytes.windows(needle_email.len()).any(|w| w == needle_email));
         assert!(!raw_bytes.windows(needle_phone.len()).any(|w| w == needle_phone));
         assert!(!raw_bytes.windows(needle_addr.len()).any(|w| w == needle_addr));
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn structures_uuid_migration_and_sqlite_relational_views_work() {
+        let tmp = std::env::temp_dir().join(format!("parcelcraft_uuid_views_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let db = tmp.join("parcelcraft.db");
+
+        // Verify WGS84 georeference, appraisal, and plow marker JSON round-trip on PropertyProfile
+        let mut prof = PropertyProfile::default();
+        prof.name = "Cedar Creek Acreage".to_string();
+        prof.origin_lat = Some(44.2505);
+        prof.origin_lon = Some(-85.4012);
+        prof.north_declination_deg = -6.5;
+        prof.crs_epsg = "EPSG:4326".to_string();
+        prof.appraisal_json = r#"{"appraisedValueUsd":425000}"#.to_string();
+        prof.plow_marker_json = r#"{"spacingFt":25,"setbackFt":1.0}"#.to_string();
+        save_profile_db(&db, &prof).unwrap();
+        let loaded_prof = get_profile_db(&db).unwrap();
+        assert_eq!(loaded_prof.origin_lat, Some(44.2505));
+        assert_eq!(loaded_prof.origin_lon, Some(-85.4012));
+        assert_eq!(loaded_prof.north_declination_deg, -6.5);
+        assert_eq!(loaded_prof.crs_epsg, "EPSG:4326");
+        assert!(loaded_prof.appraisal_json.contains("425000"));
+        assert!(loaded_prof.plow_marker_json.contains("spacingFt"));
+
+        // Save structure without explicit UUID -> auto-assigns stable UUID; rename code -> tracks former_codes
+        let mut st = PropertyStructure {
+            id: "STR-WORKSHOP".to_string(),
+            uuid: String::new(),
+            code: "STR-03".to_string(),
+            building_number: None,
+            former_codes: Vec::new(),
+            name: "South Workshop".to_string(),
+            category: "Barn / Shop".to_string(),
+            x_ft: 10.0,
+            y_ft: -80.0,
+            z_ft: 0.0,
+            width_ft: 24.0,
+            length_ft: 36.0,
+            eave_ft: 10.0,
+            ridge_ft: 16.0,
+            rot_deg: 0.0,
+            roof_type: "gable".to_string(),
+            wall_color: "#cbd5e1".to_string(),
+            roof_color: "#334155".to_string(),
+            floor_type: "slab".to_string(),
+            has_basement: false,
+            basement_depth_ft: 0.0,
+            notes: "".to_string(),
+            meta_json: "{}".to_string(),
+        };
+        save_structure_db(&db, &st).unwrap();
+        let list1 = list_structures_db(&db).unwrap();
+        assert_eq!(list1.len(), 1);
+        let assigned_uuid = list1[0].uuid.clone();
+        assert!(assigned_uuid.len() >= 16);
+
+        st.uuid = assigned_uuid.clone();
+        st.code = "STR-01".to_string();
+        st.building_number = Some(1);
+        save_structure_db(&db, &st).unwrap();
+        let list2 = list_structures_db(&db).unwrap();
+        assert_eq!(list2[0].uuid, assigned_uuid);
+        assert_eq!(list2[0].code, "STR-01");
+        assert_eq!(list2[0].building_number, Some(1));
+        assert!(list2[0].former_codes.contains(&"STR-03".to_string()));
+
+        // Seed kv_collections and query all 5 relational SQLite views
+        save_collection_records_db(
+            &db,
+            "rooms",
+            &[json!({
+                "id": "RM-01",
+                "structId": "STR-01",
+                "structureUuid": assigned_uuid,
+                "name": "Bench Bay",
+                "level": "Main",
+                "widthFt": 24,
+                "lengthFt": 20,
+                "sqft": 480
+            })],
+            &["id", "name"],
+        )
+        .unwrap();
+        save_collection_records_db(
+            &db,
+            "site_features",
+            &[json!({
+                "id": "SF-01",
+                "type": "driveway",
+                "name": "Gravel Entry Lane",
+                "color": "#64748b",
+                "utilityType": "water_potable",
+                "qualityLevel": "QL-B"
+            })],
+            &["id", "name"],
+        )
+        .unwrap();
+        save_collection_records_db(
+            &db,
+            "equipment_register",
+            &[json!({
+                "id": "EQ-01",
+                "name": "Well Pressure Tank",
+                "category": "Water",
+                "structId": "STR-01",
+                "manufacturer": "Amtrol",
+                "model": "WX-203"
+            })],
+            &["id", "name"],
+        )
+        .unwrap();
+        save_collection_records_db(
+            &db,
+            "expenses",
+            &[json!({
+                "id": "EXP-01",
+                "date": "2026-12-20",
+                "wpCode": "WP-01",
+                "category": "Materials",
+                "csiDivision": "Division 26",
+                "vendor": "Local Supply",
+                "amountUsd": 640.5
+            })],
+            &["id"],
+        )
+        .unwrap();
+        save_collection_records_db(
+            &db,
+            "utility_accounts",
+            &[json!({
+                "id": "UA-01",
+                "type": "Electric",
+                "provider": "County Co-op",
+                "monthlyAvgUsd": 145.0
+            })],
+            &["id"],
+        )
+        .unwrap();
+
+        let conn = open_property_db(&db).unwrap();
+        let (rm_name, rm_sqft): (String, f64) = conn
+            .query_row("SELECT name, area_sqft FROM v_rooms WHERE id = 'RM-01';", [], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .unwrap();
+        assert_eq!(rm_name, "Bench Bay");
+        assert_eq!(rm_sqft, 480.0);
+
+        let (sf_type, sf_ql): (String, String) = conn
+            .query_row(
+                "SELECT feature_type, quality_level FROM v_site_features WHERE id = 'SF-01';",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(sf_type, "driveway");
+        assert_eq!(sf_ql, "QL-B");
+
+        let eq_model: String = conn
+            .query_row("SELECT model FROM v_equipment WHERE id = 'EQ-01';", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(eq_model, "WX-203");
+
+        let (exp_amt, exp_csi): (f64, String) = conn
+            .query_row(
+                "SELECT amount_usd, csi_division FROM v_expenses WHERE id = 'EXP-01';",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(exp_amt, 640.5);
+        assert_eq!(exp_csi, "Division 26");
+
+        let ua_provider: String = conn
+            .query_row(
+                "SELECT provider FROM v_utility_accounts WHERE id = 'UA-01';",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(ua_provider, "County Co-op");
 
         let _ = fs::remove_dir_all(&tmp);
     }

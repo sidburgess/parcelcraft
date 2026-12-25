@@ -19,8 +19,11 @@ const wbsPath = path.join(rootDir, "app-src", "parcelcraft_wbs_portfolio.js");
 const utilPath = path.join(rootDir, "app-src", "parcelcraft_utilities_studio.js");
 const fieldDocsPath = path.join(rootDir, "app-src", "parcelcraft_field_docs.js");
 const engCadPath = path.join(rootDir, "app-src", "parcelcraft_engineering_cad.js");
+const interchangePath = path.join(rootDir, "app-src", "parcelcraft_interchange_standards.js");
+const appraisalPlowPath = path.join(rootDir, "app-src", "parcelcraft_appraisal_plow.js");
 
 const engineCode = fs.readFileSync(enginePath, "utf8");
+const interchangeCode = fs.readFileSync(interchangePath, "utf8");
 const propMgrCode = fs.readFileSync(propMgrPath, "utf8");
 const paramWorldCode = fs.readFileSync(paramWorldPath, "utf8");
 const srcCode = fs.readFileSync(srcPath, "utf8");
@@ -33,10 +36,12 @@ const wbsCode = fs.readFileSync(wbsPath, "utf8");
 const utilCode = fs.readFileSync(utilPath, "utf8");
 const fieldDocsCode = fs.readFileSync(fieldDocsPath, "utf8");
 const engCadCode = fs.readFileSync(engCadPath, "utf8");
+const appraisalPlowCode = fs.readFileSync(appraisalPlowPath, "utf8");
 
 function makeSandbox() {
   const memStore = new Map();
   const winObj = {
+    addEventListener: () => {},
     localStorage: {
       getItem: (k) => (memStore.has(k) ? memStore.get(k) : null),
       setItem: (k, v) => memStore.set(String(k), String(v)),
@@ -104,11 +109,27 @@ function makeSandbox() {
     String,
     Boolean,
     JSON,
+    RegExp,
+    Error,
+    Promise,
+    ArrayBuffer,
+    Uint8Array,
+    Uint16Array,
+    Uint32Array,
+    Float32Array,
+    DataView,
+    TextEncoder,
+    TextDecoder,
+    Buffer,
+    parseInt,
+    parseFloat,
+    isFinite,
     console
   };
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(engineCode, sandbox, { filename: "parcelcraft_engine_textures.js" });
+  vm.runInContext(interchangeCode, sandbox, { filename: "parcelcraft_interchange_standards.js" });
   vm.runInContext(propMgrCode, sandbox, { filename: "parcelcraft_property_manager.js" });
   vm.runInContext(paramWorldCode, sandbox, { filename: "parcelcraft_parametric_world.js" });
   vm.runInContext(srcCode, sandbox, { filename: "parcelcraft_planner_scenarios.js" });
@@ -121,9 +142,12 @@ function makeSandbox() {
   vm.runInContext(utilCode, sandbox, { filename: "parcelcraft_utilities_studio.js" });
   vm.runInContext(fieldDocsCode, sandbox, { filename: "parcelcraft_field_docs.js" });
   vm.runInContext(engCadCode, sandbox, { filename: "parcelcraft_engineering_cad.js" });
+  vm.runInContext(appraisalPlowCode, sandbox, { filename: "parcelcraft_appraisal_plow.js" });
   return {
     sandbox,
     winObj,
+    interchangeApi: winObj.__pcInterchangeApi,
+    appraisalPlowApi: winObj.__pcAppraisalPlowApi,
     propApi: winObj.__pcPropertyApi,
     api: winObj.__pcScenarioApi,
     guidesApi: winObj.__pcGuidesApi,
@@ -1114,7 +1138,7 @@ check("50. CPA Capital Basis CSV export & full bundle round-trip include mainten
   assert.match(csv, /Valley Builders/);
 
   const bundle = propApi.buildFullPropertyExportBundle();
-  assert.equal(bundle.schema_version, "2026-12-17-v3.7.0");
+  assert.equal(bundle.schema_version, "2026-12-25-v7.6.0");
   assert.ok(Array.isArray(bundle.maintenanceTasks) && bundle.maintenanceTasks.some((t) => t.id === "MNT-CUSTOM-1"));
 
   dashApi.deleteMaintenanceTask("MNT-CUSTOM-1");
@@ -2711,15 +2735,15 @@ check("120. Setup Wizard legal description intake & single/multi-page PDF deed s
   assert.equal(wizStructs.length, 2);
 });
 
-check("121. Keyboard arrow-key navigation & focus restoration for top-bar custom dropdowns + v7.5.0 version parity", () => {
+check("121. Keyboard arrow-key navigation & focus restoration for top-bar custom dropdowns + v7.6.0 version parity", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, "package.json"), "utf8"));
   const tauriConf = JSON.parse(fs.readFileSync(path.join(rootDir, "src-tauri", "tauri.conf.json"), "utf8"));
   const cargoToml = fs.readFileSync(path.join(rootDir, "src-tauri", "Cargo.toml"), "utf8");
   const bridgeSrc = fs.readFileSync(path.join(rootDir, "app-src", "tauri_desktop_bridge.js"), "utf8");
-  assert.equal(pkg.version, "7.5.0");
-  assert.equal(tauriConf.version, "7.5.0");
-  assert.match(cargoToml, /version\s*=\s*"7\.5\.0"/);
-  assert.match(bridgeSrc, /version:\s*"7\.5\.0"/);
+  assert.equal(pkg.version, "7.6.0");
+  assert.equal(tauriConf.version, "7.6.0");
+  assert.match(cargoToml, /version\s*=\s*"7\.6\.0"/);
+  assert.match(bridgeSrc, /version:\s*"7\.6\.0"/);
 
   const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
   assert.match(html, /id="preset-picker-wrap"[^>]*onkeydown="handleTopDropdownKeydown\(event, 'preset'\)"/);
@@ -3109,6 +3133,12 @@ await checkAsync("124. Settings Privacy & Wipe Personal Data UI, Rust wipe comma
   assert.equal(getEl("brand-property-btn").textContent, "New Property");
   assert.equal(appliedUx, "simple");
   assert.equal(appliedText, "standard");
+  assert.equal(wizardOpenedStep, null, "Settings Privacy must stay open showing completion receipt until Done — Start Fresh is clicked");
+  assert.equal(getEl("set-wipe-progress-box").style.display, "flex");
+  assert.equal(getEl("set-wipe-done-row").style.display, "flex");
+  assert.match(getEl("set-wipe-progress-box").innerHTML, /4 settings cleared/);
+  assert.match(getEl("set-wipe-progress-box").innerHTML, /1 property link removed/);
+  winObj.finishWipeAndStartFreshUI();
   assert.equal(wizardOpenedStep, 0);
 });
 
@@ -3852,5 +3882,479 @@ check("137. v7.5.0 Typography architecture & 3-pass multi-theme craft gates (bun
   assert.match(wbsSrc, /<select class="build-select wbs-f-prereq">/);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 137 test groups passed.`);
+check("138. ST-0005 Immutable structure UUIDs, 1-click directional building renumbering, cross-system cascade, undo & Formerly alias lookup", () => {
+  const { sandbox: sb, propApi: pApi, utilApi: uApi, wbsApi: wApi, interchangeApi: iApi } = makeSandbox();
+  pApi.setPropertyStructuresList([
+    { id: "BLDG-HOUSE", code: "MAIN", name: "Primary Farmhouse", category: "Residence", xFt: 80, yFt: 45, widthFt: 36, lengthFt: 48 },
+    { id: "BLDG-NORTH", code: "OLD-N", name: "North Hay Barn", category: "Outbuildings", xFt: 120, yFt: 240, widthFt: 40, lengthFt: 60 },
+    { id: "BLDG-SOUTH", code: "OLD-S", name: "South Workshop", category: "Outbuildings", xFt: 110, yFt: 95, widthFt: 28, lengthFt: 36 }
+  ]);
+  const initial = pApi.getPropertyStructuresList();
+  assert.equal(initial.length, 3);
+  initial.forEach((s) => assert.ok(s.uuid && s.uuid.length >= 30, "Every structure must carry an immutable UUID"));
+  const southUuid = initial.find((s) => s.id === "BLDG-SOUTH").uuid;
+
+  // Link panels, water runs, rooms, and work packages to legacy code OLD-S
+  uApi.addOrUpdatePanelHeader({ panel_id: "PNL-SHOP", building_id: "OLD-S", panel_location: "OLD-S East Wall", main_amps: "100A" });
+  uApi.addOrUpdateWaterRun({ run_id: "W-SHOP", utility_type: "water_potable", from_node: "Well", to_node: "OLD-S Hydrant", notes: "Feeds OLD-S" });
+  pApi.savePropertyRoomsList([{ id: "RM-1", structId: "OLD-S", name: "Bench Bay", level: "L1", widthFt: 14, lengthFt: 20 }], false);
+  wApi.addOrUpdateWbsWorkPackage({ project_code: "WP-SHOP-1", project_title: "Insulate OLD-S ceiling", structure_id: "OLD-S", est_mid_usd: 1800 });
+
+  // Preview South-to-North directional renumbering with residence = HSE-01
+  const prevS2N = iApi.previewDirectionalBuildingRenumber(pApi.getPropertyStructuresList(), { direction: "S2N", residenceMode: "HSE-01" });
+  assert.equal(prevS2N.rows[0].newCode, "HSE-01");
+  const southPlan = prevS2N.rows.find((r) => r.uuid === southUuid);
+  const northPlan = prevS2N.rows.find((r) => r.id === "BLDG-NORTH");
+  assert.equal(southPlan.newCode, "STR-01");
+  assert.equal(northPlan.newCode, "STR-02");
+
+  // Also verify North-to-South flips STR-01 / STR-02
+  const prevN2S = iApi.previewDirectionalBuildingRenumber(pApi.getPropertyStructuresList(), { direction: "N2S", residenceMode: "STR-00" });
+  assert.equal(prevN2S.rows[0].newCode, "STR-00");
+  assert.equal(prevN2S.rows.find((r) => r.id === "BLDG-NORTH").newCode, "STR-01");
+  assert.equal(prevN2S.rows.find((r) => r.uuid === southUuid).newCode, "STR-02");
+
+  // Apply S2N cascade
+  const res = iApi.cascadeStructureRenumbering(prevS2N.rows);
+  assert.equal(res.updatedStructures, 3);
+  assert.ok(res.cascadedLinks >= 3);
+
+  const after = pApi.getPropertyStructuresList();
+  const southAfter = after.find((s) => s.uuid === southUuid);
+  assert.equal(southAfter.uuid, southUuid, "UUID must never change across renumbering");
+  assert.equal(southAfter.code, "STR-01");
+  assert.ok(southAfter.formerCodes.includes("OLD-S"), "Former code must be preserved in formerCodes trail");
+
+  // Verify resolveStructureByRef finds building by UUID, new code, AND former code
+  assert.equal(iApi.resolveStructureByRef("STR-01").uuid, southUuid);
+  assert.equal(iApi.resolveStructureByRef("OLD-S").uuid, southUuid);
+  assert.equal(iApi.resolveStructureByRef(southUuid).code, "STR-01");
+
+  // Verify cascaded links across panels, water runs, and WBS packages
+  const shopPanel = uApi.getEditablePanelsRows().find((r) => r.panel_id === "PNL-SHOP");
+  assert.equal(shopPanel.building_id, "STR-01");
+  const shopWater = uApi.getEditableWaterRows().find((r) => r.run_id === "W-SHOP");
+  assert.match(shopWater.to_node, /STR-01/);
+  const shopWp = wApi.getWbsPlanData().plan.work_packages.find((w) => w.project_code === "WP-SHOP-1");
+  assert.equal(shopWp.structure_id, "STR-01");
+
+  // 1-click Undo restores previous codes and links cleanly
+  assert.equal(sb.undoLastBuildingRenumberUI(), true);
+  assert.equal(pApi.getPropertyStructuresList().find((s) => s.uuid === southUuid).code, "OLD-S");
+});
+
+check("139. ST-0006 Ellipsoidal WGS84 local-tangent-plane forward/inverse projection & round-trip GeoJSON / KML / GPX export", () => {
+  const { propApi: pApi, interchangeApi: iApi } = makeSandbox();
+  const anchor = { originLat: 44.7631, originLon: -85.6206, northDeclinationDeg: 3.5, crsEpsg: "EPSG:4326" };
+
+  for (const pt of [{ w: 0, n: 0 }, { w: 265.4, n: 418.75 }, { w: 660, n: 1320 }]) {
+    const gps = iApi.localFeetToWgs84(pt.w, pt.n, anchor);
+    const back = iApi.wgs84ToLocalFeet(gps.lat, gps.lon, anchor);
+    assert.ok(Math.abs(back.w - pt.w) < 0.005, `Expected sub-millimeter Westing round-trip, got ${back.w} vs ${pt.w}`);
+    assert.ok(Math.abs(back.n - pt.n) < 0.005, `Expected sub-millimeter Northing round-trip, got ${back.n} vs ${pt.n}`);
+  }
+
+  pApi.setActivePropertyProfile({
+    ...pApi.getActivePropertyProfile(),
+    name: " Meadow Ridge Acreage ",
+    lotWidthFt: 330,
+    lotDepthFt: 660,
+    ...anchor
+  }, false);
+
+  const gj = JSON.parse(iApi.buildPropertyGeoJsonExport());
+  assert.equal(gj.type, "FeatureCollection");
+  assert.equal(gj.parcelcraftGeoreference.crsEpsg, "EPSG:4326");
+  assert.ok(gj.features.some((f) => f.properties.featureClass === "parcel_boundary"));
+  assert.ok(gj.features.some((f) => f.properties.featureClass === "structure" && f.properties.structureUuid));
+
+  const kml = iApi.buildPropertyKmlExport();
+  assert.match(kml, /<kml xmlns="http:\/\/www\.opengis\.net\/kml\/2\.2">/);
+  assert.match(kml, /<extrude>1<\/extrude>/);
+
+  const gpx = iApi.buildPropertyGpxExport();
+  assert.match(gpx, /<gpx version="1\.1"/);
+  assert.match(gpx, /<trkseg>/);
+});
+
+check("140. ST-0007 APWA 811 Uniform Utility Color Code (Purple seasonal water migration) & ASCE 38-22 Quality Levels QL-A..QL-D", () => {
+  const { sandbox: sb, utilApi: uApi, interchangeApi: iApi } = makeSandbox();
+  // Legacy "Red" seasonal water line must migrate non-destructively to APWA 811 Purple so Red stays reserved for Electric
+  const migrated = iApi.normalizeWaterRun811AndAsce({
+    run_id: "W-LEGACY-SEASONAL",
+    network_color: "Red",
+    zone: "Seasonal Yard",
+    outlet_type: "Garden Hydrant",
+    confidence: "SAMPLE"
+  });
+  assert.equal(migrated.utilityType, "water_nonpotable");
+  assert.equal(migrated.apwaColor, "Purple");
+  assert.equal(migrated.legacyNetworkColor, "Red");
+  assert.equal(migrated.qualityLevel, "QL-D");
+
+  assert.equal(iApi.APWA_811_UTILITY_TYPES.electric.colorName, "Red");
+  assert.equal(iApi.APWA_811_UTILITY_TYPES.gas.colorName, "Yellow");
+  assert.equal(iApi.APWA_811_UTILITY_TYPES.telecom.colorName, "Orange");
+  assert.equal(iApi.APWA_811_UTILITY_TYPES.water_potable.colorName, "Blue");
+  assert.equal(iApi.APWA_811_UTILITY_TYPES.water_nonpotable.colorName, "Purple");
+  assert.equal(iApi.APWA_811_UTILITY_TYPES.sewer.colorName, "Green");
+  ["QL-A", "QL-B", "QL-C", "QL-D"].forEach((ql) => assert.ok(iApi.ASCE_38_QUALITY_LEVELS[ql].digGuidance.length > 15));
+
+  uApi.addOrUpdateWaterRun({
+    run_id: "W-POTHOLD-1",
+    utility_type: "water_potable",
+    quality_level: "QL-A",
+    from_node: "Wellhead",
+    to_node: "House Manifold",
+    depth_ft_est: "5.5"
+  });
+  const merged = uApi.getMergedWaterRuns();
+  const potholed = merged.runs.find((r) => r.runId === "W-POTHOLD-1");
+  assert.equal(potholed.networkColor, "Blue");
+  assert.equal(potholed.qualityLevel, "QL-A");
+
+  // Permit Site Plan and Contractor Bid Packet include printable APWA 811 & ASCE 38-22 key
+  const landSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_land_studio.js"), "utf8");
+  const mcSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_media_contractor.js"), "utf8");
+  vm.runInContext(landSrc, sb, { filename: "parcelcraft_land_studio.js" });
+  vm.runInContext(mcSrc, sb, { filename: "parcelcraft_media_contractor.js" });
+  const permitHtml = sb.buildPermitSitePlanHtml();
+  const bidHtml = sb.buildContractorBidPacketHtml();
+  assert.match(permitHtml, /APWA 811 Uniform Utility Color Key/);
+  assert.match(bidHtml, /APWA 811 Uniform Utility Color Key/);
+});
+
+check("141. ST-0008 Binary glTF 2.0 (.glb), Wavefront (.obj) & Full-Property US National CAD Standard (.dxf) export", () => {
+  const { interchangeApi: iApi } = makeSandbox();
+  const glb = iApi.buildPropertyGlbBinary();
+  assert.ok(glb instanceof Uint8Array && glb.byteLength > 200);
+  const dv = new DataView(glb.buffer, glb.byteOffset, glb.byteLength);
+  assert.equal(dv.getUint32(0, true), 0x46546c67, "GLB header magic must equal 'glTF' (0x46546C67)");
+  assert.equal(dv.getUint32(4, true), 2, "GLB version must be 2");
+  assert.equal(dv.getUint32(8, true), glb.byteLength, "GLB declared byte length must match buffer size");
+  const jsonChunkLen = dv.getUint32(12, true);
+  assert.equal(dv.getUint32(16, true), 0x4e4f534a, "First chunk must be JSON (0x4E4F534A)");
+  const gltfJson = JSON.parse(new TextDecoder().decode(glb.subarray(20, 20 + jsonChunkLen)).trim());
+  assert.equal(gltfJson.asset.version, "2.0");
+  assert.ok(gltfJson.nodes.some((n) => n.extras && n.extras.structureUuid), "Building nodes must preserve immutable structureUuid in glTF extras");
+
+  const obj = iApi.buildPropertyWavefrontObj();
+  assert.match(obj, /o [A-Za-z0-9_-]*Terrain/);
+  assert.match(obj, /\nv\s+-?\d+\.\d+\s+-?\d+\.\d+\s+-?\d+\.\d+/);
+  assert.match(obj, /\nf\s+\d+\/\/\d+/);
+
+  const dxf = iApi.buildFullPropertyNcsDxf();
+  ["C-PROP", "C-TOPO", "C-BLDG", "C-UTIL", "A-WALL", "E-ELEC", "P-PLUM", "M-HVAC"].forEach((layer) => {
+    assert.ok(dxf.includes(`\n${layer}\n`), `Expected NCS CAD layer ${layer} in Full-Property DXF`);
+  });
+  assert.match(dxf, /LWPOLYLINE/);
+});
+
+check("142. ST-0009 RFC 5545 iCalendar (.ics), homeowner-friendly CSI MasterFormat tags & Guided Two-Way CSV Import Assistant", () => {
+  const { wbsApi: wApi, interchangeApi: iApi } = makeSandbox();
+  assert.equal(iApi.resolveCsiMasterFormatTrade("Electrical").label, "Electrical — Division 26");
+  assert.equal(iApi.resolveCsiMasterFormatTrade("Plumbing").label, "Plumbing — Division 22");
+  assert.equal(iApi.resolveCsiMasterFormatTrade("Trenching").label, "Earthwork & Trenching — Division 31");
+
+  const ics = iApi.buildPropertyMaintenanceIcs();
+  assert.match(ics, /^BEGIN:VCALENDAR\r\n/);
+  assert.match(ics, /VERSION:2\.0\r\n/);
+  assert.match(ics, /BEGIN:VEVENT\r\n/);
+  assert.match(ics, /RRULE:FREQ=MONTHLY;INTERVAL=/);
+  assert.match(ics, /END:VCALENDAR\r\n$/);
+
+  // Guided CSV Import for Expenses with quoted commas and safe duplicate detection
+  wApi.savePropertyExpensesList([
+    { id: "EXP-1", date: "2026-10-01", vendor: "Valley Lumber", description: "2x6 Framing Pack", amountUsd: 420.5, category: "Framing", basisType: "CAPITAL_BASIS" }
+  ], false);
+  const csvText = [
+    "Date,Vendor,Description,Amount,Category,Tax Basis",
+    "2026-10-01,Valley Lumber,2x6 Framing Pack,420.50,Framing,Capital Improvement",
+    "2026-10-09,\"County Supply, Inc.\",\"100A Copper Sub-Panel, NEMA 1\",$685.00,Electrical,Capital Improvement"
+  ].join("\r\n");
+
+  const preview = iApi.previewGuidedCsvImport("expenses", csvText);
+  assert.equal(preview.mappedRows.length, 2);
+  assert.equal(preview.duplicateCount, 1, "Exact matching expense row must be flagged as duplicate");
+  assert.equal(preview.importableCount, 1);
+
+  const committed = iApi.commitGuidedCsvImport("expenses");
+  assert.equal(committed.importedCount, 1);
+  assert.equal(committed.skippedDuplicates, 1);
+  const allExp = wApi.getPropertyExpensesList();
+  assert.equal(allExp.length, 2);
+  assert.equal(allExp[0].vendor, "County Supply, Inc.");
+  assert.equal(allExp[0].csiDivision, "Electrical — Division 26");
+});
+
+check("143. ST-0010 Published JSON Schema (Draft 2020-12), SQLite read-only relational views & portable .zip archive round-trip", () => {
+  const { propApi: pApi, interchangeApi: iApi } = makeSandbox();
+  const schemaPath = path.join(rootDir, "docs", "schemas", "parcelcraft-property-bundle-2026-12.schema.json");
+  assert.ok(fs.existsSync(schemaPath), "Published JSON Schema file must exist in docs/schemas/");
+  const schemaObj = JSON.parse(fs.readFileSync(schemaPath, "utf8"));
+  assert.equal(schemaObj.$schema, "https://json-schema.org/draft/2020-12/schema");
+  assert.equal(schemaObj.$id, iApi.PARCELCRAFT_BUNDLE_SCHEMA_URI);
+
+  const bundle = pApi.buildFullPropertyExportBundle();
+  assert.equal(bundle.$schema, iApi.PARCELCRAFT_BUNDLE_SCHEMA_URI);
+  const val = iApi.validateBundleAgainstPublishedSchemaShape(bundle);
+  assert.equal(val.valid, true, `Expected valid bundle, got errors: ${val.errors.join("; ")}`);
+
+  const dbRs = fs.readFileSync(path.join(rootDir, "src-tauri", "src", "db.rs"), "utf8");
+  ["v_rooms", "v_site_features", "v_equipment", "v_expenses", "v_utility_accounts"].forEach((viewName) => {
+    assert.ok(dbRs.includes(`CREATE VIEW ${viewName}`), `Expected SQLite convenience view ${viewName} in db.rs`);
+  });
+
+  // Portable .zip store archive builder/parser CRC32 round-trip
+  const zipBytes = iApi.buildStoreZipJs([
+    { name: "README_ARCHIVE.txt", data: "ParcelCraft Archive" },
+    { name: "Full_Property_Bundle.json", data: JSON.stringify(bundle) }
+  ]);
+  const extracted = iApi.parseStoreZipJs(zipBytes);
+  assert.equal(extracted["README_ARCHIVE.txt"].text(), "ParcelCraft Archive");
+  const restoredBundle = JSON.parse(extracted["Full_Property_Bundle.json"].text());
+  assert.equal(restoredBundle.$schema, iApi.PARCELCRAFT_BUNDLE_SCHEMA_URI);
+});
+
+check("144. ST-0011 (ER-0002) URAR Form 1004 appraisal intake, $0 personal property exclusion, DIY vs GC ROI, UAD cohesion & ANSI flags", () => {
+  const { propApi: pApi, wbsApi: wApi, appraisalPlowApi: apApi } = makeSandbox();
+  pApi.setPropertyStructuresList([
+    { id: "STR-HOME", code: "HSE-01", name: "Main Residence", category: "Residence", widthFt: 38, lengthFt: 52 },
+    { id: "STR-BARN", code: "STR-01", name: "Equipment Barn", category: "Outbuildings", widthFt: 40, lengthFt: 64 }
+  ]);
+
+  const sampleUrarText = [
+    "Uniform Residential Appraisal Report (Form 1004)",
+    "Indicated Value by Sales Comparison Approach: $445,000",
+    "Effective Date of Appraisal: 10/18/2026",
+    "Above-Grade Gross Living Area: 2,340 sq ft",
+    "Basement & Finished Rooms Below Grade: 1200sf450sfwo",
+    "Above-Grade Bedrooms: 3   Above-Grade Baths: 2.0",
+    "UAD Condition Rating: C4 ; Quality of Construction: Q4",
+    "Opinion of Site Value: $95,000",
+    "Outbuildings Adjustment: $48,000",
+    "GLA Grid Adjustment: $105 / sq ft   Full Bath Adjustment: $11,000"
+  ].join("\n");
+
+  const parsed = apApi.parseForm1004AppraisalText(sampleUrarText);
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.baseline.appraisedValueUsd, 445000);
+  assert.equal(parsed.baseline.effectiveDate, "2026-10-18");
+  assert.equal(parsed.baseline.ansiAboveGradeSqFt, 2340);
+  assert.equal(parsed.baseline.belowGradeTotalSqFt, 1200);
+  assert.equal(parsed.baseline.belowGradeFinishedSqFt, 450);
+  assert.equal(parsed.baseline.uadCondition, "C4");
+  assert.equal(parsed.baseline.uadQuality, "Q4");
+  assert.equal(parsed.baseline.siteValueUsd, 95000);
+  assert.equal(parsed.baseline.outbuildingsValueUsd, 48000);
+  assert.equal(parsed.baseline.compWeights.glaPerSqFtUsd, 105);
+  apApi.saveForm1004AppraisalBaseline({ ...parsed.baseline, activeStructureId: "STR-HOME" }, false);
+
+  const testPlan = {
+    work_packages: [
+      {
+        project_code: "WP-PANEL",
+        project_title: "Replace 100A Legacy Breaker Panel with 200A Service",
+        structure_id: "STR-HOME",
+        zone_or_room: "Basement Utility",
+        trade_discipline: "Electrical",
+        diy_hours_est: 6,
+        options: [{ opt_id: "OPT-P1", name: "200A Copper Bus Upgrade", total_mid: 2600, hrs: 6 }]
+      },
+      {
+        project_code: "WP-LIV",
+        project_title: "Great Room Hardwood Flooring & Trim Millwork",
+        structure_id: "STR-HOME",
+        zone_or_room: "Great Room",
+        trade_discipline: "Carpentry",
+        diy_hours_est: 32,
+        options: [{ opt_id: "OPT-L1", name: "White Oak Flooring", total_mid: 4800, hrs: 32 }]
+      },
+      {
+        project_code: "WP-SOFA",
+        project_title: "Living Room Sectional Sofa & Area Rugs",
+        structure_id: "STR-HOME",
+        zone_or_room: "Great Room",
+        trade_discipline: "Furnishings",
+        diy_hours_est: 2,
+        options: [{ opt_id: "OPT-S1", name: "Movable Furniture Set", total_mid: 3500, hrs: 2 }]
+      },
+      {
+        project_code: "WP-BSMT-BR",
+        project_title: "Finish Walkout Basement Egress Bedroom Suite (320 sq ft)",
+        structure_id: "STR-HOME",
+        zone_or_room: "Basement",
+        trade_discipline: "Framing",
+        diy_hours_est: 50,
+        options: [{ opt_id: "OPT-B1", name: "Finish Basement Bedroom", total_mid: 6200, hrs: 50 }]
+      },
+      {
+        project_code: "WP-BARN-ROOF",
+        project_title: "Barn Standing-Seam Metal Roof",
+        structure_id: "STR-BARN",
+        zone_or_room: "Barn Roof",
+        trade_discipline: "Roofing",
+        diy_hours_est: 20,
+        options: [{ opt_id: "OPT-BR1", name: "Barn Roof", total_mid: 9000, hrs: 20 }]
+      }
+    ]
+  };
+  wApi.saveWbsPlanData(testPlan, false);
+
+  const roi = apApi.evaluatePortfolioAppraisalRoi(null, testPlan, { packages: {} }, "STR-HOME");
+  assert.equal(roi.activeStructure.id, "STR-HOME");
+  assert.equal(roi.packages.length, 4, "Work packages on STR-BARN must be excluded when scoped to STR-HOME");
+  assert.equal(roi.excludedOtherStructuresCount, 1);
+
+  const sofaPkg = roi.packages.find((p) => p.projectCode === "WP-SOFA");
+  assert.equal(sofaPkg.selectedEval.basisClass, "PERSONAL_PROPERTY");
+  assert.equal(sofaPkg.selectedEval.liftMidUsd, 0, "Movable personal property must receive $0 Form 1004 appraisal lift");
+  assert.equal(roi.totals.personalPropertyExcludedUsd, 3500);
+
+  const panelPkg = roi.packages.find((p) => p.projectCode === "WP-PANEL");
+  assert.equal(panelPkg.selectedEval.mechanicCode, "RISK_FINANCING_CURE");
+  assert.ok(panelPkg.selectedEval.diyCashRoiPct > panelPkg.selectedEval.turnkeyRoiPct);
+
+  // Unrenovated Kitchen & Primary Bath on C4/Q4 baseline must trigger UAD cohesion cap alert
+  assert.equal(roi.cohesionFlags.length, 1);
+  assert.equal(roi.cohesionFlags[0].code, "UAD_COHESION_CAP");
+
+  // Basement bedroom must trigger ANSI Z765 below-grade bedroom classification alert
+  assert.equal(roi.ansiFlags.length, 1);
+  assert.equal(roi.ansiFlags[0].code, "ANSI_BELOW_GRADE_BEDROOM");
+});
+
+check("145. ST-0012 (ER-0003) Driveway snow-plow marker estimator, deterministic arc-length subdivision & 3D/2D stake placement", () => {
+  const { appraisalPlowApi: apApi } = makeSandbox();
+  // 110-ft Northbound driveway (12' wide) -> target 25' spacing => round(110/25)=4 intervals => exact 27.50' even spacing (5 stations: 0, 27.5, 55, 82.5, 110)
+  const feats = [
+    { id: "DRV-MAIN", name: "Main Driveway", kind: "Gravel Driveway", widthFt: 12, points: [[30, 0], [30, 110]] }
+  ];
+
+  const bothPlan = apApi.computeDrivewayPlowMarkerPlan(feats, { targetSpacingFt: 25, setbackFt: 1.0, pattern: "BOTH", spareCount: 4 });
+  assert.equal(bothPlan.totalLinearFt, 110);
+  assert.equal(bothPlan.driveways[0].exactIntervalFt, 27.5, "Arc-length subdivision must space evenly without short remainders");
+  assert.equal(bothPlan.baseMarkersCount, 10, "5 stations x 2 edges = 10 placed stakes");
+  assert.equal(bothPlan.totalMarkersRequired, 14, "10 placed + 4 spares = 14 total");
+  // Outward offset = 12/2 + 1.0 = 7.0 ft -> Left stake at w = 30 + 7 = 37, Right stake at w = 30 - 7 = 23
+  const st0Left = bothPlan.stakes.find((s) => s.stationIndex === 0 && s.side === "Left");
+  const st0Right = bothPlan.stakes.find((s) => s.stationIndex === 0 && s.side === "Right");
+  assert.equal(st0Left.w, 37);
+  assert.equal(st0Right.w, 23);
+
+  const leftOnly = apApi.computeDrivewayPlowMarkerPlan(feats, { targetSpacingFt: 25, setbackFt: 1.0, pattern: "LEFT", spareCount: 0 });
+  assert.equal(leftOnly.baseMarkersCount, 5);
+  assert.ok(leftOnly.stakes.every((s) => s.side === "Left"));
+
+  const staggered = apApi.computeDrivewayPlowMarkerPlan(feats, { targetSpacingFt: 25, setbackFt: 1.0, pattern: "STAGGERED", spareCount: 2 });
+  assert.equal(staggered.baseMarkersCount, 5);
+  assert.equal(staggered.stakes[0].side, "Left");
+  assert.equal(staggered.stakes[1].side, "Right");
+  assert.equal(staggered.totalMarkersRequired, 7);
+
+  // Manual fallback when no driveway site feature exists
+  const fallbackPlan = apApi.computeDrivewayPlowMarkerPlan([], { manualLengthFt: 200, manualWidthFt: 14, targetSpacingFt: 25, setbackFt: 1.5, pattern: "BOTH", spareCount: 0 });
+  assert.equal(fallbackPlan.usedManualFallback, true);
+  assert.equal(fallbackPlan.baseMarkersCount, 18); // 200/25 = 8 intervals -> 9 stations * 2 = 18
+
+  // 3D stake emitter emits orange shaft + reflective top boxes per stake
+  let boxCalls = 0;
+  const mockMb = { addRotBoxWN: () => { boxCalls++; } };
+  const hud = [];
+  const emitted = apApi.emit3dDrivewayPlowMarkers.call(null, mockMb, hud);
+  assert.equal(emitted, 0, "Empty default site features should not emit phantom 3D stakes");
+  assert.match(apApi.buildPrintablePlowMarkerScheduleHtml(bothPlan), /Station 27\.5'/);
+});
+
+await checkAsync("146. ST-0013 (ER-0004) Wipe completion receipt keeps Settings Privacy open with verified counts until Done — Start Fresh", async () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const bridgeSrc = fs.readFileSync(path.join(rootDir, "app-src", "tauri_desktop_bridge.js"), "utf8");
+  assert.ok(html.includes('id="set-wipe-done-row"'));
+  assert.ok(html.includes('id="btn-wipe-done-start-fresh"'));
+  assert.match(html, /Done — Start Fresh/);
+  assert.match(bridgeSrc, /window\.finishWipeAndStartFreshUI\s*=/);
+  assert.match(bridgeSrc, /awaitingStartFreshClick:\s*true/);
+  assert.match(bridgeSrc, /External property folders/);
+});
+
+await checkAsync("147. ST-0014 (ER-0005) Cloud & external backup destination folder, offline local-first fallback warning & Save As dialog", async () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const bridgeSrc = fs.readFileSync(path.join(rootDir, "app-src", "tauri_desktop_bridge.js"), "utf8");
+  const libRs = fs.readFileSync(path.join(rootDir, "src-tauri", "src", "lib.rs"), "utf8");
+
+  ["set-backup-dest-dir", "btn-browse-backup-dest", "btn-save-backup-as", "btn-export-zip-archive", "btn-export-zip-save-as", "btn-restore-zip-archive"].forEach((id) => {
+    assert.ok(html.includes(`id="${id}"`), `Expected #${id} in Settings -> Backups`);
+  });
+  assert.match(libRs, /pub backup_destination_dir:\s*String/);
+  assert.match(libRs, /fn pick_backup_destination_folder/);
+  assert.match(libRs, /fn save_export_file_as/);
+  assert.match(libRs, /fn mirror_snapshot_to_external_dir/);
+
+  // Simulate offline external destination warning during manual backup in tauri_desktop_bridge.js
+  const els = new Map();
+  const getEl = (id) => {
+    if (!els.has(id)) {
+      els.set(id, { id, value: "", checked: true, disabled: false, textContent: "", innerHTML: "", style: { display: "none" }, setAttribute: () => {}, addEventListener: () => {} });
+    }
+    return els.get(id);
+  };
+  const toasts = [];
+  const winObj = {
+    __TAURI_INTERNALS__: {
+      invoke: async (cmd) => {
+        if (cmd === "backup_workspace_metadata") {
+          return {
+            backupDir: "C:/LocalProp/Backups/parcelcraft_1.db",
+            relPath: "Backups/parcelcraft_1.db",
+            fileCount: 1,
+            totalBytes: 65536,
+            mirrorPath: null,
+            mirrorWarning: "Local backup saved, but external backup folder 'E:/USB_Backups' is currently offline or unreachable."
+          };
+        }
+        if (cmd === "list_workspace_backups") return [];
+        if (cmd === "pick_backup_destination_folder") return "D:/CloudSync/ParcelCraftBackups";
+        if (cmd === "save_export_file_as") return { savedPath: "D:/CloudSync/ParcelCraftBackups/Bundle.json", relPath: "Bundle.json", bytes: 1024 };
+        return null;
+      }
+    },
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {}, clear: () => {} },
+    sessionStorage: { clear: () => {} }
+  };
+  const sb = {
+    window: winObj,
+    document: {
+      visibilityState: "hidden",
+      getElementById: (id) => getEl(id),
+      querySelector: () => null,
+      addEventListener: () => {},
+      documentElement: { classList: { contains: () => true, toggle: () => {} } }
+    },
+    localStorage: winObj.localStorage,
+    sessionStorage: winObj.sessionStorage,
+    console, Math, Date, Set, Map, Array, Object, Number, String, Boolean, JSON, RegExp, Error, Promise, parseInt, parseFloat, isFinite,
+    setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {}
+  };
+  sb.globalThis = sb;
+  vm.runInNewContext([interchangeCode, propMgrCode, bridgeSrc].join("\n"), sb);
+  const origToast = winObj.showDesktopToast;
+  winObj.showDesktopToast = (title, msg, opts) => {
+    toasts.push({ title, msg, opts });
+    if (origToast) origToast(title, msg, opts);
+  };
+
+  const picked = await winObj.browseBackupDestinationFolderUI();
+  assert.equal(picked, "D:/CloudSync/ParcelCraftBackups");
+  assert.equal(getEl("set-backup-dest-dir").value, "D:/CloudSync/ParcelCraftBackups");
+
+  const bkRes = await winObj.runWorkspaceBackupUI();
+  assert.ok(bkRes && bkRes.mirrorWarning);
+  assert.match(getEl("set-backup-status").textContent, /Local saved/);
+
+  const savedAs = await winObj.savePropertyBundleAsUI();
+  assert.equal(savedAs.savedPath, "D:/CloudSync/ParcelCraftBackups/Bundle.json");
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 147 test groups passed.`);
+
 

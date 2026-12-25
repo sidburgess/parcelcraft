@@ -1,0 +1,243 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// 1. Collection properties (ID: ^[A-Za-z0-9_-]{3,64}$) -> fields:
+//    - ownerId: string (required, immutable, 1..128 chars, == request.auth.uid)
+//    - propertyId: string (required, immutable, == document ID, ^[A-Za-z0-9_-]{3,64}$)
+//    - name: string (required, mutable, 1..120 chars)
+//    - code: string (required, mutable, 0..32 chars)
+//    - address: string (required, mutable, 0..240 chars)
+//    - isActive: bool (required, mutable)
+//    - payloadJson: string (required, mutable, 2..900000 chars)
+//    - createdAt: string (required, immutable, ISO-8601 UTC timestamp, <= 40 chars)
+//    - updatedAt: string (required, mutable, ISO-8601 UTC timestamp, <= 40 chars)
+// 2. Collection property_media (ID: ^[A-Za-z0-9_-]{3,64}$) -> fields:
+//    - ownerId: string (required, immutable, 1..128 chars, == request.auth.uid)
+//    - mediaId: string (required, immutable, == document ID, ^[A-Za-z0-9_-]{3,64}$)
+//    - propertyId: string (required, immutable, FK to properties/{propertyId} owned by caller)
+//    - kind: string (required, immutable, 'photo' or 'document')
+//    - fileName: string (required, mutable, 1..180 chars)
+//    - category: string (required, mutable, 1..60 chars)
+//    - mimeType: string (required, immutable, 1..100 chars)
+//    - ext: string (required, immutable, 1..16 chars)
+//    - sizeBytes: int (required, immutable, 0..750000)
+//    - width: int (required, immutable, 0..12000)
+//    - height: int (required, immutable, 0..12000)
+//    - dataUrl: string (required, immutable, 5..920000 chars, data: URI)
+//    - createdAt: string (required, immutable, ISO-8601 UTC timestamp, <= 40 chars)
+// 3. Collection property_backups (ID: ^[A-Za-z0-9_-]{3,64}$) -> server-owned snapshot collection:
+//    - ownerId, backupId, propertyId, propertyName, reason, sizeBytes, payloadJson, createdAt
+//
+// Access Matrix:
+// - properties/{propertyId}:
+//   get, list: owner (resource.data.ownerId == request.auth.uid);
+//   create: authenticated owner (request.resource.data.ownerId == request.auth.uid && propertyId == docId);
+//   update: owner -> mutable fields [name, code, address, isActive, payloadJson, updatedAt]; immutable [ownerId, propertyId, createdAt];
+//   delete: owner (resource.data.ownerId == request.auth.uid).
+// - property_media/{mediaId}:
+//   get, list: owner (resource.data.ownerId == request.auth.uid);
+//   create: authenticated owner (ownerId == request.auth.uid && parent properties/{propertyId} exists and is owned by request.auth.uid);
+//   update: owner -> mutable fields [fileName, category]; immutable [ownerId, mediaId, propertyId, kind, mimeType, ext, sizeBytes, width, height, dataUrl, createdAt];
+//   delete: owner (resource.data.ownerId == request.auth.uid).
+// - property_backups/{backupId}:
+//   get, list: owner (resource.data.ownerId == request.auth.uid);
+//   create, update, delete: server only via Firebase Admin SDK (allow write: if false).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidEntityId(val) {
+      return val is string
+        && val.size() >= 3
+        && val.size() <= 64
+        && val.matches("^[A-Za-z0-9_-]+$");
+    }
+
+    function isValidIsoTimestamp(ts) {
+      return ts is string
+        && ts.size() >= 20
+        && ts.size() <= 40
+        && ts.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}[.]\\d{3}Z$");
+    }
+
+    function isValidPropertyWorkspace(data) {
+      return hasRequiredFields([
+          'ownerId',
+          'propertyId',
+          'name',
+          'code',
+          'address',
+          'isActive',
+          'payloadJson',
+          'createdAt',
+          'updatedAt'
+        ])
+        && hasOnlyAllowedFields([
+          'ownerId',
+          'propertyId',
+          'name',
+          'code',
+          'address',
+          'isActive',
+          'payloadJson',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && isValidEntityId(data.propertyId)
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 120
+        && data.code is string
+        && data.code.size() <= 32
+        && data.address is string
+        && data.address.size() <= 240
+        && data.isActive is bool
+        && data.payloadJson is string
+        && data.payloadJson.size() >= 2
+        && data.payloadJson.size() <= 900000
+        && isValidIsoTimestamp(data.createdAt)
+        && isValidIsoTimestamp(data.updatedAt);
+    }
+
+    function isValidPropertyMedia(data) {
+      return hasRequiredFields([
+          'ownerId',
+          'mediaId',
+          'propertyId',
+          'kind',
+          'fileName',
+          'category',
+          'mimeType',
+          'ext',
+          'sizeBytes',
+          'width',
+          'height',
+          'dataUrl',
+          'createdAt'
+        ])
+        && hasOnlyAllowedFields([
+          'ownerId',
+          'mediaId',
+          'propertyId',
+          'kind',
+          'fileName',
+          'category',
+          'mimeType',
+          'ext',
+          'sizeBytes',
+          'width',
+          'height',
+          'dataUrl',
+          'createdAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && isValidEntityId(data.mediaId)
+        && isValidEntityId(data.propertyId)
+        && data.kind is string
+        && (data.kind == 'photo' || data.kind == 'document')
+        && data.fileName is string
+        && data.fileName.size() >= 1
+        && data.fileName.size() <= 180
+        && data.category is string
+        && data.category.size() >= 1
+        && data.category.size() <= 60
+        && data.mimeType is string
+        && data.mimeType.size() >= 1
+        && data.mimeType.size() <= 100
+        && data.ext is string
+        && data.ext.size() >= 1
+        && data.ext.size() <= 16
+        && data.sizeBytes is int
+        && data.sizeBytes >= 0
+        && data.sizeBytes <= 750000
+        && data.width is int
+        && data.width >= 0
+        && data.width <= 12000
+        && data.height is int
+        && data.height >= 0
+        && data.height <= 12000
+        && data.dataUrl is string
+        && data.dataUrl.size() >= 5
+        && data.dataUrl.size() <= 920000
+        && data.dataUrl.matches("^data:[A-Za-z0-9.+/-]+;base64,[A-Za-z0-9+/=]+$")
+        && isValidIsoTimestamp(data.createdAt);
+    }
+
+    match /properties/{propertyId} {
+      allow get, list: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.propertyId == propertyId
+        && isValidPropertyWorkspace(request.resource.data);
+
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && isValidPropertyWorkspace(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'propertyId', 'createdAt']);
+
+      allow delete: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /property_media/{mediaId} {
+      allow get, list: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.mediaId == mediaId
+        && isValidPropertyMedia(request.resource.data)
+        && exists(/databases/$(database)/documents/properties/$(request.resource.data.propertyId))
+        && get(/databases/$(database)/documents/properties/$(request.resource.data.propertyId)).data.ownerId == request.auth.uid;
+
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && isValidPropertyMedia(request.resource.data)
+        && areImmutableFieldsUnchanged([
+          'ownerId',
+          'mediaId',
+          'propertyId',
+          'kind',
+          'mimeType',
+          'ext',
+          'sizeBytes',
+          'width',
+          'height',
+          'dataUrl',
+          'createdAt'
+        ]);
+
+      allow delete: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /property_backups/{backupId} {
+      allow get, list: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow write: if false;
+    }
+  }
+}

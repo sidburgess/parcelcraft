@@ -1,0 +1,195 @@
+{
+  "entities": {
+    "PropertyWorkspace": {
+      "title": "Property Workspace",
+      "description": "Complete 3D land, building, utility, renovation project, and field documentation workspace owned by a signed-in user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Authentication UID of the property owner.",
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        },
+        "propertyId": {
+          "type": "string",
+          "description": "Document identifier matching the Firestore document ID.",
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]{3,64}$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Human-readable property name.",
+          "maxLength": 120
+        },
+        "code": {
+          "type": "string",
+          "description": "Optional short property code.",
+          "maxLength": 32
+        },
+        "address": {
+          "type": "string",
+          "description": "Optional street address, municipality, and state.",
+          "maxLength": 240
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether this property is currently selected as active for the user."
+        },
+        "payloadJson": {
+          "type": "string",
+          "description": "JSON-serialized ParcelCraft workspace bundle (profile, structures, rooms, siteFeatures, equipment, WBS, panels, water, notes, quotes, scenarios, bookmarks).",
+          "maxLength": 900000
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO-8601 creation timestamp.",
+          "maxLength": 40
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO-8601 last-modified timestamp.",
+          "maxLength": 40
+        }
+      },
+      "required": ["ownerId", "propertyId", "name", "code", "address", "isActive", "payloadJson", "createdAt", "updatedAt"]
+    },
+    "PropertyMedia": {
+      "title": "Property Photo or Document",
+      "description": "Uploaded property photo or attached manual, survey, receipt, or warranty scoped to a property workspace and owner.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Authentication UID of the media owner.",
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        },
+        "mediaId": {
+          "type": "string",
+          "description": "Document identifier matching the Firestore document ID.",
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]{3,64}$"
+        },
+        "propertyId": {
+          "type": "string",
+          "description": "Parent property workspace ID.",
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]{3,64}$"
+        },
+        "kind": {
+          "type": "string",
+          "description": "Media kind: photo or document.",
+          "maxLength": 16,
+          "pattern": "^(photo|document)$"
+        },
+        "fileName": {
+          "type": "string",
+          "description": "Original filename.",
+          "maxLength": 180
+        },
+        "category": {
+          "type": "string",
+          "description": "Trade or document category.",
+          "maxLength": 60
+        },
+        "mimeType": {
+          "type": "string",
+          "description": "MIME content type.",
+          "maxLength": 100
+        },
+        "ext": {
+          "type": "string",
+          "description": "Uppercase file extension badge.",
+          "maxLength": 16
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "description": "Encoded payload byte count (0 to 750000)."
+        },
+        "width": {
+          "type": "integer",
+          "description": "Image pixel width (0 for non-image documents)."
+        },
+        "height": {
+          "type": "integer",
+          "description": "Image pixel height (0 for non-image documents)."
+        },
+        "dataUrl": {
+          "type": "string",
+          "description": "Data URL representation of the compressed image or attached document.",
+          "maxLength": 920000
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO-8601 upload timestamp.",
+          "maxLength": 40
+        }
+      },
+      "required": ["ownerId", "mediaId", "propertyId", "kind", "fileName", "category", "mimeType", "ext", "sizeBytes", "width", "height", "dataUrl", "createdAt"]
+    },
+    "PropertyBackup": {
+      "title": "Server-Verified Property Snapshot Backup",
+      "description": "Point-in-time snapshot backup created, restored, and pruned exclusively by the Node.js backend via Firebase Admin SDK.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Authentication UID of the backup owner.",
+          "maxLength": 128
+        },
+        "backupId": {
+          "type": "string",
+          "description": "Backup document ID.",
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]{3,64}$"
+        },
+        "propertyId": {
+          "type": "string",
+          "description": "Source property ID.",
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]{3,64}$"
+        },
+        "propertyName": {
+          "type": "string",
+          "description": "Property display name at snapshot time.",
+          "maxLength": 120
+        },
+        "reason": {
+          "type": "string",
+          "description": "Snapshot trigger reason (manual, pre-restore, pre-delete, pre-import).",
+          "maxLength": 40
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "description": "Byte length of payloadJson."
+        },
+        "payloadJson": {
+          "type": "string",
+          "description": "Full serialized property workspace state.",
+          "maxLength": 900000
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO-8601 snapshot timestamp.",
+          "maxLength": 40
+        }
+      },
+      "required": ["ownerId", "backupId", "propertyId", "propertyName", "reason", "sizeBytes", "payloadJson", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/properties/{propertyId}": {
+      "schema": "PropertyWorkspace",
+      "description": "User-owned ParcelCraft 3D property workspaces."
+    },
+    "/property_media/{mediaId}": {
+      "schema": "PropertyMedia",
+      "description": "User-owned uploaded property photos and documents."
+    },
+    "/property_backups/{backupId}": {
+      "schema": "PropertyBackup",
+      "description": "Server-managed timestamped property backups (read-only to owner on client; written exclusively by backend Admin SDK)."
+    }
+  }
+}

@@ -218,14 +218,20 @@
 
     const wpRows = wps.slice(0, 25).map((wp) => {
       const opt = Array.isArray(wp.options) && wp.options[0] ? wp.options[0] : {};
+      const csi = typeof r.resolveCsiMasterFormatTrade === "function"
+        ? r.resolveCsiMasterFormatTrade(wp.csi_division || wp.csiDivision || wp.trade_discipline)
+        : { label: wp.trade_discipline || "General Construction" };
       return `<tr>
         <td><strong>${_mcEsc(wp.project_code)}</strong></td>
         <td>${_mcEsc(wp.project_title)}</td>
         <td>${_mcEsc(wp.building_name || wp.structure_id || "")}</td>
-        <td>${_mcEsc(wp.trade_discipline || "")}</td>
+        <td>${_mcEsc(csi.label)}</td>
         <td style="text-align:right;">$${Math.round(Number(opt.total_mid || 0)).toLocaleString()}</td>
       </tr>`;
     }).join("") || `<tr><td colspan="5">Attach or add project items in ParcelCraft to populate scope rows.</td></tr>`;
+    const apwaKeyHtml = typeof r.renderApwa811AndAsceKeyHtml === "function"
+      ? r.renderApwa811AndAsceKeyHtml({ forPrint: true })
+      : "";
 
     const matRows = elems.map((el) => {
       const tk = typeof r.computeElementTakeoff === "function" ? r.computeElementTakeoff(el) : { summary: "", matCost: 0 };
@@ -275,7 +281,7 @@
   </div>
   <h2>1. Project Scope Summary</h2>
   <table>
-    <thead><tr><th>Code</th><th>Scope Item</th><th>Location</th><th>Trade</th><th style="text-align:right;">Owner Est.</th></tr></thead>
+    <thead><tr><th>Code</th><th>Scope Item</th><th>Location</th><th>Trade (CSI MasterFormat)</th><th style="text-align:right;">Owner Est.</th></tr></thead>
     <tbody>${wpRows}</tbody>
   </table>
   ${matRows ? `<h2>2. Planned 3D Material Quantities</h2>
@@ -283,7 +289,8 @@
     <thead><tr><th>Item</th><th>Specification</th><th>Quantity Summary</th><th style="text-align:right;">Est. Material</th></tr></thead>
     <tbody>${matRows}</tbody>
   </table>` : ""}
-  <div class="card">
+  ${apwaKeyHtml}
+  <div class="card" style="margin-top:12px;">
     <h2>${matRows ? "3" : "2"}. Contractor Quote &amp; Signature Block</h2>
     <p style="font-size:12px; color:#334155;">Please include permit fees, disposal, mobilization, materials, labor, and warranty terms in your itemized total below. Verify all field measurements on site prior to ordering materials.</p>
     <div class="sig-grid">
@@ -366,18 +373,20 @@
     if (isDesk) {
       return (r.__photoTagOverrides && typeof r.__photoTagOverrides === "object") ? r.__photoTagOverrides : {};
     }
-    try {
-      if (typeof localStorage !== "undefined" && localStorage.getItem) {
-        const raw = localStorage.getItem(PHOTO_TAG_OVERRIDES_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && typeof parsed === "object") {
-            r.__photoTagOverrides = parsed;
-            return parsed;
+    if (typeof isLocalPropertyCacheAllowed === "function" ? isLocalPropertyCacheAllowed() : !(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+      try {
+        if (typeof localStorage !== "undefined" && localStorage.getItem) {
+          const raw = localStorage.getItem(PHOTO_TAG_OVERRIDES_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === "object") {
+              r.__photoTagOverrides = parsed;
+              return parsed;
+            }
           }
         }
-      }
-    } catch (_) {}
+      } catch (_) {}
+    }
     if (r.__photoTagOverrides && typeof r.__photoTagOverrides === "object") {
       return r.__photoTagOverrides;
     }
@@ -388,7 +397,7 @@
     const clean = map && typeof map === "object" ? map : {};
     const r = _mcRoot();
     r.__photoTagOverrides = clean;
-    if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+    if (typeof isLocalPropertyCacheAllowed === "function" ? isLocalPropertyCacheAllowed() : !(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
       try {
         if (typeof localStorage !== "undefined" && localStorage.setItem) {
           localStorage.setItem(PHOTO_TAG_OVERRIDES_KEY, JSON.stringify(clean));

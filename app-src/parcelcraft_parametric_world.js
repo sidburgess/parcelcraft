@@ -37,7 +37,8 @@ function computeExplodeSceneCacheKey() {
     document.documentElement.classList.contains("light") ? 1 : 0,
     l.xrayGround ? 1 : 0, l.fences ? 1 : 0, l.furniture ? 1 : 0,
     l.waterBlue ? 1 : 0, l.waterRed ? 1 : 0, l.septicLp ? 1 : 0,
-    l.electrical ? 1 : 0, l.interiorMep ? 1 : 0, l.mepXray ? 1 : 0
+    l.electrical ? 1 : 0, l.interiorMep ? 1 : 0, l.mepXray ? 1 : 0,
+    l.plowMarkers === false ? 0 : 1
   ].join("|");
 }
 
@@ -150,10 +151,21 @@ function syncParametricPropertyRegistries(profileInput, structuresInput) {
     const wCoord = -x; // Engine convention: worldX = -w
     const diag = Math.hypot(w, l);
 
+    const codeTag = String(s.code || "").trim();
+    const formerArr = Array.isArray(s.formerCodes) ? s.formerCodes.filter(Boolean) : [];
+    const formerLabel = formerArr.length ? `Formerly: ${formerArr.join(", ")}` : "";
+    const displayTitle = codeTag && !String(s.name || "").toUpperCase().startsWith(codeTag.toUpperCase())
+      ? `${s.name} · ${codeTag} (${w}' × ${l}')`
+      : `${s.name} (${w}' × ${l}')`;
+
     nextItems[id] = {
       id,
+      uuid: s.uuid || "",
+      code: codeTag,
+      buildingNumber: s.buildingNumber != null ? s.buildingNumber : null,
+      formerCodes: formerArr,
       group: s.category || "Buildings",
-      name: `${s.name} (${w}' × ${l}')`,
+      name: displayTitle,
       status: "verified",
       confidence: "Saved Building",
       focus: { w: wCoord, n: y, z: eave * 0.45, dist: Math.max(38, diag * 1.65) },
@@ -162,9 +174,9 @@ function syncParametricPropertyRegistries(profileInput, structuresInput) {
       materials: `${s.roofType || "Gable"} roof · ${s.hasBasement ? "Full Basement" : (s.floorType || "Concrete Slab")}`,
       mep: s.notes || "Open Renovate or Utilities to plan changes.",
       gapIds: [],
-      gapsSummary: "Saved building in your property.",
+      gapsSummary: formerLabel ? `${formerLabel} · Saved building in your property.` : "Saved building in your property.",
       sources: "Saved in ParcelCraft",
-      notes: s.notes || ""
+      notes: [formerLabel, s.notes || ""].filter(Boolean).join(" · ")
     };
 
     const margin = 4;
@@ -184,7 +196,7 @@ function syncParametricPropertyRegistries(profileInput, structuresInput) {
     nextPresets.push({
       id: `struct_${id}`,
       group: "Buildings",
-      label: s.name,
+      label: codeTag ? `${s.name} (${codeTag})` : s.name,
       target: { w: wCoord, n: y, z: eave * 0.4 },
       az: 0.65,
       el: 0.45,
@@ -699,15 +711,18 @@ function rebuildScene(catalogPass = false) {
         if (Math.hypot(pLast[0] - pts[0][0], pLast[1] - pts[0][1]) > 0.5) {
           mb.addRotBoxWN(pLast[0], pLast[1], 0.55, 0.55, 0, 3.0, 0, "#f97316", 1.0, 0.5, null, 2, MAT.FLAT);
         }
-      } else if (kind.includes("buried") || kind.includes("water") || kind.includes("electric") || kind.includes("propane") || kind.includes("gas") || kind.includes("sewer") || kind.includes("utility")) {
-        const uCol = kind.includes("electric") ? "#f59e0b" : ((kind.includes("propane") || kind.includes("gas")) ? "#f97316" : (kind.includes("sewer") || kind.includes("septic") ? "#10b981" : "#38bdf8"));
+      } else if (kind.includes("buried") || kind.includes("water") || kind.includes("electric") || kind.includes("propane") || kind.includes("gas") || kind.includes("sewer") || kind.includes("telecom") || kind.includes("fiber") || kind.includes("utility")) {
+        const apwaInfo = typeof inferApwa811FromFeature === "function" ? inferApwa811FromFeature(f) : null;
+        const uCol = apwaInfo
+          ? apwaInfo.hexLine
+          : (kind.includes("electric") ? "#dc2626" : ((kind.includes("propane") || kind.includes("gas")) ? "#ca8a04" : (kind.includes("telecom") || kind.includes("fiber") ? "#ea580c" : (kind.includes("sewer") || kind.includes("septic") ? "#16a34a" : (kind.includes("seasonal") || kind.includes("irrigat") ? "#7c3aed" : "#0284c7")))));
         const depthFt = Math.max(0.5, Math.abs(Number(f.depthFt || 3.0)));
         mb.addPipePath(
           pts.map(([pw, pn]) => [pw, pn, -depthFt]),
           0.22,
           uCol,
           f.id,
-          { partId: `SF::${f.id}`, parentId: "site_ground", cat: "MEP", name: f.name || "Buried Line", dims: f.dimsOrQty || `@ ${depthFt}' depth` }
+          { partId: `SF::${f.id}`, parentId: "site_ground", cat: "MEP", name: f.name || "Buried Line", dims: `${apwaInfo ? apwaInfo.flagLabel + " · " : ""}${f.dimsOrQty || `@ ${depthFt}' depth`}` }
         );
         const traceCol = hexToRgba(uCol, 0.85);
         for (let i = 0; i < pts.length - 1; i++) {
@@ -848,6 +863,11 @@ function rebuildScene(catalogPass = false) {
 
   // Scenario Proposed Additions Overlay
   _emitParametricScenarioElements(mb, hudSink);
+
+  // Driveway Snow-Plow Reflective Stakes Overlay (ST-0012 / ER-0003)
+  if (!catalogPass && typeof emit3dDrivewayPlowMarkers === "function") {
+    emit3dDrivewayPlowMarkers(mb, hudSink);
+  }
 
   if (catalogPass) {
     hudLabels = savedHudLabels;

@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "master-sunset-s3zd3",
+    "production": "master-sunset-s3zd3"
+  }
+}

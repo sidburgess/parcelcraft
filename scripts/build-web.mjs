@@ -10,6 +10,7 @@ const distDir = path.join(rootDir, "dist");
 
 const jsOrder = [
   "parcelcraft_engine_textures.js",
+  "parcelcraft_interchange_standards.js",
   "parcelcraft_property_manager.js",
   "parcelcraft_gis_import.js",
   "parcelcraft_deed_parser.js",
@@ -38,6 +39,7 @@ const jsOrder = [
   "parcelcraft_clash_verify.js",
   "parcelcraft_equipment_search.js",
   "parcelcraft_scenario_tools.js",
+  "parcelcraft_appraisal_plow.js",
   "tauri_desktop_bridge.js"
 ];
 

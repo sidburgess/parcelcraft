@@ -189,7 +189,23 @@
     return { format: "unknown", features: [] };
   }
 
+  function _ellipsoidalRadiiFtPerRad(latDeg) {
+    const phi = (Number(latDeg || 0) * Math.PI) / 180;
+    const sinP = Math.sin(phi);
+    const e2 = 0.0066943799901413165;
+    const a = 6378137.0;
+    const denom = Math.max(1e-12, 1.0 - e2 * sinP * sinP);
+    const sq = Math.sqrt(denom);
+    const N = a / sq;
+    const M = (a * (1.0 - e2)) / (denom * sq);
+    return {
+      ftPerRadLat: M / 0.3048,
+      ftPerRadLon: (N * Math.max(1e-9, Math.cos(phi))) / 0.3048
+    };
+  }
+
   function projectWgs84FeaturesToLocalFeet(features, options = {}) {
+    const r = _giRoot();
     const list = Array.isArray(features) ? features : [];
     let minLon = Infinity, maxLon = -Infinity, minLat = Infinity, maxLat = -Infinity;
     list.forEach((f) => {
@@ -201,25 +217,46 @@
       });
     });
     if (!Number.isFinite(minLon) || !Number.isFinite(minLat)) {
-      return { lotWidthFt: 200, lotDepthFt: 200, acreage: 0.92, centerLat: 0, centerLon: 0, siteFeatures: [] };
+      return { lotWidthFt: 200, lotDepthFt: 200, acreage: 0.92, centerLat: 0, centerLon: 0, originLat: null, originLon: null, crsEpsg: "EPSG:4326", siteFeatures: [] };
     }
     const centerLat = 0.5 * (minLat + maxLat);
     const centerLon = 0.5 * (minLon + maxLon);
-    const ftPerDegLat = 364000;
-    const ftPerDegLon = Math.max(10000, ftPerDegLat * Math.cos((centerLat * Math.PI) / 180));
     const pad = Number(options.padFt !== undefined ? options.padFt : 15);
-    const rawW = Math.max(40, (maxLon - minLon) * ftPerDegLon);
-    const rawD = Math.max(40, (maxLat - minLat) * ftPerDegLat);
+    const declDeg = Number(options.northDeclinationDeg || 0);
+
+    let originLat, originLon;
+    if (typeof r.computeAnchorFromBoundingBoxWgs84 === "function") {
+      const anc = r.computeAnchorFromBoundingBoxWgs84(minLat, maxLon, pad, declDeg);
+      originLat = anc.lat;
+      originLon = anc.lon;
+    } else {
+      const rad = _ellipsoidalRadiiFtPerRad(centerLat);
+      originLat = Number((minLat - ((pad / rad.ftPerRadLat) * 180) / Math.PI).toFixed(9));
+      originLon = Number((maxLon + ((pad / rad.ftPerRadLon) * 180) / Math.PI).toFixed(9));
+    }
+    const anchor = { originLat, originLon, northDeclinationDeg: declDeg, crsEpsg: "EPSG:4326" };
+
+    const toLocalPt = (lon, lat) => {
+      if (typeof r.wgs84ToLocalFeet === "function") {
+        const pt = r.wgs84ToLocalFeet(lat, lon, anchor);
+        return { w: Number(pt.w.toFixed(3)), n: Number(pt.n.toFixed(3)) };
+      }
+      const rad = _ellipsoidalRadiiFtPerRad(0.5 * (originLat + lat));
+      const dNorth = (((lat - originLat) * Math.PI) / 180) * rad.ftPerRadLat;
+      const dEast = (((lon - originLon) * Math.PI) / 180) * rad.ftPerRadLon;
+      return { w: Number((-dEast).toFixed(3)), n: Number(dNorth.toFixed(3)) };
+    };
+
+    const nwCorner = toLocalPt(minLon, maxLat);
+    const rawW = Math.max(40, nwCorner.w - pad);
+    const rawD = Math.max(40, nwCorner.n - pad);
     const lotWidthFt = Math.max(80, Math.round(rawW + pad * 2));
     const lotDepthFt = Math.max(80, Math.round(rawD + pad * 2));
     const acreage = Number(((lotWidthFt * lotDepthFt) / 43560).toFixed(2));
     const stamp = Date.now().toString(36).toUpperCase();
 
     const siteFeatures = list.map((f, idx) => {
-      const localPts = (f.coords || []).map(([lon, lat]) => ({
-        w: Number(((maxLon - lon) * ftPerDegLon + pad).toFixed(1)),
-        n: Number(((lat - minLat) * ftPerDegLat + pad).toFixed(1))
-      }));
+      const localPts = (f.coords || []).map(([lon, lat]) => toLocalPt(lon, lat));
       let sumW = 0, sumN = 0, pMinW = Infinity, pMaxW = -Infinity, pMinN = Infinity, pMaxN = -Infinity;
       localPts.forEach((p) => {
         sumW += p.w; sumN += p.n;
@@ -253,7 +290,18 @@
       };
     });
 
-    return { lotWidthFt, lotDepthFt, acreage, centerLat, centerLon, siteFeatures };
+    return {
+      lotWidthFt,
+      lotDepthFt,
+      acreage,
+      centerLat,
+      centerLon,
+      originLat,
+      originLon,
+      northDeclinationDeg: declDeg,
+      crsEpsg: "EPSG:4326",
+      siteFeatures
+    };
   }
 
   function importGisTextToActiveProperty(text, filename = "import.geojson") {
@@ -285,6 +333,10 @@
       r.setActivePropertyProfile({
         ...prevProf,
         latitudeDeg: Number(proj.centerLat.toFixed(5)),
+        originLat: proj.originLat,
+        originLon: proj.originLon,
+        northDeclinationDeg: Number(prevProf.northDeclinationDeg || 0),
+        crsEpsg: "EPSG:4326",
         lotWidthFt: Math.max(Number(prevProf.lotWidthFt || 0), proj.lotWidthFt),
         lotDepthFt: Math.max(Number(prevProf.lotDepthFt || 0), proj.lotDepthFt),
         acreage: Math.max(Number(prevProf.acreage || 0), proj.acreage),
@@ -314,7 +366,7 @@
     if (typeof r.showDesktopToast === "function") {
       r.showDesktopToast("GIS Imported", `Added ${proj.siteFeatures.length} feature(s) from ${parsed.format.toUpperCase()} · ${proj.lotWidthFt}'×${proj.lotDepthFt}' (${proj.acreage} ac)`, { hideFileActions: true });
     }
-    return { ok: true, format: parsed.format, importedCount: proj.siteFeatures.length, lotWidthFt: proj.lotWidthFt, lotDepthFt: proj.lotDepthFt, acreage: proj.acreage };
+    return { ok: true, format: parsed.format, importedCount: proj.siteFeatures.length, lotWidthFt: proj.lotWidthFt, lotDepthFt: proj.lotDepthFt, acreage: proj.acreage, originLat: proj.originLat, originLon: proj.originLon };
   }
 
   function importSampleGpxWalkUI() {
@@ -378,6 +430,9 @@
         ...cur,
         address: direct ? (cur.address || label) : label,
         latitudeDeg: Number(lat.toFixed(5)),
+        originLat: Number(lat.toFixed(7)),
+        originLon: Number(lon.toFixed(7)),
+        crsEpsg: "EPSG:4326",
         climateSnowPsf: clim.snowLoadPsf,
         climateFrostIn: clim.frostDepthIn,
         frostFreeStartMonth: clim.frostFreeStartMonth,

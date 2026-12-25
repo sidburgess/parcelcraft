@@ -154,10 +154,10 @@
     const runDesktopExport = (cmd, payload, title) =>
       invoke(cmd, payload)
         .then((res) => {
-          if (cmd === "export_workspace_file" && typeof DV_STATE !== "undefined") {
+          if ((cmd === "export_workspace_file" || cmd === "export_workspace_binary") && typeof DV_STATE !== "undefined") {
             DV_STATE.loaded = false;
           }
-          showDesktopToast(title, res.relPath || res.savedPath);
+          showDesktopToast(title, res.savedPath || res.relPath);
           return res;
         })
         .catch((err) => {
@@ -178,6 +178,14 @@
         "export_workspace_png",
         { filename, dataUrl, subfolder: subfolder || "Snapshots" },
         "3D Snapshot Saved"
+      );
+    };
+
+    window.__desktopExportBinary = function (filename, base64Payload, subfolder) {
+      return runDesktopExport(
+        "export_workspace_binary",
+        { filename, base64Payload, subfolder: subfolder || "Exports" },
+        "Export Saved"
       );
     };
   }
@@ -815,6 +823,7 @@
     const emailEl = document.getElementById("set-owner-email");
     const phoneEl = document.getElementById("set-owner-phone");
     const defDirEl = document.getElementById("set-default-props-dir");
+    const destDirEl = document.getElementById("set-backup-dest-dir");
     const rateEl = document.getElementById("set-default-labor-rate");
     const unitsEl = document.getElementById("set-units");
     const retEl = document.getElementById("set-backup-retention");
@@ -830,6 +839,7 @@
     if (emailEl) emailEl.value = cfg.ownerEmail || "";
     if (phoneEl) phoneEl.value = cfg.ownerPhone || "";
     if (defDirEl) defDirEl.value = cfg.defaultPropertiesDir || "";
+    if (destDirEl) destDirEl.value = cfg.backupDestinationDir || "";
     if (rateEl) rateEl.value = String(cfg.defaultLaborRate !== undefined ? cfg.defaultLaborRate : 0);
     if (unitsEl) unitsEl.value = cfg.preferredUnits === "metric" ? "metric" : "imperial";
     if (retEl) retEl.value = String(Math.max(3, Math.min(200, Math.round(Number(cfg.backupRetention) || 20))));
@@ -876,8 +886,9 @@
         { label: SETTINGS_SECTION_TITLES[clean] }
       ]);
     }
-    if (clean === "backups" && typeof window.refreshWorkspaceBackupsUI === "function") {
-      window.refreshWorkspaceBackupsUI();
+    if (clean === "backups") {
+      if (typeof window.refreshWorkspaceBackupsUI === "function") window.refreshWorkspaceBackupsUI();
+      if (typeof window.refreshPropertyZipEstimateUI === "function") window.refreshPropertyZipEstimateUI();
     }
     if (clean === "updates" && typeof window.refreshWorkspaceHealthUI === "function") {
       window.refreshWorkspaceHealthUI();
@@ -903,6 +914,8 @@
     if (confirmBox) confirmBox.style.display = "none";
     const progBox = document.getElementById("set-wipe-progress-box");
     if (progBox) { progBox.style.display = "none"; progBox.innerHTML = ""; }
+    const doneRow = document.getElementById("set-wipe-done-row");
+    if (doneRow) doneRow.style.display = "none";
     const wipeManaged = document.getElementById("set-wipe-managed-props");
     if (wipeManaged) wipeManaged.checked = false;
     populateSettingsModalFields();
@@ -915,6 +928,9 @@
     window.setSettingsSection(initialSection || "general");
     if (typeof window.refreshWorkspaceBackupsUI === "function") {
       window.refreshWorkspaceBackupsUI();
+    }
+    if (typeof window.refreshPropertyZipEstimateUI === "function") {
+      window.refreshPropertyZipEstimateUI();
     }
     if (typeof window.refreshWorkspaceHealthUI === "function") {
       window.refreshWorkspaceHealthUI();
@@ -938,6 +954,12 @@
   window.promptWipePersonalDataUI = function (show) {
     const confirmBox = document.getElementById("set-wipe-confirm-box");
     if (!confirmBox) return false;
+    if (show) {
+      const progBox = document.getElementById("set-wipe-progress-box");
+      if (progBox) { progBox.style.display = "none"; progBox.innerHTML = ""; }
+      const doneRow = document.getElementById("set-wipe-done-row");
+      if (doneRow) doneRow.style.display = "none";
+    }
     confirmBox.style.display = show ? "flex" : "none";
     return Boolean(show);
   };
@@ -979,41 +1001,47 @@
     }
   };
 
+  window.finishWipeAndStartFreshUI = function () {
+    const progBox = document.getElementById("set-wipe-progress-box");
+    if (progBox) { progBox.style.display = "none"; progBox.innerHTML = ""; }
+    const doneRow = document.getElementById("set-wipe-done-row");
+    if (doneRow) doneRow.style.display = "none";
+    window.closeDesktopSettingsModal();
+    if (typeof openOnboardingWizard === "function") openOnboardingWizard(0);
+    return true;
+  };
+
   window.confirmWipePersonalDataUI = async function () {
     const managedEl = document.getElementById("set-wipe-managed-props");
     const includeManagedProperties = Boolean(managedEl && managedEl.checked);
+    const confirmBox = document.getElementById("set-wipe-confirm-box");
     const confirmBtn = document.getElementById("btn-wipe-personal-confirm");
     const badgeEl = document.getElementById("set-privacy-status");
     const progBox = document.getElementById("set-wipe-progress-box");
-    const renderSteps = (items) => {
-      if (!progBox) return;
-      progBox.style.display = "flex";
-      progBox.innerHTML = items.map((label) =>
-        `<div class="pc-wipe-step-row"><span class="pc-wipe-step-ok">&#10003;</span><span>${_escBackupHtml(label)}</span></div>`
-      ).join("");
-    };
-    const stepsDone = [];
+    const doneRow = document.getElementById("set-wipe-done-row");
+    const prevRegList = typeof getPropertyRegistryList === "function" ? getPropertyRegistryList() : [];
+    const fallbackDisconnectedCount = Array.isArray(prevRegList) ? prevRegList.length : 0;
+
     if (confirmBtn) confirmBtn.disabled = true;
     let rustRes = null;
     try {
       if (hasTauri) {
         rustRes = await invoke("wipe_local_personal_data", { includeManagedProperties });
       }
-      stepsDone.push("Contact details and saved app preferences cleared");
-      stepsDone.push(includeManagedProperties
-        ? "Saved properties disconnected and app-folder copies removed"
-        : "Saved properties disconnected (external folders untouched)");
-      renderSteps(stepsDone);
 
+      let clearedBrowserKeys = 0;
       const purgeAllFn = _getPrivacyFn("purgeAllAppBrowserCache");
       if (purgeAllFn) {
-        purgeAllFn();
+        clearedBrowserKeys = Number(purgeAllFn()) || 0;
       } else {
-        try { if (typeof localStorage !== "undefined" && localStorage.clear) localStorage.clear(); } catch (e) {}
+        try {
+          if (typeof localStorage !== "undefined") {
+            clearedBrowserKeys += Number(localStorage.length || 0);
+            if (localStorage.clear) localStorage.clear();
+          }
+        } catch (e) {}
         try { if (typeof sessionStorage !== "undefined" && sessionStorage.clear) sessionStorage.clear(); } catch (e) {}
       }
-      stepsDone.push("Temporary app cache erased");
-      renderSteps(stepsDone);
 
       const resetMemFn = _getPrivacyFn("resetAllInMemoryPropertyState");
       if (resetMemFn) {
@@ -1033,6 +1061,7 @@
         ownerEmail: "",
         ownerPhone: "",
         defaultPropertiesDir: "",
+        backupDestinationDir: "",
         defaultLaborRate: 0,
         preferredUnits: "imperial",
         backupRetention: 20
@@ -1063,22 +1092,69 @@
       if (typeof sceneDirty !== "undefined") { sceneDirty = true; }
       if (typeof shadowDirty !== "undefined") { shadowDirty = true; }
       if (typeof requestRender === "function") requestRender();
-      stepsDone.push("Workspace reset to a clean slate — external folders untouched");
-      renderSteps(stepsDone);
-      window.__pcLastWipeSummary = {
+
+      const prefsErasedCount = rustRes && Number.isFinite(Number(rustRes.preferencesCleared))
+        ? Number(rustRes.preferencesCleared)
+        : clearedBrowserKeys;
+      const propsDisconnectedCount = rustRes && Number.isFinite(Number(rustRes.propertiesDisconnected))
+        ? Number(rustRes.propertiesDisconnected)
+        : fallbackDisconnectedCount;
+      const dbVacuumed = Boolean(rustRes && rustRes.vacuumed);
+      const webviewCleared = Boolean(rustRes && rustRes.browsingDataCleared);
+      const managedDeleted = Boolean(rustRes ? rustRes.managedPropertiesRemoved : includeManagedProperties);
+
+      const stepsDone = [
+        `Saved contact details and app preferences erased (${prefsErasedCount} setting${prefsErasedCount === 1 ? "" : "s"} cleared)`,
+        `Saved property links disconnected (${propsDisconnectedCount} property link${propsDisconnectedCount === 1 ? "" : "s"} removed)`,
+        dbVacuumed
+          ? "Internal app database scrubbed and compacted on disk (WAL truncated + VACUUM)"
+          : "Internal app records cleared from local workspace memory",
+        webviewCleared
+          ? `Windows temporary app cache cleared (${clearedBrowserKeys} cached browser item${clearedBrowserKeys === 1 ? "" : "s"} + webview cache erased)`
+          : `Temporary app cache cleared (${clearedBrowserKeys} cached item${clearedBrowserKeys === 1 ? "" : "s"} erased)`,
+        "Open screens, undo history, setup wizard drafts, and assistant chat reset",
+        includeManagedProperties
+          ? (managedDeleted
+              ? "Local app-folder property copies: Deleted from ParcelCraft's internal Properties folder"
+              : "Local app-folder property copies: Checked (no internal copies were present)")
+          : "Local app-folder property copies: Kept intact"
+      ];
+      const externalSafeMsg = "External property folders (such as Google Drive, OneDrive, USB drives, or Documents) were not deleted or modified.";
+
+      if (confirmBox) confirmBox.style.display = "none";
+      if (progBox) {
+        progBox.style.display = "flex";
+        progBox.innerHTML =
+          `<div style="font-weight:600; color:var(--foreground); margin-bottom:4px;">Reset complete — verified cleanup receipt</div>` +
+          stepsDone.map((label) =>
+            `<div class="pc-wipe-step-row"><span class="pc-wipe-step-ok">&#10003;</span><span>${_escBackupHtml(label)}</span></div>`
+          ).join("") +
+          `<div class="pc-set-desc" style="margin-top:6px; padding:8px 10px; border-radius:6px; background:var(--surface-subtle); border:1px solid var(--border); color:var(--foreground);">${_escBackupHtml(externalSafeMsg)}</div>`;
+      }
+      if (doneRow) doneRow.style.display = "flex";
+
+      const receipt = {
         timestamp: new Date().toISOString(),
-        steps: stepsDone.slice(),
+        preferencesCleared: prefsErasedCount,
+        propertiesDisconnected: propsDisconnectedCount,
+        browserKeysCleared: clearedBrowserKeys,
+        databaseVacuumed: dbVacuumed,
+        webviewCacheCleared: webviewCleared,
+        includeManagedProperties,
+        managedPropertiesRemoved: managedDeleted,
         externalFoldersSafe: true,
+        externalReassurance: externalSafeMsg,
+        awaitingStartFreshClick: true,
+        steps: stepsDone.slice(),
         rustResult: rustRes
       };
-      window.closeDesktopSettingsModal();
-      if (typeof openOnboardingWizard === "function") openOnboardingWizard(0);
+      window.__pcLastWipeSummary = receipt;
       showDesktopToast(
-        "Personal Data Wiped",
-        "Cleared contact info, disconnected properties, and wiped temporary cache. External folders were not deleted.",
+        "Reset Complete — Review Receipt",
+        "Review your cleanup receipt below, then select Done — Start Fresh to open the Welcome Setup Wizard.",
         { hideFileActions: true }
       );
-      return { ok: true, rustResult: rustRes, includeManagedProperties, steps: stepsDone };
+      return { ok: true, receipt, rustResult: rustRes, includeManagedProperties, steps: stepsDone };
     } catch (err) {
       if (badgeEl) {
         badgeEl.textContent = "Wipe Error";
@@ -1094,7 +1170,8 @@
   window.__pcPrivacyApi = Object.assign({}, window.__pcPrivacyApi || {}, {
     promptWipePersonalDataUI: window.promptWipePersonalDataUI,
     clearTemporaryAppCacheUI: window.clearTemporaryAppCacheUI,
-    confirmWipePersonalDataUI: window.confirmWipePersonalDataUI
+    confirmWipePersonalDataUI: window.confirmWipePersonalDataUI,
+    finishWipeAndStartFreshUI: window.finishWipeAndStartFreshUI
   });
 
   window.resetWorkspacePathDefault = function () {
@@ -1113,6 +1190,7 @@
     const emailEl = document.getElementById("set-owner-email");
     const phoneEl = document.getElementById("set-owner-phone");
     const defDirEl = document.getElementById("set-default-props-dir");
+    const destDirEl = document.getElementById("set-backup-dest-dir");
     const rateEl = document.getElementById("set-default-labor-rate");
     const unitsEl = document.getElementById("set-units");
     const retEl = document.getElementById("set-backup-retention");
@@ -1129,6 +1207,7 @@
       ownerEmail: (emailEl && emailEl.value.trim()) || "",
       ownerPhone: (phoneEl && phoneEl.value.trim()) || "",
       defaultPropertiesDir: (defDirEl && defDirEl.value.trim()) || "",
+      backupDestinationDir: (destDirEl && destDirEl.value.trim()) || "",
       defaultLaborRate: Number.isFinite(rateNum) ? Math.max(0, Math.min(500, rateNum)) : 0,
       preferredUnits: unitsEl && unitsEl.value === "metric" ? "metric" : "imperial",
       backupRetention: Number.isFinite(retNum) ? Math.max(3, Math.min(200, retNum)) : 20
@@ -1162,9 +1241,12 @@
       saveNote.textContent = `Saved at ${t.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
       saveNote.setAttribute("data-state", "saved");
     }
+    const destMsg = nextCfg.backupDestinationDir
+      ? `Preferences saved. Backups will mirror to ${nextCfg.backupDestinationDir}.`
+      : "Your preferences are stored on this computer.";
     showDesktopToast(
       "Settings saved",
-      "Your preferences are stored on this computer.",
+      destMsg,
       { hideFileActions: true }
     );
   };
@@ -1295,7 +1377,7 @@
     if (!sumEl) return null;
     const diag = typeof window.getParcelCraftDiagnostics === "function"
       ? window.getParcelCraftDiagnostics()
-      : { version: "7.5.0", structureCount: 0, roomCount: 0, scenarioCount: 0, lastFrameMs: 0, frameCount: 0, renderErrors: 0 };
+      : { version: "7.6.0", structureCount: 0, roomCount: 0, scenarioCount: 0, lastFrameMs: 0, frameCount: 0, renderErrors: 0 };
     if (!hasTauri) {
       if (badgeEl) {
         badgeEl.textContent = diag.renderErrors === 0 ? "Healthy" : `${diag.renderErrors} Render Warn`;
@@ -1493,23 +1575,238 @@
     const statEl = document.getElementById("set-backup-status");
     const btnEl = document.getElementById("btn-backup-now");
     if (!hasTauri) {
-      if (statEl) statEl.textContent = "Desktop App Only";
-      showDesktopToast("Backup Available in Desktop App", "Launch ParcelCraft.exe to snapshot your property database into Backups/.", { hideFileActions: true });
-      return;
+      if (statEl) statEl.textContent = "Browser Mode";
+      return window.savePropertyBundleAsUI();
     }
     if (btnEl) btnEl.disabled = true;
     if (statEl) statEl.textContent = "Backing up…";
     try {
       const res = await invoke("backup_workspace_metadata");
-      if (statEl) statEl.textContent = `Saved (${_formatBackupBytes(res.totalBytes)})`;
-      showDesktopToast("Backup Complete", `Saved snapshot -> ${res.relPath}`, { hideFileActions: true });
+      if (res && res.mirrorWarning) {
+        if (statEl) statEl.textContent = `Local saved · external offline`;
+        showDesktopToast("Local Backup Saved — Destination Offline", res.mirrorWarning, { hideFileActions: true, urgent: true });
+      } else if (res && res.mirrorPath) {
+        if (statEl) statEl.textContent = `Saved + mirrored (${_formatBackupBytes(res.totalBytes)})`;
+        showDesktopToast("Backup Saved & Mirrored", `Local: ${res.relPath} · External: ${res.mirrorPath}`, { hideFileActions: true });
+      } else {
+        if (statEl) statEl.textContent = `Saved (${_formatBackupBytes(res.totalBytes)})`;
+        showDesktopToast("Backup Complete", `Saved snapshot -> ${res.backupDir || res.relPath}`, { hideFileActions: true });
+      }
       await window.refreshWorkspaceBackupsUI();
+      return res;
     } catch (err) {
       if (statEl) statEl.textContent = "Backup Failed";
       showDesktopToast("Backup Error", String(err || "Unable to create backup"), { hideFileActions: true, urgent: true });
+      return null;
     } finally {
       if (btnEl) btnEl.disabled = false;
     }
+  };
+
+  window.browseBackupDestinationFolderUI = async function () {
+    const destEl = document.getElementById("set-backup-dest-dir");
+    if (!hasTauri) {
+      showDesktopToast("Desktop Folder Picker", "Open ParcelCraft Desktop to choose a local cloud or USB backup folder, or use Save archive as to download anywhere.", { hideFileActions: true });
+      return null;
+    }
+    try {
+      const chosen = await invoke("pick_backup_destination_folder");
+      if (chosen && destEl) {
+        destEl.value = chosen;
+        if (typeof window.markSettingsDirty === "function") window.markSettingsDirty(true);
+        showDesktopToast("Backup Folder Selected", `${chosen} — click Save changes to activate automatic mirroring.`, { hideFileActions: true });
+      }
+      return chosen || null;
+    } catch (err) {
+      showDesktopToast("Folder Picker Error", String(err || "Could not open folder picker"), { hideFileActions: true, urgent: true });
+      return null;
+    }
+  };
+
+  window.savePropertyBundleAsUI = async function () {
+    const slug = typeof getActivePropertySlug === "function" ? getActivePropertySlug() : "Parcel";
+    const today = new Date().toISOString().slice(0, 10);
+    const fname = `${slug}_Full_Property_Bundle_${today}.json`;
+    const bundleObj = typeof buildFullPropertyExportBundle === "function"
+      ? buildFullPropertyExportBundle()
+      : { schema_version: "7.6.0", exported_at: new Date().toISOString(), profile: {} };
+    const jsonText = JSON.stringify(bundleObj, null, 2);
+
+    if (hasTauri) {
+      try {
+        const defaultDir = (document.getElementById("set-backup-dest-dir")?.value || (window.__desktopAppSettings && window.__desktopAppSettings.backupDestinationDir) || "").trim() || null;
+        const saved = await invoke("save_export_file_as", {
+          defaultFilename: fname,
+          content: jsonText,
+          base64Payload: null,
+          defaultDir
+        });
+        if (!saved) return null;
+        showDesktopToast("Backup Saved", saved.savedPath || saved.relPath, { hideFileActions: true });
+        return saved;
+      } catch (err) {
+        showDesktopToast("Save As Failed", String(err || "Unable to save backup file"), { hideFileActions: true, urgent: true });
+        return null;
+      }
+    }
+
+    if (typeof triggerTextDownload === "function") {
+      triggerTextDownload(fname, jsonText, "application/json", "Backups");
+    }
+    showDesktopToast("Backup Downloaded", `${fname} saved to your browser Downloads folder.`, { hideFileActions: true });
+    return { relPath: fname, savedPath: fname, bytes: jsonText.length };
+  };
+
+  window.refreshPropertyZipEstimateUI = async function () {
+    const estEl = document.getElementById("set-zip-size-est");
+    const incMediaEl = document.getElementById("set-zip-include-media");
+    const includeMedia = incMediaEl ? Boolean(incMediaEl.checked) : true;
+    if (!estEl) return null;
+    if (!hasTauri) {
+      try {
+        const b = typeof buildFullPropertyExportBundle === "function" ? JSON.stringify(buildFullPropertyExportBundle()) : "{}";
+        const gj = typeof buildPropertyGeoJsonExport === "function" ? buildPropertyGeoJsonExport() : "{}";
+        const approxBytes = b.length + gj.length + 2048;
+        estEl.textContent = `~${_formatBackupBytes(approxBytes)} (web bundle)`;
+        return { estimatedZipBytesCore: approxBytes, estimatedZipBytesWithMedia: approxBytes, mediaFileCount: 0 };
+      } catch (_) {
+        estEl.textContent = "Ready";
+        return null;
+      }
+    }
+    try {
+      const est = await invoke("estimate_property_zip_archive");
+      const bytes = includeMedia ? est.estimatedZipBytesWithMedia : est.estimatedZipBytesCore;
+      estEl.textContent = includeMedia
+        ? `~${_formatBackupBytes(bytes)} (${est.mediaFileCount} media file${est.mediaFileCount === 1 ? "" : "s"})`
+        : `~${_formatBackupBytes(bytes)} (DB + JSON + GIS)`;
+      return est;
+    } catch (_) {
+      estEl.textContent = "Ready";
+      return null;
+    }
+  };
+
+  window.exportFullPropertyArchiveZipUI = async function (useSaveAs) {
+    const slug = typeof getActivePropertySlug === "function" ? getActivePropertySlug() : "Parcel";
+    const today = new Date().toISOString().slice(0, 10);
+    const fname = `${slug}_Property_Archive_${today}.zip`;
+    const incMediaEl = document.getElementById("set-zip-include-media");
+    const includeMedia = incMediaEl ? Boolean(incMediaEl.checked) : true;
+    const bundleObj = typeof buildFullPropertyExportBundle === "function"
+      ? buildFullPropertyExportBundle()
+      : { schema_version: "7.6.0", exported_at: new Date().toISOString(), profile: { name: "Property" }, structures: [] };
+    const bundleJson = JSON.stringify(bundleObj, null, 2);
+    const boundaryGeojson = typeof buildPropertyGeoJsonExport === "function" ? buildPropertyGeoJsonExport() : "";
+
+    if (hasTauri) {
+      const btnEl = document.getElementById(useSaveAs ? "btn-export-zip-save-as" : "btn-export-zip-archive");
+      if (btnEl) btnEl.disabled = true;
+      try {
+        const res = await invoke("export_property_zip_archive", {
+          filename: fname,
+          bundleJson,
+          boundaryGeojson: boundaryGeojson || null,
+          includeMedia,
+          useSaveAs: Boolean(useSaveAs)
+        });
+        if (!res) return null;
+        showDesktopToast(
+          "Property Archive Saved",
+          `${res.savedPath || res.relPath} (${_formatBackupBytes(res.bytes)})`,
+          { hideFileActions: true }
+        );
+        return res;
+      } catch (err) {
+        showDesktopToast("Archive Export Failed", String(err || "Unable to build .zip archive"), { hideFileActions: true, urgent: true });
+        return null;
+      } finally {
+        if (btnEl) btnEl.disabled = false;
+      }
+    }
+
+    if (typeof buildStoreZipJs === "function") {
+      const readme = [
+        "ParcelCraft Portable Property Archive (.zip)",
+        "============================================",
+        "- Full_Property_Bundle.json : Complete property bundle validated against JSON Schema 2020-12",
+        "- Parcel_Boundary.geojson   : WGS84 (EPSG:4326) georeferenced parcel boundary and site features"
+      ].join("\n");
+      const zipBytes = buildStoreZipJs([
+        { name: "README_ARCHIVE.txt", data: readme },
+        { name: "Full_Property_Bundle.json", data: bundleJson },
+        { name: "Parcel_Boundary.geojson", data: boundaryGeojson }
+      ]);
+      if (typeof triggerBinaryDownload === "function") {
+        await triggerBinaryDownload(fname, zipBytes, "application/zip", "Backups");
+      }
+      showDesktopToast("Property Archive Downloaded", `${fname} (${_formatBackupBytes(zipBytes.byteLength)}) saved to Downloads.`, { hideFileActions: true });
+      return { relPath: fname, savedPath: fname, bytes: zipBytes.byteLength };
+    }
+    return null;
+  };
+
+  window.restorePropertyArchiveZipUI = async function () {
+    if (!hasTauri) {
+      const fileInp = document.getElementById("set-zip-restore-input");
+      if (fileInp) {
+        fileInp.value = "";
+        fileInp.click();
+      }
+      return null;
+    }
+    const btnEl = document.getElementById("btn-restore-zip-archive");
+    if (btnEl) btnEl.disabled = true;
+    try {
+      const res = await invoke("restore_property_zip_archive", { zipBase64: null });
+      if (!res) return null;
+      if (!res.restoredDb && res.bundleJson && typeof importFullPropertyBundleObject === "function") {
+        const parsed = JSON.parse(res.bundleJson);
+        importFullPropertyBundleObject(parsed);
+      } else if (_hydrateWorkspaceFn) {
+        await _hydrateWorkspaceFn(true);
+      }
+      await window.refreshWorkspaceBackupsUI();
+      const safetyNote = res.preRestoreRelPath ? ` Pre-restore safety snapshot saved to ${res.preRestoreRelPath}.` : "";
+      showDesktopToast(
+        "Property Archive Restored",
+        `Restored database${res.restoredMediaFiles ? ` and ${res.restoredMediaFiles} media file(s)` : ""}.${safetyNote}`,
+        { hideFileActions: true }
+      );
+      return res;
+    } catch (err) {
+      showDesktopToast("Archive Restore Failed", String(err || "Unable to restore .zip archive"), { hideFileActions: true, urgent: true });
+      return null;
+    } finally {
+      if (btnEl) btnEl.disabled = false;
+    }
+  };
+
+  window.onRestorePropertyZipFilePickedUI = function (inputEl) {
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    if (!file || typeof FileReader === "undefined") return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const u8 = new Uint8Array(reader.result);
+        const entries = typeof parseStoreZipJs === "function" ? parseStoreZipJs(u8) : null;
+        const bundleEntry = entries && entries["Full_Property_Bundle.json"];
+        if (!bundleEntry) {
+          throw new Error("Archive does not contain Full_Property_Bundle.json.");
+        }
+        if (typeof buildFullPropertyExportBundle === "function") {
+          window.__pcPreRestoreSafetyBundle = buildFullPropertyExportBundle();
+        }
+        const parsed = JSON.parse(bundleEntry.text());
+        if (typeof importFullPropertyBundleObject === "function") {
+          importFullPropertyBundleObject(parsed);
+        }
+        showDesktopToast("Property Archive Restored", `Restored ${file.name} (automatic pre-restore safety snapshot retained in session).`, { hideFileActions: true });
+      } catch (err) {
+        showDesktopToast("Archive Restore Failed", String(err && err.message ? err.message : err), { hideFileActions: true, urgent: true });
+      }
+    };
+    reader.readAsArrayBuffer(file);
   };
 
   window.openAndRefreshPhotoVault = openAndRefreshPhotoVault;
@@ -1714,8 +2011,9 @@
     readPhotoDataUrl
   };
 
+  const _useLocalPropStorage = !hasTauri && !(typeof window !== "undefined" && window.__PARCELCRAFT_WEB_APP__);
   if (!Array.isArray(window.__customBookmarks)) {
-    if (hasTauri) {
+    if (!_useLocalPropStorage) {
       window.__customBookmarks = [];
     } else {
       try {
@@ -1727,7 +2025,7 @@
     }
   }
   if (!Array.isArray(window.__maintenanceLog)) {
-    if (hasTauri) {
+    if (!_useLocalPropStorage) {
       window.__maintenanceLog = [];
     } else {
       try {
@@ -1739,7 +2037,7 @@
     }
   }
   if (!Array.isArray(window.__shoppingChecklist)) {
-    if (hasTauri) {
+    if (!_useLocalPropStorage) {
       window.__shoppingChecklist = [];
     } else {
       try {
@@ -1751,7 +2049,7 @@
     }
   }
   if (!Array.isArray(window.__inspectionChecklists)) {
-    if (hasTauri) {
+    if (!_useLocalPropStorage) {
       window.__inspectionChecklists = [];
     } else {
       try {
@@ -1762,14 +2060,14 @@
       }
     }
   }
-  if (!Array.isArray(window.__activePropertyEquipment) && !hasTauri) {
+  if (!Array.isArray(window.__activePropertyEquipment) && _useLocalPropStorage) {
     try {
       const saved = JSON.parse(localStorage.getItem("parcelcraft_equipment_v1") || "[]");
       window.__activePropertyEquipment = Array.isArray(saved) ? saved : [];
     } catch (e) {
       window.__activePropertyEquipment = [];
     }
-  } else if (!Array.isArray(window.__activePropertyEquipment) && hasTauri) {
+  } else if (!Array.isArray(window.__activePropertyEquipment) && !_useLocalPropStorage) {
     window.__activePropertyEquipment = [];
   }
 
@@ -2339,7 +2637,13 @@
       _autoBackupChecked = true;
       setTimeout(() => {
         const keepLatest = Math.max(3, Math.min(200, Math.round(Number((window.__desktopAppSettings && window.__desktopAppSettings.backupRetention) || 20))));
-        invoke("ensure_daily_auto_backup", { keepLatest }).catch(() => null);
+        invoke("ensure_daily_auto_backup", { keepLatest })
+          .then((res) => {
+            if (res && res.mirrorWarning) {
+              showDesktopToast("Local Backup Saved — Destination Offline", res.mirrorWarning, { hideFileActions: true, urgent: true });
+            }
+          })
+          .catch(() => null);
       }, 2500);
     }
   }, 200);
@@ -2359,6 +2663,9 @@
         _lastDigest = next;
         return;
       }
+      const folderHint = (window.__desktopWorkspaceStatus && window.__desktopWorkspaceStatus.workspacePath)
+        ? window.__desktopWorkspaceStatus.workspacePath
+        : "active property folder";
       if (next.photoCount !== _lastDigest.photoCount) {
         const prevCount = _lastDigest.photoCount;
         if (window.__desktopWorkspaceStatus) {
@@ -2372,8 +2679,8 @@
         }
         if (next.photoCount > prevCount) {
           showDesktopToast(
-            "Drive Sync: New Photos Detected",
-            `+${next.photoCount - prevCount} new photo(s) indexed (${next.photoCount} total)`,
+            "Folder Sync: New Photos Detected",
+            `+${next.photoCount - prevCount} new photo(s) indexed in ${folderHint} (${next.photoCount} total)`,
             { hideFileActions: true }
           );
         }
@@ -2383,7 +2690,7 @@
         const driveScenarios = await invoke("load_workspace_scenarios").catch(() => null);
         if (Array.isArray(driveScenarios)) {
           mergeDriveScenariosIntoState(driveScenarios, window.__desktopWorkspaceStatus, false);
-          showDesktopToast("Drive Sync: Scenarios Updated", "Reloaded external scenario changes from Drive", {
+          showDesktopToast("Folder Sync: Plans Updated", `Reloaded updated plans from ${folderHint}`, {
             hideFileActions: true
           });
         }

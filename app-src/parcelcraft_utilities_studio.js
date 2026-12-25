@@ -28,10 +28,10 @@ const FALLBACK_PANELS_ROWS = [
 ];
 
 const FALLBACK_WATER_ROWS = [
-  { run_id: "W-MAIN", network_color: "Blue", zone: "Main Line", from_node: "Well / Curb Stop", to_node: "Main Residence Utility", pipe_material_est: "Poly / PEX", diameter_est: "1 in", depth_ft_est: "5.0", outlet_type: "Main Shutoff + Blowout Port", fall_2026_winterized: "No", winterized_date: "", confidence: "SAMPLE", notes: "Year-round frost-protected supply trunk" },
-  { run_id: "W-GAR", network_color: "Blue", zone: "Outbuildings", from_node: "Main Residence", to_node: "Detached Garage", pipe_material_est: "Poly", diameter_est: "1 in", depth_ft_est: "4.5", outlet_type: "Frost-Free Hydrant", fall_2026_winterized: "Yes", winterized_date: "2026-11-20", confidence: "SAMPLE", notes: "Deep frost-buried branch" },
-  { run_id: "W-YD-1", network_color: "Red", zone: "Seasonal Yard", from_node: "Yard Manifold", to_node: "South Garden Hydrant", pipe_material_est: "Black Poly", diameter_est: "1 in", depth_ft_est: "2.5", outlet_type: "Seasonal Riser", fall_2026_winterized: "No", winterized_date: "", confidence: "SAMPLE", notes: "Shallow seasonal line — blowout required before hard freeze" },
-  { run_id: "W-YD-2", network_color: "Red", zone: "Seasonal Yard", from_node: "South Garden", to_node: "West Paddock Trough", pipe_material_est: "Black Poly", diameter_est: "3/4 in", depth_ft_est: "2.5", outlet_type: "Trough Float Valve", fall_2026_winterized: "No", winterized_date: "", confidence: "SAMPLE", notes: "Drain & air blowout prior to frost" }
+  { run_id: "W-MAIN", network_color: "Blue", utility_type: "water_potable", quality_level: "QL-B", zone: "Main Line", from_node: "Well / Curb Stop", to_node: "Main Residence Utility", pipe_material_est: "Poly / PEX", diameter_est: "1 in", depth_ft_est: "5.0", outlet_type: "Main Shutoff + Blowout Port", fall_2026_winterized: "No", winterized_date: "", confidence: "SAMPLE", notes: "Year-round frost-protected supply trunk" },
+  { run_id: "W-GAR", network_color: "Blue", utility_type: "water_potable", quality_level: "QL-C", zone: "Outbuildings", from_node: "Main Residence", to_node: "Detached Garage", pipe_material_est: "Poly", diameter_est: "1 in", depth_ft_est: "4.5", outlet_type: "Frost-Free Hydrant", fall_2026_winterized: "Yes", winterized_date: "2026-11-20", confidence: "SAMPLE", notes: "Deep frost-buried branch" },
+  { run_id: "W-YD-1", network_color: "Purple", utility_type: "water_nonpotable", quality_level: "QL-C", zone: "Seasonal Yard", from_node: "Yard Manifold", to_node: "South Garden Hydrant", pipe_material_est: "Black Poly", diameter_est: "1 in", depth_ft_est: "2.5", outlet_type: "Seasonal Riser", fall_2026_winterized: "No", winterized_date: "", confidence: "SAMPLE", notes: "Shallow seasonal line — blowout required before hard freeze" },
+  { run_id: "W-YD-2", network_color: "Purple", utility_type: "water_nonpotable", quality_level: "QL-D", zone: "Seasonal Yard", from_node: "South Garden", to_node: "West Paddock Trough", pipe_material_est: "Black Poly", diameter_est: "3/4 in", depth_ft_est: "2.5", outlet_type: "Trough Float Valve", fall_2026_winterized: "No", winterized_date: "", confidence: "SAMPLE", notes: "Drain & air blowout prior to frost" }
 ];
 
 let _utilActiveTab = "panels"; // "panels" | "water" | "equipment" | "calculators" | "accounts" | "labs"
@@ -55,10 +55,16 @@ function getUtilRoot() {
   return {};
 }
 
+function _utilAllowLocalCache() {
+  return typeof isLocalPropertyCacheAllowed === "function"
+    ? isLocalPropertyCacheAllowed()
+    : !(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime());
+}
+
 function getPanelEditsList() {
   const root = getUtilRoot();
   if (!Array.isArray(root.__panelCircuitEdits)) {
-    if (typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime()) {
+    if (!_utilAllowLocalCache()) {
       root.__panelCircuitEdits = [];
     } else {
       try {
@@ -80,7 +86,7 @@ function savePanelEditsList(list) {
   const clean = Array.isArray(list) ? list : [];
   const root = getUtilRoot();
   root.__panelCircuitEdits = clean;
-  if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+  if (_utilAllowLocalCache()) {
     try {
       if (typeof localStorage !== "undefined") localStorage.setItem(PANEL_EDITS_STORAGE_KEY, JSON.stringify(clean));
     } catch (e) {}
@@ -91,7 +97,7 @@ function savePanelEditsList(list) {
 function getWaterWinterStateList() {
   const root = getUtilRoot();
   if (!Array.isArray(root.__waterWinterState)) {
-    if (typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime()) {
+    if (!_utilAllowLocalCache()) {
       root.__waterWinterState = [];
     } else {
       try {
@@ -113,7 +119,7 @@ function saveWaterWinterStateList(list) {
   const clean = Array.isArray(list) ? list : [];
   const root = getUtilRoot();
   root.__waterWinterState = clean;
-  if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+  if (_utilAllowLocalCache()) {
     try {
       if (typeof localStorage !== "undefined") localStorage.setItem(WATER_STATE_STORAGE_KEY, JSON.stringify(clean));
     } catch (e) {}
@@ -133,13 +139,15 @@ function getRawPanelsData() {
   if (Array.isArray(root.__drivePanelsRows) && root.__drivePanelsRows.length > 0) {
     return { rows: root.__drivePanelsRows, isLive: true };
   }
-  try {
-    const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(PANELS_ROWS_STORAGE_KEY) || "null") : null;
-    if (Array.isArray(saved) && saved.length > 0) {
-      root.__drivePanelsRows = saved;
-      return { rows: saved, isLive: true };
-    }
-  } catch (e) {}
+  if (_utilAllowLocalCache()) {
+    try {
+      const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(PANELS_ROWS_STORAGE_KEY) || "null") : null;
+      if (Array.isArray(saved) && saved.length > 0) {
+        root.__drivePanelsRows = saved;
+        return { rows: saved, isLive: true };
+      }
+    } catch (e) {}
+  }
   return { rows: FALLBACK_PANELS_ROWS, isLive: false };
 }
 
@@ -151,7 +159,7 @@ function saveEditablePanelsRows(rows, persistRemote = true) {
   const root = getUtilRoot();
   const clean = Array.isArray(rows) ? rows : [];
   root.__drivePanelsRows = clean;
-  if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+  if (_utilAllowLocalCache()) {
     try {
       if (typeof localStorage !== "undefined") localStorage.setItem(PANELS_ROWS_STORAGE_KEY, JSON.stringify(clean));
     } catch (e) {}
@@ -165,7 +173,7 @@ function saveEditablePanelsRows(rows, persistRemote = true) {
 function getPropertyAccountsList() {
   const root = getUtilRoot();
   if (Array.isArray(root.__propertyAccounts)) return root.__propertyAccounts;
-  if (typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime()) {
+  if (!_utilAllowLocalCache()) {
     root.__propertyAccounts = [];
     return root.__propertyAccounts;
   }
@@ -183,7 +191,7 @@ function savePropertyAccountsList(list, persistRemote = true) {
   const root = getUtilRoot();
   const clean = Array.isArray(list) ? list.filter(Boolean) : [];
   root.__propertyAccounts = clean;
-  if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+  if (_utilAllowLocalCache()) {
     try {
       if (typeof localStorage !== "undefined") localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(clean));
     } catch (e) {}
@@ -224,7 +232,7 @@ function deletePropertyAccount(id) {
 function getPropertyLabTestsList() {
   const root = getUtilRoot();
   if (Array.isArray(root.__propertyLabTests)) return root.__propertyLabTests;
-  if (typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime()) {
+  if (!_utilAllowLocalCache()) {
     root.__propertyLabTests = [];
     return root.__propertyLabTests;
   }
@@ -242,7 +250,7 @@ function savePropertyLabTestsList(list, persistRemote = true) {
   const root = getUtilRoot();
   const clean = Array.isArray(list) ? list.filter(Boolean) : [];
   root.__propertyLabTests = clean;
-  if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+  if (_utilAllowLocalCache()) {
     try {
       if (typeof localStorage !== "undefined") localStorage.setItem(LAB_TESTS_STORAGE_KEY, JSON.stringify(clean));
     } catch (e) {}
@@ -325,13 +333,15 @@ function getRawWaterData() {
   if (Array.isArray(root.__driveWaterRows) && root.__driveWaterRows.length > 0) {
     return { rows: root.__driveWaterRows, isLive: true };
   }
-  try {
-    const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(WATER_ROWS_STORAGE_KEY) || "null") : null;
-    if (Array.isArray(saved) && saved.length > 0) {
-      root.__driveWaterRows = saved;
-      return { rows: saved, isLive: true };
-    }
-  } catch (e) {}
+  if (_utilAllowLocalCache()) {
+    try {
+      const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(WATER_ROWS_STORAGE_KEY) || "null") : null;
+      if (Array.isArray(saved) && saved.length > 0) {
+        root.__driveWaterRows = saved;
+        return { rows: saved, isLive: true };
+      }
+    } catch (e) {}
+  }
   return { rows: FALLBACK_WATER_ROWS, isLive: false };
 }
 
@@ -343,7 +353,7 @@ function saveEditableWaterRows(rows, persistRemote = true) {
   const root = getUtilRoot();
   const clean = Array.isArray(rows) ? rows : [];
   root.__driveWaterRows = clean;
-  if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+  if (_utilAllowLocalCache()) {
     try {
       if (typeof localStorage !== "undefined") localStorage.setItem(WATER_ROWS_STORAGE_KEY, JSON.stringify(clean));
     } catch (e) {}
@@ -357,10 +367,12 @@ function saveEditableWaterRows(rows, persistRemote = true) {
 function addOrUpdateWaterRun(runInput) {
   if (!runInput || !String(runInput.run_id || "").trim()) return null;
   const rid = String(runInput.run_id).trim().toUpperCase();
-  const row = {
+  const baseRow = {
     id: rid,
     run_id: rid,
+    utility_type: String(runInput.utility_type || runInput.utilityType || "").trim(),
     network_color: String(runInput.network_color || "Blue").trim(),
+    quality_level: String(runInput.quality_level || runInput.qualityLevel || "QL-C").trim(),
     zone: String(runInput.zone || "Outbuildings").trim(),
     from_node: String(runInput.from_node || "Main Manifold").trim(),
     to_node: String(runInput.to_node || "Yard Hydrant").trim(),
@@ -370,8 +382,15 @@ function addOrUpdateWaterRun(runInput) {
     outlet_type: String(runInput.outlet_type || "Frost-Free Hydrant").trim(),
     fall_2026_winterized: runInput.winterized ? "Yes" : "No",
     winterized_date: "",
-    confidence: "USER-DB",
+    confidence: String(runInput.quality_level || runInput.qualityLevel || "QL-C").trim(),
     notes: String(runInput.notes || "").trim()
+  };
+  const norm = typeof normalizeWaterRun811AndAsce === "function" ? normalizeWaterRun811AndAsce(baseRow) : baseRow;
+  const row = {
+    ...baseRow,
+    utility_type: norm.utilityType || baseRow.utility_type || "water_potable",
+    network_color: norm.apwaColor || baseRow.network_color,
+    quality_level: norm.qualityLevel || baseRow.quality_level
   };
   const next = getEditableWaterRows().filter((r) => (r.run_id || r.id) !== rid);
   next.push(row);
@@ -411,9 +430,13 @@ function saveNewWaterRunUI(btnEl) {
   if (!form) return;
   const rid = String(form.querySelector(".uw-id")?.value || "").trim();
   if (!rid) return;
+  const colOrType = form.querySelector(".uw-col")?.value || "water_potable";
+  const qlCode = form.querySelector(".uw-ql")?.value || "QL-C";
   addOrUpdateWaterRun({
     run_id: rid,
-    network_color: form.querySelector(".uw-col")?.value || "Blue",
+    utility_type: colOrType,
+    network_color: colOrType,
+    quality_level: qlCode,
     from_node: form.querySelector(".uw-from")?.value || "Source",
     to_node: form.querySelector(".uw-to")?.value || "Destination",
     depth_ft_est: form.querySelector(".uw-depth")?.value || "4.5",
@@ -584,7 +607,8 @@ function getMergedWaterRuns(rawRows, stateInput) {
   saved.forEach(s => { if (s && s.runId) stateMap.set(s.runId, s); });
 
   let winterizedCount = 0, shallowFreezeRiskCount = 0, isolatedCount = 0, activeUnwinterizedCount = 0;
-  const runs = rows.map(r => {
+  const runs = rows.map(rawRow => {
+    const r = typeof normalizeWaterRun811AndAsce === "function" ? normalizeWaterRun811AndAsce(rawRow) : rawRow;
     const runId = r.run_id || "";
     const ov = stateMap.get(runId);
     const baseWin = String(r.fall_2026_winterized || "");
@@ -602,7 +626,14 @@ function getMergedWaterRuns(rawRows, stateInput) {
 
     return {
       runId,
-      networkColor: r.network_color || "Blue",
+      utilityType: r.utilityType || "water_potable",
+      networkColor: r.apwaColor || r.network_color || "Blue",
+      apwaFlagLabel: r.apwaFlagLabel || (r.network_color === "Purple" ? "811 Purple — Seasonal / Irrigation" : "811 Blue — Potable Water"),
+      apwaHex: r.apwaHex || "#0284c7",
+      legacyNetworkColor: r.legacyNetworkColor || r.network_color || "Blue",
+      qualityLevel: r.qualityLevel || "QL-C",
+      qualityLabel: r.qualityLabel || "Estimated from Surface Risers / Hydrants (QL-C)",
+      digGuidance: r.digGuidance || "Call 811 before digging.",
       zone: r.zone || "",
       fromNode: r.from_node || "",
       toNode: r.to_node || "",
@@ -825,9 +856,9 @@ function exportWaterWinterCsvUI() {
     const s = String(v == null ? "" : v).replace(/\r?\n/g, " ").trim();
     return (s.indexOf(",") !== -1 || s.indexOf('"') !== -1) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const lines = [["Run ID", "Network", "Zone", "From", "To", "Pipe", "Depth (ft)", "Winterized", "Freeze Risk", "Blowout Date", "Notes"].map(qFn).join(",")];
+  const lines = [["Run ID", "APWA_811_Color", "Utility_Type", "ASCE_38_Quality_Level", "Dig_Safety_Guidance", "Zone", "From", "To", "Pipe", "Depth (ft)", "Winterized", "Freeze Risk", "Blowout Date", "Notes"].map(qFn).join(",")];
   wData.runs.forEach(r => {
-    lines.push([r.runId, r.networkColor, r.zone, r.fromNode, r.toNode, r.material, r.depthFt, r.winterized ? "YES" : (r.isolated ? "ISOLATED" : "NO"), r.freezeRisk ? "HIGH RISK" : "OK", r.date, r.notes].map(qFn).join(","));
+    lines.push([r.runId, r.networkColor, r.utilityType, r.qualityLevel, r.digGuidance, r.zone, r.fromNode, r.toNode, r.material, r.depthFt, r.winterized ? "YES" : (r.isolated ? "ISOLATED" : "NO"), r.freezeRisk ? "HIGH RISK" : "OK", r.date, r.notes].map(qFn).join(","));
   });
   const today = new Date().toISOString().slice(0, 10);
   if (typeof triggerCsvDownload === "function") {
@@ -1496,7 +1527,8 @@ function renderUtilitiesModal() {
 
   const wData = getMergedWaterRuns(rawWater.rows);
   const filteredRuns = wData.runs.filter(r => {
-    if (_utilWaterFilter === "BLUE") return /blue/i.test(r.networkColor);
+    if (_utilWaterFilter === "BLUE") return r.utilityType === "water_potable" || /blue/i.test(r.networkColor);
+    if (_utilWaterFilter === "PURPLE") return r.utilityType === "water_nonpotable" || /purple/i.test(r.networkColor);
     if (String(_utilWaterFilter).startsWith("ZONE:")) return String(r.zone || "") === String(_utilWaterFilter).slice(5);
     if (_utilWaterFilter === "NEED") return !r.winterized && !r.isolated;
     return true;
@@ -1516,6 +1548,7 @@ function renderUtilitiesModal() {
       </div>`
     : "";
   const icoWaterDl = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
+  const apwaKeyCardHtml = typeof renderApwa811AndAsceKeyHtml === "function" ? renderApwa811AndAsceKeyHtml() : "";
   body.innerHTML = `<div class="pc-container">
     <div class="pc-group-head">
       <div>
@@ -1533,15 +1566,22 @@ function renderUtilitiesModal() {
         <div class="pc-chip-row" role="group" aria-label="Filter water lines">
           <button type="button" class="ot-chip" data-active="${_utilWaterFilter === "ALL"}" onclick="setUtilWaterFilterUI('ALL')">All</button>
           <button type="button" class="ot-chip" data-active="${_utilWaterFilter === "NEED"}" onclick="setUtilWaterFilterUI('NEED')">Needs draining (${wData.activeUnwinterizedCount})</button>
-          <button type="button" class="ot-chip" data-active="${_utilWaterFilter === "BLUE"}" onclick="setUtilWaterFilterUI('BLUE')">Year-round lines</button>
+          <button type="button" class="ot-chip" data-active="${_utilWaterFilter === "BLUE"}" onclick="setUtilWaterFilterUI('BLUE')">811 Blue (potable)</button>
+          <button type="button" class="ot-chip" data-active="${_utilWaterFilter === "PURPLE"}" onclick="setUtilWaterFilterUI('PURPLE')">811 Purple (seasonal)</button>
           ${waterZones.map((z) => `<button type="button" class="ot-chip" data-active="${_utilWaterFilter === `ZONE:${z}`}" onclick="setUtilWaterFilterUI(this.dataset.flt)" data-flt="ZONE:${escUtil(z)}">${escUtil(z)}</button>`).join("")}
         </div>
       </div>
-      ${filteredRuns.map(r => `
+      ${filteredRuns.map(r => {
+        const badge811 = typeof renderApwa811BadgeHtml === "function"
+          ? renderApwa811BadgeHtml(r.utilityType || r.networkColor)
+          : `<span class="pc-status-tag">${escUtil(r.apwaFlagLabel || r.networkColor)}</span>`;
+        return `
         <div class="pc-list-row" style="flex-direction:column; align-items:stretch; gap:4px;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
               <strong style="font-size:0.95rem; font-weight:600;">${escUtil(r.fromNode)} &rarr; ${escUtil(r.toNode)}</strong>
+              ${badge811}
+              <span class="pc-status-tag" title="${escUtil(r.digGuidance)}">${escUtil(r.qualityLevel)}</span>
               <span class="pc-state" data-tone="${r.winterized ? "done" : (r.isolated ? "neutral" : (r.freezeRisk ? "danger" : "active"))}">${r.winterized ? "Winterized" : (r.isolated ? "Shut off" : (r.freezeRisk ? "Freeze risk" : "In use"))}</span>
               ${!isSimple ? `<span class="gap-chip">${escUtil(r.runId)}</span>` : ""}
             </div>
@@ -1554,21 +1594,24 @@ function renderUtilitiesModal() {
               <button type="button" class="pc-btn-ghost pc-btn-ghost-danger" onclick="deleteWaterRunUI('${escUtil(r.runId)}')" aria-label="Remove water line ${escUtil(r.fromNode)} to ${escUtil(r.toNode)}">Remove</button>
             </div>
           </div>
-          <div class="equip-meta">${/blue/i.test(r.networkColor) ? "Year-round" : (/red/i.test(r.networkColor) ? "Seasonal" : escUtil(r.networkColor))} · ${escUtil(r.zone)} · ${escUtil(r.material)} · ${r.depthFt} ft deep · ${escUtil(r.outletType)}</div>
+          <div class="equip-meta">${escUtil(r.qualityLabel)} · ${escUtil(r.zone)} · ${escUtil(r.material)} · ${r.depthFt} ft deep · ${escUtil(r.outletType)}</div>
           ${r.notes ? `<div style="font-size:var(--pc-fs-sm); color:var(--foreground);">${escUtil(r.notes)}</div>` : ""}
-        </div>`).join("") || `<div class="pc-sheet-empty">${wData.totalRuns > 0 ? `No water lines match this filter. <button type="button" class="pc-link-btn" onclick="setUtilWaterFilterUI('ALL')">Show all ${wData.totalRuns} water lines</button>` : "No buried water lines recorded yet. Add a line below or draw one on the 3D map."}</div>`}
+        </div>`;
+      }).join("") || `<div class="pc-sheet-empty">${wData.totalRuns > 0 ? `No water lines match this filter. <button type="button" class="pc-link-btn" onclick="setUtilWaterFilterUI('ALL')">Show all ${wData.totalRuns} water lines</button>` : "No buried water lines recorded yet. Add a line below or draw one on the 3D map."}</div>`}
     </div>
+    ${apwaKeyCardHtml}
     <details class="pc-form-card util-add-water-form">
       <summary class="pc-form-summary"><span>Add a water line</span><span class="pc-summary-chev" aria-hidden="true"></span></summary>
       <div class="pc-form-body">
         <div class="pc-form-grid">
           <label class="pc-field">Line name *<input type="text" class="build-input uw-id" placeholder="e.g., Barn water line" /></label>
-          <label class="pc-field">Line type<select class="build-select uw-col"><option value="Blue">Year-round (blue)</option><option value="Red">Seasonal (red)</option></select></label>
+          <label class="pc-field">811 flag color<select class="build-select uw-col"><option value="water_potable">Blue — Potable</option><option value="water_nonpotable">Purple — Seasonal</option><option value="sewer">Green — Sewer</option><option value="gas">Yellow — Gas / LP</option><option value="electric">Red — Electric</option><option value="telecom">Orange — Telecom</option></select></label>
+          <label class="pc-field">Location confidence<select class="build-select uw-ql"><option value="QL-C">Risers / est (QL-C)</option><option value="QL-A">Verified dug (QL-A)</option><option value="QL-B">811 flagged (QL-B)</option><option value="QL-D">Memory sketch (QL-D)</option></select></label>
           <label class="pc-field">Starts at<input type="text" class="build-input uw-from" placeholder="e.g., Well or manifold" /></label>
           <label class="pc-field">Runs to<input type="text" class="build-input uw-to" placeholder="e.g., Barn hydrant" /></label>
           <label class="pc-field">Depth (ft)<input type="number" step="0.5" class="build-input uw-depth" value="4.5" placeholder="4.5" /></label>
           <label class="pc-field">Shutoff / faucet<input type="text" class="build-input uw-outlet" placeholder="e.g., Yard hydrant" /></label>
-          <label class="pc-field" style="grid-column:span 2;">Notes<input type="text" class="build-input uw-notes" placeholder="Pipe size or winter drain instructions" /></label>
+          <label class="pc-field">Notes<input type="text" class="build-input uw-notes" placeholder="Pipe size or winter drain instructions" /></label>
         </div>
         <div class="pc-form-actions">
           <button type="button" class="btn-primary" onclick="saveNewWaterRunUI(this)">Add water line</button>

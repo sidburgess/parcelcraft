@@ -212,11 +212,17 @@ function normalizeCostBook(raw) {
   return { diyHourlyRate, overrides };
 }
 
+function _scenAllowLocalCache() {
+  return typeof isLocalPropertyCacheAllowed === "function"
+    ? isLocalPropertyCacheAllowed()
+    : !(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime());
+}
+
 function getCostBookData() {
   const root = getCostBookRoot();
   if (!root.__costBook) {
     let parsed = null;
-    if (!(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+    if (_scenAllowLocalCache()) {
       try {
         if (typeof localStorage !== "undefined") {
           parsed = JSON.parse(localStorage.getItem(COSTBOOK_STORAGE_KEY) || "null");
@@ -231,7 +237,7 @@ function getCostBookData() {
 function setCostBookData(nextData, persistLocal = true) {
   const clean = normalizeCostBook(nextData || {});
   getCostBookRoot().__costBook = clean;
-  if (persistLocal && !(typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime())) {
+  if (persistLocal && _scenAllowLocalCache()) {
     try {
       if (typeof localStorage !== "undefined") {
         localStorage.setItem(COSTBOOK_STORAGE_KEY, JSON.stringify(clean));
@@ -365,7 +371,10 @@ function createBaselineOnlyScenarios() {
 }
 
 function saveScenariosToStorage() {
-  if (typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime()) return;
+  if (typeof window !== "undefined" && typeof window.__persistScenarios === "function") {
+    window.__persistScenarios(SCEN_STATE);
+  }
+  if (!_scenAllowLocalCache()) return;
   try {
     if (typeof localStorage === "undefined") return;
     const payload = {
@@ -385,6 +394,11 @@ function loadScenariosFromStorage() {
     return;
   }
   const defaults = createDefaultScenarios();
+  if (!_scenAllowLocalCache()) {
+    SCEN_STATE.scenarios = defaults;
+    SCEN_STATE.activeId = AS_BUILT_SCENARIO_ID;
+    return;
+  }
   try {
     if (typeof localStorage === "undefined") {
       SCEN_STATE.scenarios = defaults;

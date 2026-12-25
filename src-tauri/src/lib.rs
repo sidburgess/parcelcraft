@@ -1,5 +1,6 @@
 pub mod db;
 pub mod local_ai;
+pub mod zip_archive;
 
 use db::{
     backup_property_db_snapshot, delete_structure_db, get_active_property_db, get_kv_blob_db,
@@ -23,6 +24,7 @@ use std::time::UNIX_EPOCH;
 
 const MAX_PHOTO_BYTES: u64 = 25 * 1024 * 1024;
 const MAX_EXPORT_PNG_BYTES: usize = 30 * 1024 * 1024;
+const MAX_EXPORT_BINARY_BYTES: usize = 250 * 1024 * 1024;
 const MAX_EXPORT_TEXT_BYTES: usize = 20 * 1024 * 1024;
 
 pub fn is_safe_open_file_ext(path: &Path) -> bool {
@@ -33,6 +35,7 @@ pub fn is_safe_open_file_ext(path: &Path) -> bool {
         ext.to_ascii_lowercase().as_str(),
         "jpg" | "jpeg" | "png" | "webp" | "gif" | "bmp" | "pdf" | "txt" | "md"
             | "csv" | "json" | "svg" | "dxf" | "html" | "htm" | "docx" | "xlsx" | "pptx"
+            | "geojson" | "kml" | "gpx" | "ics" | "glb" | "gltf" | "obj" | "zip"
     )
 }
 
@@ -90,7 +93,7 @@ pub struct WorkspaceDocument {
     pub modified_secs: u64,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct ExportFileResult {
     pub saved_path: String,
@@ -118,6 +121,8 @@ pub struct AppSettings {
     #[serde(default)]
     pub default_properties_dir: String,
     #[serde(default)]
+    pub backup_destination_dir: String,
+    #[serde(default)]
     pub default_labor_rate: f64,
     #[serde(default = "default_units_str")]
     pub preferred_units: String,
@@ -131,12 +136,16 @@ fn default_auto_watch() -> bool { true }
 fn default_units_str() -> String { "imperial".to_string() }
 fn default_backup_retention() -> usize { 20 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct AutoBackupResult {
     pub created: bool,
     pub rel_path: Option<String>,
     pub pruned_count: usize,
+    #[serde(default)]
+    pub mirror_path: Option<String>,
+    #[serde(default)]
+    pub mirror_warning: Option<String>,
 }
 
 impl Default for AppSettings {
@@ -150,6 +159,7 @@ impl Default for AppSettings {
             owner_email: String::new(),
             owner_phone: String::new(),
             default_properties_dir: String::new(),
+            backup_destination_dir: String::new(),
             default_labor_rate: 0.0,
             preferred_units: default_units_str(),
             backup_retention: default_backup_retention(),
@@ -191,6 +201,30 @@ pub struct BackupResult {
     pub rel_path: String,
     pub file_count: usize,
     pub total_bytes: u64,
+    #[serde(default)]
+    pub mirror_path: Option<String>,
+    #[serde(default)]
+    pub mirror_warning: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PropertyArchiveEstimate {
+    pub db_bytes: u64,
+    pub media_file_count: usize,
+    pub media_bytes: u64,
+    pub estimated_zip_bytes_core: u64,
+    pub estimated_zip_bytes_with_media: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RestorePropertyArchiveResult {
+    pub pre_restore_backup_path: String,
+    pub pre_restore_rel_path: String,
+    pub restored_db: bool,
+    pub restored_media_files: usize,
+    pub bundle_json: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -242,6 +276,7 @@ pub fn sanitize_app_settings(mut s: AppSettings) -> AppSettings {
     s.owner_email = s.owner_email.trim().to_string();
     s.owner_phone = s.owner_phone.trim().to_string();
     s.default_properties_dir = s.default_properties_dir.trim().to_string();
+    s.backup_destination_dir = s.backup_destination_dir.trim().to_string();
     s.default_labor_rate = if s.default_labor_rate.is_finite() {
         s.default_labor_rate.clamp(0.0, 500.0)
     } else {
@@ -283,6 +318,7 @@ pub fn load_app_settings_from_registry(reg_path: &Path) -> AppSettings {
     let owner_email = get_pref_db(&conn, "owner_email").ok().flatten().unwrap_or_default();
     let owner_phone = get_pref_db(&conn, "owner_phone").ok().flatten().unwrap_or_default();
     let default_properties_dir = get_pref_db(&conn, "default_properties_dir").ok().flatten().unwrap_or_default();
+    let backup_destination_dir = get_pref_db(&conn, "backup_destination_dir").ok().flatten().unwrap_or_default();
     let default_labor_rate = get_pref_db(&conn, "default_labor_rate")
         .ok()
         .flatten()
@@ -306,6 +342,7 @@ pub fn load_app_settings_from_registry(reg_path: &Path) -> AppSettings {
         owner_email,
         owner_phone,
         default_properties_dir,
+        backup_destination_dir,
         default_labor_rate,
         preferred_units,
         backup_retention,
@@ -326,6 +363,7 @@ pub fn save_app_settings_to_registry(reg_path: &Path, settings: &AppSettings) ->
     set_pref_db(&conn, "owner_email", &clean.owner_email)?;
     set_pref_db(&conn, "owner_phone", &clean.owner_phone)?;
     set_pref_db(&conn, "default_properties_dir", &clean.default_properties_dir)?;
+    set_pref_db(&conn, "backup_destination_dir", &clean.backup_destination_dir)?;
     set_pref_db(&conn, "default_labor_rate", &format!("{:.2}", clean.default_labor_rate))?;
     set_pref_db(&conn, "preferred_units", &clean.preferred_units)?;
     set_pref_db(&conn, "backup_retention", &clean.backup_retention.to_string())?;
@@ -976,7 +1014,10 @@ pub fn export_file_in_dir(
         root,
         filename,
         content.as_bytes(),
-        &["csv", "json", "md", "html", "txt", "dxf", "svg"],
+        &[
+            "csv", "json", "md", "html", "txt", "dxf", "svg",
+            "geojson", "kml", "gpx", "ics", "gltf", "obj",
+        ],
         subfolder,
     )
 }
@@ -987,13 +1028,67 @@ pub fn export_binary_in_dir(
     bytes: &[u8],
     subfolder: Option<&str>,
 ) -> Result<ExportFileResult, String> {
+    if bytes.len() > MAX_EXPORT_BINARY_BYTES {
+        return Err(format!("Binary export exceeds 250 MB limit ({} bytes)", bytes.len()));
+    }
+    if is_forbidden_export_ext(filename) {
+        return Err("Blocked exporting executable or script file type.".to_string());
+    }
     write_export_bytes_in_dir(
         root,
         filename,
         bytes,
-        &["png", "jpg", "jpeg", "webp", "pdf"],
+        &["png", "jpg", "jpeg", "webp", "pdf", "glb", "zip"],
         subfolder,
     )
+}
+
+pub fn write_chosen_save_as_file(
+    target_path: &Path,
+    content: Option<&str>,
+    base64_payload: Option<&str>,
+) -> Result<ExportFileResult, String> {
+    let fname = target_path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("");
+    if fname.is_empty() {
+        return Err("Destination filename is required".to_string());
+    }
+    if is_forbidden_export_ext(fname) {
+        return Err("Blocked saving executable or script file type.".to_string());
+    }
+    let bytes: Vec<u8> = if let Some(b64) = base64_payload {
+        let payload = b64
+            .split_once(";base64,")
+            .map(|(_, rest)| rest)
+            .unwrap_or(b64);
+        let decoded = decode_base64(payload)?;
+        if decoded.len() > MAX_EXPORT_BINARY_BYTES {
+            return Err(format!("Export exceeds 250 MB limit ({} bytes)", decoded.len()));
+        }
+        decoded
+    } else if let Some(txt) = content {
+        if txt.len() > MAX_EXPORT_TEXT_BYTES {
+            return Err(format!("Export exceeds 20 MB limit ({} bytes)", txt.len()));
+        }
+        txt.as_bytes().to_vec()
+    } else {
+        return Err("No export content provided".to_string());
+    };
+    if let Some(parent) = target_path.parent() {
+        if !parent.as_os_str().is_empty() && !parent.exists() {
+            fs::create_dir_all(parent)
+                .map_err(|e| format!("Destination folder '{}' is unavailable: {e}", parent.display()))?;
+        }
+    }
+    fs::write(target_path, &bytes)
+        .map_err(|e| format!("Failed saving file to '{}': {e}", target_path.display()))?;
+    Ok(ExportFileResult {
+        saved_path: target_path.to_string_lossy().into_owned(),
+        rel_path: fname.to_string(),
+        bytes: bytes.len(),
+    })
 }
 
 pub fn append_field_capture_note_in_dir(root: &Path, note_md: &str) -> Result<ExportFileResult, String> {
@@ -1342,12 +1437,105 @@ pub fn import_legacy_folder_into_db(root: &Path, db_path: &Path) -> Result<Legac
     })
 }
 
-pub fn backup_workspace_metadata_in_dir(root: &Path, db_path: &Path) -> Result<BackupResult, String> {
+pub fn prune_mirrored_backups_only(dest_dir: &Path, keep_latest: usize) -> usize {
+    if !dest_dir.is_dir() {
+        return 0;
+    }
+    let keep = keep_latest.clamp(3, 200);
+    let Ok(entries) = fs::read_dir(dest_dir) else {
+        return 0;
+    };
+    let mut snapshots: Vec<(u64, String, PathBuf)> = Vec::new();
+    for entry in entries.flatten() {
+        let p = entry.path();
+        if !p.is_file() {
+            continue;
+        }
+        let Some(name) = p.file_name().and_then(|s| s.to_str()) else {
+            continue;
+        };
+        let lower = name.to_ascii_lowercase();
+        // Strictly touch ONLY parcelcraft_*.db backup snapshots; leave unrelated files untouched.
+        if !lower.starts_with("parcelcraft_") || !lower.ends_with(".db") {
+            continue;
+        }
+        let modified_secs = p
+            .metadata()
+            .ok()
+            .and_then(|m| m.modified().ok())
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        snapshots.push((modified_secs, name.to_string(), p));
+    }
+    // Sort newest first (by timestamp, then reverse filename so higher epoch suffix wins ties)
+    snapshots.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)));
+    if snapshots.len() <= keep {
+        return 0;
+    }
+    let mut removed = 0usize;
+    for (_, _, path) in &snapshots[keep..] {
+        if fs::remove_file(path).is_ok() {
+            removed += 1;
+        }
+    }
+    removed
+}
+
+pub fn mirror_snapshot_to_external_dir(
+    snapshot_path: &Path,
+    dest_dir_str: &str,
+    keep_latest: usize,
+) -> (Option<String>, Option<String>) {
+    let trimmed = dest_dir_str.trim();
+    if trimmed.is_empty() {
+        return (None, None);
+    }
+    let dest_dir = PathBuf::from(trimmed);
+    if !dest_dir.is_dir() {
+        // Only auto-create leaf folder if parent drive/mount is actually online
+        let parent_online = dest_dir.parent().map(|p| p.is_dir()).unwrap_or(false);
+        if !parent_online || fs::create_dir_all(&dest_dir).is_err() {
+            return (
+                None,
+                Some(format!(
+                    "Local backup saved, but external backup folder '{}' is currently offline or unreachable.",
+                    dest_dir.display()
+                )),
+            );
+        }
+    }
+    let Some(fname) = snapshot_path.file_name() else {
+        return (None, None);
+    };
+    let target = dest_dir.join(fname);
+    if let Err(e) = fs::copy(snapshot_path, &target) {
+        return (
+            None,
+            Some(format!(
+                "Local backup saved, but could not copy to '{}': {e}",
+                dest_dir.display()
+            )),
+        );
+    }
+    let _ = prune_mirrored_backups_only(&dest_dir, keep_latest);
+    (Some(target.to_string_lossy().into_owned()), None)
+}
+
+pub fn backup_workspace_metadata_with_mirror(
+    root: &Path,
+    db_path: &Path,
+    dest_dir_str: &str,
+    keep_latest: usize,
+) -> Result<BackupResult, String> {
     if !root.exists() {
         return Err(format!("Workspace root not found: {}", root.display()));
     }
     let backup_dir = backups_dir_for(root);
     let (snap_path, total_bytes) = backup_property_db_snapshot(db_path, &backup_dir)?;
+    let _ = prune_old_db_backups(&backup_dir, keep_latest);
+    let (mirror_path, mirror_warning) =
+        mirror_snapshot_to_external_dir(&snap_path, dest_dir_str, keep_latest);
     let rel_path = snap_path
         .strip_prefix(root)
         .map(|p| p.to_string_lossy().replace('\\', "/"))
@@ -1357,6 +1545,247 @@ pub fn backup_workspace_metadata_in_dir(root: &Path, db_path: &Path) -> Result<B
         rel_path,
         file_count: 1,
         total_bytes,
+        mirror_path,
+        mirror_warning,
+    })
+}
+
+pub fn backup_workspace_metadata_in_dir(root: &Path, db_path: &Path) -> Result<BackupResult, String> {
+    backup_workspace_metadata_with_mirror(root, db_path, "", default_backup_retention())
+}
+
+pub fn ensure_daily_auto_backup_with_mirror(
+    root: &Path,
+    db_path: &Path,
+    dest_dir_str: &str,
+    keep_latest: usize,
+    min_age_secs: u64,
+) -> Result<AutoBackupResult, String> {
+    let (created_path, pruned_count) =
+        maybe_run_daily_auto_backup(db_path, &backups_dir_for(root), keep_latest, min_age_secs)?;
+    let (mirror_path, mirror_warning) = if let Some(ref snap) = created_path {
+        mirror_snapshot_to_external_dir(snap, dest_dir_str, keep_latest)
+    } else {
+        (None, None)
+    };
+    let rel_path = created_path.map(|p| {
+        p.strip_prefix(root)
+            .map(|r| r.to_string_lossy().replace('\\', "/"))
+            .unwrap_or_else(|_| p.to_string_lossy().replace('\\', "/"))
+    });
+    Ok(AutoBackupResult {
+        created: rel_path.is_some(),
+        rel_path,
+        pruned_count,
+        mirror_path,
+        mirror_warning,
+    })
+}
+
+fn collect_archivable_media_files(root: &Path) -> Vec<WalkedFile> {
+    walk_workspace_files(
+        root,
+        &["node_modules", "target", "backups", "exports"],
+        &[
+            "jpg", "jpeg", "png", "webp", "pdf", "md", "csv", "txt",
+            "dxf", "svg", "geojson", "kml", "gpx",
+        ],
+    )
+}
+
+pub fn estimate_property_zip_in_dir(root: &Path, db_path: &Path) -> PropertyArchiveEstimate {
+    let db_bytes = fs::metadata(db_path).map(|m| m.len()).unwrap_or(0);
+    let files = collect_archivable_media_files(root);
+    let media_file_count = files.len();
+    let media_bytes: u64 = files.iter().map(|f| f.size_bytes).sum();
+    let overhead: u64 = 65_536;
+    PropertyArchiveEstimate {
+        db_bytes,
+        media_file_count,
+        media_bytes,
+        estimated_zip_bytes_core: db_bytes.saturating_add(overhead),
+        estimated_zip_bytes_with_media: db_bytes
+            .saturating_add(media_bytes)
+            .saturating_add(overhead)
+            .saturating_add((media_file_count as u64) * 128),
+    }
+}
+
+pub fn build_property_zip_bytes_in_dir(
+    root: &Path,
+    db_path: &Path,
+    bundle_json: &str,
+    boundary_geojson: Option<&str>,
+    include_media: bool,
+) -> Result<Vec<u8>, String> {
+    let mut entries: Vec<(String, Vec<u8>)> = Vec::new();
+    let readme = concat!(
+        "ParcelCraft Portable Property Archive (.zip)\n",
+        "============================================\n\n",
+        "Contents:\n",
+        "- parcelcraft.db : Self-contained SQLite 3 database with relational tables and read-only views\n",
+        "                   (v_rooms, v_site_features, v_equipment, v_expenses, v_utility_accounts).\n",
+        "- Full_Property_Bundle.json : Human-readable JSON bundle validated against JSON Schema 2020-12.\n",
+        "- Parcel_Boundary.geojson : WGS84 (EPSG:4326) GeoJSON boundary and site features (when georeferenced).\n",
+        "- media/ : Original property photos, PDFs, deeds, and survey documents (when included).\n"
+    );
+    entries.push(("README_ARCHIVE.txt".to_string(), readme.as_bytes().to_vec()));
+    entries.push((
+        "Full_Property_Bundle.json".to_string(),
+        bundle_json.as_bytes().to_vec(),
+    ));
+    if let Some(gj) = boundary_geojson {
+        if !gj.trim().is_empty() {
+            entries.push(("Parcel_Boundary.geojson".to_string(), gj.as_bytes().to_vec()));
+        }
+    }
+    if db_path.is_file() {
+        let now_ns = std::time::SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let tmp_snap = std::env::temp_dir().join(format!(
+            "parcelcraft_zip_snap_{}_{now_ns}.db",
+            std::process::id()
+        ));
+        let _ = fs::remove_file(&tmp_snap);
+        let conn = open_property_db(db_path)?;
+        conn.execute(
+            "VACUUM INTO ?1",
+            rusqlite::params![tmp_snap.to_string_lossy().as_ref()],
+        )
+        .map_err(|e| format!("Archive SQLite snapshot failed: {e}"))?;
+        let db_bytes =
+            fs::read(&tmp_snap).map_err(|e| format!("Failed reading SQLite snapshot: {e}"))?;
+        let _ = fs::remove_file(&tmp_snap);
+        entries.push(("parcelcraft.db".to_string(), db_bytes));
+    }
+    if include_media {
+        for wf in collect_archivable_media_files(root) {
+            let full = root.join(&wf.rel_path);
+            if let Ok(bytes) = fs::read(&full) {
+                let entry_name = format!("media/{}", wf.rel_path.trim_start_matches('/'));
+                entries.push((entry_name, bytes));
+            }
+        }
+    }
+    let refs: Vec<(&str, &[u8])> = entries
+        .iter()
+        .map(|(n, d)| (n.as_str(), d.as_slice()))
+        .collect();
+    zip_archive::build_store_zip(&refs)
+}
+
+pub fn restore_property_zip_bytes_in_dir(
+    root: &Path,
+    db_path: &Path,
+    zip_bytes: &[u8],
+) -> Result<RestorePropertyArchiveResult, String> {
+    let entries = zip_archive::parse_store_zip(zip_bytes)?;
+    let db_entry = entries.get("parcelcraft.db");
+    let bundle_entry = entries.get("Full_Property_Bundle.json");
+    if db_entry.is_none() && bundle_entry.is_none() {
+        return Err(
+            "Archive does not contain parcelcraft.db or Full_Property_Bundle.json.".to_string(),
+        );
+    }
+
+    fs::create_dir_all(root)
+        .map_err(|e| format!("Failed creating property folder {}: {e}", root.display()))?;
+    let backup_dir = backups_dir_for(root);
+    fs::create_dir_all(&backup_dir)
+        .map_err(|e| format!("Failed creating backup folder {}: {e}", backup_dir.display()))?;
+
+    // Always capture an automatic pre-restore safety backup when an existing DB is present
+    let mut pre_restore_backup_path = String::new();
+    let mut pre_restore_rel_path = String::new();
+    if db_path.is_file() {
+        let ts = std::time::SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let pre_path = backup_dir.join(format!("parcelcraft_pre_restore_{ts}.db"));
+        if pre_path.exists() {
+            let _ = fs::remove_file(&pre_path);
+        }
+        let conn = open_property_db(db_path)?;
+        conn.execute(
+            "VACUUM INTO ?1",
+            rusqlite::params![pre_path.to_string_lossy().as_ref()],
+        )
+        .map_err(|e| format!("Failed creating pre-restore safety backup: {e}"))?;
+        pre_restore_rel_path = pre_path
+            .strip_prefix(root)
+            .map(|p| p.to_string_lossy().replace('\\', "/"))
+            .unwrap_or_else(|_| pre_path.to_string_lossy().replace('\\', "/"));
+        pre_restore_backup_path = pre_path.to_string_lossy().into_owned();
+    }
+
+    let mut restored_db = false;
+    if let Some(dbe_bytes) = db_entry {
+        let now_ns = std::time::SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let tmp_db = std::env::temp_dir().join(format!(
+            "parcelcraft_zip_restore_{}_{now_ns}.db",
+            std::process::id()
+        ));
+        fs::write(&tmp_db, dbe_bytes)
+            .map_err(|e| format!("Failed staging restored database: {e}"))?;
+        {
+            let check_conn = open_property_db(&tmp_db)?;
+            let check: String = check_conn
+                .query_row("PRAGMA quick_check;", [], |r| r.get(0))
+                .map_err(|e| format!("Restored database integrity check failed: {e}"))?;
+            if !check.eq_ignore_ascii_case("ok") {
+                let _ = fs::remove_file(&tmp_db);
+                return Err(format!("Archive database failed integrity check: {check}"));
+            }
+        }
+        if let Some(parent) = db_path.parent() {
+            fs::create_dir_all(parent)
+                .map_err(|e| format!("Failed creating DB parent folder: {e}"))?;
+        }
+        let wal = PathBuf::from(format!("{}-wal", db_path.display()));
+        let shm = PathBuf::from(format!("{}-shm", db_path.display()));
+        let _ = fs::remove_file(&wal);
+        let _ = fs::remove_file(&shm);
+        fs::copy(&tmp_db, db_path)
+            .map_err(|e| format!("Failed installing restored database: {e}"))?;
+        let _ = fs::remove_file(&tmp_db);
+        let _ = open_property_db(db_path)?;
+        restored_db = true;
+    }
+
+    let mut restored_media_files = 0usize;
+    for (entry_name, entry_data) in &entries {
+        let Some(rel_media) = entry_name.strip_prefix("media/") else {
+            continue;
+        };
+        let safe_rel = zip_archive::sanitize_zip_entry_name(rel_media)?;
+        if is_forbidden_export_ext(&safe_rel) {
+            continue;
+        }
+        let dest = root.join(&safe_rel);
+        if let Some(parent) = dest.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        if fs::write(&dest, entry_data).is_ok() {
+            restored_media_files += 1;
+        }
+    }
+
+    let bundle_json = bundle_entry
+        .and_then(|b| std::str::from_utf8(b).ok())
+        .map(|s| s.to_string());
+
+    Ok(RestorePropertyArchiveResult {
+        pre_restore_backup_path,
+        pre_restore_rel_path,
+        restored_db,
+        restored_media_files,
+        bundle_json,
     })
 }
 
@@ -1928,7 +2357,13 @@ fn save_workspace_cost_book(cost_book: CostBookData) -> Result<CostBookData, Str
 #[tauri::command]
 fn backup_workspace_metadata() -> Result<BackupResult, String> {
     let (root, db) = resolve_active_workspace_and_db()?;
-    backup_workspace_metadata_in_dir(&root, &db)
+    let cfg = load_app_settings_from_registry(&registry_db_path_default());
+    backup_workspace_metadata_with_mirror(
+        &root,
+        &db,
+        &cfg.backup_destination_dir,
+        cfg.backup_retention,
+    )
 }
 
 #[tauri::command]
@@ -1957,6 +2392,8 @@ fn restore_workspace_backup(filename: String) -> Result<BackupResult, String> {
         rel_path,
         file_count: 1,
         total_bytes: restored_bytes,
+        mirror_path: None,
+        mirror_warning: None,
     })
 }
 
@@ -1969,21 +2406,9 @@ fn get_workspace_health() -> Result<DbHealthReport, String> {
 #[tauri::command]
 fn ensure_daily_auto_backup(keep_latest: Option<usize>) -> Result<AutoBackupResult, String> {
     let (root, db) = resolve_active_workspace_and_db()?;
-    let keep = keep_latest.unwrap_or_else(|| {
-        load_app_settings_from_registry(&registry_db_path_default()).backup_retention
-    });
-    let (created_path, pruned_count) =
-        maybe_run_daily_auto_backup(&db, &backups_dir_for(&root), keep, 86400)?;
-    let rel_path = created_path.map(|p| {
-        p.strip_prefix(&root)
-            .map(|r| r.to_string_lossy().replace('\\', "/"))
-            .unwrap_or_else(|_| p.to_string_lossy().replace('\\', "/"))
-    });
-    Ok(AutoBackupResult {
-        created: rel_path.is_some(),
-        rel_path,
-        pruned_count,
-    })
+    let cfg = load_app_settings_from_registry(&registry_db_path_default());
+    let keep = keep_latest.unwrap_or(cfg.backup_retention);
+    ensure_daily_auto_backup_with_mirror(&root, &db, &cfg.backup_destination_dir, keep, 86400)
 }
 
 #[tauri::command]
@@ -1993,6 +2418,220 @@ fn prune_workspace_backups(keep_latest: Option<usize>) -> Result<usize, String> 
         load_app_settings_from_registry(&registry_db_path_default()).backup_retention
     });
     prune_old_db_backups(&backups_dir_for(&root), keep)
+}
+
+#[tauri::command]
+fn export_workspace_binary(
+    filename: String,
+    base64_payload: String,
+    subfolder: Option<String>,
+) -> Result<ExportFileResult, String> {
+    let (root, _) = resolve_active_workspace_and_db()?;
+    let b64 = base64_payload
+        .split_once(";base64,")
+        .map(|(_, rest)| rest)
+        .unwrap_or(base64_payload.as_str());
+    let bytes = decode_base64(b64)?;
+    if bytes.is_empty() {
+        return Err("Empty binary export payload".to_string());
+    }
+    export_binary_in_dir(&root, &filename, &bytes, subfolder.as_deref())
+}
+
+#[tauri::command]
+async fn pick_backup_destination_folder(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let (tx, rx) = std::sync::mpsc::channel();
+    app.dialog()
+        .file()
+        .set_title("Select Backup & Export Destination Folder")
+        .pick_folder(move |folder| {
+            let path = folder
+                .and_then(|f| f.into_path().ok())
+                .map(|p| p.to_string_lossy().into_owned());
+            let _ = tx.send(path);
+        });
+    tauri::async_runtime::spawn_blocking(move || rx.recv().unwrap_or(None))
+        .await
+        .map_err(|e| format!("Folder dialog error: {e}"))
+}
+
+#[tauri::command]
+async fn save_export_file_as(
+    app: tauri::AppHandle,
+    default_filename: String,
+    content: Option<String>,
+    base64_payload: Option<String>,
+    default_dir: Option<String>,
+) -> Result<Option<ExportFileResult>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    if is_forbidden_export_ext(&default_filename) {
+        return Err("Blocked saving executable or script file type.".to_string());
+    }
+    let cfg = load_app_settings_from_registry(&registry_db_path_default());
+    let initial_dir = default_dir
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| {
+            if !cfg.backup_destination_dir.trim().is_empty() {
+                Some(cfg.backup_destination_dir.clone())
+            } else {
+                None
+            }
+        });
+
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mut dlg = app
+        .dialog()
+        .file()
+        .set_title("Save Export / Backup File As")
+        .set_file_name(default_filename.trim());
+    if let Some(dir_str) = initial_dir {
+        let dir_path = PathBuf::from(dir_str.trim());
+        if dir_path.is_dir() {
+            dlg = dlg.set_directory(dir_path);
+        }
+    }
+    dlg.save_file(move |chosen| {
+        let path = chosen.and_then(|f| f.into_path().ok());
+        let _ = tx.send(path);
+    });
+    let chosen_path = tauri::async_runtime::spawn_blocking(move || rx.recv().unwrap_or(None))
+        .await
+        .map_err(|e| format!("Save As dialog error: {e}"))?;
+    let Some(target) = chosen_path else {
+        return Ok(None);
+    };
+    let saved = write_chosen_save_as_file(&target, content.as_deref(), base64_payload.as_deref())?;
+    Ok(Some(saved))
+}
+
+#[tauri::command]
+fn estimate_property_zip_archive() -> Result<PropertyArchiveEstimate, String> {
+    let (root, db) = resolve_active_workspace_and_db()?;
+    Ok(estimate_property_zip_in_dir(&root, &db))
+}
+
+#[tauri::command]
+async fn export_property_zip_archive(
+    app: tauri::AppHandle,
+    filename: String,
+    bundle_json: String,
+    boundary_geojson: Option<String>,
+    include_media: bool,
+    use_save_as: Option<bool>,
+) -> Result<Option<ExportFileResult>, String> {
+    let (root, db) = resolve_active_workspace_and_db()?;
+    let zip_bytes = build_property_zip_bytes_in_dir(
+        &root,
+        &db,
+        &bundle_json,
+        boundary_geojson.as_deref(),
+        include_media,
+    )?;
+    let cfg = load_app_settings_from_registry(&registry_db_path_default());
+
+    if use_save_as.unwrap_or(false) {
+        use tauri_plugin_dialog::DialogExt;
+        let (tx, rx) = std::sync::mpsc::channel();
+        let mut dlg = app
+            .dialog()
+            .file()
+            .set_title("Save Full Property Archive (.zip)")
+            .set_file_name(filename.trim());
+        if !cfg.backup_destination_dir.trim().is_empty() {
+            let dp = PathBuf::from(cfg.backup_destination_dir.trim());
+            if dp.is_dir() {
+                dlg = dlg.set_directory(dp);
+            }
+        }
+        dlg.save_file(move |chosen| {
+            let path = chosen.and_then(|f| f.into_path().ok());
+            let _ = tx.send(path);
+        });
+        let chosen_path = tauri::async_runtime::spawn_blocking(move || rx.recv().unwrap_or(None))
+            .await
+            .map_err(|e| format!("Save As dialog error: {e}"))?;
+        let Some(target) = chosen_path else {
+            return Ok(None);
+        };
+        if is_forbidden_export_ext(&target.to_string_lossy()) {
+            return Err("Blocked saving executable or script file type.".to_string());
+        }
+        fs::write(&target, &zip_bytes)
+            .map_err(|e| format!("Failed saving archive '{}': {e}", target.display()))?;
+        let rel = target
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or("archive.zip")
+            .to_string();
+        return Ok(Some(ExportFileResult {
+            saved_path: target.to_string_lossy().into_owned(),
+            rel_path: rel,
+            bytes: zip_bytes.len(),
+        }));
+    }
+
+    let local_saved = export_binary_in_dir(&root, &filename, &zip_bytes, Some("Backups"))?;
+    if !cfg.backup_destination_dir.trim().is_empty() {
+        let ext_dir = PathBuf::from(cfg.backup_destination_dir.trim());
+        if ext_dir.is_dir() {
+            if let Some(leaf) = Path::new(&local_saved.saved_path).file_name() {
+                let ext_target = ext_dir.join(leaf);
+                if fs::write(&ext_target, &zip_bytes).is_ok() {
+                    return Ok(Some(ExportFileResult {
+                        saved_path: ext_target.to_string_lossy().into_owned(),
+                        rel_path: local_saved.rel_path,
+                        bytes: zip_bytes.len(),
+                    }));
+                }
+            }
+        }
+    }
+    Ok(Some(local_saved))
+}
+
+#[tauri::command]
+async fn restore_property_zip_archive(
+    app: tauri::AppHandle,
+    zip_base64: Option<String>,
+) -> Result<Option<RestorePropertyArchiveResult>, String> {
+    let (root, db) = resolve_active_workspace_and_db()?;
+    let zip_bytes: Vec<u8> = if let Some(b64) = zip_base64 {
+        let payload = b64
+            .split_once(";base64,")
+            .map(|(_, rest)| rest)
+            .unwrap_or(b64.as_str());
+        decode_base64(payload)?
+    } else {
+        use tauri_plugin_dialog::DialogExt;
+        let cfg = load_app_settings_from_registry(&registry_db_path_default());
+        let (tx, rx) = std::sync::mpsc::channel();
+        let mut dlg = app
+            .dialog()
+            .file()
+            .set_title("Select Property Archive (.zip) to Restore")
+            .add_filter("ParcelCraft Property Archive", &["zip"]);
+        if !cfg.backup_destination_dir.trim().is_empty() {
+            let dp = PathBuf::from(cfg.backup_destination_dir.trim());
+            if dp.is_dir() {
+                dlg = dlg.set_directory(dp);
+            }
+        }
+        dlg.pick_file(move |chosen| {
+            let path = chosen.and_then(|f| f.into_path().ok());
+            let _ = tx.send(path);
+        });
+        let chosen_path = tauri::async_runtime::spawn_blocking(move || rx.recv().unwrap_or(None))
+            .await
+            .map_err(|e| format!("File picker error: {e}"))?;
+        let Some(src) = chosen_path else {
+            return Ok(None);
+        };
+        fs::read(&src).map_err(|e| format!("Failed reading archive '{}': {e}", src.display()))?
+    };
+
+    let restored = restore_property_zip_bytes_in_dir(&root, &db, &zip_bytes)?;
+    Ok(Some(restored))
 }
 
 #[tauri::command]
@@ -2385,6 +3024,12 @@ pub fn run() {
             get_workspace_health,
             ensure_daily_auto_backup,
             prune_workspace_backups,
+            export_workspace_binary,
+            pick_backup_destination_folder,
+            save_export_file_as,
+            estimate_property_zip_archive,
+            export_property_zip_archive,
+            restore_property_zip_archive,
             load_workspace_wbs_plan,
             save_workspace_wbs_plan,
             load_workspace_wbs_state,
@@ -2648,6 +3293,7 @@ mod tests {
                 owner_email: "alex@example.com".to_string(),
                 owner_phone: "555-0100".to_string(),
                 default_properties_dir: "C:\\Properties".to_string(),
+                backup_destination_dir: "D:\\CloudSync\\ParcelCraftBackups".to_string(),
                 default_labor_rate: 75.0,
                 preferred_units: "metric".to_string(),
                 backup_retention: 12,
@@ -2657,6 +3303,7 @@ mod tests {
         assert_eq!(saved_cfg.owner_name, "Alex Rivera");
         let loaded_cfg = load_app_settings_from_registry(&reg);
         assert_eq!(loaded_cfg.owner_email, "alex@example.com");
+        assert_eq!(loaded_cfg.backup_destination_dir, "D:\\CloudSync\\ParcelCraftBackups");
         assert_eq!(loaded_cfg.default_labor_rate, 75.0);
         assert_eq!(loaded_cfg.preferred_units, "metric");
         assert_eq!(loaded_cfg.backup_retention, 12);
@@ -3062,6 +3709,146 @@ mod tests {
         assert!(list_properties_db(&reg).unwrap().is_empty());
         assert!(!managed_dir.exists(), "app-managed Properties folder should be removed when checked");
         assert!(external_dir.join("keep_drive.txt").is_file(), "external folder must never be deleted");
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn gis_3d_ical_and_zip_export_extensions_allowed_while_scripts_blocked() {
+        let tmp = std::env::temp_dir().join(format!("parcelcraft_std_exports_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+
+        for (fname, body, sub) in [
+            ("parcel.geojson", r#"{"type":"FeatureCollection","features":[]}"#, Some("GIS")),
+            ("parcel.kml", "<kml></kml>", Some("GIS")),
+            ("walk.gpx", "<gpx></gpx>", Some("GIS")),
+            ("maintenance.ics", "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n", Some("Calendar")),
+            ("model.obj", "v 0 0 0\n", Some("3D")),
+            ("model.gltf", r#"{"asset":{"version":"2.0"}}"#, Some("3D")),
+        ] {
+            let saved = export_file_in_dir(&tmp, fname, body, sub).unwrap();
+            assert!(Path::new(&saved.saved_path).is_file());
+        }
+        let glb = export_binary_in_dir(&tmp, "scene.glb", b"glTF\x02\x00\x00\x00", Some("3D")).unwrap();
+        assert!(Path::new(&glb.saved_path).is_file());
+        let zip_res = export_binary_in_dir(&tmp, "archive.zip", b"PK\x05\x06", Some("Backups")).unwrap();
+        assert!(Path::new(&zip_res.saved_path).is_file());
+
+        // Save As writer works on chosen path and blocks executables
+        let custom_out = tmp.join("CloudFolder").join("Portable_Backup.json");
+        let saved_as = write_chosen_save_as_file(&custom_out, Some(r#"{"ok":true}"#), None).unwrap();
+        assert_eq!(saved_as.rel_path, "Portable_Backup.json");
+        assert!(custom_out.is_file());
+        assert!(write_chosen_save_as_file(&tmp.join("evil.bat"), Some("echo 1"), None).is_err());
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn external_backup_mirror_prunes_only_parcelcraft_snapshots_and_handles_offline_drive() {
+        let tmp = std::env::temp_dir().join(format!("parcelcraft_mirror_bk_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let ws = tmp.join("LocalProperty");
+        let ext_cloud = tmp.join("ExternalCloudSync");
+        fs::create_dir_all(&ws).unwrap();
+        fs::create_dir_all(&ext_cloud).unwrap();
+
+        let db = resolve_property_db_path(&ws);
+        let mut prof = PropertyProfile::default();
+        prof.name = "River Bend".to_string();
+        save_profile_db(&db, &prof).unwrap();
+
+        // Seed unrelated user files in the external cloud folder — they must NEVER be touched
+        fs::write(ext_cloud.join("family_taxes.pdf"), b"unrelated pdf").unwrap();
+        fs::write(ext_cloud.join("other_project.db"), b"unrelated sqlite").unwrap();
+        for idx in 0..5 {
+            fs::write(
+                ext_cloud.join(format!("parcelcraft_auto_100{idx}.db")),
+                b"old snapshot",
+            )
+            .unwrap();
+        }
+
+        let res = backup_workspace_metadata_with_mirror(
+            &ws,
+            &db,
+            &ext_cloud.to_string_lossy(),
+            3,
+        )
+        .unwrap();
+        assert!(res.mirror_path.is_some(), "expected mirrored snapshot path");
+        assert!(res.mirror_warning.is_none());
+        assert!(ext_cloud.join("family_taxes.pdf").is_file(), "unrelated PDF must be untouched");
+        assert!(ext_cloud.join("other_project.db").is_file(), "non-parcelcraft .db must be untouched");
+
+        let mirrored_pc_dbs: Vec<_> = fs::read_dir(&ext_cloud)
+            .unwrap()
+            .flatten()
+            .filter(|e| {
+                let n = e.file_name().to_string_lossy().to_ascii_lowercase();
+                n.starts_with("parcelcraft_") && n.ends_with(".db")
+            })
+            .collect();
+        assert_eq!(mirrored_pc_dbs.len(), 3, "retention limit 3 must prune only parcelcraft_*.db");
+
+        // Offline / disconnected external mount: local backup succeeds and returns plain-English warning
+        let offline_mount = tmp.join("UnpluggedUSBDrive").join("SubFolder").join("Backups");
+        let res_offline = backup_workspace_metadata_with_mirror(
+            &ws,
+            &db,
+            &offline_mount.to_string_lossy(),
+            3,
+        )
+        .unwrap();
+        assert!(Path::new(&res_offline.backup_dir).is_file(), "local backup must still succeed");
+        assert!(res_offline.mirror_path.is_none());
+        let warn = res_offline.mirror_warning.expect("expected offline warning");
+        assert!(warn.contains("Local backup saved"));
+        assert!(warn.contains("UnpluggedUSBDrive"));
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn portable_property_zip_archive_round_trips_db_media_and_creates_pre_restore_safety_backup() {
+        let tmp = std::env::temp_dir().join(format!("parcelcraft_zip_e2e_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let ws = tmp.join("SourceHomestead");
+        fs::create_dir_all(ws.join("Photos")).unwrap();
+        fs::create_dir_all(ws.join("Legal")).unwrap();
+        fs::write(ws.join("Photos").join("south_barn.jpg"), b"\xFF\xD8\xFF\xD9").unwrap();
+        fs::write(ws.join("Legal").join("warranty_deed.pdf"), b"%PDF-1.4 sample").unwrap();
+
+        let db = resolve_property_db_path(&ws);
+        let mut prof = PropertyProfile::default();
+        prof.name = "Birch Hollow".to_string();
+        prof.acreage = 24.5;
+        save_profile_db(&db, &prof).unwrap();
+
+        let est = estimate_property_zip_in_dir(&ws, &db);
+        assert!(est.db_bytes > 0);
+        assert_eq!(est.media_file_count, 2);
+        assert!(est.estimated_zip_bytes_with_media > est.estimated_zip_bytes_core);
+
+        let bundle_json = r#"{"$schema":"https://parcelcraft.app/schemas/property-bundle-2026-12.schema.json","profile":{"name":"Birch Hollow"}}"#;
+        let geojson = r#"{"type":"FeatureCollection","features":[]}"#;
+        let zip_bytes = build_property_zip_bytes_in_dir(&ws, &db, bundle_json, Some(geojson), true).unwrap();
+        assert!(zip_bytes.len() > 200);
+
+        // Mutate live workspace to verify restore brings back original DB + media and saves pre-restore snapshot
+        prof.name = "Accidental Edit".to_string();
+        save_profile_db(&db, &prof).unwrap();
+        let _ = fs::remove_file(ws.join("Photos").join("south_barn.jpg"));
+
+        let restored = restore_property_zip_bytes_in_dir(&ws, &db, &zip_bytes).unwrap();
+        assert!(restored.restored_db);
+        assert_eq!(restored.restored_media_files, 2);
+        assert!(!restored.pre_restore_backup_path.is_empty());
+        assert!(Path::new(&restored.pre_restore_backup_path).is_file());
+        assert!(restored.bundle_json.unwrap().contains("property-bundle-2026-12.schema.json"));
+        assert_eq!(get_profile_db(&db).unwrap().name, "Birch Hollow");
+        assert!(ws.join("Photos").join("south_barn.jpg").is_file());
 
         let _ = fs::remove_dir_all(&tmp);
     }

@@ -67,7 +67,7 @@ let state = {
     satGround: true, xrayGround: false, fences: true, furniture: true,
     waterBlue: true, waterRed: true, septicLp: true, electrical: true,
     interiorMep: true, mepXray: false,
-    contours: false, runoff: false, setbacks: false
+    contours: false, runoff: false, setbacks: false, plowMarkers: true
   },
   leftTab: null,
   inspectorOpen: false,
@@ -1249,7 +1249,7 @@ function getParcelCraftDiagnostics() {
   const rooms = typeof getPropertyRoomsList === "function" ? (getPropertyRoomsList() || []) : [];
   const scens = (typeof SCEN_STATE !== "undefined" && Array.isArray(SCEN_STATE.scenarios)) ? SCEN_STATE.scenarios : [];
   return {
-    version: (typeof window !== "undefined" && window.__PARCELCRAFT_BUILD_VERSION) || "7.5.0",
+    version: (typeof window !== "undefined" && window.__PARCELCRAFT_BUILD_VERSION) || "7.6.0",
     activeWorkspace: typeof getActiveWorkspace === "function" ? getActiveWorkspace() : "3d",
     structureCount: structs.length,
     roomCount: rooms.length,
