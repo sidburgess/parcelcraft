@@ -1069,14 +1069,19 @@
       const [e1, n1] = corners[i + 1];
       const len = Math.hypot(e1 - e0, n1 - n0);
       if (len < 1) continue;
-      const mx = (sx(e0) + sx(e1)) * 0.5;
-      const my = (sy(n0) + sy(n1)) * 0.5;
-      edgeLabels.push(`<text x="${mx.toFixed(1)}" y="${(my - 4).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--foreground)">${Math.round(len)}'</text>`);
+      const x0p = sx(e0), y0p = sy(n0), x1p = sx(e1), y1p = sy(n1);
+      const mx = (x0p + x1p) * 0.5;
+      const my = (y0p + y1p) * 0.5;
+      const isVert = Math.abs(y1p - y0p) > Math.abs(x1p - x0p) * 1.3;
+      const lx = isVert ? (mx < width * 0.5 ? mx - 6 : mx + 6) : mx;
+      const ly = isVert ? my + 3 : (my < height * 0.5 ? my - 5 : my + 11);
+      const lAnchor = isVert ? (mx < width * 0.5 ? "end" : "start") : "middle";
+      edgeLabels.push(`<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${lAnchor}" font-size="10" font-weight="600" font-family="Inter, 'Segoe UI Variable Text', system-ui, sans-serif" style="paint-order:stroke; stroke:var(--background); stroke-width:3px; stroke-linejoin:round;" fill="var(--foreground)">${Math.round(len)}'</text>`);
     }
 
     const lastPt = traverse.vertices[traverse.vertices.length - 1];
     const gapLine = traverse.closureErrorFt > 1.0
-      ? `<line x1="${sx(lastPt[0]).toFixed(1)}" y1="${sy(lastPt[1]).toFixed(1)}" x2="${sx(0).toFixed(1)}" y2="${sy(0).toFixed(1)}" stroke="#dc2626" stroke-width="2" stroke-dasharray="5,3"/>`
+      ? `<line x1="${sx(lastPt[0]).toFixed(1)}" y1="${sy(lastPt[1]).toFixed(1)}" x2="${sx(0).toFixed(1)}" y2="${sy(0).toFixed(1)}" stroke="var(--accent-red)" stroke-width="2" stroke-dasharray="5,3"/>`
       : "";
 
     const dots = corners.slice(0, -1).map(([e, n], idx) => (
@@ -1085,13 +1090,13 @@
 
     return `<svg viewBox="0 0 ${width} ${height}" width="100%" height="${height}" style="display:block; background:var(--background); border:1px solid var(--border); border-radius:8px;">
       <g transform="translate(${width - 26}, 24)">
-        <polygon points="0,-12 5,4 0,1 -5,4" fill="#0f172a" stroke="var(--foreground)" stroke-width="0.6"/>
-        <text y="-14" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--foreground)">N</text>
+        <polygon points="0,-12 5,4 0,1 -5,4" fill="#dc2626" stroke="var(--foreground)" stroke-width="0.5"/>
+        <text y="-14" text-anchor="middle" font-size="9" font-weight="600" font-family="Inter, 'Segoe UI Variable Text', system-ui, sans-serif" fill="var(--foreground)">N</text>
       </g>
       <polygon points="${polyPts}" fill="rgba(249,115,22,0.16)" stroke="#f97316" stroke-width="2.2" stroke-linejoin="round"/>
       ${gapLine}
       ${dots}
-      <text x="${(sx(0) + 7).toFixed(1)}" y="${(sy(0) + 4).toFixed(1)}" font-size="9.5" font-weight="700" fill="#15803d">POB</text>
+      <text x="${(sx(0) + 7).toFixed(1)}" y="${(sy(0) + 4).toFixed(1)}" font-size="10" font-weight="600" font-family="Inter, 'Segoe UI Variable Text', system-ui, sans-serif" style="paint-order:stroke; stroke:var(--background); stroke-width:3px; stroke-linejoin:round;" fill="var(--accent-green)">POB</text>
       ${edgeLabels.join("")}
     </svg>`;
   }
@@ -1153,12 +1158,12 @@
     const cLabel = trav.closureStatus === "closed"
       ? `Closed (${trav.closureErrorFt.toFixed(2)}')`
       : (trav.closureStatus === "minor_gap" ? `Minor Gap (${trav.closureErrorFt.toFixed(2)}')` : `Check Calls (${trav.closureErrorFt.toFixed(2)}' gap)`);
-    const cCol = trav.closureStatus === "closed" ? "#15803d" : (trav.closureStatus === "minor_gap" ? "#b45309" : "#dc2626");
+    const cCol = trav.closureStatus === "closed" ? "var(--accent-green)" : (trav.closureStatus === "minor_gap" ? "var(--accent-amber)" : "var(--accent-red)");
     return `
       <span class="gap-chip"><strong>Area:</strong> ${trav.acreage.toFixed(2)} ac (${trav.areaSqFt.toLocaleString()} sq ft)</span>
       <span class="gap-chip"><strong>Span:</strong> ${Math.round(trav.spanWFt).toLocaleString()}' × ${Math.round(trav.spanNFt).toLocaleString()}'</span>
       <span class="gap-chip"><strong>Perim:</strong> ${Math.round(trav.perimeterFt).toLocaleString()}'</span>
-      <span class="gap-chip" style="border-color:${cCol}; color:${cCol}; font-weight:700;">${cLabel}</span>`;
+      <span class="gap-chip" style="border-color:${cCol}; color:${cCol}; font-weight:600;">${cLabel}</span>`;
   }
 
   function _renderDeedCallRowsHtml(calls) {

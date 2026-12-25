@@ -453,7 +453,7 @@ function _renderOnbDeedPreviewHtml(parsed) {
     <div class="onb-deed-svg">${svgHtml}</div>
     <div class="onb-deed-metrics" style="display:flex; flex-wrap:wrap; gap:5px; margin-top:5px;">
       <span class="gap-chip"><strong>Acreage:</strong> ${trav.acreage.toFixed(2)} ac (${trav.areaSqFt.toLocaleString()} sq ft)</span>
-      <span class="gap-chip" style="border-color:${cColor}; color:${cColor}; font-weight:700;"><strong>Closure:</strong> ${_onbEsc(cLabel)}</span>
+      <span class="gap-chip" style="border-color:${cColor}; color:${cColor}; font-weight:600;"><strong>Closure:</strong> ${_onbEsc(cLabel)}</span>
       <span class="gap-chip">${Math.round(trav.spanWFt).toLocaleString()}' × ${Math.round(trav.spanNFt).toLocaleString()}'</span>
     </div>
     <div class="equip-meta onb-deed-summary" style="margin-top:3px;">${_onbEsc(parsed.summary)}</div>`;
@@ -805,13 +805,13 @@ function renderOnboardingWizard() {
       </button>`).join("");
     bodyEl.innerHTML = `
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-        <label class="pc-field">Property name
+        <label class="pc-field"><span>Property name</span>
           <input type="text" class="build-input onb-in-name" value="${_onbEsc(_onbDraft.name)}" placeholder="e.g., Oak Ridge Homestead" />
         </label>
-        <label class="pc-field">Owner names <span style="font-weight:400; color:var(--muted-foreground);">(optional)</span>
+        <label class="pc-field"><span>Owner names <span style="font-weight:400; color:var(--muted-foreground);">(optional)</span></span>
           <input type="text" class="build-input onb-in-owners" value="${_onbEsc(_onbDraft.owners)}" placeholder="Optional" />
         </label>
-        <label class="pc-field" style="grid-column:span 2;">Street address or location <span style="font-weight:400; color:var(--muted-foreground);">(optional)</span>
+        <label class="pc-field" style="grid-column:span 2;"><span>Street address or location <span style="font-weight:400; color:var(--muted-foreground);">(optional)</span></span>
           <input type="text" class="build-input onb-in-addr" value="${_onbEsc(_onbDraft.address)}" placeholder="Optional street address or town" />
         </label>
       </div>
@@ -823,8 +823,8 @@ function renderOnboardingWizard() {
             <button type="button" class="seg-btn" data-active="${isDeedMode}" onclick="setOnbLandModeUI('deed')">Legal description</button>
           </div>
         </div>
-        <div class="onb-grid-2" style="grid-template-columns:repeat(4,1fr); margin-bottom:10px;">${lotCards}</div>
-        <div class="pc-set-card onb-deed-intake-card" data-selected="${isDeedMode}" style="${isDeedMode ? "border-color:var(--primary);" : ""}">
+        <div class="onb-grid-2" style="grid-template-columns:repeat(4,1fr); margin-bottom:10px; ${isDeedMode ? "display:none;" : ""}">${lotCards}</div>
+        <div class="pc-set-card onb-deed-intake-card" data-selected="${isDeedMode}" style="${isDeedMode ? "border-color:var(--primary);" : "display:none;"}">
           <div class="pc-card-head">
             <div>
               <h3 class="pc-card-title">Start from a legal description (text, deed photo, or PDF)</h3>

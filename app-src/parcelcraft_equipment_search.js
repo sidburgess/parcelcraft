@@ -125,6 +125,13 @@ function exportBomCsv() {
 
 let _showAddEquipForm = false;
 
+const SAMPLE_BROWSER_EQUIPMENT = [
+  { priority: "SAFETY", code: "EQ-PNL-1", name: "100A Legacy Main Breaker Panel", location: "Main Residence · Basement Utility Wall", makeModel: "100A 2-Pole Main Service Panel", feed: "Main Meter · Overhead Service Drop", notes: "Scheduled for 200A modern copper-bus service upgrade", itemId: "HOUSE", partId: "" },
+  { priority: "ACTIVE", code: "EQ-PNL-2", name: "100A Detached Garage Sub-Panel", location: "Detached Garage · East Wall", makeModel: "100A Copper-Bus Shop Sub-Panel", feed: "Buried SER Feeder Trench", notes: "Feeds 20A GFCI workbench outlets and 240V compressor circuit", itemId: "GARAGE", partId: "" },
+  { priority: "MAINTENANCE", code: "EQ-WELL-1", name: "Submersible Well Pressure Tank & Switch", location: "Main Residence · Basement Mechanical", makeModel: "44-Gallon Diaphragm Tank (40/60 PSI)", feed: "Main Panel · Slot 4 (20A)", notes: "Check air pre-charge pressure annually before winter", itemId: "HOUSE", partId: "" },
+  { priority: "ACTIVE", code: "EQ-HVAC-1", name: "Forced-Air Furnace & Air Handler", location: "Main Residence · Basement Mechanical", makeModel: "High-Efficiency Condensing Furnace", feed: "Main Panel · Dedicated 15A Branch", notes: "Uses 16×25×4 pleated MERV-11 media filter", itemId: "HOUSE", partId: "" }
+];
+
 function getEquipmentRegisterList() {
   const root = typeof window !== "undefined" ? window : globalThis;
   if (Array.isArray(root.__activePropertyEquipment) && root.__activePropertyEquipment.length > 0) {
@@ -132,6 +139,10 @@ function getEquipmentRegisterList() {
   }
   if (root.__parcelCraftActiveRichPack && Array.isArray(root.__parcelCraftActiveRichPack.EQUIPMENT_REGISTER)) {
     return root.__parcelCraftActiveRichPack.EQUIPMENT_REGISTER;
+  }
+  const isDesk = typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime();
+  if (!isDesk && typeof getDisplayPropertyName === "function" && getDisplayPropertyName() === "Sample Property") {
+    return SAMPLE_BROWSER_EQUIPMENT;
   }
   return Array.isArray(root.__activePropertyEquipment) ? root.__activePropertyEquipment : [];
 }

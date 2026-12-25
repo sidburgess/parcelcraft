@@ -709,7 +709,7 @@ function getContextCoachMessage(ctx) {
   if (c.plannerOpen && !c.baselineLocked && c.activeTool && c.activeTool !== "select") {
     const tLabel = c.toolLabel || c.activeTool;
     if (c.toolMode === "demo") {
-      return { badge: "DEMO", badgeColor: "#ef4444", text: "Click any existing As-Built wall, panel, or fixture to mark/unmark for demolition", keys: ["Click Item", "Esc Select"] };
+      return { badge: "DEMO", badgeColor: "#b91c1c", text: "Click any existing As-Built wall, panel, or fixture to mark/unmark for demolition", keys: ["Click Item", "Esc Select"] };
     }
     if (c.toolMode === "point1") {
       return {
@@ -808,6 +808,7 @@ function updateContextCoach() {
 
   badgeEl.textContent = info.badge;
   badgeEl.style.background = info.badgeColor;
+  badgeEl.style.color = ["#10b981", "#f59e0b", "#38bdf8", "#06b6d4", "#fbbf24", "#34d399"].includes(info.badgeColor) ? "#0f172a" : "#ffffff";
   textEl.textContent = info.text;
   keysEl.innerHTML = info.keys.map(k => `<span class="coach-kbd">${escGuide(k)}</span>`).join("");
 }

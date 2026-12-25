@@ -233,7 +233,7 @@ pub fn list_model_catalog_in_dir(models_dir: &Path) -> Vec<LocalModelCatalogEntr
         ),
         (
             "qwen3-8b-q4",
-            "Recommended (Qwen3 8B Q4)",
+            "Balanced Desktop (Qwen3 8B Q4)",
             "balanced",
             "qwen3-8b-instruct-q4_k_m.gguf",
             5.2,

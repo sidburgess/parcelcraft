@@ -2711,15 +2711,15 @@ check("120. Setup Wizard legal description intake & single/multi-page PDF deed s
   assert.equal(wizStructs.length, 2);
 });
 
-check("121. Keyboard arrow-key navigation & focus restoration for top-bar custom dropdowns + v7.4.0 version parity", () => {
+check("121. Keyboard arrow-key navigation & focus restoration for top-bar custom dropdowns + v7.5.0 version parity", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, "package.json"), "utf8"));
   const tauriConf = JSON.parse(fs.readFileSync(path.join(rootDir, "src-tauri", "tauri.conf.json"), "utf8"));
   const cargoToml = fs.readFileSync(path.join(rootDir, "src-tauri", "Cargo.toml"), "utf8");
   const bridgeSrc = fs.readFileSync(path.join(rootDir, "app-src", "tauri_desktop_bridge.js"), "utf8");
-  assert.equal(pkg.version, "7.4.0");
-  assert.equal(tauriConf.version, "7.4.0");
-  assert.match(cargoToml, /version\s*=\s*"7\.4\.0"/);
-  assert.match(bridgeSrc, /version:\s*"7\.4\.0"/);
+  assert.equal(pkg.version, "7.5.0");
+  assert.equal(tauriConf.version, "7.5.0");
+  assert.match(cargoToml, /version\s*=\s*"7\.5\.0"/);
+  assert.match(bridgeSrc, /version:\s*"7\.5\.0"/);
 
   const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
   assert.match(html, /id="preset-picker-wrap"[^>]*onkeydown="handleTopDropdownKeydown\(event, 'preset'\)"/);
@@ -3814,4 +3814,43 @@ check("136. v7.4.0 Principal UI craft audit: scroll-padding, centered search, ho
   assert.doesNotMatch(guidesSrc, /Panels ›/);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 136 test groups passed.`);
+check("137. v7.5.0 Typography architecture & 3-pass multi-theme craft gates (bundled Inter Variable, 400/500/600 ladder, scoped user-select, de-collided SVG & Before/After)", () => {
+  const fontAsset = path.join(rootDir, "assets", "fonts", "InterVariable-latin.woff2");
+  const distFont = path.join(rootDir, "dist", "InterVariable-latin.woff2");
+  const distHtml = fs.readFileSync(path.join(rootDir, "dist", "index.html"), "utf8");
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const engSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_engineering_cad.js"), "utf8");
+  const mcSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_media_contractor.js"), "utf8");
+  const guidesSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_guides_coach.js"), "utf8");
+  const wbsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_wbs_portfolio.js"), "utf8");
+  const deedSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_deed_parser.js"), "utf8");
+
+  // 1. Offline bundled Inter 4.0 Variable font + @font-face + optical sizing + OpenType UI features
+  assert.ok(fs.existsSync(fontAsset) && fs.statSync(fontAsset).size > 100000, "Expected assets/fonts/InterVariable-latin.woff2 > 100 KB");
+  assert.ok(fs.existsSync(distFont) && fs.statSync(distFont).size > 100000, "Expected dist/InterVariable-latin.woff2 copied during build:web");
+  assert.match(distHtml, /@font-face\s*\{\s*font-family:\s*"Inter";\s*src:\s*url\("\.\/InterVariable-latin\.woff2"\)\s*format\("woff2"\);/);
+  assert.match(html, /font-optical-sizing:\s*auto/);
+  assert.match(html, /"cv02"\s*1,\s*"cv03"\s*1,\s*"cv04"\s*1,\s*"cv11"\s*1/);
+
+  // 2. Scoped user-select, 400/500/600 weight cap on strong/b, text-wrap balance/pretty & proportional tabular-nums on HUD coords
+  assert.doesNotMatch(html, /html,\s*body\s*\{[^}]*user-select:\s*none/, "Global html/body user-select: none must not lock page/card copy");
+  assert.match(html, /\.top-bar,\s*\.icon-rail,\s*#viewport,\s*canvas\s*\{\s*user-select:\s*none;/);
+  assert.match(html, /strong,\s*b\s*\{\s*font-weight:\s*600;\s*\}/);
+  assert.match(html, /text-wrap:\s*balance/);
+  assert.match(html, /text-wrap:\s*pretty/);
+  assert.match(html, /id="cursor-coords"[^>]*font-variant-numeric:\s*tabular-nums/);
+  assert.match(html, /\.sidebar-toggle-btn\s*\{[^}]*padding:\s*0;/);
+
+  // 3. Pass 1-3 craft fixes: Before-left/After-right comparator, de-collided 2D SVG & deed labels, WCAG-AA coach badge & human-friendly Add project selects
+  assert.match(mcSrc, /clip-path:inset\(0 0 0 \$\{pct\}%\)/);
+  assert.match(mcSrc, /function _makeBaPlaceholderSvg\(side, mode\)/);
+  assert.match(engSrc, /const placedPtLabels = \[\];/);
+  assert.match(engSrc, /paint-order:stroke;/);
+  assert.match(deedSrc, /paint-order:stroke;/);
+  assert.match(guidesSrc, /badgeEl\.style\.color\s*=/);
+  assert.match(wbsSrc, /<select class="build-select wbs-f-struct">/);
+  assert.match(wbsSrc, /<select class="build-select wbs-f-prereq">/);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 137 test groups passed.`);
+

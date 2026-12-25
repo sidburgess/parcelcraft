@@ -139,8 +139,21 @@ Avoid thick rainbow-bordered floating cards or nested scrollboxes. Compose pages
 
 ## 4. Typography, Layout & Viewport Budgets
 
-- **Root Type Scales:** Standard (`15px`) and Large (`17px` via `html.text-large`).
-- **Minimum Font Floor:** Keep all UI copy at `>= 12px` (`12.5px+` preferred for form labels and metadata). Never introduce `10px` or `11px` UI text.
+- **Bundled Offline Variable Typeface (`Inter 4.0 Variable`):** ParcelCraft bundles `assets/fonts/InterVariable-latin.woff2` (`dist/InterVariable-latin.woff2`) via `@font-face` (`font-display: block`, `font-weight: 100 900`, `opsz` + `wght` axes) with `font-optical-sizing: auto` and OpenType disambiguation (`"cv02" 1, "cv03" 1, "cv04" 1, "cv11" 1`). Zero network requests are ever made; Windows, macOS, and Linux render identical optical letterforms and native `500` Medium / `600` SemiBold weights.
+- **Root Type Scales & 6-Step `rem` Role Ladder:** Standard (`15px`) and Large (`17px` via `html.text-large`). All workspace copy resolves to 6 disciplined `rem` steps:
+  - `--pc-fs-xs: 0.8rem` (`12px` / `13.6px`) — Badges, metadata captions, compact 3D drawer controls, uppercase section labels (`letter-spacing: 0.05em`).
+  - `--pc-fs-sm: 0.8667rem` (`13px` / `14.7px`) — Buttons, tabs, sidebar labels, descriptions, table cells, form inputs inside `.ws-page`.
+  - `--pc-fs-base: 0.9333rem` (`14px` / `15.9px`) — Primary record names, sheet headers, Settings group titles, workspace subtitles.
+  - `--pc-fs-md: 1.0667rem` (`16px` / `18.1px`) — Card and subpage section titles (`letter-spacing: -0.01em`).
+  - `--pc-fs-lg: 1.3333rem` (`20px` / `22.7px`) — KPI metric numerals (`.pc-metric-val`, `.pc-kpi-val`) and modal titles (`letter-spacing: -0.02em`).
+  - `--pc-fs-xl: 1.5333rem` (`23px` / `26.1px`) — Full-page workspace `<h1>` titles (`.ws-page .ws-title`, `letter-spacing: -0.02em`).
+- **3-Weight Hierarchy (`400 / 500 / 600` — Zero `700` Bold Soup):**
+  - `400` Regular for body prose, descriptions, metadata, and input values.
+  - `500` Medium for buttons, tabs, form labels (`.pc-field`), table headers, and status indicators.
+  - `600` SemiBold for headings, primary record titles, active tabs, KPI numerals, and `strong, b` inline emphasis.
+- **Proportional `tabular-nums` Over Monospace:** Numbers, prices, percentages, dimensions, and 3D HUD coordinate readouts (`#cursor-coords`, `.pc-num`, `.pc-metric-val`, `.ot-stat`, `.ot-qty`, `.datum-val`) use `var(--font-sans)` with `font-variant-numeric: tabular-nums`. Reserve `var(--font-mono)` strictly for `<kbd>` shortcut chips, filesystem paths (`.pc-mono-path`, `.pc-item-row-path`), `<code>`, and raw metes-and-bounds survey textareas.
+- **Measure Caps, Rag Control & Copyable Text:** Cap multi-line prose/descriptions at `66ch–72ch` with `text-wrap: pretty` (eliminating 1-word orphan lines) and apply `text-wrap: balance` to headings and centered empty states. Keep `user-select: text` across all workspace pages, inspector cards, and tables (`user-select: none` is scoped strictly to `.top-bar, .icon-rail, #viewport, canvas`).
+- **Minimum Font Floor:** Keep all UI copy at `>= 12px`. Never introduce `10px` or `11px` DOM UI text.
 - **Stacked Form Controls:** Always stack `<label class="pc-field">` above full-width `.build-input` / `.build-select` / `textarea` controls with symmetric vertical padding — never combine fixed `height` with `padding: 0`, and always use direct `<input type="number">` fields for budgets/currencies rather than clamped sliders.
 - **Top Bar & Horizontal Scroll Budget at `1024×768`:** Top-bar right edge `<= 1024px`, top-bar buttons `30px` tall single-line, and `document.documentElement.scrollWidth <= 1024` across all 4 combinations (`Simple/Pro × Standard/Large`) on every workspace page.
 

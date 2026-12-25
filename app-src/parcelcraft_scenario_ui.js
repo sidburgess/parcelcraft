@@ -767,7 +767,7 @@ function renderBuildToolsUI() {
           z0: it.dz0 || 0, z1: it.dz1 !== undefined ? it.dz1 : 8
         }).matCost;
       });
-      return `<button onclick="placeBuildKitAtView('${escHtml(k.id)}')" class="kit-card-btn" title="${escHtml(k.desc)}"><span class="kit-card-title">+ ${escHtml(k.label)}</span><span class="kit-card-meta">${k.items.length} pcs · ~\$${kitCost.toLocaleString()}</span></button>`;
+      return `<button onclick="placeBuildKitAtView('${escHtml(k.id)}')" class="kit-card-btn" title="${escHtml(k.desc)}"><span class="kit-card-title">${escHtml(k.label)}</span><span class="kit-card-meta">${k.items.length} pcs · ~\$${kitCost.toLocaleString()}</span></button>`;
     }).join("") || `<span style="font-size:12px; color:var(--muted-foreground);">No kits for this trade</span>`;
   }
   if (typeof updateContextCoach === "function") updateContextCoach();
@@ -1358,9 +1358,9 @@ function buildSelectedProposedCardHtml() {
       </div>
       <div style="margin-bottom:6px;">
         <div style="font-size:12px; color:var(--muted-foreground); margin-bottom:2px;">Notes &amp; Details</div>
-        <input id="prop-edit-notes" type="text" class="build-input" value="${escHtml(el.notes || "")}" placeholder="e.g., 20A GFCI outlet, pressure-treated lumber..." onchange="updateSelectedProposedField('notes', this.value)" />
+        <input id="prop-edit-notes" type="text" class="build-input" value="${escHtml(el.notes || "")}" placeholder="e.g., 20A GFCI outlet, pressure-treated lumber…" onchange="updateSelectedProposedField('notes', this.value)" />
       </div>
-      <div style="font-size:12px; margin-bottom:6px; font-family:ui-monospace,SFMono-Regular,Consolas,monospace;">Estimate: ${escHtml(tk.summary)} · ${tk.laborHrs}h DIY</div>
+      <div class="pc-num" style="font-size:12px; margin-bottom:6px;">Estimate: ${escHtml(tk.summary)} · ${tk.laborHrs}h DIY</div>
       ${vertexHint}
       ${polyBtns}
       <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap; margin-bottom:4px;">
@@ -1385,9 +1385,9 @@ function buildSelectedProposedCardHtml() {
         <button onclick="rotateSelectedProposed(90)" class="ot-chip">&#8635; +90&deg;</button>
       </div>
       <div class="seg-grid c3">
-        <button onclick="startMoveProposedElement3D('${escHtml(el.id)}')" style="${isMoving3d ? "background:#38bdf8; color:#0f172a; font-weight:700;" : ""}">${isMoving3d ? "Cancel Move" : "Move in 3D"}</button>
+        <button onclick="startMoveProposedElement3D('${escHtml(el.id)}')" style="${isMoving3d ? "background:#38bdf8; color:#0f172a; font-weight:600;" : ""}">${isMoving3d ? "Cancel Move" : "Move in 3D"}</button>
         <button onclick="duplicateSelectedProposedElement()">Duplicate</button>
-        <button onclick="deleteProposedElementUI('${escHtml(el.id)}')" style="color:#f87171;">Delete item</button>
+        <button onclick="deleteProposedElementUI('${escHtml(el.id)}')" style="color:var(--accent-red);">Delete item</button>
       </div>
     </div>`;
 }

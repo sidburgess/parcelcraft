@@ -360,7 +360,7 @@ function buildScenarioSvgPlan(scenarioInput, opts) {
 
   const svgItems = [];
   if (isEmptyPlan) {
-    svgItems.push(`<text x="${(W * 0.5).toFixed(1)}" y="${(H * 0.48).toFixed(1)}" fill="${mutedHex}" font-size="14" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif">No buildings or planned changes yet</text>`);
+    svgItems.push(`<text x="${(W * 0.5).toFixed(1)}" y="${(H * 0.48).toFixed(1)}" fill="${mutedHex}" font-size="14" text-anchor="middle" font-family="Inter, 'Segoe UI Variable Text', system-ui, sans-serif">No buildings or planned changes yet</text>`);
   } else if (useRef) {
     activeFootprints.forEach((b) => {
       const rx = Number(sx(b.x0));
@@ -387,47 +387,93 @@ function buildScenarioSvgPlan(scenarioInput, opts) {
         const twoLines = (rawName.length > maxChars && rh >= 52) ? splitTwoLines() : null;
         if (twoLines && Math.max(twoLines[0].length, twoLines[1].length) <= maxChars + 2) {
           const cy = ry + rh * 0.5;
-          svgItems.push(`<text x="${cx}" y="${(cy - 10).toFixed(1)}" fill="${textHex}" font-size="11.5" font-weight="600" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif">${_ecEsc(twoLines[0])}</text>`);
-          svgItems.push(`<text x="${cx}" y="${(cy + 3).toFixed(1)}" fill="${textHex}" font-size="11.5" font-weight="600" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif">${_ecEsc(twoLines[1])}</text>`);
+          svgItems.push(`<text x="${cx}" y="${(cy - 10).toFixed(1)}" fill="${textHex}" font-size="11.5" font-weight="600" text-anchor="middle" font-family="Inter, 'Segoe UI Variable Text', system-ui, sans-serif">${_ecEsc(twoLines[0])}</text>`);
+          svgItems.push(`<text x="${cx}" y="${(cy + 3).toFixed(1)}" fill="${textHex}" font-size="11.5" font-weight="600" text-anchor="middle" font-family="Inter, 'Segoe UI Variable Text', system-ui, sans-serif">${_ecEsc(twoLines[1])}</text>`);
           if (b.dims) {
-            svgItems.push(`<text x="${cx}" y="${(cy + 17).toFixed(1)}" fill="${mutedHex}" font-size="11" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif">${_ecEsc(b.dims)}</text>`);
+            svgItems.push(`<text x="${cx}" y="${(cy + 17).toFixed(1)}" fill="${mutedHex}" font-size="11" text-anchor="middle" font-family="Inter, 'Segoe UI Variable Text', system-ui, sans-serif">${_ecEsc(b.dims)}</text>`);
           }
         } else {
           const cleanName = rawName.length > maxChars ? `${rawName.slice(0, Math.max(4, maxChars - 1))}…` : rawName;
           if (rh >= 36 && b.dims) {
             const cy = ry + rh * 0.5;
-            svgItems.push(`<text x="${cx}" y="${(cy - 2).toFixed(1)}" fill="${textHex}" font-size="12" font-weight="600" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif">${_ecEsc(cleanName)}</text>`);
-            svgItems.push(`<text x="${cx}" y="${(cy + 13).toFixed(1)}" fill="${mutedHex}" font-size="11" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif">${_ecEsc(b.dims)}</text>`);
+            svgItems.push(`<text x="${cx}" y="${(cy - 2).toFixed(1)}" fill="${textHex}" font-size="12" font-weight="600" text-anchor="middle" font-family="Inter, 'Segoe UI Variable Text', system-ui, sans-serif">${_ecEsc(cleanName)}</text>`);
+            svgItems.push(`<text x="${cx}" y="${(cy + 13).toFixed(1)}" fill="${mutedHex}" font-size="11" text-anchor="middle" font-family="Inter, 'Segoe UI Variable Text', system-ui, sans-serif">${_ecEsc(b.dims)}</text>`);
           } else {
-            svgItems.push(`<text x="${cx}" y="${(ry + rh * 0.5 + 4).toFixed(1)}" fill="${textHex}" font-size="11.5" font-weight="600" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif">${_ecEsc(cleanName)}</text>`);
+            svgItems.push(`<text x="${cx}" y="${(ry + rh * 0.5 + 4).toFixed(1)}" fill="${textHex}" font-size="11.5" font-weight="600" text-anchor="middle" font-family="Inter, 'Segoe UI Variable Text', system-ui, sans-serif">${_ecEsc(cleanName)}</text>`);
           }
         }
       }
     });
   }
 
+  const placedPtLabels = [];
+  const haloStyle = `paint-order:stroke; stroke:${bgHex}; stroke-width:3.5px; stroke-linejoin:round;`;
   els.forEach((el) => {
     const pts = Array.isArray(el.pts) ? el.pts : [];
-    if (pts.length === 0) return;
+    if (pts.length < 2) return;
     const info = _discLayerInfo(el.discipline);
-    if (pts.length === 1) {
-      const cx = sx(Number(pts[0][0]) || 0);
-      const cy = sy(Number(pts[0][1]) || 0);
-      svgItems.push(`<circle cx="${cx}" cy="${cy}" r="5.5" fill="${info.hex}" stroke="${pointStroke}" stroke-width="1.4" />`);
-      svgItems.push(`<text x="${(Number(cx) + 8).toFixed(1)}" y="${(Number(cy) + 4).toFixed(1)}" fill="${textHex}" font-size="12" font-family="Segoe UI, Arial, sans-serif">${_ecEsc(el.name || el.toolId)}</text>`);
-    } else {
-      let totalLen = 0;
-      const poly = pts.map((p, idx) => {
-        const x = Number(p[0]) || 0;
-        const y = Number(p[1]) || 0;
-        if (idx > 0) totalLen += Math.hypot(x - (Number(pts[idx - 1][0]) || 0), y - (Number(pts[idx - 1][1]) || 0));
-        return `${sx(x)},${sy(y)}`;
-      }).join(" ");
-      svgItems.push(`<polyline points="${poly}" fill="none" stroke="${info.hex}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />`);
-      const mx = sx(((Number(pts[0][0]) || 0) + (Number(pts[pts.length - 1][0]) || 0)) * 0.5);
-      const my = sy(((Number(pts[0][1]) || 0) + (Number(pts[pts.length - 1][1]) || 0)) * 0.5);
-      svgItems.push(`<text x="${mx}" y="${(Number(my) - 6).toFixed(1)}" fill="${textHex}" font-size="12" font-weight="600" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif">${_ecEsc(_ecFmtFtIn(totalLen))}</text>`);
+    let totalLen = 0;
+    const poly = pts.map((p, idx) => {
+      const x = Number(p[0]) || 0;
+      const y = Number(p[1]) || 0;
+      if (idx > 0) totalLen += Math.hypot(x - (Number(pts[idx - 1][0]) || 0), y - (Number(pts[idx - 1][1]) || 0));
+      return `${sx(x)},${sy(y)}`;
+    }).join(" ");
+    svgItems.push(`<polyline points="${poly}" fill="none" stroke="${info.hex}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />`);
+    const x0px = Number(sx(Number(pts[0][0]) || 0));
+    const y0px = Number(sy(Number(pts[0][1]) || 0));
+    const x1px = Number(sx(Number(pts[pts.length - 1][0]) || 0));
+    const y1px = Number(sy(Number(pts[pts.length - 1][1]) || 0));
+    const mxNum = (x0px + x1px) * 0.5;
+    const myNum = (y0px + y1px) * 0.5;
+    const isVert = Math.abs(y1px - y0px) > Math.abs(x1px - x0px) * 1.3;
+    const dimTxt = _ecFmtFtIn(totalLen);
+    const dimW = Math.max(38, dimTxt.length * 6.8);
+    const dxPos = isVert ? (mxNum < W * 0.5 ? mxNum - 9 : mxNum + 9) : mxNum;
+    const dyPos = isVert ? myNum + 4 : myNum - 7;
+    const dAnchor = isVert ? (mxNum < W * 0.5 ? "end" : "start") : "middle";
+    const bx0 = dAnchor === "end" ? dxPos - dimW : (dAnchor === "start" ? dxPos : dxPos - dimW * 0.5);
+    placedPtLabels.push({ x0: bx0, x1: bx0 + dimW, y: dyPos });
+    svgItems.push(`<text x="${dxPos.toFixed(1)}" y="${dyPos.toFixed(1)}" fill="${textHex}" font-size="12" font-weight="600" text-anchor="${dAnchor}" style="${haloStyle}" font-family="Inter, 'Segoe UI Variable Text', system-ui, sans-serif">${_ecEsc(dimTxt)}</text>`);
+  });
+
+  els.forEach((el, ptIdx) => {
+    const pts = Array.isArray(el.pts) ? el.pts : [];
+    if (pts.length !== 1) return;
+    const cxNum = Number(sx(Number(pts[0][0]) || 0));
+    const cyNum = Number(sy(Number(pts[0][1]) || 0));
+    placedPtLabels.push({ dotIdx: ptIdx, x0: cxNum - 7, x1: cxNum + 7, y: cyNum + 4 });
+  });
+
+  els.forEach((el, ptIdx) => {
+    const pts = Array.isArray(el.pts) ? el.pts : [];
+    if (pts.length !== 1) return;
+    const info = _discLayerInfo(el.discipline);
+    const cx = sx(Number(pts[0][0]) || 0);
+    const cy = sy(Number(pts[0][1]) || 0);
+    const cxNum = Number(cx);
+    const cyNum = Number(cy);
+    const rawLbl = String(el.name || el.toolId || "").trim();
+    const shortLbl = rawLbl.length > 30 ? rawLbl.slice(0, 29).trimEnd() + "…" : rawLbl;
+    const flipLeft = cxNum > W * 0.54;
+    const anchor = flipLeft ? "end" : "start";
+    const tx = flipLeft ? cxNum - 9 : cxNum + 9;
+    const estW = Math.max(48, shortLbl.length * 6.5);
+    const x0 = flipLeft ? tx - estW : tx;
+    const x1 = flipLeft ? tx : tx + estW;
+    const candidates = [0, -16, 16, -32, 32, -48, 48, -64, 64];
+    let chosenY = cyNum + 4;
+    for (let ci = 0; ci < candidates.length; ci++) {
+      const candY = Math.max(26, Math.min(H - 52, cyNum + 4 + candidates[ci]));
+      const hit = placedPtLabels.some((p) => p.dotIdx !== ptIdx && !(x1 < p.x0 - 6 || x0 > p.x1 + 6) && Math.abs(candY - p.y) < 14);
+      if (!hit) { chosenY = candY; break; }
     }
+    placedPtLabels.push({ x0, x1, y: chosenY });
+    svgItems.push(`<circle cx="${cx}" cy="${cy}" r="5.5" fill="${info.hex}" stroke="${pointStroke}" stroke-width="1.4" />`);
+    if (Math.abs(chosenY - (cyNum + 4)) >= 12) {
+      svgItems.push(`<line x1="${cx}" y1="${cy}" x2="${(flipLeft ? tx + 2 : tx - 2).toFixed(1)}" y2="${(chosenY - 3).toFixed(1)}" stroke="${mutedHex}" stroke-width="0.9" stroke-dasharray="2 2" />`);
+    }
+    svgItems.push(`<text x="${tx.toFixed(1)}" y="${chosenY.toFixed(1)}" fill="${textHex}" font-size="12" text-anchor="${anchor}" style="${haloStyle}" font-family="Inter, 'Segoe UI Variable Text', system-ui, sans-serif">${_ecEsc(shortLbl)}</text>`);
   });
 
   const barFt = spanX > 120 ? 50 : spanX > 40 ? 20 : 10;
@@ -446,11 +492,11 @@ function buildScenarioSvgPlan(scenarioInput, opts) {
   <g transform="translate(${W - 42}, 36)">
     <circle cx="0" cy="0" r="15" fill="${compassBg}" stroke="${bldgStroke}" stroke-width="1.1" />
     <polygon points="0,-11 4.5,4 0,1.5 -4.5,4" fill="#dc2626" />
-    <text x="0" y="12" fill="${textHex}" font-size="11" font-weight="700" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif">N</text>
+    <text x="0" y="12" fill="${textHex}" font-size="11" font-weight="600" text-anchor="middle" font-family="Inter, 'Segoe UI Variable Text', system-ui, sans-serif">N</text>
   </g>
   <rect x="8" y="${H - 42}" width="${W - 16}" height="34" fill="${titleBarBg}" stroke="${borderHex}" stroke-width="1" />
-  <text x="18" y="${H - 21}" fill="${textHex}" font-size="12" font-weight="600" font-family="Segoe UI, Arial, sans-serif">${_ecEsc(planTitle)}</text>
-  <text x="${scaleRightX}" y="${H - 27}" fill="${mutedHex}" font-size="11.5" text-anchor="end" font-family="Segoe UI, Arial, sans-serif">Scale: ${barFt}'-0" · ${_ecEsc(svgDatumLabel)}</text>
+  <text x="18" y="${H - 21}" fill="${textHex}" font-size="12" font-weight="600" font-family="Inter, 'Segoe UI Variable Text', system-ui, sans-serif">${_ecEsc(planTitle)}</text>
+  <text x="${scaleRightX}" y="${H - 27}" fill="${mutedHex}" font-size="11.5" text-anchor="end" font-family="Inter, 'Segoe UI Variable Text', system-ui, sans-serif">Scale: ${barFt}'-0" · ${_ecEsc(svgDatumLabel)}</text>
   <line x1="${(scaleRightX - clampedBarPx).toFixed(1)}" y1="${H - 17}" x2="${scaleRightX}" y2="${H - 17}" stroke="${scaleStroke}" stroke-width="2.5" />
 </svg>`;
 }

@@ -998,12 +998,18 @@ function _renderFdocPhotosTab(body) {
       : `<div class="pc-empty-state">Photo gallery is loading…</div>`;
   }
 
+  const headMeta = _fdocPhotosMode === "timeline"
+    ? { title: "Photo timeline", desc: "Group workspace photos by camera month and apply building or trade tags in batch." }
+    : (_fdocPhotosMode === "compare"
+      ? { title: "Before and after", desc: "Choose any two local photos or drag an image onto the window to compare progress side by side." }
+      : { title: "Property photos", desc: "Browse workspace photos, filter by trade or 3D pin status, and send shots to Before and after." });
+
   body.innerHTML = `<div class="pc-container-wide pc-stack">
     <input type="file" accept="image/*" multiple data-fdoc-role="add-photos-input" style="display:none;" onchange="onLibraryAddPhotosSelectedUI(this)" />
     <div class="pc-group-head">
       <div>
-        <h2 class="pc-set-group-title">Property photos</h2>
-        <p class="pc-set-desc">Browse workspace photos, organize by camera month, or compare before and after renovations side by side.</p>
+        <h2 class="pc-set-group-title">${headMeta.title}</h2>
+        <p class="pc-set-desc">${headMeta.desc}</p>
       </div>
       <div class="pc-group-actions">${modeBarHtml}</div>
     </div>
@@ -1417,7 +1423,7 @@ function _renderFdocBinderTab(body, catalog, notes, score) {
         <dl class="pc-facts pc-facts-wide">
           <div>
             <dt>Property summary</dt>
-            <dd>${_fdEsc(dispPropName)} · ${_fdEsc(prof.parcelId || "Parcel ID not set")} · ${Number(prof.acreage || 0).toFixed(2)} acres</dd>
+            <dd>${_fdEsc(dispPropName)}${(prof.parcelId && !/^00-00-000?-000$/.test(String(prof.parcelId).trim())) ? ` · ${_fdEsc(prof.parcelId)}` : ""} · ${Number(prof.acreage || 0).toFixed(2)} acres</dd>
           </div>
           <div>
             <dt>Climate and safety</dt>

@@ -1138,7 +1138,7 @@ function renderFloorplanCanvas() {
 
   // Exterior building dimension labels
   c2.fillStyle = isLight ? "#334155" : "#94a3b8";
-  c2.font = "600 11px ui-monospace, Consolas, monospace";
+  c2.font = "600 12px Inter, 'Segoe UI Variable Text', system-ui, sans-serif";
   c2.textAlign = "center";
   c2.fillText(`${sw} ft`, ox + sw * scale * 0.5, Math.max(12, oy - 7));
   c2.save();
@@ -1174,9 +1174,9 @@ function renderFloorplanCanvas() {
     c2.fillRect(x0, y0, rw * scale, rl * scale);
     c2.strokeRect(x0, y0, rw * scale, rl * scale);
     c2.fillStyle = isLight ? "#0f172a" : "#f8fafc";
-    c2.font = "700 11px -apple-system, sans-serif";
+    c2.font = "600 12px Inter, 'Segoe UI Variable Text', system-ui, sans-serif";
     c2.textAlign = "center";
-    c2.fillText(`${r.name} (${rw}'×${rl}')`, x0 + rw * scale * 0.5, y0 + rl * scale * 0.5);
+    c2.fillText(`${r.name} (${rw}' × ${rl}')`, x0 + rw * scale * 0.5, y0 + rl * scale * 0.5);
 
     if (sel && _fpState.tool === "select") {
       c2.fillStyle = isLight ? "#0369a1" : "#38bdf8";
@@ -1220,7 +1220,7 @@ function renderFloorplanCanvas() {
     c2.strokeRect(rx0, ry0, w * scale, l * scale);
     c2.setLineDash([]);
     const lbl = `${w.toFixed(1)} ft × ${l.toFixed(1)} ft (${Math.round(w * l)} sq ft)`;
-    c2.font = "700 11px ui-monospace, Consolas, monospace";
+    c2.font = "600 12px Inter, 'Segoe UI Variable Text', system-ui, sans-serif";
     const tw = c2.measureText(lbl).width + 10;
     const lx = rx0 + w * scale * 0.5;
     const ly = ry0 + l * scale * 0.5;

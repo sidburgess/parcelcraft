@@ -56,8 +56,17 @@ if (missingIds.length > 0) {
 }
 
 const offlineVars = `<style>
+  @font-face {
+    font-family: "Inter";
+    src: url("./InterVariable-latin.woff2") format("woff2");
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: block;
+  }
   :root {
     color-scheme: dark;
+    --font-sans: "Inter", "Segoe UI Variable Text", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    --font-mono: ui-monospace, "Cascadia Mono", SFMono-Regular, Consolas, monospace;
     --background: #0c0e12; --foreground: #f2f4f7; --card: #13161c;
     --border: #2c323d; --muted-foreground: #98a2b3; --primary: #f2f4f7; --primary-foreground: #101828;
     --primary-text: #60a5fa; --on-accent-green: #022c22; --pc-focus-ring: #38bdf8;
@@ -153,5 +162,14 @@ if (distHit) {
 }
 
 fs.mkdirSync(distDir, { recursive: true });
+const fontSrc = path.join(rootDir, "assets", "fonts", "InterVariable-latin.woff2");
+const fontLicenseSrc = path.join(rootDir, "assets", "fonts", "LICENSE-Inter.txt");
+if (!fs.existsSync(fontSrc)) {
+  throw new Error("Missing bundled variable font: assets/fonts/InterVariable-latin.woff2");
+}
+fs.copyFileSync(fontSrc, path.join(distDir, "InterVariable-latin.woff2"));
+if (fs.existsSync(fontLicenseSrc)) {
+  fs.copyFileSync(fontLicenseSrc, path.join(distDir, "LICENSE-Inter.txt"));
+}
 fs.writeFileSync(path.join(distDir, "index.html"), outHtml, "utf8");
-console.log(`Built desktop frontend dist/index.html (${(Buffer.byteLength(outHtml, "utf8") / 1024).toFixed(1)} KB, ${idMatches.length} DOM ID refs checked, 0 hardcoded property hits)`);
+console.log(`Built desktop frontend dist/index.html (${(Buffer.byteLength(outHtml, "utf8") / 1024).toFixed(1)} KB + InterVariable-latin.woff2, ${idMatches.length} DOM ID refs checked, 0 hardcoded property hits)`);

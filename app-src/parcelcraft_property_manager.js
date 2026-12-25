@@ -1032,7 +1032,7 @@ function _renderPropProfileTab(body, prof) {
         <label class="pc-field">Site latitude (°N)<input data-prop-role="pr-lat" type="number" step="0.01" class="build-input" value="${prof.latitudeDeg}" /></label>
         <label class="pc-field">Design ground snow (psf)<input data-prop-role="pr-snow" type="number" class="build-input" value="${prof.climateSnowPsf}" /></label>
         <label class="pc-field"><span>Frost depth (in)<span class="pc-hint-dot" tabindex="0" title="How deep the ground freezes in winter—tells you how deep footings and buried water pipes must go.">?</span></span><input data-prop-role="pr-frost" type="number" class="build-input" value="${prof.climateFrostIn}" /></label>
-        <label class="pc-field">Frost-free start month (1-12)<input data-prop-role="pr-ffstart" type="number" min="1" max="12" class="build-input" value="${prof.frostFreeStartMonth}" /></label>
+        <label class="pc-field">Frost-free start month (1–12)<input data-prop-role="pr-ffstart" type="number" min="1" max="12" class="build-input" value="${prof.frostFreeStartMonth}" /></label>
         <label class="pc-field" data-span="full">Elevation benchmark label<input data-prop-role="pr-datum" type="text" class="build-input" value="${_pmEsc(prof.datumLabel)}" /></label>
       </div>
       </div>

@@ -1434,15 +1434,45 @@ function renderWbsPortfolioModal() {
       const editMid = editWp && editWp.options && editWp.options[0]
         ? Number(editWp.options[0].total_mid || 0)
         : (pf && Number.isFinite(Number(pf.midUsd)) ? Number(pf.midUsd) : 2500);
+      const structList = typeof getPropertyStructuresList === "function" ? getPropertyStructuresList() : [];
+      const defaultStructId = (structList[0] && structList[0].id) ? structList[0].id : "STR-01";
       const valTitle = editWp ? editWp.project_title : (pf ? (pf.title || "") : "");
-      const valStruct = editWp ? editWp.structure_id : (pf ? (pf.structureId || "STR-01") : "STR-01");
+      const rawStruct = editWp ? editWp.structure_id : (pf && pf.structureId ? pf.structureId : defaultStructId);
+      const valStruct = (rawStruct === "STR-01" && structList.length > 0 && !structList.some((s) => s && s.id === "STR-01")) ? defaultStructId : rawStruct;
       const valZone = editWp ? editWp.zone_or_room : (pf ? (pf.zone || "General") : "General");
       const valTrade = editWp ? editWp.trade_discipline : (pf ? (pf.trade || "General Construction") : "General Construction");
       const valTier = editWp ? editWp.phase_tier : (pf ? (pf.tier || "Tier 1 - Site & Prep") : "Tier 1 - Site & Prep");
       const valHrs = editWp ? editWp.diy_hours_est : (pf && Number.isFinite(Number(pf.diyHrs)) ? Number(pf.diyHrs) : 12);
-      const valPrereq = editWp ? editWp.upstream_prerequisites : (pf ? (pf.prereq || "NONE") : "NONE");
+      const valPrereq = editWp ? (editWp.upstream_prerequisites || "NONE") : (pf ? (pf.prereq || "NONE") : "NONE");
       const valSeason = editWp ? editWp.season_window : (pf ? (pf.season || "Any Season") : "Any Season");
       const valHold = editWp ? editWp.critical_hold_point : (pf ? (pf.holdNote || "") : "");
+
+      const structChoices = structList.map((s) => [s.id, isSimple ? (s.name || s.id) : `${s.name || s.id} (${s.id})`]);
+      if (!structChoices.some(([id]) => id === "SITE")) structChoices.push(["SITE", isSimple ? "Site & Grounds" : "Site & Grounds (SITE)"]);
+      if (valStruct && !structChoices.some(([id]) => id === valStruct)) structChoices.unshift([valStruct, nameMap.get(valStruct) || valStruct]);
+
+      const tierChoices = [
+        "Tier 1 - Site & Prep",
+        "Tier 1 - Demolition & Substructure Prep",
+        "Tier 2 - Envelope & Core MEP",
+        "Tier 3 - Outbuildings & Finish",
+        "Tier 4 - Landscape & Deferred"
+      ];
+      if (valTier && !tierChoices.includes(valTier)) tierChoices.unshift(valTier);
+      const fmtTierOpt = (t) => isSimple ? String(t).replace(/^Tier\s+(\d+)\s*-\s*/i, "Stage $1 — ") : t;
+
+      const prereqChoices = [["NONE", "None — can start right away"]];
+      (plan.work_packages || []).forEach((w) => {
+        if (!w || (editWp && w.project_code === editWp.project_code)) return;
+        prereqChoices.push([w.project_code, isSimple ? w.project_title : `${w.project_code}: ${w.project_title}`]);
+      });
+      if (valPrereq && valPrereq !== "NONE" && !prereqChoices.some(([c]) => c === valPrereq)) {
+        prereqChoices.push([valPrereq, valPrereq]);
+      }
+
+      const seasonChoices = ["Any Season", "Any Season (Interior)", "Any Season (Priority)", "Spring / Summer", "Summer / Early Fall", "Frost-Free Trenching Window (Apr–Oct)"];
+      if (valSeason && !seasonChoices.includes(valSeason)) seasonChoices.unshift(valSeason);
+
       body.innerHTML = `<div class="pc-container-narrow">
         <div class="pc-subpage-head">
           <button type="button" class="pc-back-link" onclick="toggleAddWbsPackageForm()">&larr; Projects</button>
@@ -1453,14 +1483,22 @@ function renderWbsPortfolioModal() {
           <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
             <label class="pc-field" style="grid-column:span 2;">Project name *<input type="text" class="build-input wbs-f-title" placeholder="e.g., Replace Garage Sub-Panel" value="${escWbs(valTitle)}" /></label>
             <label class="pc-field">Project ID (optional)<input type="text" class="build-input wbs-f-code" placeholder="Auto-assigned if blank" value="${escWbs(editWp ? editWp.project_code : "")}" ${editWp ? "readonly" : ""} /></label>
-            <label class="pc-field">Building<input type="text" class="build-input wbs-f-struct" placeholder="e.g., STR-01" value="${escWbs(valStruct)}" /></label>
+            <label class="pc-field">Building
+              <select class="build-select wbs-f-struct">${structChoices.map(([v, l]) => `<option value="${escWbs(v)}" ${v === valStruct ? "selected" : ""}>${escWbs(l)}</option>`).join("")}</select>
+            </label>
             <label class="pc-field">Room or area<input type="text" class="build-input wbs-f-zone" placeholder="e.g., Garage Bay" value="${escWbs(valZone)}" /></label>
             <label class="pc-field">Trade / type<input type="text" class="build-input wbs-f-trade" placeholder="e.g., Electrical" value="${escWbs(valTrade)}" /></label>
-            <label class="pc-field">Stage<input type="text" class="build-input wbs-f-tier" placeholder="e.g., Tier 1 - Site & Prep" value="${escWbs(valTier)}" /></label>
-            <label class="pc-field">Estimated cost ($)<input type="number" step="50" class="build-input wbs-f-mid" placeholder="2500" value="${editMid}" /></label>
-            <label class="pc-field">DIY hours<input type="number" step="1" class="build-input wbs-f-hrs" placeholder="12" value="${valHrs}" /></label>
-            <label class="pc-field">Do after (optional)<input type="text" class="build-input wbs-f-prereq" placeholder="NONE or WP-01-01" value="${escWbs(valPrereq)}" /></label>
-            <label class="pc-field">Best season<input type="text" class="build-input wbs-f-season" placeholder="e.g., Any Season" value="${escWbs(valSeason)}" /></label>
+            <label class="pc-field">${isSimple ? "Stage" : "Phase / tier"}
+              <select class="build-select wbs-f-tier">${tierChoices.map((t) => `<option value="${escWbs(t)}" ${t === valTier ? "selected" : ""}>${escWbs(fmtTierOpt(t))}</option>`).join("")}</select>
+            </label>
+            <label class="pc-field">Estimated cost ($)<input type="number" step="50" class="build-input pc-num wbs-f-mid" placeholder="2500" value="${editMid}" /></label>
+            <label class="pc-field">DIY hours<input type="number" step="1" class="build-input pc-num wbs-f-hrs" placeholder="12" value="${valHrs}" /></label>
+            <label class="pc-field">Do after (optional)
+              <select class="build-select wbs-f-prereq">${prereqChoices.map(([v, l]) => `<option value="${escWbs(v)}" ${v === valPrereq ? "selected" : ""}>${escWbs(l)}</option>`).join("")}</select>
+            </label>
+            <label class="pc-field">Best season
+              <select class="build-select wbs-f-season">${seasonChoices.map((s) => `<option value="${escWbs(s)}" ${s === valSeason ? "selected" : ""}>${escWbs(s)}</option>`).join("")}</select>
+            </label>
             <label class="pc-field" style="grid-column:1 / -1;">Before-you-start note<input type="text" class="build-input wbs-f-hold" placeholder="Permit check, shutoff step, or key measurement to confirm first…" value="${escWbs(valHold)}" /></label>
           </div>
           <div class="pc-form-actions">
@@ -1514,12 +1552,9 @@ function renderWbsPortfolioModal() {
         chosenOptLabel || cleanStage,
         wp.season_window || ""
       ].filter(Boolean).map((x) => escWbs(x)).join(" · ");
-      const fullMetaParts = [
-        isSimple ? bldgLabel : wp.structure_id,
-        wp.zone_or_room,
-        cleanStage,
-        wp.trade_discipline,
-        wp.season_window ? `Best time: ${wp.season_window}` : "",
+      const trayMetaParts = [
+        (chosenOptLabel && cleanStage) ? cleanStage : "",
+        wp.trade_discipline ? `Trade: ${wp.trade_discipline}` : "",
         (!isSimple && wp.legacy_parent_prj) ? `Parent: ${wp.legacy_parent_prj}` : ""
       ].filter(Boolean).map((x) => escWbs(x)).join(" · ");
       return `
@@ -1550,7 +1585,7 @@ function renderWbsPortfolioModal() {
 
           <div class="pc-proj-tray">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-              <div class="pc-proj-meta">${fullMetaParts}</div>
+              <div class="pc-proj-meta">${trayMetaParts || `<span style="color:var(--muted-foreground);">Linked 3D workspace &amp; progress</span>`}</div>
               <div style="display:inline-flex; align-items:center; gap:6px; font-size:12px;">
                 <span class="pc-status-tag">${linkedScen ? `3D design: ${escWbs(linkedScen.name)} (${(linkedScen.elements || []).length} items)` : "3D design: Not modeled yet"}</span>
                 <button type="button" class="pc-link-btn" onclick="launch3DScenarioFromWp('${escWbs(wp.project_code)}')">${linkedScen ? "Open in 3D Build &rarr;" : "Start 3D design &rarr;"}</button>
@@ -1569,7 +1604,7 @@ function renderWbsPortfolioModal() {
                   <select class="build-select" onchange="onWbsOptionChange('${escWbs(wp.project_code)}', this.value)">
                     ${opts.map(o => `<option value="${escWbs(o.opt_id)}" ${r.activeOpt && r.activeOpt.opt_id === o.opt_id ? "selected" : ""}>${escWbs(isSimple ? o.name : `${o.opt_id}: ${o.name}`)} (\$${Number(o.total_mid || 0).toLocaleString()})</option>`).join("")}
                   </select>
-                </label>` : `<div aria-hidden="true"></div>`}
+                </label>` : ""}
               <label class="pc-field pc-proj-f-paid">Paid so far ($)
                 <input type="number" min="0" step="25" class="build-input pc-num" value="${r.actualSpend}" onchange="onWbsActualSpendChange('${escWbs(wp.project_code)}', this.value)" />
               </label>

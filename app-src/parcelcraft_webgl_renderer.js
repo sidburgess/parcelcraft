@@ -1249,7 +1249,7 @@ function getParcelCraftDiagnostics() {
   const rooms = typeof getPropertyRoomsList === "function" ? (getPropertyRoomsList() || []) : [];
   const scens = (typeof SCEN_STATE !== "undefined" && Array.isArray(SCEN_STATE.scenarios)) ? SCEN_STATE.scenarios : [];
   return {
-    version: (typeof window !== "undefined" && window.__PARCELCRAFT_BUILD_VERSION) || "7.4.0",
+    version: (typeof window !== "undefined" && window.__PARCELCRAFT_BUILD_VERSION) || "7.5.0",
     activeWorkspace: typeof getActiveWorkspace === "function" ? getActiveWorkspace() : "3d",
     structureCount: structs.length,
     roomCount: rooms.length,
@@ -1671,16 +1671,16 @@ function renderLoop(now) {
         const gw = 48, gh = 16, gx = p.x - 24, gy = p.y - 8;
         if (overlaps({ x: gx, y: gy, w: gw, h: gh })) return;
         occupied.push({ x: gx, y: gy, w: gw, h: gh });
-        ctx.font = "600 10px ui-monospace, SFMono-Regular, Consolas, monospace";
+        ctx.font = "600 10px Inter, 'Segoe UI Variable Text', system-ui, sans-serif";
         ctx.fillStyle = "rgba(15, 23, 42, 0.72)"; ctx.fillRect(gx, gy, gw, gh);
         ctx.fillStyle = "#67e8f9"; ctx.fillText(lb.text, p.x, p.y + 0.5);
         return;
       }
       const isSel = lb.id && lb.id === state.selectedId;
       const showSub = lb.sub && (isSel || effDist < 260);
-      ctx.font = "600 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+      ctx.font = "600 11px Inter, 'Segoe UI Variable Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
       const tw1 = ctx.measureText(lb.text).width;
-      ctx.font = "500 10px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+      ctx.font = "500 10px Inter, 'Segoe UI Variable Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
       const tw2 = showSub ? ctx.measureText(lb.sub).width : 0;
       const pw2 = Math.max(tw1, tw2) + 14, ph2 = showSub ? 30 : 20;
       const rx = p.x - pw2 * 0.5;
@@ -1703,11 +1703,11 @@ function renderLoop(now) {
       if (ctx.roundRect) ctx.roundRect(rx, ry, pw2, ph2, 5); else ctx.rect(rx, ry, pw2, ph2);
       ctx.fill(); ctx.stroke();
 
-      ctx.font = "600 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+      ctx.font = "600 11px Inter, 'Segoe UI Variable Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
       ctx.fillStyle = (hc || isSel || lb.badgeHex) ? "#ffffff" : (light ? "#0f172a" : "#f8fafc");
       ctx.fillText(lb.text, p.x, showSub ? ry + 10.5 : ry + ph2 * 0.5 + 0.5);
       if (showSub) {
-        ctx.font = "500 10px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+        ctx.font = "500 10px Inter, 'Segoe UI Variable Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
         ctx.fillStyle = (hc || isSel || lb.badgeHex) ? "rgba(255,255,255,0.92)" : (light ? "#475569" : "#94a3b8");
         ctx.fillText(lb.sub, p.x, ry + 22);
       }
@@ -1746,7 +1746,7 @@ function renderLoop(now) {
           const d = Math.hypot(m.x - a.x, m.y - a.y);
           const mx = 0.5*(pA.x+p.x), my = 0.5*(pA.y+p.y) - 10;
           const lbl = `${d.toFixed(1)}'`;
-          ctx.font = "700 11px ui-monospace, SFMono-Regular, Consolas, monospace";
+          ctx.font = "600 11px Inter, 'Segoe UI Variable Text', system-ui, sans-serif";
           const lw = ctx.measureText(lbl).width + 10;
           ctx.fillStyle = "rgba(15,23,42,0.9)"; ctx.fillRect(mx - lw*0.5, my - 9, lw, 18);
           ctx.fillStyle = "#fde047"; ctx.fillText(lbl, mx, my);

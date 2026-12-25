@@ -6,12 +6,22 @@
 (function () {
   "use strict";
 
-  const _beforeSvg = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="460" viewBox="0 0 900 460"><rect width="900" height="460" fill="#f1f5f9"/><rect x="24" y="24" width="852" height="412" rx="10" fill="none" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="6 5"/><text x="675" y="218" fill="#0f172a" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="600" text-anchor="middle">Before photo</text><text x="675" y="244" fill="#475569" font-family="Segoe UI, Arial, sans-serif" font-size="13" text-anchor="middle">Choose a starting condition photo above</text></svg>`
-  );
-  const _afterSvg = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="460" viewBox="0 0 900 460"><rect width="900" height="460" fill="#e2e8f0"/><rect x="24" y="24" width="852" height="412" rx="10" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 5"/><text x="225" y="218" fill="#0f172a" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="600" text-anchor="middle">After photo</text><text x="225" y="244" fill="#475569" font-family="Segoe UI, Arial, sans-serif" font-size="13" text-anchor="middle">Choose a finished photo or 3D snapshot</text></svg>`
-  );
+  function _makeBaPlaceholderSvg(side, mode) {
+    const isBefore = side === "before";
+    const bg = mode === "hc" ? (isBefore ? "#050811" : "#0a0f1c") : (mode === "dark" ? (isBefore ? "#141922" : "#1a202c") : (isBefore ? "#f1f5f9" : "#e2e8f0"));
+    const dash = mode === "hc" ? "#facc15" : (mode === "dark" ? "#334155" : (isBefore ? "#cbd5e1" : "#94a3b8"));
+    const fg = mode === "hc" ? "#ffffff" : (mode === "dark" ? "#f2f4f7" : "#0f172a");
+    const sub = mode === "hc" ? "#f1f5f9" : (mode === "dark" ? "#98a2b3" : "#475569");
+    const x = isBefore ? 225 : 675;
+    const title = isBefore ? "Before photo" : "After photo";
+    const hint = isBefore ? "Choose a starting condition photo above" : "Choose a finished photo or 3D snapshot";
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="460" viewBox="0 0 900 460"><rect width="900" height="460" fill="${bg}"/><rect x="24" y="24" width="852" height="412" rx="10" fill="none" stroke="${dash}" stroke-width="1.5" stroke-dasharray="6 5"/><text x="${x}" y="218" fill="${fg}" font-family="Inter, 'Segoe UI Variable Text', system-ui, sans-serif" font-size="18" font-weight="600" text-anchor="middle">${title}</text><text x="${x}" y="244" fill="${sub}" font-family="Inter, 'Segoe UI Variable Text', system-ui, sans-serif" font-size="13" text-anchor="middle">${hint}</text></svg>`
+    );
+  }
+
+  const _beforeSvg = _makeBaPlaceholderSvg("before", "light");
+  const _afterSvg = _makeBaPlaceholderSvg("after", "light");
 
   const _baState = {
     beforeSrc: _beforeSvg,
@@ -42,7 +52,7 @@
     const afterWrap = document.querySelector("#ba-after-wrap");
     const divider = document.querySelector("#ba-divider-line");
     const readout = document.querySelector("#ba-split-readout");
-    if (afterWrap) afterWrap.style.clipPath = `inset(0 ${100 - num}% 0 0)`;
+    if (afterWrap) afterWrap.style.clipPath = `inset(0 0 0 ${num}%)`;
     if (divider) divider.style.left = `${num}%`;
     if (readout) readout.textContent = `${Math.round(num)}%`;
     return num;
@@ -69,29 +79,30 @@
 
   function renderBeforeAfterCompareHtml() {
     const pct = _baState.splitPct;
+    const cls = (typeof document !== "undefined" && document.documentElement) ? document.documentElement.classList : null;
+    const mode = cls ? (cls.contains("high-contrast") ? "hc" : (cls.contains("light") ? "light" : "dark")) : "light";
+    const bSrc = _baState.beforeSrc === _beforeSvg ? _makeBaPlaceholderSvg("before", mode) : _baState.beforeSrc;
+    const aSrc = _baState.afterSrc === _afterSvg ? _makeBaPlaceholderSvg("after", mode) : _baState.afterSrc;
     return `
       <div class="pc-stack">
-        <div class="pc-group-head">
-          <div>
-            <h2 class="pc-set-group-title">Before and after</h2>
-            <p class="pc-set-desc">Choose any two local photos or drag an image onto the window to compare progress side by side.</p>
-          </div>
-          <div class="pc-group-actions">
-            <label class="btn-secondary" style="cursor:pointer;">Choose before photo<input type="file" accept="image/*" style="display:none;" onchange="onBeforeAfterFileChange('before', this)" /></label>
-            <label class="btn-secondary" style="cursor:pointer;">Choose after photo<input type="file" accept="image/*" style="display:none;" onchange="onBeforeAfterFileChange('after', this)" /></label>
-          </div>
-        </div>
         <div class="pc-sheet">
+          <div class="pc-sheet-hdr" style="gap:8px;">
+            <span class="pc-sheet-title">Side-by-side slider</span>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <label class="btn-secondary" style="cursor:pointer;">Choose before photo<input type="file" accept="image/*" style="display:none;" onchange="onBeforeAfterFileChange('before', this)" /></label>
+              <label class="btn-secondary" style="cursor:pointer;">Choose after photo<input type="file" accept="image/*" style="display:none;" onchange="onBeforeAfterFileChange('after', this)" /></label>
+            </div>
+          </div>
           <div id="ba-stage" style="position:relative; width:100%; height:400px; overflow:hidden; background:var(--surface-subtle);">
-            <img id="ba-before-img" src="${_baState.beforeSrc}" alt="Before photo" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block;" />
-            <div id="ba-after-wrap" style="position:absolute; inset:0; clip-path:inset(0 ${100 - pct}% 0 0); overflow:hidden;">
-              <img id="ba-after-img" src="${_baState.afterSrc}" alt="After photo" style="width:100%; height:100%; object-fit:cover; display:block;" />
+            <img id="ba-before-img" src="${bSrc}" alt="Before photo" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block;" />
+            <div id="ba-after-wrap" style="position:absolute; inset:0; clip-path:inset(0 0 0 ${pct}%); overflow:hidden;">
+              <img id="ba-after-img" src="${aSrc}" alt="After photo" style="width:100%; height:100%; object-fit:cover; display:block;" />
             </div>
-            <div id="ba-divider-line" style="position:absolute; top:0; bottom:0; left:${pct}%; width:2px; background:var(--primary); pointer-events:none;">
-              <span style="position:absolute; top:50%; left:50%; transform:translate(-50%, -50%); width:24px; height:24px; border-radius:999px; background:var(--surface-card); border:1.5px solid var(--primary); box-shadow:0 1px 4px rgba(15,23,42,0.18);"></span>
+            <div id="ba-divider-line" style="position:absolute; top:0; bottom:0; left:${pct}%; width:2px; background:#ffffff; box-shadow:0 0 0 1px rgba(15,23,42,0.72); pointer-events:none;">
+              <span style="position:absolute; top:50%; left:50%; transform:translate(-50%, -50%); width:28px; height:28px; border-radius:999px; background:#ffffff; border:1.5px solid #0f172a; box-shadow:0 2px 6px rgba(15,23,42,0.32); display:inline-flex; align-items:center; justify-content:center;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 7 4 12 9 17"/><polyline points="15 7 20 12 15 17"/></svg></span>
             </div>
-            <span style="position:absolute; top:12px; left:12px; padding:3px 9px; border-radius:6px; background:rgba(15,23,42,0.82); color:#f8fafc; font-size:12px; font-weight:600;">${_mcEsc(_baState.afterLabel)}</span>
-            <span style="position:absolute; top:12px; right:12px; padding:3px 9px; border-radius:6px; background:rgba(15,23,42,0.82); color:#f8fafc; font-size:12px; font-weight:600;">${_mcEsc(_baState.beforeLabel)}</span>
+            <span style="position:absolute; top:12px; left:12px; padding:3px 9px; border-radius:6px; background:rgba(15,23,42,0.86); border:1px solid rgba(255,255,255,0.16); color:#f8fafc; font-size:12px; font-weight:600;">${_mcEsc(_baState.beforeLabel)}</span>
+            <span style="position:absolute; top:12px; right:12px; padding:3px 9px; border-radius:6px; background:rgba(15,23,42,0.86); border:1px solid rgba(255,255,255,0.16); color:#f8fafc; font-size:12px; font-weight:600;">${_mcEsc(_baState.afterLabel)}</span>
           </div>
           <div style="display:flex; align-items:center; gap:12px; padding:12px 16px; border-top:1px solid var(--border-subtle); background:var(--surface-card);">
             <label for="ba-split-slider" style="font-size:var(--pc-fs-sm); font-weight:500; color:var(--foreground); white-space:nowrap;">Comparison split</label>
@@ -834,15 +845,6 @@
 
     return `
       <div class="pc-stack">
-        <div class="pc-group-head">
-          <div>
-            <h2 class="pc-set-group-title">Photo timeline <span class="pc-sheet-count">${photos.length}</span></h2>
-            <p class="pc-set-desc">${isSample ? "Showing sample timeline entries. Open your property folder in ParcelCraft Desktop to index real camera dates." : `Showing ${totalShown} of ${photos.length} indexed photos grouped by month.`}</p>
-          </div>
-          <div class="pc-group-actions">
-            <span class="pc-status-tag">${isSample ? "Sample data" : `${photos.length} indexed`}</span>
-          </div>
-        </div>
         <div class="pc-sheet">
           <div style="padding:12px 16px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; border-bottom:1px solid var(--border-subtle);">
             <select id="pt-flt-year" aria-label="Filter photos by year" class="build-select" style="width:128px;" onchange="onPhotoTimelineFilterChange()">
@@ -854,6 +856,7 @@
               ${cats.map((c) => `<option value="${_mcEsc(c)}" ${_ptFilters.category === c ? "selected" : ""}>${_mcEsc(c)}</option>`).join("")}
             </select>
             <input id="pt-flt-query" aria-label="Search timeline photos" type="text" class="build-input" style="flex:1; min-width:180px;" value="${_mcEsc(_ptFilters.query)}" placeholder="Search by filename, building, or date" oninput="onPhotoTimelineFilterChange()" />
+            <span class="pc-status-tag">${isSample ? `Sample data · ${photos.length} photos` : `${totalShown} of ${photos.length} indexed`}</span>
           </div>
           <div style="padding:10px 16px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; background:var(--surface-subtle);">
             <button type="button" class="btn-secondary" onclick="selectAllVisibleTimelinePhotos(true)">Select all</button>

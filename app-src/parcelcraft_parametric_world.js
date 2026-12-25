@@ -633,7 +633,7 @@ function rebuildScene(catalogPass = false) {
       hudSink.push({
         id,
         text: s.name,
-        sub: `${w}'x${l}' · Ridge ${fmtArchFtIn(ridge)}`,
+        sub: `${w}' × ${l}' · Ridge ${fmtArchFtIn(ridge)}`,
         x: -x,
         y,
         z: roofZ1 + 1.8,
@@ -836,7 +836,7 @@ function rebuildScene(catalogPass = false) {
         hudSink.push({
           id: rm.id,
           text: rm.name,
-          sub: `${rm.level || "L1"} · ${rm.widthFt}'x${rm.lengthFt}'`,
+          sub: `${rm.level || "L1"} · ${rm.widthFt}' × ${rm.lengthFt}'`,
           x: -wx,
           y: wy,
           z: rm.level === "B1" ? -4.0 : 5.0,

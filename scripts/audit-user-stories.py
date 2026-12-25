@@ -185,6 +185,27 @@ AUDIT_VIEW_JS = """
     }
   }
 
+  // G8: Typography weight ladder (<= 600), copyable body text, and un-squished 24x24 flex SVG icons
+  document.querySelectorAll('*').forEach((el) => {
+    if (!isVis(el)) return;
+    if (el.tagName.toLowerCase() === 'svg' && el.getAttribute('viewBox') === '0 0 24 24' && el.parentElement && /flex/.test(getComputedStyle(el.parentElement).display)) {
+      const r = el.getBoundingClientRect();
+      if (r.width > 4 && r.height > 4 && Math.abs(r.width - r.height) > 2.5) {
+        issues.push(`Squished 24x24 SVG icon inside .${el.parentElement.className}: ${r.width.toFixed(1)}x${r.height.toFixed(1)}`);
+      }
+    }
+    const directTxt = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.nodeValue.trim()).join('').trim();
+    if (!directTxt) return;
+    const cs = getComputedStyle(el);
+    const fw = parseInt(cs.fontWeight, 10) || 400;
+    if (fw >= 700) {
+      issues.push(`Weight >= 700 leak (${fw}) on <${el.tagName.toLowerCase()}>: "${directTxt.slice(0, 40)}"`);
+    }
+    if (cs.userSelect === 'none' && el.closest('.pc-sheet, .pc-set-card, .cmp-table, .pc-facts') && !el.closest('button, label, summary, .seg-bar, .ot-chip, .pc-status-tag')) {
+      issues.push(`Non-selectable body text inside card/table: "${directTxt.slice(0, 40)}"`);
+    }
+  });
+
   return issues;
 }
 """
@@ -218,17 +239,28 @@ def run_audit(screenshots_dir: Path | None = None):
             page.goto(url, wait_until="load")
             page.wait_for_timeout(400)
 
-            # Verify default Light Mode on first paint (Non-Negotiable Standard #2)
+            # Verify default Light Mode on first paint (Non-Negotiable Standard #2) & offline Inter Variable font
             is_light_default = page.evaluate("document.documentElement.classList.contains('light')")
             if not is_light_default:
                 failures.append("First paint did not default to html.light")
+
+            inter_ok = page.evaluate(
+                """async () => {
+                  await document.fonts.ready;
+                  return document.fonts.check('400 15px Inter')
+                    && document.fonts.check('500 15px Inter')
+                    && document.fonts.check('600 15px Inter');
+                }"""
+            )
+            if not inter_ok:
+                failures.append("Bundled offline Inter Variable font failed to load 400/500/600 weights")
 
             # Dismiss onboarding overlay if open so we audit all 43 views first, then run E2E-01..12
             page.evaluate("if (typeof closeOnboardingWizard === 'function') closeOnboardingWizard(true);")
             page.evaluate("setUxMode('simple');")
 
             # -----------------------------------------------------------------
-            # PART A: 7-Gate Sweep Across All 43 Canonical Views & Lenses
+            # PART A: 8-Gate Sweep Across All 43 Canonical Views & Lenses
             # -----------------------------------------------------------------
             for label, js_cmd in ALL_39_VIEWS:
                 page.evaluate("if (typeof closeGuidesModal === 'function') closeGuidesModal(); if (typeof closeDesktopSettingsModal === 'function') closeDesktopSettingsModal();")
@@ -238,7 +270,7 @@ def run_audit(screenshots_dir: Path | None = None):
                 for iss in view_issues:
                     failures.append(f"[View: {label}] {iss}")
 
-            print(f"  PASS: Part A — Audited {len(ALL_39_VIEWS)} canonical 2-level views against 7 Governance Gates (Simple/Light 1366x840)")
+            print(f"  PASS: Part A — Audited {len(ALL_39_VIEWS)} canonical 2-level views against 8 Governance Gates (Simple/Light 1366x840)")
 
             # Capture Home sample banner screenshot before onboarding mutates sample profile
             if screenshots_dir:

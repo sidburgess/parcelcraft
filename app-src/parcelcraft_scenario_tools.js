@@ -240,9 +240,10 @@ function renderRoadmapModal() {
   const body = document.getElementById("roadmap-body");
   if (!checksEl || !body) return;
 
+  const isSimpleRm = typeof getUxMode === "function" && getUxMode() === "simple";
   const custom = ensureRoadmapSelectionInit();
   checksEl.innerHTML =
-    `<span class="equip-meta" style="font-weight:500; color:var(--foreground);">Plans included</span>` +
+    `<span class="equip-meta" style="font-weight:500; color:var(--foreground);">Options included</span>` +
     (custom.length
       ? custom.map(sc => `
           <label class="ot-chip" style="gap:6px; cursor:pointer;" data-active="${_roadmapSelectedIds.has(sc.id)}">
@@ -251,16 +252,17 @@ function renderRoadmapModal() {
           </label>`).join("") +
         `<button type="button" class="pc-btn-ghost" onclick="setAllRoadmapScenarios(true)">Select all</button>` +
         `<button type="button" class="pc-btn-ghost" onclick="setAllRoadmapScenarios(false)">Clear</button>`
-      : `<span class="equip-meta">No project plans created yet.</span>`);
+      : `<span class="equip-meta">No design options created yet.</span>`);
 
   const r = computeRoadmapRollup();
   const totalPhaseCost = Math.max(1, Object.values(r.phases).reduce((s, p) => s + (p.matCost || 0), 0));
   const phaseHtml = Object.entries(r.phases).map(([name, info]) => {
     const pct = Math.round(((info.matCost || 0) / totalPhaseCost) * 100);
+    const dispStage = isSimpleRm ? String(name).replace(/^Phase\s+/i, "Stage ") : name;
     return `
       <div class="pc-item-row">
         <div class="pc-item-row-main">
-          <div class="pc-item-row-name"><strong>${escHtml(name)}</strong></div>
+          <div class="pc-item-row-name"><strong>${escHtml(dispStage)}</strong></div>
           <div class="equip-meta">${info.count} ${info.count === 1 ? "item" : "items"} · ${info.laborHrs.toFixed(1)} DIY hours</div>
           <div class="pc-meter" role="img" aria-label="${pct}% of planned materials"><span style="width:${pct}%"></span></div>
         </div>
@@ -275,7 +277,7 @@ function renderRoadmapModal() {
 
   const conflictHtml = r.demolishedOverlaps.length > 0
     ? `<div class="pc-alert" data-tone="warning" role="note">
-        <div class="pc-alert-title">Items marked for removal in more than one plan (${r.demolishedOverlaps.length})</div>
+        <div class="pc-alert-title">Items marked for removal in more than one option (${r.demolishedOverlaps.length})</div>
         <div class="pc-alert-body">${r.demolishedOverlaps.map(o => `${escHtml(o.partId)} (${escHtml(o.owners.join(", "))})`).join(" · ")}</div>
       </div>`
     : "";
@@ -284,15 +286,15 @@ function renderRoadmapModal() {
   const rmLaborTotal = Math.round(r.grandLaborHrs * rmLaborRate);
   body.innerHTML = `
     <div class="pc-metric-strip">
-      <div class="pc-metric-cell"><span class="pc-metric-lbl">Plans included</span><strong class="pc-metric-val">${r.scenarios.length} of ${custom.length}</strong></div>
+      <div class="pc-metric-cell"><span class="pc-metric-lbl">Options included</span><strong class="pc-metric-val">${r.scenarios.length} of ${custom.length}</strong></div>
       <div class="pc-metric-cell"><span class="pc-metric-lbl">Estimated materials</span><strong class="pc-metric-val">\$${Math.round(r.grandMatCost).toLocaleString()}</strong><span class="pc-metric-sub">With ${r.contingencyPct}% contingency: \$${(r.grandTotalWithContingency + rmLaborTotal).toLocaleString()}</span></div>
-      <div class="pc-metric-cell"><span class="pc-metric-lbl">DIY time</span><strong class="pc-metric-val">${r.grandLaborHrs} hours</strong>${rmLaborRate > 0 ? `<span class="pc-metric-sub">+\$${rmLaborTotal.toLocaleString()} at \$${rmLaborRate}/hr</span>` : `<span class="pc-metric-sub">Materials only (0 $/hr labor)</span>`}</div>
+      <div class="pc-metric-cell"><span class="pc-metric-lbl">DIY time</span><strong class="pc-metric-val">${r.grandLaborHrs} hours</strong>${rmLaborRate > 0 ? `<span class="pc-metric-sub">+\$${rmLaborTotal.toLocaleString()} at \$${rmLaborRate}/hr</span>` : `<span class="pc-metric-sub">Materials only (\$0/hr labor)</span>`}</div>
       <div class="pc-metric-cell"><span class="pc-metric-lbl">Items planned</span><strong class="pc-metric-val">${r.totalElements}</strong><span class="pc-metric-sub">${r.totalDemolished} marked for removal</span></div>
     </div>
     ${conflictHtml}
     <div class="pc-sheet">
       <div class="pc-sheet-hdr">
-        <span class="pc-sheet-title">Cost by phase</span>
+        <span class="pc-sheet-title">${isSimpleRm ? "Cost by stage" : "Cost by phase"}</span>
       </div>
       ${phaseHtml}
     </div>
@@ -300,7 +302,7 @@ function renderRoadmapModal() {
       <div class="pc-sheet-hdr">
         <span class="pc-sheet-title">By trade</span>
       </div>
-      ${discRows ? `<div style="padding:4px 16px 12px;"><table class="cmp-table"><thead><tr><th>Trade</th><th>Items</th><th>Estimated materials</th><th>DIY time</th></tr></thead><tbody>${discRows}</tbody></table></div>` : `<div class="pc-sheet-empty">Select one or more plans above to total materials by trade.</div>`}
+      ${discRows ? `<div style="padding:4px 16px 12px;"><table class="cmp-table"><thead><tr><th>Trade</th><th>Items</th><th>Estimated materials</th><th>DIY time</th></tr></thead><tbody>${discRows}</tbody></table></div>` : `<div class="pc-sheet-empty">Select one or more options above to total materials by trade.</div>`}
     </div>
     <div class="pc-set-card">
       <div class="pc-set-row pc-set-row-stack">
@@ -963,14 +965,17 @@ function renderCostBookModal() {
           <table class="cmp-table">
             <thead><tr><th>Category</th><th>Material</th><th>Unit</th><th>Default price</th><th>Your price ($)</th></tr></thead>
             <tbody>
-              ${rows.map(r => `
+              ${rows.map(r => {
+                const fmtBase = Number(r.baseP || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                return `
                 <tr>
                   <td>${escHtml(r.toolLabel)}</td>
                   <td><strong>${escHtml(r.specId)}</strong></td>
                   <td>${escHtml(r.unitLbl)}</td>
-                  <td class="pc-num">\$${r.baseP.toFixed(2)}</td>
+                  <td class="pc-num">\$${fmtBase}</td>
                   <td><input type="number" step="0.05" min="0" aria-label="${escHtml(r.specId || r.toolLabel)} unit price in dollars" class="build-input pc-num" style="width:116px;" data-cb-key="${escHtml(r.key)}" value="${r.curOv > 0 ? r.curOv : ""}" placeholder="${r.baseP.toFixed(2)}" /></td>
-                </tr>`).join("")}
+                </tr>`;
+              }).join("")}
             </tbody>
           </table>
         </div>

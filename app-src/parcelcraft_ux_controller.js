@@ -226,15 +226,26 @@ function syncStoreyPoleUI() {
   const tickBox = document.getElementById("datum-tick-list");
   if (tickBox) {
     const datums = getDatumProfileForSelection(state.selectedId);
+    const isSimple = typeof getUxMode === "function" && getUxMode() === "simple";
+    const plainTag = (t) => !isSimple ? t : (
+      /^T\.O\.R\./i.test(t) ? "Roof peak" :
+      /^T\.O\.P\./i.test(t) ? "Wall top" :
+      /B\.O\.T\.|Attic/i.test(t) ? "Attic floor" :
+      /^L2\b/i.test(t) ? "Floor 2 cut" :
+      /^L1\b/i.test(t) ? "Main floor (4 ft)" :
+      /^FIN\.\s*GR\./i.test(t) ? "Ground level" :
+      /^B1\b|Footing|Slab/i.test(t) ? "Basement" : t
+    );
     tickBox.innerHTML = datums.map(d => {
       const isBM = Math.abs(d.z) < 0.05;
       const nearCut = (state.cutZ < 29.0 && Math.abs(state.cutZ - d.z) < 1.1) ||
                       (state.archLevel === "ATTIC" && d.tag.includes("Attic") || (state.archLevel === "ATTIC" && d.tag.includes("B.O.T."))) ||
                       (state.archLevel === "B1" && d.z <= -7.5) ||
                       (state.archLevel === "FULL" && d.tag.startsWith("T.O.R."));
-      return `<button class="datum-row ${nearCut ? 'active' : ''} ${isBM ? 'bm' : ''}" onclick="snapToDatumTick(${d.z})" title="Click to set architectural view at ${d.tag} (${d.sub})">
+      const dispTag = plainTag(d.tag);
+      return `<button class="datum-row ${nearCut ? 'active' : ''} ${isBM ? 'bm' : ''}" onclick="snapToDatumTick(${d.z})" title="Click to slice height at ${dispTag} (${d.sub})">
         <span class="datum-sym">⊕</span>
-        <span class="datum-tag">${d.tag}</span>
+        <span class="datum-tag">${dispTag}</span>
         <span class="datum-val">${d.sub.split(" ")[0]}</span>
       </button>`;
     }).join("");
@@ -1632,10 +1643,10 @@ function syncInspector() {
     return `
       <div class="insp-card" style="border-color:${sevHex}; box-shadow:0 0 0 1px ${sevHex};">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
-          <span style="display:inline-block; padding:2px 7px; border-radius:4px; font-size:12px; font-weight:700; background:${sevHex}; color:#ffffff;">${escHtml(c.sev.toUpperCase())} CLASH</span>
-          <button onclick="flyToActiveClash()" style="background:none; border:none; color:var(--primary); font-weight:700; font-size:12px; cursor:pointer;">Fly To &rarr;</button>
+          <span style="display:inline-block; padding:2px 7px; border-radius:4px; font-size:12px; font-weight:600; background:${sevHex}; color:#ffffff;">${escHtml(c.sev.toUpperCase())} CLASH</span>
+          <button onclick="flyToActiveClash()" style="background:none; border:none; color:var(--primary-text); font-weight:600; font-size:12px; cursor:pointer;">Fly To &rarr;</button>
         </div>
-        <div style="font-weight:700; font-size:13px; line-height:1.35; margin-bottom:4px;">${escHtml(ruleLbl)}</div>
+        <div style="font-weight:600; font-size:13px; line-height:1.35; margin-bottom:4px;">${escHtml(ruleLbl)}</div>
         <div class="insp-prose" style="margin-bottom:6px;">${escHtml(c.desc)}</div>
         <div style="font-size:12px; padding:6px 7px; border-radius:5px; border:1px solid var(--border); margin-bottom:4px;"><strong>Conflicts with:</strong> ${escHtml(c.bLabel)}</div>
         <div style="font-size:12px; color:var(--muted-foreground);"><strong style="color:var(--foreground);">Suggested fix:</strong> ${escHtml(c.fix)}</div>
@@ -1659,15 +1670,15 @@ function syncInspector() {
       const shots = buildShotListForParts(parts);
       const z = nd.verifyZone ? ps.byZone.get(nd.verifyZone) : null;
       const cnt = z ? { verified: z.verified.length, partial: z.partial.length, predicted: z.predicted.length, standard: z.standard.length } : ps.counts;
-      const bar = ["verified", "partial", "predicted", "standard"].map(c => `<span style="display:inline-flex; align-items:center; gap:4px;"><span style="width:10px; height:10px; border-radius:2px; background:${PROV_CLASSES[c].hex};"></span>${cnt[c]}</span>`).join(" ");
-      const rows = shots.length ? shots.map(s => `<div style="padding:5px 0; border-bottom:1px solid var(--border); font-size:12px;"><div><strong>${escHtml(s.text)}</strong> <span class="gap-chip" style="font-size:12px;">${s.count}</span></div><div style="color:var(--muted-foreground); margin-top:2px;">e.g. ${escHtml(s.examples.join("; "))}</div></div>`).join("") : `<div class="insp-prose">Nothing left to photograph here — everything is verified or standard construction.</div>`;
+      const bar = ["verified", "partial", "predicted", "standard"].map(c => `<span class="pc-num" style="display:inline-flex; align-items:center; gap:4px;"><span style="width:10px; height:10px; border-radius:2px; background:${PROV_CLASSES[c].hex};"></span>${cnt[c]}</span>`).join(" ");
+      const rows = shots.length ? shots.map(s => `<div style="padding:5px 0; border-bottom:1px solid var(--border); font-size:12px;"><div><strong>${escHtml(s.text)}</strong> <span class="gap-chip pc-num" style="font-size:12px;">${s.count}</span></div><div style="color:var(--muted-foreground); margin-top:2px;">e.g. ${escHtml(s.examples.join("; "))}</div></div>`).join("") : `<div class="insp-prose">Nothing left to photograph here — everything is verified or standard construction.</div>`;
       return `
-        <div class="insp-card" style="border-color:#38bdf8; box-shadow:0 0 0 1px #38bdf8;">
+        <div class="insp-card" style="border-color:var(--accent-sky); box-shadow:0 0 0 1px var(--accent-sky);">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
             <span class="insp-label" style="margin:0;">Photo Shot List</span>
-            <button onclick="copySelectedZoneShotList()" style="background:none; border:none; color:var(--primary); font-weight:700; font-size:12px; cursor:pointer;">Copy list</button>
+            <button onclick="copySelectedZoneShotList()" style="background:none; border:none; color:var(--primary-text); font-weight:600; font-size:12px; cursor:pointer;">Copy list</button>
           </div>
-          <div style="font-weight:700; font-size:13px; margin-bottom:4px;">${escHtml(headline)}</div>
+          <div style="font-weight:600; font-size:13px; margin-bottom:4px;">${escHtml(headline)}</div>
           <div style="display:flex; gap:10px; flex-wrap:wrap; font-size:12px; margin-bottom:8px;">${bar}</div>
           <div class="seg-grid c2" style="margin-bottom:8px;">
             <button onclick="zoomToSelectedGroup()">Fly to</button>
@@ -1682,17 +1693,17 @@ function syncInspector() {
       ? `Center: W = ${(-g.cx).toFixed(1)}' · N = ${g.cy.toFixed(1)}' · EL. ${fmtArchFtIn(g.cz)}`
       : "";
     const topCatsHtml = (g.catBreakdown || []).slice(0, 5).map(([catKey, cnt]) =>
-      `<div style="display:flex; justify-content:space-between; gap:8px; font-size:12px;"><span>${escHtml(PART_CAT_LABELS[catKey] || catKey)}</span><strong style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace;">${cnt.toLocaleString()}</strong></div>`
+      `<div style="display:flex; justify-content:space-between; gap:8px; font-size:12px;"><span>${escHtml(PART_CAT_LABELS[catKey] || catKey)}</span><strong class="pc-num">${cnt.toLocaleString()}</strong></div>`
     ).join("");
     return `
-      <div class="insp-card" style="border-color:#38bdf8; box-shadow:0 0 0 1px #38bdf8;">
+      <div class="insp-card" style="border-color:var(--accent-sky); box-shadow:0 0 0 1px var(--accent-sky);">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
-          <button onclick="clearSelectedGroup()" style="background:none; border:none; padding:0; color:var(--primary); font-weight:700; font-size:12px; cursor:pointer; text-decoration:underline;">&larr; Clear Group</button>
-          <span class="gap-chip" style="font-size:12px;">${g.totalQty.toLocaleString()} Objects</span>
+          <button onclick="clearSelectedGroup()" style="background:none; border:none; padding:0; color:var(--primary-text); font-weight:600; font-size:12px; cursor:pointer; text-decoration:underline;">&larr; Clear Group</button>
+          <span class="gap-chip pc-num" style="font-size:12px;">${g.totalQty.toLocaleString()} Objects</span>
         </div>
-        <div style="font-weight:700; font-size:13px; line-height:1.35; margin-bottom:3px;">${escHtml(g.label)}</div>
+        <div style="font-weight:600; font-size:13px; line-height:1.35; margin-bottom:3px;">${escHtml(g.label)}</div>
         ${g.breadcrumb ? `<div style="font-size:12px; color:var(--muted-foreground); margin-bottom:4px;">${escHtml(g.breadcrumb)}</div>` : ""}
-        ${coordLine ? `<div style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:12px; color:var(--muted-foreground); margin-bottom:8px;">${coordLine}</div>` : ""}
+        ${coordLine ? `<div class="pc-num" style="font-size:12px; color:var(--muted-foreground); margin-bottom:8px;">${coordLine}</div>` : ""}
         <div class="seg-grid c3" style="margin-bottom:8px;">
           <button onclick="zoomToSelectedGroup()" title="Smoothly fly camera to frame this entire group/cluster">Fly to</button>
           <button onclick="toggleIsolateSelectedGroup()" data-active="${isoSt === 2 ? 'true' : 'false'}" title="Ghost rest of scene in X-Ray so only this group stays solid">${isoSt === 2 ? "Un-Isolate" : "Isolate"}</button>
@@ -1713,8 +1724,8 @@ function syncInspector() {
     const isPred  = (codeStr.includes("CODE-PREDICTED") || codeStr.includes("DEDUCED")) && !hasHardVerify;
     const isVer   = (hasHardVerify || codeStr.includes("VERIFIED")) && !isPred;
     const provBadge = isPred
-      ? `<div style="margin-bottom:6px;"><span style="display:inline-block; padding:2px 7px; border-radius:4px; font-size:12px; font-weight:700; background:rgba(245,158,11,0.18); color:#f59e0b; border:1px solid rgba(245,158,11,0.45);">◐ PHASE-DEDUCED / PREDICTED — Refine w/ Photo</span></div>`
-      : (isVer ? `<div style="margin-bottom:6px;"><span style="display:inline-block; padding:2px 7px; border-radius:4px; font-size:12px; font-weight:700; background:rgba(16,185,129,0.18); color:#10b981; border:1px solid rgba(16,185,129,0.45);">● PHOTO / RECORD VERIFIED</span></div>` : "");
+      ? `<div style="margin-bottom:6px;"><span style="display:inline-block; padding:2px 7px; border-radius:4px; font-size:12px; font-weight:600; background:var(--status-warn-bg); color:var(--status-warn-fg); border:1px solid var(--status-warn-bd);">◐ PHASE-DEDUCED / PREDICTED — Refine w/ Photo</span></div>`
+      : (isVer ? `<div style="margin-bottom:6px;"><span style="display:inline-block; padding:2px 7px; border-radius:4px; font-size:12px; font-weight:600; background:var(--status-ok-bg); color:var(--status-ok-fg); border:1px solid var(--status-ok-bd);">● PHOTO / RECORD VERIFIED</span></div>` : "");
 
     const catRef = (typeof _propCatalog !== "undefined") ? _propCatalog : null;
     const sameCatCount = sp.isFastener
@@ -1736,26 +1747,26 @@ function syncInspector() {
       : "";
 
     return `
-      <div class="insp-card" style="border-color:var(--primary); box-shadow:0 0 0 1px var(--primary);">
+      <div class="insp-card" style="border-color:var(--primary-text); box-shadow:0 0 0 1px var(--primary-text);">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
-          <button onclick="clearSelectedPart()" style="background:none; border:none; padding:0; color:var(--primary); font-weight:700; font-size:12px; cursor:pointer; text-decoration:underline;">&larr; Clear Selection</button>
+          <button onclick="clearSelectedPart()" style="background:none; border:none; padding:0; color:var(--primary-text); font-weight:600; font-size:12px; cursor:pointer; text-decoration:underline;">&larr; Clear Selection</button>
           <span class="gap-chip" style="font-size:12px;">${escHtml(catLbl)}</span>
         </div>
         ${provBadge}
-        <div style="font-weight:700; font-size:13px; line-height:1.35; margin-bottom:3px;">${escHtml(sp.name)}</div>
-        ${coordLine ? `<div style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:12px; color:var(--muted-foreground); margin-bottom:8px;">${coordLine}</div>` : ""}
+        <div style="font-weight:600; font-size:13px; line-height:1.35; margin-bottom:3px;">${escHtml(sp.name)}</div>
+        ${coordLine ? `<div class="pc-num" style="font-size:12px; color:var(--muted-foreground); margin-bottom:8px;">${coordLine}</div>` : ""}
         <div class="seg-grid c3" style="margin-bottom:8px;">
           <button onclick="zoomToSelectedPart()" title="Fly camera right up to this individual part, wire, switch or screw (F)">Zoom in</button>
           <button onclick="toggleIsolatePart()" data-active="${isIso ? 'true' : 'false'}" title="Ghost rest of building to 10% opacity so only this element &amp; its connections stay solid (Shortcut: I)">${isIso ? "Un-Isolate" : "Isolate (I)"}</button>
           <button onclick="toggleHighlightSelectedCat()" data-active="${isHl ? 'true' : 'false'}" title="Highlight all ${sameCatCount} components of this exact type">${isHl ? "Clear Type" : `Type (${sameCatCount})`}</button>
         </div>
-        ${parentName ? `<div style="margin-bottom:8px; padding:5px 7px; border-radius:5px; border:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:12px;"><span style="color:var(--muted-foreground);">Connected To: <strong style="color:var(--foreground);">${escHtml(parentName)}</strong></span><button onclick="selectParentOfSelectedPart()" style="background:none; border:none; color:var(--primary); font-weight:700; font-size:12px; cursor:pointer; flex-shrink:0;">Select &rarr;</button></div>` : ""}
+        ${parentName ? `<div style="margin-bottom:8px; padding:5px 7px; border-radius:5px; border:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:12px;"><span style="color:var(--muted-foreground);">Connected To: <strong style="color:var(--foreground);">${escHtml(parentName)}</strong></span><button onclick="selectParentOfSelectedPart()" style="background:none; border:none; color:var(--primary-text); font-weight:600; font-size:12px; cursor:pointer; flex-shrink:0;">Select &rarr;</button></div>` : ""}
         ${attachedCount > 0 ? `<div style="margin-bottom:8px; font-size:12px; color:var(--muted-foreground);">Connected 3D Sub-Elements / Fasteners: <strong style="color:var(--foreground);">${attachedCount} clickable pieces</strong></div>` : ""}
         <div style="display:flex; flex-direction:column; gap:5px; font-size:12px; border-top:1px solid var(--border); padding-top:6px;">
-          <div><span style="color:var(--muted-foreground); font-weight:700;">Provenance &amp; Code:</span> ${escHtml(sp.code || "IRC / NEC Standard")}</div>
-          <div><span style="color:var(--muted-foreground); font-weight:700;">Dimensions:</span> <span style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace;">${escHtml(sp.dims || "Standard")}</span></div>
-          <div><span style="color:var(--muted-foreground); font-weight:700;">Material:</span> ${escHtml(sp.mat || "Standard")}</div>
-          <div><span style="color:var(--muted-foreground); font-weight:700;">Mounting / Circuit:</span> ${escHtml(sp.fasteners || "Standard Schedule")}</div>
+          <div><span style="color:var(--muted-foreground); font-weight:600;">Provenance &amp; Code:</span> ${escHtml(sp.code || "IRC / NEC Standard")}</div>
+          <div><span style="color:var(--muted-foreground); font-weight:600;">Dimensions:</span> <span class="pc-num">${escHtml(sp.dims || "Standard")}</span></div>
+          <div><span style="color:var(--muted-foreground); font-weight:600;">Material:</span> ${escHtml(sp.mat || "Standard")}</div>
+          <div><span style="color:var(--muted-foreground); font-weight:600;">Mounting / Circuit:</span> ${escHtml(sp.fasteners || "Standard Schedule")}</div>
         </div>
       </div>`;
   };
@@ -1767,7 +1778,7 @@ function syncInspector() {
   let quickActHtml = "";
   if (isEditableStruct) {
     quickActHtml = `
-      <div class="insp-card" style="padding:8px 10px; border-color:var(--primary);">
+      <div class="insp-card" style="padding:8px 10px; border-color:var(--border);">
         <div class="insp-label" style="margin-bottom:5px;">1-Click Building Actions</div>
         <div class="seg-grid c2" style="gap:5px;">
           <button onclick="if(typeof startDirectEditStructure3D==='function') startDirectEditStructure3D(state.selectedId)" title="Drag center to move, corners to resize, R to rotate in 3D">Move / Resize</button>
@@ -1778,7 +1789,7 @@ function syncInspector() {
       </div>`;
   } else if (it.isSiteFeature) {
     quickActHtml = `
-      <div class="insp-card" style="padding:8px 10px; border-color:#10b981;">
+      <div class="insp-card" style="padding:8px 10px; border-color:var(--accent-green);">
         <div class="insp-label" style="margin-bottom:5px;">Site Feature Actions</div>
         <div class="seg-grid c2" style="gap:5px;">
           <button onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('fence')">Draw Another</button>
@@ -1791,11 +1802,11 @@ function syncInspector() {
     const hLbl = isSimple ? "Building Heights" : "Architectural Elevations (BM 0'-0\")";
     const dLbl = isSimple ? "Size &amp; Footprint" : "Dimensions &amp; Survey Coordinates";
     const nLbl = isSimple ? "Notes &amp; Details" : "Overview &amp; Layout";
-    const elevCard = it.elevations ? `<div class="insp-card"><div class="insp-label">${hLbl}</div><div class="insp-val" style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace;">${it.elevations}</div></div>` : "";
+    const elevCard = it.elevations ? `<div class="insp-card"><div class="insp-label">${hLbl}</div><div class="insp-val pc-num">${it.elevations}</div></div>` : "";
     const drivePhotosBtn = (typeof window.openPhotoVaultForSelection === "function" && window.__desktopWorkspaceStatus && window.__desktopWorkspaceStatus.exists)
       ? `<div class="insp-card" style="padding:8px 10px;"><button onclick="openPhotoVaultForSelection(state.selectedId, null)" class="hdr-btn" style="width:100%; justify-content:center;">Browse Property Photos (${window.__desktopWorkspaceStatus.totalPhotoCount || window.__desktopWorkspaceStatus.photoCount || 0})</button></div>`
       : "";
-    body.innerHTML = `${activeSelCardHtml}${quickActHtml}${elevCard}<div class="insp-card"><div class="insp-label">${dLbl}</div><div class="insp-val">${it.dims}</div></div><div class="insp-card"><div class="insp-label">${nLbl}</div><div class="insp-prose">${it.notes}</div></div>${drivePhotosBtn}`;
+    body.innerHTML = `${activeSelCardHtml}${quickActHtml}${elevCard}<div class="insp-card"><div class="insp-label">${dLbl}</div><div class="insp-val pc-num">${it.dims}</div></div><div class="insp-card"><div class="insp-label">${nLbl}</div><div class="insp-prose">${it.notes}</div></div>${drivePhotosBtn}`;
   } else if (state.inspectorTab === "asm") {
     const asm = computeStandardAssemblyBOM(state.selectedId);
     if (!asm) {
@@ -1815,15 +1826,15 @@ function syncInspector() {
 
       const bomRows = asm.bom.map(([k, v]) => `
         <div style="padding:5px 0; border-bottom:1px solid var(--border); display:flex; flex-direction:column; gap:2px;">
-          <span style="font-weight:700; color:var(--muted-foreground); font-size:12px;">${k}</span>
-          <span style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:12px; font-weight:600;">${v}</span>
+          <span style="font-weight:600; color:var(--muted-foreground); font-size:12px;">${k}</span>
+          <span class="pc-num" style="font-size:12px; font-weight:600;">${v}</span>
         </div>`).join("");
       body.innerHTML = `
         ${partCardHtml}
         <div class="insp-card">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
             <span class="insp-label" style="margin:0;">${isSimple ? "Pull Building Layers Apart (X)" : "3D Exploded Assembly (Shortcut: X)"}</span>
-            <span class="insp-exp-val" style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-weight:700;">${pct}%</span>
+            <span class="insp-exp-val pc-num" style="font-weight:600;">${pct}%</span>
           </div>
           <input type="range" class="insp-exp-slider" min="0" max="100" step="1" value="${pct}" oninput="setExplodeSlider(this.value, false, true)" onchange="flushDeferredInspectorSync()" style="width:100%; accent-color:var(--primary); margin-bottom:6px;" />
           <div class="seg-grid c3">
@@ -1837,7 +1848,7 @@ function syncInspector() {
             <span class="insp-label" style="margin:0;">${isSimple ? "Wall, Roof &amp; Base Layers" : "Assumed Code &amp; Stack-Up"}</span>
             <span class="gap-chip" style="font-size:12px;">${isSimple ? "Estimated" : "STANDARD-ASSUMED"}</span>
           </div>
-          <div style="font-weight:700; margin-bottom:6px; font-size:12px;">${asm.code}</div>
+          <div style="font-weight:600; margin-bottom:6px; font-size:12px;">${asm.code}</div>
           <div class="insp-prose" style="display:flex; flex-direction:column; gap:5px;">
             <div><strong>Wall:</strong> ${asm.wallStack}</div>
             <div><strong>Roof:</strong> ${asm.roofStack}</div>

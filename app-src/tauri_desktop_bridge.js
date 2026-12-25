@@ -1295,7 +1295,7 @@
     if (!sumEl) return null;
     const diag = typeof window.getParcelCraftDiagnostics === "function"
       ? window.getParcelCraftDiagnostics()
-      : { version: "7.4.0", structureCount: 0, roomCount: 0, scenarioCount: 0, lastFrameMs: 0, frameCount: 0, renderErrors: 0 };
+      : { version: "7.5.0", structureCount: 0, roomCount: 0, scenarioCount: 0, lastFrameMs: 0, frameCount: 0, renderErrors: 0 };
     if (!hasTauri) {
       if (badgeEl) {
         badgeEl.textContent = diag.renderErrors === 0 ? "Healthy" : `${diag.renderErrors} Render Warn`;
@@ -1368,7 +1368,7 @@
       if (badgeEl) badgeEl.textContent = "Built-in assistant";
       renderCatalog([
         { id: "qwen3-4b-q4", name: "Fast Laptop (Qwen3 4B Q4)", filename: "qwen3-4b-instruct-q4_k_m.gguf", sizeGb: 2.5, minRamGb: 8, supportsVision: false, installed: false, validGguf: false },
-        { id: "qwen3-8b-q4", name: "Recommended (Qwen3 8B Q4)", filename: "qwen3-8b-instruct-q4_k_m.gguf", sizeGb: 5.2, minRamGb: 12, supportsVision: false, installed: false, validGguf: false },
+        { id: "qwen3-8b-q4", name: "Balanced Desktop (Qwen3 8B Q4)", filename: "qwen3-8b-instruct-q4_k_m.gguf", sizeGb: 5.2, minRamGb: 12, supportsVision: false, installed: false, validGguf: false },
         { id: "gemma3-12b-vision-q4", name: "Pro + Vision (Gemma 3 12B Q4)", filename: "gemma-3-12b-it-q4_k_m.gguf", sizeGb: 8.5, minRamGb: 24, supportsVision: true, installed: false, validGguf: false }
       ], "qwen3-8b-q4");
       return null;
