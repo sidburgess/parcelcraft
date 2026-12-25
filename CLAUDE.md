@@ -1,10 +1,10 @@
 # CLAUDE.md — ParcelCraft
 
-HQ catalog: `kit-1.9.0-068` · Stage: `active-dev` · Stack: web, api
+HQ catalog: `kit-1.9.0-068` · Stage: `production` · Stack: web, api
 Private HQ hub: `sidburgess/foundry-hq` · Web HQ: `https://foundry-kit.cloud.run` (see `hq.upstream.json`, `.agents/skills/foundry-hq-sync/SKILL.md`, `HQ_DOCTRINE.md`, and `GOLDEN_MODULES.md`).
 
 ## Authentication & Data-Exposure Contract
-- **Displays App/User Data:** `true` · **Auth Option:** `strict-auth-gate`
+- **Displays App/User Data:** `true` · **Auth Option:** `deferred-signin`
 - **Guardrail Pattern:** `.agents/patterns/auth-data-guard.md`
 
 Follow precedence in `AGENTS.md`: 1.Security & Compliance > 2.Data Integrity & Schema > 3.Architecture, Ops & FinOps > 4.Accessibility & Core UX > 5.Growth & Lifecycle

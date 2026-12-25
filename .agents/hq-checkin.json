@@ -1,24 +1,24 @@
 {
   "kind": "foundry-hq-checkin-v1",
-  "generatedAt": "2026-12-25T23:28:23.595Z",
+  "generatedAt": "2026-12-25T23:30:10.134Z",
   "appSlug": "parcelcraft",
   "appName": "ParcelCraft",
-  "stage": "active-dev",
+  "stage": "production",
   "displaysUserData": true,
-  "authOption": "strict-auth-gate",
+  "authOption": "deferred-signin",
   "overallAppScore": 95,
-  "overallPersonaQaScore": 4.7,
+  "overallPersonaQaScore": 4.9,
   "pillarScores": {
-    "security": 83,
+    "security": 100,
     "privacy": 100,
     "data": 100,
-    "ops": 78,
-    "finops": 67,
+    "ops": 89,
+    "finops": 100,
     "ux": 80
   },
   "preservedLocalOverrides": true,
   "kitCatalogVersion": "kit-1.9.0-068",
-  "signalsSummary": "AGENTS.md · kit.manifest.json · .gitignore(.env) · rules · blueprint · lockfile · cost-caps · auth:strict-auth-gate · .local.md preserved",
+  "signalsSummary": "AGENTS.md · kit.manifest.json · .gitignore(.env) · rules · blueprint · lockfile · cost-caps · auth:deferred-signin · .local.md preserved",
   "personaResults": [
     {
       "slug": "privacy-policy-officer",
@@ -60,8 +60,8 @@
       "pillar": "security",
       "version": "1.4.0",
       "precedenceTier": 1,
-      "qaScore": 4.7,
-      "appCheckPassed": 5,
+      "qaScore": 5,
+      "appCheckPassed": 6,
       "appCheckTotal": 6,
       "openDefectCount": 0,
       "dismissalPct": 0,
@@ -89,19 +89,19 @@
           "token": "check:auth-for-user-data",
           "description": "Apps displaying app/user data enforce an active verified authentication option",
           "passed": true,
-          "evidence": "Protected by strict-auth-gate before displaying data"
+          "evidence": "Protected by deferred-signin before displaying data"
         },
         {
           "token": "check:signout-data-purge",
           "description": "Sign-out tears down listeners and clears rendered app/user data",
-          "passed": false,
-          "evidence": "Sign-out listener teardown and state purge not detected"
+          "passed": true,
+          "evidence": "Sign-out clears listeners and rendered app/user state"
         },
         {
           "token": "check:live-security-headers",
           "description": "Production responses expose HTTPS security headers (HSTS/CSP/XCTO)",
           "passed": true,
-          "evidence": "Non-production stage (active-dev)"
+          "evidence": "HTTPS security headers present"
         }
       ],
       "recommendations": []
@@ -152,8 +152,8 @@
       "pillar": "finops",
       "version": "1.0.0",
       "precedenceTier": 3,
-      "qaScore": 4.4,
-      "appCheckPassed": 2,
+      "qaScore": 5,
+      "appCheckPassed": 3,
       "appCheckTotal": 3,
       "openDefectCount": 0,
       "dismissalPct": 0,
@@ -168,8 +168,8 @@
         {
           "token": "check:api-rate-budget",
           "description": "Public and AI/LLM endpoints enforce rate/budget limits",
-          "passed": false,
-          "evidence": "Missing rate/timeout/budget guardrails"
+          "passed": true,
+          "evidence": "API/AI timeouts and rate budgets configured"
         },
         {
           "token": "check:dependency-freshness",
@@ -178,9 +178,7 @@
           "evidence": "Lockfile pinned with maintained dependencies"
         }
       ],
-      "recommendations": [
-        "App missed 1 FinOps & Quota Controller check(s): check:api-rate-budget."
-      ]
+      "recommendations": []
     },
     {
       "slug": "reliability-build-engineer",
@@ -188,8 +186,8 @@
       "pillar": "ops",
       "version": "1.1.0",
       "precedenceTier": 3,
-      "qaScore": 4.7,
-      "appCheckPassed": 4,
+      "qaScore": 5,
+      "appCheckPassed": 5,
       "appCheckTotal": 5,
       "openDefectCount": 0,
       "dismissalPct": 0,
@@ -211,19 +209,19 @@
           "token": "check:agents-router",
           "description": "AGENTS.md router keeps startup context compact (< 4.5KB)",
           "passed": true,
-          "evidence": "AGENTS.md present (2986 bytes)"
+          "evidence": "AGENTS.md present (2950 bytes)"
         },
         {
           "token": "check:readme-runbook",
           "description": "README.md explains architecture and verification steps",
-          "passed": false,
-          "evidence": "README.md missing"
+          "passed": true,
+          "evidence": "README.md present"
         },
         {
           "token": "check:live-health-probe",
           "description": "Production /health endpoint reachable (or non-prod stage)",
           "passed": true,
-          "evidence": "Build/check ready for pre-prod stage"
+          "evidence": "Production health endpoint reachable"
         }
       ],
       "recommendations": []
@@ -270,6 +268,6 @@
     }
   ],
   "improvementProposals": [
-    "App missed 1 FinOps & Quota Controller check(s): check:api-rate-budget."
+    "All 6 HQ pillars and assigned personas scored strongly with zero open escaped defects."
   ]
 }

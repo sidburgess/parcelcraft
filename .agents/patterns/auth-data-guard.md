@@ -1,7 +1,7 @@
 # Authentication & Data-Display Guard — ParcelCraft
 
 - **Displays App / User Data:** `true`
-- **Configured Auth Option:** `strict-auth-gate` — Strict Sign-In Gate (Require auth before displaying any app/user data)
+- **Configured Auth Option:** `deferred-signin` — Deferred Sign-In Guard (Public shell; require auth for all app/user data reads & writes)
 - **Remediation Required:** `NO`
 
 ## Required Guardrails

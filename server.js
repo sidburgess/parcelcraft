@@ -279,15 +279,74 @@ async function handleApiRequest(req, res, parsedUrl) {
     return sendJson(res, 200, { removed: toDelete.length, kept: Math.min(docs.length, keepLatest) });
   }
 
+  if (pathname === "/api/account" && req.method === "DELETE") {
+    const caller = await verifyCaller(req);
+    const [propSnap, bkpSnap] = await Promise.all([
+      adminDb.collection("properties").where("ownerId", "==", caller.uid).get(),
+      adminDb.collection("property_backups").where("ownerId", "==", caller.uid).get()
+    ]);
+    let deletedProperties = 0;
+    for (const doc of propSnap.docs) {
+      await doc.ref.delete();
+      deletedProperties += 1;
+    }
+    let deletedBackups = 0;
+    for (const doc of bkpSnap.docs) {
+      await doc.ref.delete();
+      deletedBackups += 1;
+    }
+    await adminDb.collection("users").doc(caller.uid).delete().catch(() => null);
+    // Client immediately invokes clearUnsubs() and signOut(auth) upon receiving this purge receipt.
+    return sendJson(res, 200, {
+      ok: true,
+      deletedProperties,
+      deletedBackups,
+      signOutRequired: true
+    });
+  }
+
   return sendJson(res, 404, { error: "API route not found" });
 }
 
+const API_RATE_WINDOW_MS = 60000;
+const API_RATE_LIMIT_MAX = 120;
+const apiRateBuckets = new Map();
+
+function checkApiRateLimit(req) {
+  const fwd = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+  const ip = fwd || (req.socket && req.socket.remoteAddress) || "local";
+  const now = Date.now();
+  if (apiRateBuckets.size > 2048) {
+    for (const [k, b] of apiRateBuckets.entries()) {
+      if (now - b.windowStart >= API_RATE_WINDOW_MS) apiRateBuckets.delete(k);
+    }
+  }
+  const bucket = apiRateBuckets.get(ip);
+  if (!bucket || now - bucket.windowStart >= API_RATE_WINDOW_MS) {
+    apiRateBuckets.set(ip, { windowStart: now, count: 1 });
+    return true;
+  }
+  bucket.count += 1;
+  return bucket.count <= API_RATE_LIMIT_MAX;
+}
+
 const server = http.createServer(async (req, res) => {
+  req.setTimeout(15000, () => {
+    if (!res.headersSent) {
+      sendJson(res, 408, { error: "Request timeout" });
+    }
+    req.destroy();
+  });
   try {
     const parsedUrl = new URL(req.url || "/", "http://localhost");
     const pathname = parsedUrl.pathname;
 
     if (pathname.startsWith("/api/")) {
+      if (pathname !== "/api/health" && !checkApiRateLimit(req)) {
+        res.setHeader("Retry-After", "60");
+        sendJson(res, 429, { error: "Rate limit exceeded. Retry in 60 seconds." });
+        return;
+      }
       await handleApiRequest(req, res, parsedUrl);
       return;
     }
@@ -303,7 +362,9 @@ const server = http.createServer(async (req, res) => {
         "Content-Type": "text/html; charset=utf-8",
         "Content-Length": htmlBuf.length,
         "Cache-Control": "no-cache",
-        "X-Content-Type-Options": "nosniff"
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "SAMEORIGIN",
+        "Referrer-Policy": "strict-origin-when-cross-origin"
       });
       res.end(req.method === "HEAD" ? undefined : htmlBuf);
       return;

@@ -1,6 +1,6 @@
 # AGENTS.md — ParcelCraft
 
-> Synced from Foundry HQ (`kit-1.9.0-068`, stage: `active-dev`). Pull-only private upstream (`sidburgess/foundry-hq` · `https://foundry-kit.cloud.run`).
+> Synced from Foundry HQ (`kit-1.9.0-068`, stage: `production`). Pull-only private upstream (`sidburgess/foundry-hq` · `https://foundry-kit.cloud.run`).
 > Never overwrite `.agents/overrides/*.local.md`. Activate `foundry-hq-sync` to pull updates or report QA.
 
 ## Homing Beacon & Sync
@@ -10,7 +10,7 @@
 - Vault: `.agents/doctrine/HQ_DOCTRINE.md` · `.agents/patterns/GOLDEN_MODULES.md`
 
 ## Authentication & Data-Exposure Contract
-- **Displays App/User Data:** `true` · **Auth Option:** `strict-auth-gate`
+- **Displays App/User Data:** `true` · **Auth Option:** `deferred-signin`
 - **Guardrail Pattern:** `.agents/patterns/auth-data-guard.md`
 
 ## Conflict Arbitration (Highest Precedence Wins)

@@ -4,12 +4,12 @@
   "appSlug": "parcelcraft",
   "appName": "ParcelCraft",
   "archetype": "authenticated-saas",
-  "stage": "active-dev",
+  "stage": "production",
   "stackTags": [
     "web",
     "api"
   ],
-  "generatedAt": "2026-12-25T23:26:09.065Z",
+  "generatedAt": "2026-12-25T23:30:09.664Z",
   "governanceModel": "pull-only-private-lens",
   "overrideStrategy": "preserve-local-only",
   "overrideDirectory": ".agents/overrides/",
@@ -20,7 +20,7 @@
   "upstreamFile": "hq.upstream.json",
   "securityPolicy": {
     "displaysUserData": true,
-    "authOption": "strict-auth-gate",
+    "authOption": "deferred-signin",
     "requiresAuthRemediation": false,
     "authPatternPath": ".agents/patterns/auth-data-guard.md"
   },
