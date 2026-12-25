@@ -77,8 +77,26 @@ Every text/background pair above must maintain **>= 4.5:1** WCAG 2.1 contrast ac
   - **Left Zone:** Sidebar collapse toggle, active Property switcher (`.brand-pill`), and dynamic `.ws-crumb` breadcrumb trail.
   - **Right Zone:** 3D viewport controls (`.only-3d`, hidden automatically on non-3D workspace pages), followed by global controls anchored consistently at the far right (`#btn-search`, `#btn-ux-mode`, `#save-state-pill`).
 - **Left Navigation Rail (`220px` expanded / `60px` collapsed, exact 8 `.rail-btn` buttons):**
-  - Top primary group (6 buttons): `Home`, `3D View`, `Projects`, `Utilities`, `Library`, `Properties`.
+  - Top primary group (6 OOUX domain nouns): `Home`, `3D View`, `Property`, `Projects`, `Utilities`, `Library`.
   - Bottom utility group (pushed to the bottom via `.rail-sep` `margin-top: auto`): `Help`, `Settings`.
+
+### Five Governing Information Architecture Laws (v7.2+)
+
+1. **Object-Oriented UX (One Real-World Noun = One Canonical Home):**
+   - `Home` — Today's property pulse, proportional building footprints, due maintenance, and ready projects (0 sub-tabs).
+   - `3D View` — Pure spatial 3D/2D viewport and live in-canvas palettes.
+   - `Property` — Physical place & structures (`Details` including Property History, `Land` including Satellite Scale, `Buildings`, `Rooms` including 2D Room Sketcher, `Properties`).
+   - `Projects` — Renovation lifecycle in chronological order (`Projects` with `Group by: List | Stage | Building | Trade`, `Schedule`, `Designs` with `Roadmap | Compare | 2D sheets | Checks`, `Bids`, `Shopping` with `Shopping list | Price book`, `Budget` uniting planned savings + actual `Receipts`).
+   - `Utilities` — Building systems & sizing (`Electrical` uniting Breaker Panels + NEC Capacity, `Water`, `Equipment`, `Calculators`, `Bills`, `Testing`).
+   - `Library` — True in-page home records & binder (`Photos` with `Gallery | Timeline | Compare`, `Documents`, `Notes`, `Checklist`, `Report`).
+2. **Strict 2-Level Navigation Depth Ceiling:** Left Rail (Level 1) → max 5–6 single-purpose horizontal tabs (Level 2). Switching lenses or groupings on the same dataset uses a lightweight inline `.seg-bar` or filter pill bar — never 3rd- or 4th-level nested vertical sub-rails inside tabbed workspaces (`Settings` uses its single `.pc-subnav-rail` because it has zero horizontal tabs).
+3. **Contextual Action Truth:** Every workspace header's primary CTA (`#btn-prop-primary`, `#btn-wbs-new-top`, `#btn-util-equip`, `#btn-fdoc-primary`) dynamically matches the active tab's noun (`Add building`, `Add room`, `Add project`, `Print bid packet`, `Add receipt`, `Add panel`, `Add equipment`, `Add photos`, `Export printable report`), with zero duplicate primary "Add" buttons directly below it.
+4. **1-to-1 Vocabulary Disambiguation:** Never overload the word `"Plan"` across unrelated concepts:
+   - Camera projection: `Orbit | Walk | Top view`
+   - 3D renovation scenario: `Option: Existing property` (`Design options`)
+   - Interior room layout editor: `Room sketch` (`2D sketch`)
+   - Architectural CAD/DXF export: `2D sheets` (`2D drawing sheet`)
+5. **Spatial Canvas Purity:** The `3D View` left drawer (`.drawer-tabs`) contains strictly 5 in-canvas spatial palettes (`Items`, `Build`, `Layers`, `Views` inline camera bookmarks, `Pins` 3D-pinned photos) that never yank the user out of the 3D canvas into a full-screen 2D page.
 
 ### Flat Enterprise Sheets, Grouped Sections & Rows
 
@@ -94,8 +112,14 @@ Avoid thick rainbow-bordered floating cards or nested scrollboxes. Compose pages
 - **`.pc-input-affix`:** Inline prefix/suffix wrapper for currency or unit inputs (`$ [input] per month`).
 - **`.pc-check-row`:** Accessible checkbox row with `.pc-check-title` and `.pc-check-sub`.
 - **`.pc-subnav-layout` / `.pc-subnav-rail` / `.pc-subnav-btn`:** Left vertical sub-navigation inside multi-section pages (e.g., Settings and Planning tools).
-- **`.pc-btn-ghost` & `.pc-btn-ghost-danger`:** Quiet inline row actions (`Edit`, `Show in 3D`, `Delete`, `Remove`). Destructive row actions must show explicit text (`Delete` or `Remove`) with an `aria-label` naming the target — never bare `&times;` icons on data rows.
-- **`.pc-action-item`:** Monochrome SVG quick-action grid button on Home.
+- **`.pc-icon-btn` (`.pc-icon-btn-outline`, `.pc-icon-btn-danger`) & `[data-tip]`:** Crisp `32×32px` (`30×30px` in top bar) `1.75px`-stroke SVG utility actions with instant custom tooltips (`[data-tip]`) and `aria-label`s. Use purposeful iconography for universal secondary utilities (export/download, copy, print, 3D locate, split-pane toggles `[◧]` / `[◨]`, row edit/delete) instead of repeating loud text buttons across headers and list rows.
+- **Domain-Crafted Spatial & Tactile Surfaces (Never Flatten Everything into Generic CRUD Forms):**
+  - **`.pc-bldg-strip` / `.pc-bldg-card` / `.pc-bldg-plan`:** Proportional architectural SVG footprint cards on `Home` that fly directly to that structure in 3D, paired with a compact `54px` `+` add-building icon tile.
+  - **`.pc-task-row` / `.pc-task-check`:** Direct-manipulation check circles on maintenance tasks (click circle to complete; hover-revealed `.pc-row-quiet-actions` trash icon on trailing edge — never columns of repeated `"Mark done"` and red `"Delete"` text).
+  - **`.pc-proj-item` / `.pc-proj-summary-bar` / `.pc-proj-tray`:** Linear-grade scannable single-sweep project rows that expand an inset configuration tray only for the active row rather than rendering form dropdowns across every row at once.
+  - **`.pc-bus-panel` / `.pc-bus-pair` / `.pc-bus-spine` / `.pc-brk-switch`:** Physical two-column `120/240V` center-busbar electrical panel schedule with odd/even breaker toggles, 2-pole `240V` amber switches, and clickable open knockouts.
+- **`.pc-btn-ghost` & `.pc-btn-ghost-danger`:** Quiet inline text actions where text is clearer than an icon.
+- **`.pc-action-item`:** Monochrome SVG studio-shortcut grid button on Home.
 
 ### Status, Metadata & Alert Grammar
 
@@ -130,7 +154,7 @@ Avoid thick rainbow-bordered floating cards or nested scrollboxes. Compose pages
 - **Focus Rings & System Preferences:** Every interactive control (`button`, `.build-input`, `.build-select`, `textarea`, `.cmd-input`, `[role="button"]`) renders a high-contrast `2px solid var(--pc-focus-ring)` focus ring (never raw browser default `#0000ff`). Respect `@media (prefers-reduced-motion: reduce)` and `@media (forced-colors: active)`.
 - **Global Keyboard Shortcuts:**
   - `Ctrl+K` or `/` — Global Search.
-  - `Alt+1` to `Alt+6` — Home, 3D View, Properties, Projects, Utilities, Library; `Alt+,` — Settings.
+  - `Alt+1` to `Alt+6` — Home, 3D View, Property, Projects, Utilities, Library; `Alt+,` — Settings.
   - `Ctrl+Z` / `Ctrl+Shift+Z` / `Ctrl+Y` — Undo / Redo across all workspaces.
   - `Escape` — Dismisses transient popovers/lightboxes first, steps back from nested sub-forms, then returns from the page.
   - `SELECT` controls count as typing contexts so arrow keys never hijack the 3D camera.
@@ -142,11 +166,11 @@ Avoid thick rainbow-bordered floating cards or nested scrollboxes. Compose pages
 Before committing any UI or feature change:
 
 1. Use semantic tokens from Section 2 (`--primary-text` for text on surfaces, `--on-accent-green` on green pills, `--danger`/`--danger-foreground` on destructive fills, `--pc-focus-ring` on focus states).
-2. Compose screens inside `.ws-page` using `.pc-container`, `.pc-group-head`, `.pc-sheet`, `.pc-item-row`, and `.pc-set-card` rather than floating pop-ups or bespoke inline box styles.
+2. Compose screens inside `.ws-page` using `.pc-container`, `.pc-group-head`, `.pc-sheet`, `.pc-item-row`, and `.pc-set-card` rather than floating pop-ups or bespoke inline box styles, and obey the 5 Governing IA Laws (max 2-level navigation depth, single canonical home per noun, contextual header CTA).
 3. Verify sentence-case plain-English copy in Simple Mode, zero `&` tabs, zero `+ ` button prefixes, zero emojis, and zero hardcoded property/personal/regional data.
 4. Keep every visible font `>= 12px`, every button `type="button"`, and every symbol-only button or standalone input labeled with `aria-label`.
 5. Run all three automated checks:
    - `npm run build:web` (0 missing DOM IDs, 0 hardcoded property hits)
-   - `npm test` (all 133 test groups pass, including Design System, emoji/casing hygiene, and WCAG AA math gates)
+   - `npm test` (all 134 test groups pass, including Design System, OOUX 2-level IA, emoji/casing hygiene, and WCAG AA math gates)
    - `cargo test --manifest-path src-tauri/Cargo.toml --quiet`
 6. Smoke-check in Light, Dark, and High-Contrast at both `1366×840` and `1024×768` (including Large Text mode) with zero console errors, zero overflow, and zero contrast failures.

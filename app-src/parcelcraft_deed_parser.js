@@ -1552,7 +1552,7 @@
         <div id="deed-lotblock-box" class="pc-set-callout" style="display:${res.kind === "lot_and_block" ? "flex" : "none"}; gap:8px; flex-wrap:wrap; align-items:center;">
           <span>Subdivision lot-and-block deeds don't list corner lengths. Trace your lot over an aerial image or import a parcel GPS file instead.</span>
           <button type="button" class="btn-secondary" onclick="openSatCalibratorModal()">Trace over satellite</button>
-          <button type="button" class="btn-secondary" onclick="setPropertyHubTab('switch')">Import GPS file</button>
+          <button type="button" class="btn-secondary" onclick="const inp=document.querySelector('input[onchange*=&quot;triggerGisFileImportUI&quot;]'); if(inp) inp.click(); else setPropertyHubTab('land', 'features');">Import GPS file</button>
         </div>
 
         <div style="display:grid; grid-template-columns:minmax(260px, 1fr) minmax(280px, 1.15fr); gap:10px; align-items:start;">

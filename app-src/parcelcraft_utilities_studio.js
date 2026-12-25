@@ -34,7 +34,8 @@ const FALLBACK_WATER_ROWS = [
   { run_id: "W-YD-2", network_color: "Red", zone: "Seasonal Yard", from_node: "South Garden", to_node: "West Paddock Trough", pipe_material_est: "Black Poly", diameter_est: "3/4 in", depth_ft_est: "2.5", outlet_type: "Trough Float Valve", fall_2026_winterized: "No", winterized_date: "", confidence: "SAMPLE", notes: "Drain & air blowout prior to frost" }
 ];
 
-let _utilActiveTab = "panels"; // "panels" | "nec" | "water" | "accounts" | "equipment"
+let _utilActiveTab = "panels"; // "panels" | "water" | "equipment" | "calculators" | "accounts" | "labs"
+let _utilElecMode = "panels"; // "panels" | "nec"
 let _utilSelectedPanel = "PNL-MAIN-100";
 let _utilWaterFilter = "ALL";
 let _utilNecOpts = {
@@ -685,7 +686,7 @@ function escUtil(s) {
 }
 
 function openUtilitiesModal(initialTab) {
-  if (initialTab) _utilActiveTab = initialTab;
+  if (initialTab) setUtilitiesTab(initialTab);
   if (typeof setActiveWorkspace === "function") {
     setActiveWorkspace("utilities");
     return;
@@ -705,9 +706,37 @@ function closeUtilitiesModal() {
   if (modal) modal.style.display = "none";
 }
 
-function setUtilitiesTab(tab) {
-  _utilActiveTab = ["panels", "nec", "water", "accounts", "labs", "equipment"].includes(tab) ? tab : "panels";
+function setUtilitiesTab(tab, elecMode) {
+  if (tab === "nec") {
+    _utilActiveTab = "panels";
+    _utilElecMode = "nec";
+    renderUtilitiesModal();
+    return;
+  }
+  const aliasMap = { electrical: "panels", calc: "calculators", bills: "accounts", testing: "labs" };
+  const norm = aliasMap[tab] || tab;
+  _utilActiveTab = ["panels", "water", "equipment", "calculators", "accounts", "labs"].includes(norm) ? norm : "panels";
+  if (_utilActiveTab === "panels") {
+    _utilElecMode = elecMode === "nec" ? "nec" : (tab === "panels" && !elecMode ? "panels" : _utilElecMode);
+  }
   renderUtilitiesModal();
+}
+
+function setUtilElectricalModeUI(mode) {
+  _utilActiveTab = "panels";
+  _utilElecMode = mode === "nec" ? "nec" : "panels";
+  renderUtilitiesModal();
+}
+
+function openUtilInlineFormUI(formSel) {
+  if (typeof document === "undefined") return;
+  const det = document.querySelector(`#util-body ${formSel}`);
+  if (det) {
+    det.open = true;
+    if (typeof det.scrollIntoView === "function") det.scrollIntoView({ block: "nearest" });
+    const inp = det.querySelector("input");
+    if (inp && typeof inp.focus === "function") inp.focus();
+  }
 }
 
 function getUtilitiesTab() {
@@ -888,29 +917,66 @@ function deleteLabTestUI(id) {
   renderUtilitiesModal();
 }
 
+function syncUtilitiesContextualHeaderCta() {
+  if (typeof document === "undefined") return;
+  const cta = document.getElementById("btn-util-equip");
+  if (!cta) return;
+  if (_utilActiveTab === "panels") {
+    if (_utilElecMode === "nec") {
+      cta.style.display = "none";
+    } else {
+      cta.style.display = "";
+      cta.textContent = "Add panel";
+      cta.onclick = () => openUtilInlineFormUI(".util-add-panel-form");
+    }
+  } else if (_utilActiveTab === "water") {
+    cta.style.display = "";
+    cta.textContent = "Draw water line";
+    cta.onclick = () => { if (typeof startPathDrawMode === "function") startPathDrawMode("water"); };
+  } else if (_utilActiveTab === "equipment") {
+    cta.style.display = "";
+    cta.textContent = "Add equipment";
+    cta.onclick = () => {
+      setUtilitiesTab("equipment");
+      if (typeof toggleAddEquipmentForm === "function") toggleAddEquipmentForm(true);
+    };
+  } else if (_utilActiveTab === "accounts") {
+    cta.style.display = "";
+    cta.textContent = "Add account";
+    cta.onclick = () => openUtilInlineFormUI(".util-acct-form");
+  } else if (_utilActiveTab === "labs") {
+    cta.style.display = "";
+    cta.textContent = "Log lab test";
+    cta.onclick = () => openUtilInlineFormUI(".util-lab-form");
+  } else {
+    cta.style.display = "none";
+  }
+}
+
 function renderUtilitiesModal() {
   const badgeEl = document.getElementById("util-source-badge");
   const body = document.getElementById("util-body");
   if (!body) return;
 
   if (typeof restoreDockedPanels === "function") restoreDockedPanels();
+  syncUtilitiesContextualHeaderCta();
 
-  ["panels", "nec", "water", "accounts", "labs", "equipment"].forEach(t => {
+  ["panels", "water", "equipment", "calculators", "accounts", "labs"].forEach(t => {
     document.getElementById(`util-tab-${t}`)?.setAttribute("data-active", _utilActiveTab === t ? "true" : "false");
   });
 
   if (typeof setWorkspaceBreadcrumb === "function") {
     const tabLabels = {
-      panels: "Breaker panels",
-      nec: "Power capacity",
-      water: "Water lines",
-      accounts: "Utility bills",
-      labs: "Lab tests",
-      equipment: "Equipment"
+      panels: "Electrical",
+      water: "Water",
+      equipment: "Equipment",
+      calculators: "Calculators",
+      accounts: "Bills",
+      labs: "Testing"
     };
     setWorkspaceBreadcrumb([
       { label: "Utilities", onClick: () => setUtilitiesTab("panels") },
-      { label: tabLabels[_utilActiveTab] || "Breaker panels" }
+      { label: tabLabels[_utilActiveTab] || "Electrical" }
     ]);
   }
 
@@ -923,6 +989,18 @@ function renderUtilitiesModal() {
       renderEquipmentRegister();
     }
     if (typeof dockModalIntoHost === "function") dockModalIntoHost("equip-modal", host);
+    return;
+  }
+
+  if (_utilActiveTab === "calculators") {
+    body.innerHTML = `<div class="pc-container-wide"><div id="util-calc-host"></div></div>`;
+    const host = body.querySelector("#util-calc-host");
+    if (typeof renderEngCadSection === "function") {
+      renderEngCadSection("calc", host);
+    } else if (typeof dockModalIntoHost === "function") {
+      if (typeof setEngCadTab === "function") setEngCadTab("calc");
+      dockModalIntoHost("engcad-modal", host);
+    }
     return;
   }
 
@@ -961,28 +1039,125 @@ function renderUtilitiesModal() {
         </div>`
       : "";
 
-    const renderSide = (arr, sideTitle) => `
-      <div class="pc-sheet">
-        <div class="pc-sheet-hdr">
-          <span class="pc-sheet-title">${sideTitle}</span>
-          <span class="pc-sheet-count">${arr.length}</span>
-        </div>
-        ${arr.map(c => `
-          <div class="pc-list-row" style="flex-direction:row; align-items:center; gap:8px; font-size:var(--pc-fs-sm);">
-            <span class="gap-chip" style="min-width:44px; text-align:center; font-variant-numeric:tabular-nums;">#${escUtil(c.slot)}</span>
-            <span class="equip-badge ${String(c.poles) === "2" ? "MAINTENANCE" : "ACTIVE"}">${escUtil(c.amps)}A${String(c.poles) === "2" ? "·2P" : ""}</span>
-            <span style="flex:1; min-width:0;"><strong style="font-weight:600;">${escUtil(c.desc)}</strong> <span class="equip-meta">${escUtil(c.wire)}${c.gfci && c.gfci !== "None" ? ` · ${escUtil(c.gfci)}` : ""}</span></span>
-          </div>`).join("") || `<div class="pc-empty-state" style="border:none; padding:18px;"><div>No circuits logged on this side yet.</div></div>`}
-      </div>`;
+    if (typeof window !== "undefined" && typeof window.prefillPanelCircuitSlot !== "function") {
+      window.prefillPanelCircuitSlot = function (slotVal, ckt) {
+        const sEl = document.querySelector("#util-add-slot");
+        const aEl = document.querySelector("#util-add-amps");
+        const pEl = document.querySelector("#util-add-poles");
+        const wEl = document.querySelector("#util-add-wire");
+        const dEl = document.querySelector("#util-add-desc");
+        if (sEl) sEl.value = String(slotVal || "");
+        if (ckt) {
+          if (aEl && ckt.amps) aEl.value = String(ckt.amps);
+          if (pEl && ckt.poles) pEl.value = String(ckt.poles);
+          if (wEl && ckt.wire) wEl.value = String(ckt.wire);
+          if (dEl && ckt.desc) dEl.value = String(ckt.desc);
+        } else if (dEl) {
+          dEl.value = "";
+        }
+        if (dEl && typeof dEl.focus === "function") {
+          dEl.scrollIntoView({ block: "nearest" });
+          dEl.focus();
+        }
+      };
+    }
+
+    const ico3dUtil = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.3 7 12 12 20.7 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg>`;
+    const icoPrintUtil = `<svg class="pc-ico" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>`;
+    const icoTrashUtil = `<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>`;
+
+    const buildBusbarScheduleHtml = (panel) => {
+      const oddMap = new Map();
+      const evenMap = new Map();
+      let maxSlot = 8;
+      const parseFirstSlot = (s) => {
+        const m = String(s || "").match(/\d+/);
+        return m ? parseInt(m[0], 10) : 0;
+      };
+      (panel.oddSlots || []).forEach((c) => {
+        const n = parseFirstSlot(c.slot);
+        if (n > 0) {
+          oddMap.set(n, c);
+          if (n + 1 > maxSlot) maxSlot = n + 1;
+        }
+      });
+      (panel.evenSlots || []).forEach((c) => {
+        const n = parseFirstSlot(c.slot);
+        if (n > 0) {
+          evenMap.set(n, c);
+          if (n > maxSlot) maxSlot = n;
+        }
+      });
+      if (maxSlot % 2 !== 0) maxSlot += 1;
+      maxSlot = Math.min(42, Math.max(8, maxSlot));
+      const rowPairs = [];
+      for (let r = 1; r <= maxSlot; r += 2) {
+        const oddNum = r;
+        const evenNum = r + 1;
+        const cL = oddMap.get(oddNum) || null;
+        const cR = evenMap.get(evenNum) || null;
+        const l2p = Boolean(cL && String(cL.poles) === "2");
+        const r2p = Boolean(cR && String(cR.poles) === "2");
+        const leftCktHtml = cL
+          ? `<div class="pc-bus-ckt" onclick="prefillPanelCircuitSlot('${escUtil(cL.slot)}', {amps:'${escUtil(cL.amps)}',poles:'${escUtil(cL.poles)}',wire:'${escUtil(cL.wire)}',desc:'${escUtil(cL.desc)}'})" title="Click to edit circuit #${escUtil(cL.slot)}">
+              <strong style="font-weight:600; color:var(--foreground); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escUtil(cL.desc)}</strong>
+              <span class="equip-meta" style="font-size:12px;">${escUtil(cL.wire)}${cL.gfci && cL.gfci !== "None" ? ` · ${escUtil(cL.gfci)}` : ""}</span>
+            </div>`
+          : `<div class="pc-bus-ckt pc-bus-ckt-open" onclick="prefillPanelCircuitSlot('${oddNum}')">Open slot — click to wire</div>`;
+        const leftBrkHtml = cL
+          ? `<div class="pc-bus-slot-cell">
+              <span class="pc-bus-slot-num">#${escUtil(cL.slot)}</span>
+              <span class="pc-brk-switch" data-2p="${l2p ? "true" : "false"}">${escUtil(cL.amps)}A${l2p ? "·2P" : ""}</span>
+            </div>`
+          : `<div class="pc-bus-slot-cell">
+              <span class="pc-bus-slot-num">#${oddNum}</span>
+              <span class="pc-brk-knockout">—</span>
+            </div>`;
+        const rightBrkHtml = cR
+          ? `<div class="pc-bus-slot-cell">
+              <span class="pc-brk-switch" data-2p="${r2p ? "true" : "false"}">${escUtil(cR.amps)}A${r2p ? "·2P" : ""}</span>
+              <span class="pc-bus-slot-num">#${escUtil(cR.slot)}</span>
+            </div>`
+          : `<div class="pc-bus-slot-cell">
+              <span class="pc-brk-knockout">—</span>
+              <span class="pc-bus-slot-num">#${evenNum}</span>
+            </div>`;
+        const rightCktHtml = cR
+          ? `<div class="pc-bus-ckt pc-bus-ckt-r" onclick="prefillPanelCircuitSlot('${escUtil(cR.slot)}', {amps:'${escUtil(cR.amps)}',poles:'${escUtil(cR.poles)}',wire:'${escUtil(cR.wire)}',desc:'${escUtil(cR.desc)}'})" title="Click to edit circuit #${escUtil(cR.slot)}">
+              <strong style="font-weight:600; color:var(--foreground); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escUtil(cR.desc)}</strong>
+              <span class="equip-meta" style="font-size:12px;">${escUtil(cR.wire)}${cR.gfci && cR.gfci !== "None" ? ` · ${escUtil(cR.gfci)}` : ""}</span>
+            </div>`
+          : `<div class="pc-bus-ckt pc-bus-ckt-r pc-bus-ckt-open" onclick="prefillPanelCircuitSlot('${evenNum}')">Open slot — click to wire</div>`;
+        rowPairs.push(`
+          <div class="pc-bus-pair">
+            ${leftCktHtml}
+            ${leftBrkHtml}
+            <div class="pc-bus-spine" aria-hidden="true"><span class="pc-bus-lug"></span></div>
+            ${rightBrkHtml}
+            ${rightCktHtml}
+          </div>`);
+      }
+      const leftHdr = isSimple ? "Left side (odd slots)" : "Left bus (odd slots)";
+      const rightHdr = isSimple ? "Right side (even slots)" : "Right bus (even slots)";
+      return `
+        <div class="pc-bus-panel">
+          <div class="pc-bus-hdr">
+            <span>${leftHdr} (${(panel.oddSlots || []).length})</span>
+            <span style="grid-column:2 / 5; text-align:center; color:var(--foreground);">${escUtil(panel.mainAmps)} · 120/240V BUS</span>
+            <span style="text-align:right;">${rightHdr} (${(panel.evenSlots || []).length})</span>
+          </div>
+          ${rowPairs.join("")}
+        </div>`;
+    };
 
     const panelsBodyHtml = p
       ? `<div class="pc-sheet">
         <div class="pc-sheet-hdr">
           <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">${pillsHtml}</div>
           <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-            <button type="button" class="pc-btn-ghost" onclick="flyToUtilBuildingUI('${escUtil(p.buildingId)}', false)">${isSimple ? "Show in 3D" : "Fly 3D"}</button>
-            <button type="button" class="btn-secondary" onclick="printPanelDirectoryUI()">Print directory</button>
-            <button type="button" class="pc-btn-ghost pc-btn-ghost-danger" onclick="deleteSelectedPanelUI('${escUtil(p.panelId)}')" aria-label="Delete panel ${escUtil(p.panelId)}">Delete</button>
+            <button type="button" class="pc-icon-btn pc-icon-btn-outline" onclick="flyToUtilBuildingUI('${escUtil(p.buildingId)}', false)" data-tip="${isSimple ? "Show in 3D" : "Fly 3D"}" aria-label="${isSimple ? "Show in 3D" : "Fly 3D"}">${ico3dUtil}</button>
+            <button type="button" class="btn-secondary" onclick="printPanelDirectoryUI()">${icoPrintUtil}<span>Print door label</span></button>
+            <button type="button" class="pc-icon-btn pc-icon-btn-danger" onclick="deleteSelectedPanelUI('${escUtil(p.panelId)}')" data-tip="Delete panel" aria-label="Delete panel ${escUtil(p.panelId)}">${icoTrashUtil}</button>
           </div>
         </div>
         <div class="pc-panel-summary">
@@ -997,11 +1172,11 @@ function renderUtilitiesModal() {
         </div>
       </div>
       ${hazardHtml}
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:14px;">${renderSide(p.oddSlots, isSimple ? "Left side (odd slots)" : "Left bus (odd slots)")}${renderSide(p.evenSlots, isSimple ? "Right side (even slots)" : "Right bus (even slots)")}</div>
+      ${buildBusbarScheduleHtml(p)}
       <div class="pc-sheet">
         <div class="pc-sheet-hdr">
           <span class="pc-sheet-title">Add or update a circuit</span>
-          <span class="equip-meta">Saving to ${escUtil(_utilSelectedPanel || "this panel")}. Use an existing slot number to update it.</span>
+          <span class="equip-meta">Click any slot above or enter a slot number to wire or update it.</span>
         </div>
         <div class="pc-card-form pc-card-form-ckt">
           <label class="pc-field">Slot number<input id="util-add-slot" type="text" class="build-input" placeholder="e.g., 1" /></label>
@@ -1016,15 +1191,83 @@ function renderUtilitiesModal() {
       </div>`
       : `<div class="pc-empty-state"><div>No breaker panels yet. Use <strong>Add panel</strong> to record your first one.</div></div>`;
 
+    const elecModeBarHtml = `<div class="seg-bar" role="group" aria-label="Electrical view">
+      <button type="button" class="seg-btn" data-active="${_utilElecMode !== "nec"}" onclick="setUtilElectricalModeUI('panels')">Panels (${panelIds.length})</button>
+      <button type="button" class="seg-btn" data-active="${_utilElecMode === "nec"}" onclick="setUtilElectricalModeUI('nec')">Capacity</button>
+    </div>`;
+
+    if (_utilElecMode === "nec") {
+      const scen = typeof getActiveScenario === "function" ? getActiveScenario() : null;
+      const scenVa = _utilNecOpts.includeScenarioLoads ? estimateActiveScenarioAddedVa(scen) : 0;
+      const calc = computeNec220LoadCalc(Object.assign({}, _utilNecOpts, { scenarioAddedVa: scenVa }));
+      const barColor = calc.status === "OVERLOAD" ? "var(--accent-red)" : (calc.status === "TIGHT" ? "var(--accent-amber)" : "var(--primary)");
+      const pctClamped = Math.min(100, calc.utilizationPct);
+      const statusLabel = isSimple ? ({ OVERLOAD: "Over capacity", TIGHT: "Tight margin", PASS: "Room to spare", OK: "Room to spare" }[calc.status] || calc.status) : ({ OVERLOAD: "Overload", TIGHT: "Tight", PASS: "Pass", OK: "Pass" }[calc.status] || calc.status);
+      const statusTone = calc.status === "OVERLOAD" ? "danger" : (calc.status === "TIGHT" ? "waiting" : "ready");
+
+      body.innerHTML = `<div class="pc-container">
+        <div class="pc-group-head">
+          <div>
+            <h2 class="pc-set-group-title">${isSimple ? "Electrical service capacity" : "Service capacity check (NEC 220.82)"}</h2>
+            <p class="pc-set-desc">Checks whether your main breaker has enough room for existing loads plus new heaters, shop tools, or EV chargers.</p>
+          </div>
+          <div class="pc-group-actions">${elecModeBarHtml}</div>
+        </div>
+        <div class="pc-sheet">
+          <div class="pc-sheet-hdr">
+            <span class="pc-sheet-title">Service load summary</span>
+            <span id="nec-status-badge" class="pc-state" data-tone="${statusTone}">${statusLabel} · ${calc.utilizationPct}% used</span>
+          </div>
+          <div style="padding:14px 16px; display:flex; flex-direction:column; gap:14px;">
+            <div style="height:8px; border-radius:4px; background:var(--surface-subtle, var(--muted)); overflow:hidden;">
+              <div style="width:${pctClamped}%; height:100%; background:${barColor}; transition:width 0.15s;"></div>
+            </div>
+            <div class="pc-metric-strip">
+              <div class="pc-metric-cell"><span class="pc-metric-lbl">${isSimple ? "Estimated load" : "Calculated demand"}</span><strong class="pc-metric-val" id="nec-demand-amps">${calc.demandAmps} A</strong><span class="pc-metric-sub">At 240 volts</span></div>
+              <div class="pc-metric-cell"><span class="pc-metric-lbl">${isSimple ? "Estimated watts" : "Total demand VA"}</span><strong class="pc-metric-val">${calc.totalDemandVa.toLocaleString()} ${isSimple ? "W" : "VA"}</strong></div>
+              <div class="pc-metric-cell"><span class="pc-metric-lbl">${isSimple ? "Main breaker size" : "Service rating"}</span><strong class="pc-metric-val">${calc.serviceAmps} A</strong></div>
+              <div class="pc-metric-cell"><span class="pc-metric-lbl">${isSimple ? "Added by active option" : "Active 3D scenario load"}</span><strong class="pc-metric-val">+${calc.scenarioAddedVa.toLocaleString()} ${isSimple ? "W" : "VA"}</strong></div>
+            </div>
+          </div>
+        </div>
+        <div class="pc-sheet">
+          <div class="pc-sheet-hdr"><span class="pc-sheet-title">Assumptions</span></div>
+          <div style="padding:14px 16px; display:flex; flex-direction:column; gap:12px;">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
+              <label class="pc-field">Main breaker size (amps)
+                <select id="nec-service-select" class="build-select" onchange="updateNecInputUI('serviceAmps', this.value)">
+                  ${[100, 125, 200, 400].map(a => `<option value="${a}" ${_utilNecOpts.serviceAmps === a ? "selected" : ""}>${a}A main service</option>`).join("")}
+                </select>
+              </label>
+              <label class="pc-field">Planned large load
+                <select id="nec-ev-select" class="build-select" onchange="updateNecInputUI('extraEvVa', this.value)">
+                  <option value="0" ${_utilNecOpts.extraEvVa === 0 ? "selected" : ""}>None</option>
+                  <option value="7200" ${_utilNecOpts.extraEvVa === 7200 ? "selected" : ""}>30A dryer or shop tool (7,200W)</option>
+                  <option value="12000" ${_utilNecOpts.extraEvVa === 12000 ? "selected" : ""}>50A EV charger or welder (12,000W)</option>
+                  <option value="19200" ${_utilNecOpts.extraEvVa === 19200 ? "selected" : ""}>Two 50A circuits, EV and shop subpanel (19,200W)</option>
+                </select>
+              </label>
+              <label class="pc-field">Home heated size (sq ft)
+                <input type="number" step="50" min="800" class="build-input" value="${_utilNecOpts.sqft}" onchange="updateNecInputUI('sqft', this.value)" />
+              </label>
+            </div>
+            <label class="pc-check-row">
+              <input type="checkbox" ${_utilNecOpts.includeScenarioLoads ? "checked" : ""} onchange="updateNecInputUI('includeScenarioLoads', this.checked, true)" />
+              <span><span class="pc-check-title">Include electrical additions from the active 3D option</span><span class="pc-check-sub">Active option: ${escUtil(scen ? scen.name : "none")}</span></span>
+            </label>
+          </div>
+        </div>
+      </div>`;
+      return;
+    }
+
     body.innerHTML = `<div class="pc-container">
       <div class="pc-group-head">
         <div>
-          <h2 class="pc-set-group-title">Panels <span class="pc-sheet-count">${panelIds.length}</span></h2>
+          <h2 class="pc-set-group-title">Breaker panels <span class="pc-sheet-count">${panelIds.length}</span></h2>
           <p class="pc-set-desc">Map circuits, check breaker ratings, and print a directory for each panel door.</p>
         </div>
-        <div class="pc-group-actions">
-          <button type="button" class="btn-secondary" onclick="const d=this.closest('.pc-container').querySelector('.util-add-panel-form'); if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); const f = d.querySelector('input'); if (f) f.focus(); }">Add panel</button>
-        </div>
+        <div class="pc-group-actions">${elecModeBarHtml}</div>
       </div>
       ${panelsBodyHtml}
       <details class="pc-form-card util-add-panel-form">
@@ -1047,67 +1290,6 @@ function renderUtilitiesModal() {
     return;
   }
 
-  if (_utilActiveTab === "nec") {
-    const scen = typeof getActiveScenario === "function" ? getActiveScenario() : null;
-    const scenVa = _utilNecOpts.includeScenarioLoads ? estimateActiveScenarioAddedVa(scen) : 0;
-    const calc = computeNec220LoadCalc(Object.assign({}, _utilNecOpts, { scenarioAddedVa: scenVa }));
-    const barColor = calc.status === "OVERLOAD" ? "var(--accent-red)" : (calc.status === "TIGHT" ? "var(--accent-amber)" : "var(--primary)");
-    const pctClamped = Math.min(100, calc.utilizationPct);
-    const statusLabel = isSimple ? ({ OVERLOAD: "Over capacity", TIGHT: "Tight margin", PASS: "Room to spare", OK: "Room to spare" }[calc.status] || calc.status) : ({ OVERLOAD: "Overload", TIGHT: "Tight", PASS: "Pass", OK: "Pass" }[calc.status] || calc.status);
-    const statusTone = calc.status === "OVERLOAD" ? "danger" : (calc.status === "TIGHT" ? "waiting" : "ready");
-
-    body.innerHTML = `<div class="pc-container">
-      <div class="pc-sheet">
-        <div class="pc-sheet-hdr">
-          <div>
-            <div class="pc-sheet-title">${isSimple ? "Home power capacity check" : "Service capacity check (NEC 220.82)"}</div>
-            <div class="equip-meta" style="margin-top:2px;">Checks whether your main breaker has enough room for existing loads plus new heaters, shop tools, or EV chargers.</div>
-          </div>
-          <span id="nec-status-badge" class="pc-state" data-tone="${statusTone}">${statusLabel} · ${calc.utilizationPct}% used</span>
-        </div>
-        <div style="padding:14px 16px; display:flex; flex-direction:column; gap:14px;">
-          <div style="height:8px; border-radius:4px; background:var(--surface-subtle, var(--muted)); overflow:hidden;">
-            <div style="width:${pctClamped}%; height:100%; background:${barColor}; transition:width 0.15s;"></div>
-          </div>
-          <div class="pc-metric-strip">
-            <div class="pc-metric-cell"><span class="pc-metric-lbl">${isSimple ? "Estimated load" : "Calculated demand"}</span><strong class="pc-metric-val" id="nec-demand-amps">${calc.demandAmps} A</strong><span class="pc-metric-sub">At 240 volts</span></div>
-            <div class="pc-metric-cell"><span class="pc-metric-lbl">${isSimple ? "Estimated watts" : "Total demand VA"}</span><strong class="pc-metric-val">${calc.totalDemandVa.toLocaleString()} ${isSimple ? "W" : "VA"}</strong></div>
-            <div class="pc-metric-cell"><span class="pc-metric-lbl">${isSimple ? "Main breaker size" : "Service rating"}</span><strong class="pc-metric-val">${calc.serviceAmps} A</strong></div>
-            <div class="pc-metric-cell"><span class="pc-metric-lbl">${isSimple ? "Added by project plan" : "Active 3D scenario load"}</span><strong class="pc-metric-val">+${calc.scenarioAddedVa.toLocaleString()} ${isSimple ? "W" : "VA"}</strong></div>
-          </div>
-        </div>
-      </div>
-      <div class="pc-sheet">
-        <div class="pc-sheet-hdr"><span class="pc-sheet-title">Assumptions</span></div>
-        <div style="padding:14px 16px; display:flex; flex-direction:column; gap:12px;">
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
-            <label class="pc-field">Main breaker size (amps)
-              <select id="nec-service-select" class="build-select" onchange="updateNecInputUI('serviceAmps', this.value)">
-                ${[100, 125, 200, 400].map(a => `<option value="${a}" ${_utilNecOpts.serviceAmps === a ? "selected" : ""}>${a}A main service</option>`).join("")}
-              </select>
-            </label>
-            <label class="pc-field">Planned large load
-              <select id="nec-ev-select" class="build-select" onchange="updateNecInputUI('extraEvVa', this.value)">
-                <option value="0" ${_utilNecOpts.extraEvVa === 0 ? "selected" : ""}>None</option>
-                <option value="7200" ${_utilNecOpts.extraEvVa === 7200 ? "selected" : ""}>30A dryer or shop tool (7,200W)</option>
-                <option value="12000" ${_utilNecOpts.extraEvVa === 12000 ? "selected" : ""}>50A EV charger or welder (12,000W)</option>
-                <option value="19200" ${_utilNecOpts.extraEvVa === 19200 ? "selected" : ""}>Two 50A circuits, EV and shop subpanel (19,200W)</option>
-              </select>
-            </label>
-            <label class="pc-field">Home heated size (sq ft)
-              <input type="number" step="50" min="800" class="build-input" value="${_utilNecOpts.sqft}" onchange="updateNecInputUI('sqft', this.value)" />
-            </label>
-          </div>
-          <label class="pc-check-row">
-            <input type="checkbox" ${_utilNecOpts.includeScenarioLoads ? "checked" : ""} onchange="updateNecInputUI('includeScenarioLoads', this.checked, true)" />
-            <span><span class="pc-check-title">Include electrical additions from the active plan</span><span class="pc-check-sub">Active plan: ${escUtil(scen ? scen.name : "none")}</span></span>
-          </label>
-        </div>
-      </div>
-    </div>`;
-    return;
-  }
-
   if (_utilActiveTab === "accounts") {
     const monthlyTotal = accountsList.reduce((s, a) => s + (Number(a.monthlyEstUsd) || 0), 0);
     body.innerHTML = `<div class="pc-container">
@@ -1115,9 +1297,6 @@ function renderUtilitiesModal() {
         <div>
           <h2 class="pc-set-group-title">Utility bills <span class="pc-sheet-count">${accountsList.length}</span></h2>
           <p class="pc-set-desc">Track utility providers, account numbers, and average monthly costs (estimated \$${monthlyTotal.toLocaleString()} / month).</p>
-        </div>
-        <div class="pc-group-actions">
-          <button type="button" class="btn-secondary" onclick="const d=this.closest('.pc-container').querySelector('.util-acct-form'); if (d) { d.open = true; d.scrollIntoView({ block: 'nearest' }); const f = d.querySelector('input'); if (f) f.focus(); }">Add bill</button>
         </div>
       </div>
       <div class="pc-sheet">
@@ -1141,7 +1320,7 @@ function renderUtilitiesModal() {
           </div>`).join("") || `<div class="pc-sheet-empty">No utility accounts saved yet. Add your electric, water, propane, or internet provider below.</div>`}
       </div>
       <details class="pc-form-card util-acct-form">
-        <summary class="pc-form-summary"><span>Add a utility bill</span><span class="pc-summary-chev" aria-hidden="true"></span></summary>
+        <summary class="pc-form-summary"><span>Add a utility account</span><span class="pc-summary-chev" aria-hidden="true"></span></summary>
         <div class="pc-form-body">
           <div class="pc-form-grid">
             <label class="pc-field">Service type<input type="text" class="build-input ua-svc" placeholder="e.g., Electric" /></label>
@@ -1154,7 +1333,7 @@ function renderUtilitiesModal() {
             <label class="pc-field">Notes<input type="text" class="build-input ua-notes" placeholder="Delivery notes or autopay" /></label>
           </div>
           <div class="pc-form-actions">
-            <button type="button" class="btn-primary" onclick="saveNewAccountUI(this)">Save bill</button>
+            <button type="button" class="btn-primary" onclick="saveNewAccountUI(this)">Save account</button>
           </div>
         </div>
       </details>
@@ -1168,9 +1347,6 @@ function renderUtilitiesModal() {
         <div>
           <h2 class="pc-set-group-title">Lab tests <span class="pc-sheet-count">${labsList.length}</span></h2>
           <p class="pc-set-desc">Water quality, bacteria, nitrate, hardness, and soil test history.</p>
-        </div>
-        <div class="pc-group-actions">
-          <button type="button" class="btn-secondary" onclick="const d=this.closest('.pc-container').querySelector('.util-lab-form'); if (d) { d.open = true; d.scrollIntoView({ block: 'nearest' }); const f = d.querySelector('input'); if (f) f.focus(); }">Add lab test</button>
         </div>
       </div>
       <div class="pc-sheet">
@@ -1194,7 +1370,7 @@ function renderUtilitiesModal() {
           </div>`).join("") || `<div class="pc-sheet-empty">No lab tests saved yet. Add a water or soil test below to keep a record over time.</div>`}
       </div>
       <details class="pc-form-card util-lab-form">
-        <summary class="pc-form-summary"><span>Add a lab test</span><span class="pc-summary-chev" aria-hidden="true"></span></summary>
+        <summary class="pc-form-summary"><span>Log a lab test</span><span class="pc-summary-chev" aria-hidden="true"></span></summary>
         <div class="pc-form-body">
           <div class="pc-form-grid">
             <label class="pc-field">Sample type<input type="text" class="build-input ul-type" value="Well water" placeholder="e.g., Well water" /></label>
@@ -1229,6 +1405,7 @@ function renderUtilitiesModal() {
         <div class="pc-alert-body">Lines buried 3 feet deep or less should be drained or blown out before a hard freeze.</div>
       </div>`
     : "";
+  const icoWaterDl = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
   body.innerHTML = `<div class="pc-container">
     <div class="pc-group-head">
       <div>
@@ -1236,8 +1413,8 @@ function renderUtilitiesModal() {
         <p id="water-summary-stat" class="pc-set-desc">${wData.winterizedCount} winterized · ${wData.activeUnwinterizedCount} in use · ${wData.isolatedCount} shut off</p>
       </div>
       <div class="pc-group-actions">
-        <button type="button" class="btn-secondary" onclick="exportWaterWinterCsvUI()">Export CSV</button>
-        <button type="button" class="btn-secondary" onclick="const d=this.closest('.pc-container').querySelector('.util-add-water-form'); if (d) { d.open = true; d.scrollIntoView({ block: 'nearest' }); const f = d.querySelector('input'); if (f) f.focus(); }">Add water line</button>
+        <button type="button" class="btn-secondary" onclick="openUtilInlineFormUI('.util-add-water-form')">Add water line</button>
+        <button type="button" class="pc-icon-btn pc-icon-btn-outline" onclick="exportWaterWinterCsvUI()" data-tip="Export water lines CSV" aria-label="Export water lines CSV">${icoWaterDl}</button>
       </div>
     </div>
     ${freezeAlertHtml}
@@ -1291,7 +1468,13 @@ function renderUtilitiesModal() {
   </div>`;
 }
 
+if (typeof globalThis !== "undefined") {
+  globalThis.setUtilElectricalModeUI = setUtilElectricalModeUI;
+  globalThis.openUtilInlineFormUI = openUtilInlineFormUI;
+}
 if (typeof window !== "undefined") {
+  window.setUtilElectricalModeUI = setUtilElectricalModeUI;
+  window.openUtilInlineFormUI = openUtilInlineFormUI;
   window.__pcUtilitiesApi = {
     FALLBACK_PANELS_ROWS,
     FALLBACK_WATER_ROWS,
@@ -1317,6 +1500,8 @@ if (typeof window !== "undefined") {
     getMergedWaterRuns,
     buildPrintablePanelDirectoryHtml,
     setUtilitiesTab,
+    setUtilElectricalModeUI,
+    openUtilInlineFormUI,
     getUtilitiesTab,
     openUtilitiesModal,
     closeUtilitiesModal

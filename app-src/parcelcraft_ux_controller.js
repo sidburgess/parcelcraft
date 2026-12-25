@@ -553,7 +553,7 @@ function syncTopDropdownLabels() {
   const sMenu = document.getElementById("scenario-picker-menu");
   if (sSel && sLbl) {
     const opt = sSel.options && sSel.selectedIndex >= 0 ? sSel.options[sSel.selectedIndex] : null;
-    sLbl.textContent = (opt && opt.textContent) ? opt.textContent.trim() : "Existing Property";
+    sLbl.textContent = (opt && opt.textContent) ? opt.textContent.trim() : "Existing property";
   }
   if (sSel && sMenu && sMenu.querySelectorAll) {
     const curVal = sSel.value;
@@ -784,29 +784,51 @@ function closeBookmarkModal() {
 }
 
 function renderBookmarkList() {
-  const box = document.getElementById("bookmark-list");
-  if (!box) return;
   const list = (typeof window !== "undefined" && Array.isArray(window.__customBookmarks)) ? window.__customBookmarks : [];
-  if (!list.length) {
-    box.innerHTML = `<div class="pc-sheet"><div class="pc-sheet-empty">No saved views yet. Frame an angle in 3D View, enter a name above, and choose Save current view.</div></div>`;
-    return;
+  const box = document.getElementById("bookmark-list");
+  if (box) {
+    if (!list.length) {
+      box.innerHTML = `<div class="pc-sheet"><div class="pc-sheet-empty">No saved views yet. Frame an angle in 3D View, enter a name above, and choose Save current view.</div></div>`;
+    } else {
+      box.innerHTML = `<div class="pc-sheet">` + list.map(bm => `
+        <div class="pc-item-row">
+          <div class="pc-item-row-main">
+            <div class="pc-item-row-name"><strong>${escHtml(bm.label)}</strong></div>
+            <div class="equip-meta">${[bm.createdAt || "", `Level ${bm.archLevel || "Full"}`, `Distance ${Math.round(Number(bm.dist || 0))} ft`].filter(Boolean).map(escHtml).join(" · ")}</div>
+          </div>
+          <div class="pc-item-row-actions">
+            <button type="button" onclick="jumpToCustomBookmarkUI('${escHtml(bm.id)}')" class="btn-secondary">Open view</button>
+            <button type="button" onclick="deleteCustomBookmarkUI('${escHtml(bm.id)}')" class="pc-btn-ghost pc-btn-ghost-danger" aria-label="Delete saved view ${escHtml(bm.label)}">Delete</button>
+          </div>
+        </div>`).join("") + `</div>`;
+    }
   }
-  box.innerHTML = `<div class="pc-sheet">` + list.map(bm => `
-    <div class="pc-item-row">
-      <div class="pc-item-row-main">
-        <div class="pc-item-row-name"><strong>${escHtml(bm.label)}</strong></div>
-        <div class="equip-meta">${[bm.createdAt || "", `Level ${bm.archLevel || "Full"}`, `Distance ${Math.round(Number(bm.dist || 0))} ft`].filter(Boolean).map(escHtml).join(" · ")}</div>
-      </div>
-      <div class="pc-item-row-actions">
-        <button type="button" onclick="jumpToCustomBookmarkUI('${escHtml(bm.id)}')" class="btn-secondary">Open view</button>
-        <button type="button" onclick="deleteCustomBookmarkUI('${escHtml(bm.id)}')" class="pc-btn-ghost pc-btn-ghost-danger" aria-label="Delete saved view ${escHtml(bm.label)}">Delete</button>
-      </div>
-    </div>`).join("") + `</div>`;
+  const drawerBox = document.getElementById("bookmark-drawer-list");
+  if (drawerBox) {
+    if (!list.length) {
+      drawerBox.innerHTML = `<div class="insp-card"><div class="insp-prose">No saved camera angles yet. Orbit to any viewpoint in the 3D canvas, name it above, and click <strong>Save view</strong>.</div></div>`;
+    } else {
+      drawerBox.innerHTML = list.map(bm => `
+        <div class="insp-card" style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+          <div style="min-width:0; flex:1;">
+            <div style="font-weight:600; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escHtml(bm.label)}</div>
+            <div style="font-size:12px; color:var(--muted-foreground);">${[bm.archLevel || "Full", `${Math.round(Number(bm.dist || 0))} ft`].map(escHtml).join(" · ")}</div>
+          </div>
+          <div style="display:inline-flex; gap:4px; flex-shrink:0;">
+            <button type="button" onclick="jumpToCustomBookmarkUI('${escHtml(bm.id)}')" class="ot-chip" data-active="true">Fly to</button>
+            <button type="button" onclick="deleteCustomBookmarkUI('${escHtml(bm.id)}')" class="ot-chip" aria-label="Delete saved view ${escHtml(bm.label)}">&times;</button>
+          </div>
+        </div>`).join("");
+    }
+  }
 }
 
-function saveCurrentCameraBookmarkUI() {
-  const inp = document.getElementById("bm-new-name");
-  const raw = inp ? inp.value.trim() : "";
+function saveCurrentCameraBookmarkUI(fromDrawer) {
+  const drawerInp = document.getElementById("bm-drawer-name");
+  const modalInp = document.getElementById("bm-new-name");
+  const raw = fromDrawer
+    ? (drawerInp ? drawerInp.value.trim() : "")
+    : ((modalInp && modalInp.value.trim()) || (drawerInp ? drawerInp.value.trim() : ""));
   const label = raw || `Saved View ${(window.__customBookmarks || []).length + 1}`;
   const bm = {
     id: "BM-" + Date.now().toString(36).toUpperCase(),
@@ -831,15 +853,18 @@ function saveCurrentCameraBookmarkUI() {
       try { localStorage.setItem("parcelcraft_bookmarks_v1", JSON.stringify(window.__customBookmarks)); } catch (e) {}
     }
   }
-  if (inp) inp.value = "";
+  if (modalInp) modalInp.value = "";
+  if (drawerInp) drawerInp.value = "";
   if (typeof syncParametricPropertyRegistries === "function") syncParametricPropertyRegistries();
-if (typeof syncPropertyHeaderBranding === "function") syncPropertyHeaderBranding();
-populatePresetSelect();
+  if (typeof syncPropertyHeaderBranding === "function") syncPropertyHeaderBranding();
+  populatePresetSelect();
   renderBookmarkList();
 }
 
 function jumpToCustomBookmarkUI(bmId) {
-  closeBookmarkModal();
+  if (typeof getActiveWorkspace === "function" && getActiveWorkspace() === "views") {
+    closeBookmarkModal();
+  }
   applyCustomBookmarkById(bmId);
 }
 
@@ -852,8 +877,8 @@ function deleteCustomBookmarkUI(bmId) {
     try { localStorage.setItem("parcelcraft_bookmarks_v1", JSON.stringify(window.__customBookmarks)); } catch (e) {}
   }
   if (typeof syncParametricPropertyRegistries === "function") syncParametricPropertyRegistries();
-if (typeof syncPropertyHeaderBranding === "function") syncPropertyHeaderBranding();
-populatePresetSelect();
+  if (typeof syncPropertyHeaderBranding === "function") syncPropertyHeaderBranding();
+  populatePresetSelect();
   renderBookmarkList();
 }
 
@@ -982,6 +1007,9 @@ function setLeftTab(tab) {
   const panelsBtn = document.getElementById("btn-3d-panels");
   if (panelsBtn) panelsBtn.setAttribute("data-active", state.leftTab ? "true" : "false");
 
+  const topViewsBtn = document.getElementById("btn-save-bookmark");
+  if (topViewsBtn) topViewsBtn.setAttribute("data-active", state.leftTab === "bookmarks" ? "true" : "false");
+
   const expPane = document.getElementById("pane-explorer");
   const photosPane = document.getElementById("pane-photos");
   const docsPane = document.getElementById("pane-docs");
@@ -993,17 +1021,27 @@ function setLeftTab(tab) {
   if (scrollWrap) scrollWrap.style.display = (state.leftTab && state.leftTab !== "explorer" && state.leftTab !== "photos" && state.leftTab !== "docs") ? "block" : "none";
   if (resizer) resizer.style.display = (state.leftTab === "explorer") ? "block" : "none";
 
-  ["explorer", "planner", "photos", "docs", "layers", "gaps", "help"].forEach(t => {
-    const btn = (t !== "gaps") ? document.getElementById("tab-btn-" + t) : null;
+  ["explorer", "planner", "layers", "bookmarks", "photos", "docs", "gaps", "help"].forEach(t => {
+    const btn = (t !== "gaps" && t !== "docs" && t !== "help") ? document.getElementById("tab-btn-" + t) : null;
     const pane = document.getElementById("pane-" + t);
     if (btn) btn.setAttribute("data-active", state.leftTab === t ? "true" : "false");
     if (pane && t !== "explorer" && t !== "photos" && t !== "docs") pane.style.display = state.leftTab === t ? "block" : "none";
   });
-  const titles = { explorer: "Buildings & Items", planner: "Renovation Planner", photos: "Property Photos", docs: "Documents & Manuals", layers: "Show / Hide Layers", gaps: "Property Checklist", help: "Keyboard Shortcuts" };
+  const titles = {
+    explorer: "Buildings & Items",
+    planner: "3D Build Studio",
+    layers: "Show / Hide Layers",
+    bookmarks: "Saved Camera Views",
+    photos: "3D Photo Pins",
+    docs: "Documents & Manuals",
+    gaps: "Property Checklist",
+    help: "Keyboard Shortcuts"
+  };
   const dt = document.getElementById("drawer-title");
   if (dt && state.leftTab) dt.textContent = titles[state.leftTab];
   if (state.leftTab === "explorer" && typeof openAndRefreshObjectTree === "function") openAndRefreshObjectTree();
   if (state.leftTab === "planner" && typeof renderPlannerPane === "function") renderPlannerPane();
+  if (state.leftTab === "bookmarks" && typeof renderBookmarkList === "function") renderBookmarkList();
   if (state.leftTab === "photos" && typeof openAndRefreshPhotoVault === "function") openAndRefreshPhotoVault();
   if (state.leftTab === "docs" && typeof openAndRefreshDocVault === "function") openAndRefreshDocVault();
   if (state.leftTab === "gaps") renderGapsPane();

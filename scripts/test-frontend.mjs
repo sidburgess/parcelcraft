@@ -772,9 +772,9 @@ check("34. Utilities Accounts/Vendors, Lab Tests CRUD & Accounts tab switch roun
   assert.equal(utilApi.getPropertyLabTestsList().some((l) => l.id === "LB-SOIL-2"), false);
 });
 
-check("35. Portfolio Capital Basis Expenses, History CRUD & Ledger tab switch round-trip", () => {
+check("35. Portfolio Capital Basis Expenses, History CRUD & Budget+Receipts tab switch round-trip", () => {
   wbsApi.setWbsPortfolioTab("ledger");
-  assert.equal(wbsApi.getWbsPortfolioTab(), "ledger");
+  assert.equal(wbsApi.getWbsPortfolioTab(), "cashflow");
 
   const ex = wbsApi.addPropertyExpense({
     id: "EX-SOLAR-2",
@@ -1260,7 +1260,7 @@ check("59. Unified 8-button sidebar rail, #left-drawer .drawer-tabs & plain-Engl
 
   const drawerMatch = html.match(/<div class="drawer-tabs"[\s\S]*?<\/div>/);
   assert.ok(drawerMatch, "Missing .drawer-tabs inside #left-drawer");
-  ["tab-btn-explorer", "tab-btn-planner", "tab-btn-layers", "tab-btn-photos", "tab-btn-docs", "tab-btn-bookmarks", "tab-btn-engcad", "tab-btn-help"].forEach((id) => {
+  ["tab-btn-explorer", "tab-btn-planner", "tab-btn-layers", "tab-btn-bookmarks", "tab-btn-photos"].forEach((id) => {
     assert.match(drawerMatch[0], new RegExp(`id="${id}"`), `Missing drawer tab #${id}`);
   });
 
@@ -1272,8 +1272,9 @@ check("59. Unified 8-button sidebar rail, #left-drawer .drawer-tabs & plain-Engl
     "parcelcraft_scenario_tools.js"
   ].map((f) => fs.readFileSync(path.join(rootDir, "app-src", f), "utf8")).join("\n");
   assert.match(uxSrc, /explorer:\s*"Buildings & Items"/);
-  assert.match(uxSrc, /planner:\s*"Renovation Planner"/);
-  assert.match(uxSrc, /photos:\s*"Property Photos"/);
+  assert.match(uxSrc, /planner:\s*"3D Build Studio"/);
+  assert.match(uxSrc, /bookmarks:\s*"Saved Camera Views"/);
+  assert.match(uxSrc, /photos:\s*"3D Photo Pins"/);
   assert.match(uxSrc, /layers:\s*"Show \/ Hide Layers"/);
 });
 
@@ -1299,7 +1300,7 @@ check("60. Plain-English Projects workspace labels, building names & live Simple
 check("61. Plain-English Utilities & Library UI with zero raw filenames or internal panel codes", () => {
   const utilSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_utilities_studio.js"), "utf8");
   assert.match(utilSrc, /Left side \(odd slots\)/);
-  assert.match(utilSrc, /Home power capacity check/);
+  assert.match(utilSrc, /Electrical service capacity/);
   assert.match(utilSrc, /Main breaker size/);
   assert.doesNotMatch(utilSrc, /WP-10-01/);
   assert.doesNotMatch(utilSrc, /Est\. FPE Legacy/);
@@ -1348,7 +1349,7 @@ check("64. Plain-English Projects secondary tabs & deduplicated Draw Paths card 
   const wbsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_wbs_portfolio.js"), "utf8");
   assert.match(wbsSrc, /Monthly savings plan/);
   assert.match(wbsSrc, /Home improvements \(tax basis\)/);
-  assert.match(wbsSrc, />View projects</);
+  assert.match(wbsSrc, /setWbsGroupByUI\('building'\)/);
   assert.match(wbsSrc, /Add a receipt/);
 
   const propSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_property_manager.js"), "utf8");
@@ -1360,7 +1361,7 @@ check("65. Plain-English 3D Layers/Renovate drawer & Right Inspector labels", ()
   const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
   assert.match(html, /Buildings &amp; Cutaway/);
   assert.match(html, /Pull Layers Apart/);
-  assert.match(html, /Project Plan Actions/);
+  assert.match(html, /Design Option Actions/);
   assert.match(html, /Your Current Property Is Protected/);
 
   const uxSrc = [
@@ -1499,7 +1500,8 @@ check("74. Plain-language labels, High-Contrast theme, aria-live regions & modal
   assert.match(html, /id="lens-photo"[^>]*>Realistic</);
   assert.match(html, /id="btn-mep-xray"[^>]*>X-Ray</);
   assert.match(html, /id="ot-lens-similar"[^>]*>Parts</);
-  assert.match(html, /id="tab-btn-engcad"[^>]*>Plans &amp; tools</);
+  assert.match(html, /id="cam-plan"[^>]*>Top view</);
+  assert.match(html, /id="tab-btn-planner"[^>]*>Build</);
   assert.match(html, /id="gis-legend-title"[^>]*>Map Overlay</);
   assert.match(html, /value="high-contrast">High contrast</);
   assert.match(html, /id="a11y-live-region"[^>]*role="status" aria-live="polite"/);
@@ -1567,7 +1569,7 @@ check("76. 3D trade authoring polish: cursor readout pill, plain-English nudge, 
   assert.match(fmt({ id: "platform", mode: "rect2", label: "Joist Deck" }, [[0, 0, 0]], [10, 12, 0], 0, { unitCostSf: 0 }), /10\.0 ft × 12\.0 ft \(120 sq ft\)/);
 });
 
-check("77. Final workspace consolidation docks engcad, floorplan, sat-cal & intake + fixes #btn-guard-garage", () => {
+check("77. 2-level OOUX workspace consolidation routes engcad, floorplan, sat-cal & intake directly to canonical noun tabs", () => {
   const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
   const wbsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_wbs_portfolio.js"), "utf8");
   const engSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_engineering_cad.js"), "utf8");
@@ -1582,19 +1584,23 @@ check("77. Final workspace consolidation docks engcad, floorplan, sat-cal & inta
     "parcelcraft_scenario_tools.js"
   ].map((f) => fs.readFileSync(path.join(rootDir, "app-src", f), "utf8")).join("\n");
 
-  assert.match(html, /id="prop-tab-editors"/);
-  assert.match(html, /id="fdoc-tab-intake"/);
+  assert.match(html, /id="prop-tab-rooms"/);
+  assert.match(html, /id="prop-tab-land"/);
+  assert.match(html, /id="fdoc-tab-photos"/);
+  assert.match(html, /id="fdoc-tab-docs"/);
   assert.match(html, /id="btn-guard-garage" onclick="openFirstEditableScenarioUI\(\)"/);
   assert.doesNotMatch(html, /selectScenarioById\('PRJ-2026-06'\)/);
   assert.match(uxSrc, /function openFirstEditableScenarioUI\(/);
-  assert.match(wbsSrc, /id="wbs-sub-engcad"/);
-  assert.ok(wbsSrc.includes('dockModalIntoHost("engcad-modal"'));
-  assert.match(engSrc, /setWbsPortfolioTab\("tools", "engcad"\)/);
+  assert.match(engSrc, /function renderEngCadSection\(/);
+  assert.match(wbsSrc, /renderEngCadSection\("cad"/);
+  assert.match(wbsSrc, /renderEngCadSection\("gantt"/);
+  assert.match(wbsSrc, /renderEngCadSection\("bids"/);
   assert.match(pmSrc, /restoreDockedPanels\(\)/);
   assert.ok(pmSrc.includes('dockModalIntoHost("floorplan-modal"'));
   assert.ok(pmSrc.includes('dockModalIntoHost("sat-cal-modal"'));
   assert.match(fdSrc, /restoreDockedPanels\(\)/);
-  assert.ok(fdSrc.includes('dockModalIntoHost("intake-modal"'));
+  assert.match(vsSrc, /setPropertyHubTab\("land", "satcal"\)/);
+  assert.match(vsSrc, /setPropertyHubTab\("rooms", "sketch"\)/);
   assert.match(vsSrc, /function prepareFloorplanSketcherForDock\(/);
   assert.match(vsSrc, /function prepareSatCalibratorForDock\(/);
 });
@@ -1604,7 +1610,7 @@ check("78. Cohesive visual design tokens & uniform crisp SVG icons on workspace 
   assert.match(html, /--radius-md:\s*6px/);
   assert.match(html, /\.pc-ico\s*\{/);
   assert.match(html, /\.pc-empty-state\s*\{/);
-  ["wbs-tab-packages", "wbs-tab-shopping", "wbs-tab-tools", "util-tab-panels", "util-tab-equipment", "fdoc-tab-gaps", "fdoc-tab-intake", "prop-tab-switch", "prop-tab-editors", "engcad-tab-cad"].forEach((id) => {
+  ["wbs-tab-packages", "wbs-tab-schedule", "wbs-tab-tools", "wbs-tab-bids", "wbs-tab-shopping", "wbs-tab-cashflow", "util-tab-panels", "util-tab-equipment", "util-tab-calculators", "fdoc-tab-photos", "fdoc-tab-docs", "fdoc-tab-gaps", "prop-tab-profile", "prop-tab-land", "engcad-tab-cad"].forEach((id) => {
     const rx = new RegExp(`id="${id}"[\\s\\S]{0,180}<svg class="pc-ico"`);
     assert.match(html, rx, `Expected crisp SVG icon on tab #${id}`);
   });
@@ -1787,7 +1793,8 @@ check("87. Drag-and-drop photo intake overlay & Before/After comparison slider",
   const mcSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_media_contractor.js"), "utf8");
   const fdSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_field_docs.js"), "utf8");
   assert.match(html, /id="pc-drop-overlay"/);
-  assert.match(html, /id="fdoc-tab-compare"/);
+  assert.match(html, /id="fdoc-tab-photos"/);
+  assert.match(fdSrc, /setFdocPhotosModeUI\('compare'\)/);
   assert.match(fdSrc, /renderBeforeAfterCompareHtml\(\)/);
   const sandbox = { console, Date, encodeURIComponent };
   vm.runInNewContext(mcSrc, sandbox);
@@ -1892,7 +1899,8 @@ check("94. Chronological EXIF Photo Timeline groups by month & filters cleanly",
   const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
   const mcSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_media_contractor.js"), "utf8");
   const fdSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_field_docs.js"), "utf8");
-  assert.match(html, /id="fdoc-tab-timeline"/);
+  assert.match(html, /id="fdoc-tab-photos"/);
+  assert.match(fdSrc, /setFdocPhotosModeUI\('timeline'\)/);
   assert.match(fdSrc, /renderPhotoTimelineHtml\(\)/);
   const sandbox = { console, Date, encodeURIComponent, Map, Set };
   vm.runInNewContext(mcSrc, sandbox);
@@ -2372,13 +2380,15 @@ check("114. Workspace tabs are strictly single-purpose with zero combined '&' la
     });
   });
   assert.match(html, /id="util-tab-labs"/);
-  assert.match(html, /id="wbs-tab-history"/);
+  assert.match(html, /id="util-tab-calculators"/);
+  assert.match(html, /id="wbs-tab-schedule"/);
+  assert.match(html, /id="wbs-tab-bids"/);
   assert.match(html, /id="prop-tab-rooms"/);
   utilApi.setUtilitiesTab("labs");
   assert.equal(utilApi.getUtilitiesTab(), "labs");
   wbsApi.setWbsPortfolioTab("history");
   const wbsSrc2 = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_wbs_portfolio.js"), "utf8");
-  assert.match(wbsSrc2, /"ledger", "history", "shopping"/);
+  assert.match(wbsSrc2, /function renderPropertyHistorySectionHtml\(/);
   const pmSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_property_manager.js"), "utf8");
   assert.match(pmSrc, /_propActiveTab === "rooms"/);
   assert.match(pmSrc, /function _renderPropRoomsTab\(/);
@@ -2529,8 +2539,8 @@ check("118. WCAG-AA Light Mode accent tokens, floating UI theming, 2D canvas & c
   const wsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_workspace_shell.js"), "utf8");
   assert.match(wsSrc, /projects:\s*\{[\s\S]*?title:\s*"Projects"/);
   assert.match(wsSrc, /utilities:\s*\{[\s\S]*?title:\s*"Utilities"/);
-  assert.match(wsSrc, /properties:\s*\{[\s\S]*?title:\s*"Properties"/);
-  ["Projects", "Help", "Equipment", "Project roadmap", "Project checks", "Inspection checklist", "Price book", "Floor plan editor"].forEach((t) => {
+  assert.match(wsSrc, /properties:\s*\{[\s\S]*?title:\s*"Property"/);
+  ["Property", "Projects", "Help", "Equipment", "Project roadmap", "Project checks", "Inspection checklist", "Price book", "Floor plan editor"].forEach((t) => {
     assert.ok(html.includes(`>${t}<`), `Expected clean title "${t}" in shell_template.html`);
   });
   const vsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_visual_studio.js"), "utf8");
@@ -2701,15 +2711,15 @@ check("120. Setup Wizard legal description intake & single/multi-page PDF deed s
   assert.equal(wizStructs.length, 2);
 });
 
-check("121. Keyboard arrow-key navigation & focus restoration for top-bar custom dropdowns + v7.1.0 version parity", () => {
+check("121. Keyboard arrow-key navigation & focus restoration for top-bar custom dropdowns + v7.2.0 version parity", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, "package.json"), "utf8"));
   const tauriConf = JSON.parse(fs.readFileSync(path.join(rootDir, "src-tauri", "tauri.conf.json"), "utf8"));
   const cargoToml = fs.readFileSync(path.join(rootDir, "src-tauri", "Cargo.toml"), "utf8");
   const bridgeSrc = fs.readFileSync(path.join(rootDir, "app-src", "tauri_desktop_bridge.js"), "utf8");
-  assert.equal(pkg.version, "7.1.0");
-  assert.equal(tauriConf.version, "7.1.0");
-  assert.match(cargoToml, /version\s*=\s*"7\.1\.0"/);
-  assert.match(bridgeSrc, /version:\s*"7\.1\.0"/);
+  assert.equal(pkg.version, "7.2.0");
+  assert.equal(tauriConf.version, "7.2.0");
+  assert.match(cargoToml, /version\s*=\s*"7\.2\.0"/);
+  assert.match(bridgeSrc, /version:\s*"7\.2\.0"/);
 
   const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
   assert.match(html, /id="preset-picker-wrap"[^>]*onkeydown="handleTopDropdownKeydown\(event, 'preset'\)"/);
@@ -3493,4 +3503,91 @@ check("133. v7.1 enterprise UI polish: codebase-wide zero emojis, single-purpose
   }
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 133 test groups passed.`);
+check("134. v7.2 OOUX & 2-level IA invariants: 6-noun home map, max 2-level depth, contextual header CTAs, vocabulary disambiguation & 5-tab spatial 3D drawer", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const wbsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_wbs_portfolio.js"), "utf8");
+  const utilSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_utilities_studio.js"), "utf8");
+  const propSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_property_manager.js"), "utf8");
+  const fdocSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_field_docs.js"), "utf8");
+  const dsText = fs.readFileSync(path.join(rootDir, "docs", "DESIGN_SYSTEM.md"), "utf8");
+
+  // 1. Strict 2-level tab count & exact OOUX tab IDs per workspace (5-6 tabs max)
+  const extractWorkspaceTabIds = (modalId) => {
+    const start = html.indexOf(`id="${modalId}"`);
+    assert.ok(start > 0, `Missing #${modalId}`);
+    const segStart = html.indexOf('<div class="seg-bar"', start);
+    const segEnd = html.indexOf("</div>", segStart);
+    const segSlice = html.slice(segStart, segEnd);
+    return [...segSlice.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
+  };
+
+  assert.deepEqual(
+    extractWorkspaceTabIds("property-modal"),
+    ["prop-tab-profile", "prop-tab-land", "prop-tab-site", "prop-tab-rooms", "prop-tab-switch"],
+    "Property workspace must expose exactly 5 canonical 2-level tabs"
+  );
+  assert.deepEqual(
+    extractWorkspaceTabIds("wbs-modal"),
+    ["wbs-tab-packages", "wbs-tab-schedule", "wbs-tab-tools", "wbs-tab-bids", "wbs-tab-shopping", "wbs-tab-cashflow"],
+    "Projects workspace must expose exactly 6 chronological 2-level tabs"
+  );
+  assert.deepEqual(
+    extractWorkspaceTabIds("utilities-modal"),
+    ["util-tab-panels", "util-tab-water", "util-tab-equipment", "util-tab-calculators", "util-tab-accounts", "util-tab-labs"],
+    "Utilities workspace must expose exactly 6 canonical 2-level tabs"
+  );
+  assert.deepEqual(
+    extractWorkspaceTabIds("field-docs-modal"),
+    ["fdoc-tab-photos", "fdoc-tab-docs", "fdoc-tab-notes", "fdoc-tab-gaps", "fdoc-tab-binder"],
+    "Library workspace must expose exactly 5 in-page 2-level tabs"
+  );
+
+  // 2. Zero 3rd/4th-level vertical .pc-subnav-rail sidebars inside tabbed workspaces
+  [
+    ["parcelcraft_wbs_portfolio.js", wbsSrc],
+    ["parcelcraft_utilities_studio.js", utilSrc],
+    ["parcelcraft_property_manager.js", propSrc],
+    ["parcelcraft_field_docs.js", fdocSrc]
+  ].forEach(([fname, src]) => {
+    assert.doesNotMatch(src, /pc-subnav-rail/, `${fname} must not render nested 3rd-level .pc-subnav-rail sidebars`);
+  });
+
+  // 3. Contextual header primary CTAs exist across all 4 multi-tab workspaces
+  ["btn-prop-primary", "btn-wbs-new-top", "btn-util-equip", "btn-fdoc-primary"].forEach((ctaId) => {
+    assert.ok(html.includes(`id="${ctaId}"`), `Missing contextual header CTA #${ctaId} in shell_template.html`);
+  });
+  assert.match(wbsSrc, /function syncWbsContextualHeaderCta\(/);
+  assert.match(utilSrc, /function syncUtilitiesContextualHeaderCta\(/);
+  assert.match(propSrc, /function syncPropertyContextualHeaderCta\(/);
+  assert.match(fdocSrc, /function syncFieldDocsContextualHeaderCta\(/);
+  assert.doesNotMatch(html, /id="btn-lib-photos"|id="btn-lib-docs"/, "Library header must not redirect Photos/Documents out to 3D drawer");
+
+  // 4. Vocabulary disambiguation for the 5-way 'Plan' collision
+  assert.match(html, /id="cam-plan"[^>]*>Top view</);
+  assert.match(html, /id="scenario-picker-btn"[^>]*aria-label="Design option selector"/);
+  assert.match(html, /id="btn-dock-floorplan"[^>]*openFloorplanSketcherModal[\s\S]{0,220}<span>Room sketch<\/span>/);
+  assert.match(wbsSrc, /2D sheets/);
+
+  // 5. Spatial 3D drawer purity: exact 5 in-canvas tabs, all calling setLeftTab(...)
+  const drawerMatch = html.match(/<div class="drawer-tabs"[\s\S]*?<\/div>/);
+  assert.ok(drawerMatch, "Missing .drawer-tabs");
+  const drawerBtns = [...drawerMatch[0].matchAll(/<button\b[^>]*id="([^"]+)"[^>]*onclick="([^"]+)"[^>]*>([^<]+)<\/button>/g)];
+  assert.equal(drawerBtns.length, 5, `Expected exactly 5 spatial tabs in .drawer-tabs, found ${drawerBtns.length}`);
+  assert.deepEqual(
+    drawerBtns.map((m) => [m[1], m[3].trim()]),
+    [
+      ["tab-btn-explorer", "Items"],
+      ["tab-btn-planner", "Build"],
+      ["tab-btn-layers", "Layers"],
+      ["tab-btn-bookmarks", "Views"],
+      ["tab-btn-photos", "Pins"]
+    ]
+  );
+  drawerBtns.forEach(([full, id, onclickAttr]) => {
+    assert.match(onclickAttr, /^setLeftTab\('/, `3D drawer tab #${id} must toggle inline via setLeftTab(...) instead of leaving 3D: ${onclickAttr}`);
+  });
+  assert.match(html, /id="pane-bookmarks"/, "Expected inline #pane-bookmarks inside 3D drawer");
+  assert.match(dsText, /Five Governing Information Architecture Laws/);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 134 test groups passed.`);

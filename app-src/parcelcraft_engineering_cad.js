@@ -703,13 +703,49 @@ function compareQuotesForTarget(quotesList, planData) {
   });
 }
 
+let _engHostContainer = null;
+let _engHostSection = null;
+
+function renderEngCadSection(section, targetBody) {
+  if (!targetBody) return false;
+  _engHostContainer = targetBody;
+  _engHostSection = section || "cad";
+  const sc = _getActiveScenarioSafe();
+  const isSimple = typeof getUxMode !== "function" || getUxMode() === "simple";
+  if (_engHostSection === "calc") {
+    applyPropertyClimateToCalculators(_ecPropProfile());
+    _renderEngCalcTab(targetBody);
+  } else if (_engHostSection === "gantt") {
+    _renderEngGanttTab(targetBody, isSimple);
+  } else if (_engHostSection === "bids") {
+    _renderEngBidsTab(targetBody, isSimple);
+  } else {
+    _renderEngCadTab(targetBody, sc, isSimple);
+  }
+  return true;
+}
+
 function openEngCadModal(tab) {
-  if (tab) _engActiveTab = tab;
+  const nextTab = tab || _engActiveTab || "cad";
+  _engActiveTab = nextTab;
   applyPropertyClimateToCalculators(_ecPropProfile());
-  if (typeof setActiveWorkspace === "function" && typeof dockModalIntoHost === "function" && typeof setWbsPortfolioTab === "function") {
-    setWbsPortfolioTab("tools", "engcad");
-    setActiveWorkspace("projects");
-    return;
+  if (typeof setActiveWorkspace === "function") {
+    if (nextTab === "calc" && typeof setUtilitiesTab === "function") {
+      setUtilitiesTab("calculators");
+      setActiveWorkspace("utilities");
+      return;
+    }
+    if (typeof setWbsPortfolioTab === "function") {
+      if (nextTab === "gantt") {
+        setWbsPortfolioTab("schedule");
+      } else if (nextTab === "bids") {
+        setWbsPortfolioTab("bids");
+      } else {
+        setWbsPortfolioTab("tools", "cad");
+      }
+      setActiveWorkspace("projects");
+      return;
+    }
   }
   const m = document.getElementById("engcad-modal");
   if (!m) return;
@@ -732,6 +768,9 @@ function setEngCadTab(tab) {
 }
 
 function renderEngCadModal() {
+  if (_engHostContainer && _engHostContainer.isConnected && _engHostSection) {
+    renderEngCadSection(_engHostSection, _engHostContainer);
+  }
   const body = document.getElementById("engcad-body");
   if (!body) return;
 
@@ -771,18 +810,19 @@ function renderEngCadModal() {
 function _renderEngCadTab(body, sc, isSimple) {
   const svg = buildScenarioSvgPlan(sc, _engCadState);
   const subDesc = isSimple
-    ? "True-scale 2D architectural plan in feet and inches. Export DXF or SVG files to share with contractors."
+    ? "True-scale 2D architectural sheet in feet and inches. Export DXF or SVG files to share with contractors."
     : "Exports decimal-feet linework by trade layer (A-FRAM, E-ELEC, P-PLUM, M-HVAC, A-ENVL, C-SITE) to your workspace Exports/CAD/ folder.";
+  const icoDlCad = `<svg class="pc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
   body.innerHTML = `
     <div class="pc-stack">
       <div class="pc-group-head">
         <div>
-          <h2 class="pc-set-group-title">Floor plans</h2>
+          <h2 class="pc-set-group-title">2D drawing sheet</h2>
           <p class="pc-set-desc">${subDesc}</p>
         </div>
         <div class="pc-group-actions">
-          <button type="button" class="btn-secondary" onclick="exportActiveScenarioDxf()">Export DXF</button>
-          <button type="button" class="btn-secondary" onclick="exportActiveScenarioSvg()">Export SVG</button>
+          <button type="button" class="btn-secondary" onclick="exportActiveScenarioDxf()" data-tip="Download AutoCAD DXF">${icoDlCad}<span>DXF</span></button>
+          <button type="button" class="btn-secondary" onclick="exportActiveScenarioSvg()" data-tip="Download vector SVG">${icoDlCad}<span>SVG</span></button>
         </div>
       </div>
       <div class="pc-sheet">
@@ -941,6 +981,8 @@ function _renderEngGanttTab(body, isSimple) {
     `;
   }).join("");
 
+  const icoGanttDl = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
+  const icoGanttDoc = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>`;
   body.innerHTML = `
     <div class="pc-stack">
       <div class="pc-group-head">
@@ -952,8 +994,8 @@ function _renderEngGanttTab(body, isSimple) {
           <select class="build-select" aria-label="Schedule start month" style="width:auto; min-width:176px;" onchange="onEngGanttStartMonth(this.value)">
             ${monthNames.map((mn, i) => `<option value="${i + 1}" ${_engGanttOpts.startCalendarMonth === i + 1 ? "selected" : ""}>Start month: ${mn}</option>`).join("")}
           </select>
-          <button type="button" class="btn-secondary" onclick="exportWbsGanttCsv()">Export CSV</button>
-          <button type="button" class="btn-secondary" onclick="exportWbsGanttMd()">Export summary</button>
+          <button type="button" class="pc-icon-btn pc-icon-btn-outline" onclick="exportWbsGanttCsv()" data-tip="Export schedule CSV" aria-label="Export schedule CSV">${icoGanttDl}</button>
+          <button type="button" class="pc-icon-btn pc-icon-btn-outline" onclick="exportWbsGanttMd()" data-tip="Export schedule summary" aria-label="Export schedule summary">${icoGanttDoc}</button>
         </div>
       </div>
       <div class="pc-sheet" style="overflow:auto;">
@@ -1027,6 +1069,8 @@ function _renderEngBidsTab(body, isSimple) {
         `;
       }).join("");
 
+  const icoBidsDl = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
+  const isHostedInProjects = Boolean(_engHostContainer && _engHostContainer === body);
   body.innerHTML = `
     <div class="pc-stack">
       <div class="pc-group-head">
@@ -1035,8 +1079,8 @@ function _renderEngBidsTab(body, isSimple) {
           <p class="pc-set-desc">Compare contractor quotes against your project estimates and link awarded bids to your budget.</p>
         </div>
         <div class="pc-group-actions">
-          <button type="button" class="btn-secondary" onclick="exportContractorQuotesCsv()">Export CSV</button>
-          <button type="button" class="btn-secondary" onclick="exportContractorBidPacketHtml()">Print bid packet</button>
+          <button type="button" class="pc-icon-btn pc-icon-btn-outline" onclick="exportContractorQuotesCsv()" data-tip="Export quotes CSV" aria-label="Export quotes CSV">${icoBidsDl}</button>
+          ${isHostedInProjects ? "" : `<button type="button" class="btn-secondary" onclick="exportContractorBidPacketHtml()">Print bid packet</button>`}
         </div>
       </div>
       <div style="display:grid; grid-template-columns:minmax(290px, 340px) minmax(0, 1fr); gap:16px; align-items:start;">
@@ -1162,7 +1206,7 @@ function exportWbsGanttMd() {
 }
 
 function submitContractorQuote() {
-  const body = document.getElementById("engcad-body");
+  const body = (_engHostContainer && _engHostContainer.isConnected) ? _engHostContainer : document.getElementById("engcad-body");
   if (!body) return;
   const wpCode = String(body.querySelector("[data-eng-role='qt-wp']")?.value || "WP-01-01").trim();
   const vendor = String(body.querySelector("[data-eng-role='qt-vendor']")?.value || "").trim();
@@ -1222,7 +1266,11 @@ function exportContractorQuotesCsv() {
   }
 }
 
+if (typeof globalThis !== "undefined") {
+  globalThis.renderEngCadSection = renderEngCadSection;
+}
 if (typeof window !== "undefined") {
+  window.renderEngCadSection = renderEngCadSection;
   window.__pcEngCadApi = {
     applyPropertyClimateToCalculators,
     buildScenarioDxf,
@@ -1237,6 +1285,7 @@ if (typeof window !== "undefined") {
     openEngCadModal,
     closeEngCadModal,
     setEngCadTab,
-    renderEngCadModal
+    renderEngCadModal,
+    renderEngCadSection
   };
 }

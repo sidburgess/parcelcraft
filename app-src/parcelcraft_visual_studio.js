@@ -435,7 +435,7 @@ function prepareSatCalibratorForDock() {
 
 function openSatCalibratorModal() {
   if (typeof setActiveWorkspace === "function" && typeof dockModalIntoHost === "function" && typeof setPropertyHubTab === "function") {
-    setPropertyHubTab("editors", "satcal");
+    setPropertyHubTab("land", "satcal");
     setActiveWorkspace("properties");
     return;
   }
@@ -447,7 +447,8 @@ function openSatCalibratorModal() {
 
 function closeSatCalibratorModal() {
   if (typeof isModalDocked === "function" && isModalDocked("sat-cal-modal")) {
-    if (typeof setPropertyHubTab === "function") setPropertyHubTab("site");
+    if (typeof setPropLandModeUI === "function") setPropLandModeUI("features");
+    else if (typeof setPropertyHubTab === "function") setPropertyHubTab("land", "features");
     return;
   }
   const modal = document.getElementById("sat-cal-modal");
@@ -704,7 +705,7 @@ function openFloorplanSketcherModal(structId) {
     if (structs.some((s) => s.id === structId)) _fpState.structId = structId;
   }
   if (typeof setActiveWorkspace === "function" && typeof dockModalIntoHost === "function" && typeof setPropertyHubTab === "function") {
-    setPropertyHubTab("editors", "floorplan");
+    setPropertyHubTab("rooms", "sketch");
     setActiveWorkspace("properties");
     return;
   }
@@ -716,7 +717,8 @@ function openFloorplanSketcherModal(structId) {
 
 function closeFloorplanSketcherModal() {
   if (typeof isModalDocked === "function" && isModalDocked("floorplan-modal")) {
-    if (typeof setPropertyHubTab === "function") setPropertyHubTab("site");
+    if (typeof setPropRoomsModeUI === "function") setPropRoomsModeUI("list");
+    else if (typeof setPropertyHubTab === "function") setPropertyHubTab("rooms", "list");
     return;
   }
   const modal = document.getElementById("floorplan-modal");
@@ -1226,13 +1228,26 @@ function processIntakeSubmission(payload) {
   return { ok: false, reason: "unknown_kind" };
 }
 
-function openIntakeInboxModal(tab = "photo") {
+function openIntakeInboxModal(tab = "photo", forceOverlay = false) {
   _intakeTab = ["photo", "receipt", "lab"].includes(tab) ? tab : "photo";
   _intakeAttachmentName = "";
-  if (typeof setActiveWorkspace === "function" && typeof dockModalIntoHost === "function" && typeof setFieldDocsTab === "function") {
-    setFieldDocsTab("intake");
-    setActiveWorkspace("library");
-    return;
+  if (!forceOverlay && typeof setActiveWorkspace === "function") {
+    if (_intakeTab === "receipt" && typeof openWbsAddReceiptUI === "function") {
+      setActiveWorkspace("projects");
+      openWbsAddReceiptUI();
+      return;
+    }
+    if (_intakeTab === "lab" && typeof setUtilitiesTab === "function") {
+      setUtilitiesTab("labs");
+      setActiveWorkspace("utilities");
+      if (typeof openUtilInlineFormUI === "function") openUtilInlineFormUI(".util-lab-form");
+      return;
+    }
+    if (typeof setFieldDocsTab === "function") {
+      setFieldDocsTab("notes");
+      setActiveWorkspace("library");
+      return;
+    }
   }
   const modal = document.getElementById("intake-modal");
   if (!modal) return;
@@ -1242,7 +1257,7 @@ function openIntakeInboxModal(tab = "photo") {
 
 function closeIntakeInboxModal() {
   if (typeof isModalDocked === "function" && isModalDocked("intake-modal")) {
-    if (typeof setFieldDocsTab === "function") setFieldDocsTab("gaps");
+    if (typeof setFieldDocsTab === "function") setFieldDocsTab("photos");
     return;
   }
   const modal = document.getElementById("intake-modal");

@@ -866,6 +866,110 @@
       </div>`;
   }
 
+  function renderLibraryPhotoGalleryHtml(catFilter, queryText) {
+    const r = _mcRoot();
+    const { photos, isSample } = _getTimelineSourcePhotos();
+    const pins = Array.isArray(r.__customPhotoPins) ? r.__customPhotoPins : [];
+    const pinSet = new Set(pins.map((x) => String((x && (x.relPath || x.fileName)) || "")).filter(Boolean));
+
+    const allGroups = groupPhotosByExifMonth(photos, { year: "ALL", category: "ALL", query: "" });
+    const flatAll = [];
+    allGroups.forEach((g) => g.items.forEach((p) => flatAll.push(p)));
+
+    const activeCat = String(catFilter || "ALL");
+    const q = String(queryText || "").trim().toLowerCase();
+    const filtered = flatAll.filter((p) => {
+      const pk = _photoKey(p);
+      const isPinned = pinSet.has(pk) || (p.relPath && pinSet.has(String(p.relPath))) || (p.fileName && pinSet.has(String(p.fileName)));
+      if (activeCat === "Pinned") {
+        if (!isPinned) return false;
+      } else if (activeCat !== "ALL" && String(p.category || "General") !== activeCat) {
+        return false;
+      }
+      if (q) {
+        const hay = `${p.fileName || ""} ${p.folder || ""} ${p.category || ""} ${p.structTag || ""} ${p._isoDate || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const chipCats = ["ALL", "Exterior", "Interior", "Electrical", "Plumbing", "HVAC", "Site", "Pinned"];
+    const icoRefresh = `<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>`;
+
+    const cardsHtml = filtered.length === 0
+      ? `<div class="pc-sheet-empty">No photos match this filter. Try clearing the search filter or select <strong>Add photos</strong> above.</div>`
+      : `<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(244px, 1fr)); gap:14px; padding:16px;">
+          ${filtered.map((p) => {
+            const pk = _photoKey(p);
+            const pkArg = _jsArgEsc(pk);
+            const fnArg = _jsArgEsc(p.fileName);
+            const gpsStr = formatGpsCoordPair(p.gpsLat, p.gpsLon);
+            const isPinned = pinSet.has(pk) || (p.relPath && pinSet.has(String(p.relPath))) || (p.fileName && pinSet.has(String(p.fileName)));
+            const sizeKb = Math.max(1, Math.round(Number(p.sizeBytes || 0) / 1024));
+            return `
+            <article class="pc-set-card" style="overflow:hidden; display:flex; flex-direction:column;">
+              <button type="button" onclick="openPhotoTimelineLightbox('${pkArg}')" data-lib-photo-rel="${_mcEsc(p.relPath || "")}" aria-label="Preview ${_mcEsc(p.fileName)}" style="position:relative; width:100%; aspect-ratio:16/10; border:none; border-bottom:1px solid var(--border-subtle); background:var(--surface-subtle); padding:0; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; overflow:hidden; color:var(--muted-foreground);">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><path d="M21 15l-5-5L5 19"/></svg>
+                <span style="font-size:12px; font-weight:600; color:var(--foreground); margin-top:6px;">${_mcEsc(p.structTag || p.category || "Property photo")}</span>
+                ${isPinned ? `<span class="pc-status-tag" style="position:absolute; top:8px; right:8px; background:var(--primary); color:var(--primary-foreground); border-color:var(--primary);">Pinned in 3D</span>` : ""}
+                ${gpsStr ? `<span class="pc-status-tag" style="position:absolute; top:8px; left:8px;" title="${_mcEsc(gpsStr)}">GPS</span>` : ""}
+              </button>
+              <div style="padding:10px 12px; display:flex; flex-direction:column; gap:6px; flex:1;">
+                <div style="font-weight:600; font-size:var(--pc-fs-sm); color:var(--foreground); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${_mcEsc(p.fileName)}">${_mcEsc(p.fileName)}</div>
+                <div class="equip-meta pc-num">${_mcEsc(p.category || "General")}${p.structTag ? ` · ${_mcEsc(p.structTag)}` : ""} · ${_mcEsc(p._isoDate || "Undated")} · ${sizeKb} KB</div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:auto; padding-top:4px;">
+                  <button type="button" class="pc-btn-ghost" onclick="openPhotoTimelineLightbox('${pkArg}')">View</button>
+                  <button type="button" class="pc-btn-ghost" onclick="sendPhotoToBeforeAfter('before', '${fnArg}')">Set before</button>
+                  <button type="button" class="pc-btn-ghost" onclick="sendPhotoToBeforeAfter('after', '${fnArg}')">Set after</button>
+                </div>
+              </div>
+            </article>`;
+          }).join("")}
+        </div>`;
+
+    return `
+      <div class="pc-stack">
+        <div class="pc-sheet">
+          <div class="pc-sheet-hdr" style="gap:8px;">
+            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+              ${chipCats.map((c) => `<button type="button" class="ot-chip" data-active="${activeCat === c ? "true" : "false"}" onclick="if(typeof setFdocGalleryCatUI==='function')setFdocGalleryCatUI('${_jsArgEsc(c)}')">${c === "ALL" ? `All (${flatAll.length})` : _mcEsc(c)}</button>`).join("")}
+            </div>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <input type="text" aria-label="Search property photos" class="build-input" style="width:210px;" placeholder="Filter photos…" value="${_mcEsc(queryText || "")}" oninput="if(typeof onFdocGalleryQueryInput==='function')onFdocGalleryQueryInput(this.value)" />
+              <button type="button" class="pc-icon-btn pc-icon-btn-outline" onclick="if(typeof refreshLibraryPhotosUI==='function')refreshLibraryPhotosUI()" data-tip="Rescan property photos" aria-label="Rescan property photos">${icoRefresh}</button>
+              <span class="pc-status-tag">${isSample ? "Sample data" : `${filtered.length} shown`}</span>
+            </div>
+          </div>
+          ${cardsHtml}
+        </div>
+      </div>`;
+  }
+
+  function hydrateLibraryPhotoGalleryThumbs(containerEl) {
+    const r = _mcRoot();
+    if (!containerEl || typeof containerEl.querySelectorAll !== "function") return 0;
+    if (typeof r.__readWorkspacePhotoDataUrl !== "function") return 0;
+    let count = 0;
+    containerEl.querySelectorAll("[data-lib-photo-rel]").forEach((btn) => {
+      const rel = btn.getAttribute("data-lib-photo-rel");
+      if (!rel || btn.getAttribute("data-loaded") === "1") return;
+      btn.setAttribute("data-loaded", "1");
+      count++;
+      r.__readWorkspacePhotoDataUrl(rel)
+        .then((url) => {
+          if (!url || !btn.isConnected) return;
+          const img = document.createElement("img");
+          img.src = url;
+          img.alt = rel;
+          img.style.cssText = "width:100%; height:100%; object-fit:cover; display:block;";
+          btn.innerHTML = "";
+          btn.appendChild(img);
+        })
+        .catch(() => {});
+    });
+    return count;
+  }
+
   const api = {
     setBeforeAfterSplit,
     onBeforeAfterFileChange,
@@ -888,7 +992,9 @@
     sendActiveTimelineLightboxToBeforeAfter,
     onPhotoTimelineFilterChange,
     sendPhotoToBeforeAfter,
-    renderPhotoTimelineHtml
+    renderPhotoTimelineHtml,
+    renderLibraryPhotoGalleryHtml,
+    hydrateLibraryPhotoGalleryThumbs
   };
 
   if (typeof globalThis !== "undefined") {

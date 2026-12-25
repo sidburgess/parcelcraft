@@ -61,7 +61,12 @@ const FALLBACK_GAP_ITEMS = {
   }
 };
 
-let _fdocActiveTab = "gaps"; // "gaps" | "notes" | "binder" | "intake" | "compare" | "timeline"
+let _fdocActiveTab = "photos"; // "photos" | "docs" | "notes" | "gaps" | "binder"
+let _fdocPhotosMode = "gallery"; // "gallery" | "timeline" | "compare"
+let _fdocGalleryCat = "ALL";
+let _fdocGalleryQuery = "";
+let _fdocDocCat = "ALL";
+let _fdocDocQuery = "";
 let _fdocGapFilter = "ALL"; // "ALL" | "OPEN" | "VERIFIED" | "NA"
 let _fdocGapGroup = "ALL";
 let _fdocGapQuery = "";
@@ -729,8 +734,8 @@ function openFieldDocsForTarget(targetId, tab) {
   }
 }
 
-function openFieldDocsModal(tab) {
-  if (tab) _fdocActiveTab = tab;
+function openFieldDocsModal(tab, subMode) {
+  if (tab) setFieldDocsTab(tab, subMode);
   if (typeof setActiveWorkspace === "function") {
     setActiveWorkspace("library");
     return;
@@ -751,16 +756,154 @@ function closeFieldDocsModal() {
 }
 
 function _normalizeFdocTab(tab) {
-  if (!tab) return "gaps";
+  if (!tab) return "photos";
   if (tab === "dossier" || tab === "report") return "binder";
-  if (tab === "beforeafter") return "compare";
-  if (tab === "quickadd") return "intake";
-  return ["gaps", "notes", "binder", "intake", "compare", "timeline"].includes(tab) ? tab : "gaps";
+  if (tab === "checklist") return "gaps";
+  if (tab === "documents" || tab === "manuals") return "docs";
+  if (tab === "intake" || tab === "quickadd") return "notes";
+  if (tab === "timeline") {
+    _fdocPhotosMode = "timeline";
+    return "photos";
+  }
+  if (tab === "compare" || tab === "beforeafter") {
+    _fdocPhotosMode = "compare";
+    return "photos";
+  }
+  if (tab === "gallery") {
+    _fdocPhotosMode = "gallery";
+    return "photos";
+  }
+  return ["photos", "docs", "notes", "gaps", "binder"].includes(tab) ? tab : "photos";
 }
 
-function setFieldDocsTab(tab) {
+function setFieldDocsTab(tab, subMode) {
   _fdocActiveTab = _normalizeFdocTab(tab);
+  if (_fdocActiveTab === "photos" && subMode && ["gallery", "timeline", "compare"].includes(subMode)) {
+    _fdocPhotosMode = subMode;
+  }
   renderFieldDocsModal();
+}
+
+function setFdocPhotosModeUI(mode) {
+  _fdocPhotosMode = ["gallery", "timeline", "compare"].includes(mode) ? mode : "gallery";
+  _fdocActiveTab = "photos";
+  renderFieldDocsModal();
+}
+
+function setFdocGalleryCatUI(cat) {
+  _fdocGalleryCat = cat || "ALL";
+  renderFieldDocsModal();
+}
+
+function onFdocGalleryQueryInput(val) {
+  _fdocGalleryQuery = String(val || "");
+  renderFieldDocsModal();
+}
+
+function refreshLibraryPhotosUI() {
+  const bridge = _fdRoot().__pcMediaVaultBridge;
+  if (bridge && typeof bridge.refreshPhotoVault === "function") {
+    bridge.refreshPhotoVault(true);
+  }
+  renderFieldDocsModal();
+}
+
+function triggerLibraryAddPhotosUI() {
+  const root = _fdRoot();
+  if (typeof document !== "undefined") {
+    const inp = document.querySelector("#fdoc-body [data-fdoc-role='add-photos-input']");
+    if (inp && typeof inp.click === "function") {
+      inp.click();
+      return;
+    }
+  }
+  if (typeof root.openDriveWorkspaceFolder === "function") {
+    root.openDriveWorkspaceFolder();
+  }
+}
+
+function onLibraryAddPhotosSelectedUI(inp) {
+  const files = inp && inp.files ? Array.from(inp.files) : [];
+  if (!files.length) return;
+  if (_fdocPhotosMode !== "compare") {
+    _fdocPhotosMode = "compare";
+    renderFieldDocsModal();
+  }
+  if (typeof onBeforeAfterFileChange === "function") {
+    onBeforeAfterFileChange("before", { files: [files[0]] });
+    if (files[1]) onBeforeAfterFileChange("after", { files: [files[1]] });
+  } else if (typeof handleDroppedFiles === "function") {
+    handleDroppedFiles(files);
+  }
+}
+
+function setFdocDocsFilterUI(cat, query) {
+  if (cat !== undefined && cat !== null) _fdocDocCat = String(cat || "ALL");
+  if (query !== undefined && query !== null) _fdocDocQuery = String(query || "");
+  if (_fdocActiveTab === "docs") renderFieldDocsModal();
+}
+
+function onFdocDocsQueryInput(val) {
+  _fdocDocQuery = String(val || "");
+  renderFieldDocsModal();
+}
+
+function refreshLibraryDocsUI() {
+  const bridge = _fdRoot().__pcMediaVaultBridge;
+  if (bridge && typeof bridge.refreshDocVault === "function") {
+    bridge.refreshDocVault(true);
+  }
+  renderFieldDocsModal();
+}
+
+function openLibraryDocsFolderUI() {
+  const root = _fdRoot();
+  const bridge = root.__pcMediaVaultBridge;
+  if (bridge && bridge.hasTauri && typeof root.openDriveWorkspaceFolder === "function") {
+    root.openDriveWorkspaceFolder();
+    return;
+  }
+  if (typeof openPropertyHubModal === "function") {
+    openPropertyHubModal("switch");
+  }
+  if (typeof showDesktopToast === "function") {
+    showDesktopToast("Property Folder", "Connect or switch your local property folder in ParcelCraft Desktop to open files directly.", { hideFileActions: true });
+  }
+}
+
+function syncFieldDocsContextualHeaderCta() {
+  if (typeof document === "undefined") return;
+  const cta = document.getElementById("btn-fdoc-primary");
+  if (!cta) return;
+  if (_fdocActiveTab === "photos") {
+    cta.style.display = "";
+    cta.textContent = "Add photos";
+    cta.onclick = () => triggerLibraryAddPhotosUI();
+  } else if (_fdocActiveTab === "docs") {
+    cta.style.display = "";
+    cta.textContent = "Open docs folder";
+    cta.onclick = () => openLibraryDocsFolderUI();
+  } else if (_fdocActiveTab === "notes") {
+    cta.style.display = "none";
+  } else if (_fdocActiveTab === "gaps") {
+    cta.style.display = "";
+    cta.textContent = "Add item";
+    cta.onclick = () => {
+      const d = document.querySelector("#fdoc-body .fdoc-add-gap-form");
+      if (d) {
+        d.open = true;
+        d.scrollIntoView({ block: "nearest" });
+        const f = d.querySelector("input");
+        if (f) f.focus();
+      }
+    };
+  } else if (_fdocActiveTab === "binder") {
+    cta.style.display = "";
+    cta.textContent = "Export printable report";
+    cta.onclick = () => exportPropertyDossierHtml();
+  } else {
+    cta.style.display = "none";
+  }
 }
 
 function renderFieldDocsModal() {
@@ -769,14 +912,14 @@ function renderFieldDocsModal() {
   _fdocActiveTab = _normalizeFdocTab(_fdocActiveTab);
 
   if (typeof restoreDockedPanels === "function") restoreDockedPanels();
+  syncFieldDocsContextualHeaderCta();
 
   const tabs = [
-    ["gaps", "fdoc-tab-gaps"],
+    ["photos", "fdoc-tab-photos"],
+    ["docs", "fdoc-tab-docs"],
     ["notes", "fdoc-tab-notes"],
-    ["binder", "fdoc-tab-binder"],
-    ["intake", "fdoc-tab-intake"],
-    ["compare", "fdoc-tab-compare"],
-    ["timeline", "fdoc-tab-timeline"]
+    ["gaps", "fdoc-tab-gaps"],
+    ["binder", "fdoc-tab-binder"]
   ];
   tabs.forEach(([t, id]) => {
     const btn = document.getElementById(id);
@@ -791,46 +934,36 @@ function renderFieldDocsModal() {
     badge.className = "pc-hdr-meta";
     badge.textContent = score.totalGaps > 0
       ? `${score.pct}% complete · ${score.closedCount} of ${score.totalGaps} details confirmed`
-      : "Nothing to confirm yet";
+      : "Checklist ready";
   }
 
   if (typeof setWorkspaceBreadcrumb === "function") {
     const tabLabels = {
-      gaps: "Missing details",
-      notes: "Field notes",
-      binder: "Printable report",
-      intake: "Quick add",
-      compare: "Before and after",
-      timeline: "Photo timeline"
+      photos: "Photos",
+      docs: "Documents",
+      notes: "Notes",
+      gaps: "Checklist",
+      binder: "Report"
     };
-    setWorkspaceBreadcrumb([
-      { label: "Library", onClick: () => setFieldDocsTab("gaps") },
-      { label: tabLabels[_fdocActiveTab] || "Checklist" }
-    ]);
+    const crumbs = [
+      { label: "Library", onClick: () => setFieldDocsTab("photos") },
+      { label: tabLabels[_fdocActiveTab] || "Photos", onClick: () => setFieldDocsTab(_fdocActiveTab) }
+    ];
+    if (_fdocActiveTab === "photos") {
+      const modeMap = { gallery: "Gallery", timeline: "Timeline", compare: "Compare" };
+      crumbs.push({ label: modeMap[_fdocPhotosMode] || "Gallery" });
+    }
+    setWorkspaceBreadcrumb(crumbs);
   }
 
-  if (_fdocActiveTab === "timeline") {
-    body.innerHTML = `<div class="pc-container-wide">${typeof renderPhotoTimelineHtml === "function"
-      ? renderPhotoTimelineHtml()
-      : `<div class="pc-empty-state">Photo timeline is loading…</div>`}</div>`;
+  if (_fdocActiveTab === "photos") {
+    _renderFdocPhotosTab(body);
     return;
   }
-
-  if (_fdocActiveTab === "compare") {
-    body.innerHTML = `<div class="pc-container-wide">${typeof renderBeforeAfterCompareHtml === "function"
-      ? renderBeforeAfterCompareHtml()
-      : `<div class="pc-empty-state">Before / After photo comparison is loading…</div>`}</div>`;
+  if (_fdocActiveTab === "docs") {
+    _renderFdocDocsTab(body);
     return;
   }
-
-  if (_fdocActiveTab === "intake") {
-    body.innerHTML = `<div class="pc-container-wide"><div id="fdoc-dock-host"></div></div>`;
-    const host = body.querySelector("#fdoc-dock-host");
-    if (typeof renderIntakeInboxModal === "function") renderIntakeInboxModal();
-    if (typeof dockModalIntoHost === "function") dockModalIntoHost("intake-modal", host);
-    return;
-  }
-
   if (_fdocActiveTab === "gaps") {
     _renderFdocGapsTab(body, catalog, score);
   } else if (_fdocActiveTab === "notes") {
@@ -838,6 +971,148 @@ function renderFieldDocsModal() {
   } else {
     _renderFdocBinderTab(body, catalog, notes, score);
   }
+}
+
+function _renderFdocPhotosTab(body) {
+  const modeBarHtml = `<div class="seg-bar" role="group" aria-label="Photos view">
+    <button type="button" class="seg-btn" data-active="${_fdocPhotosMode === "gallery"}" onclick="setFdocPhotosModeUI('gallery')">Gallery</button>
+    <button type="button" class="seg-btn" data-active="${_fdocPhotosMode === "timeline"}" onclick="setFdocPhotosModeUI('timeline')">Timeline</button>
+    <button type="button" class="seg-btn" data-active="${_fdocPhotosMode === "compare"}" onclick="setFdocPhotosModeUI('compare')">Compare</button>
+  </div>`;
+
+  let contentHtml = "";
+  if (_fdocPhotosMode === "timeline") {
+    contentHtml = typeof renderPhotoTimelineHtml === "function"
+      ? renderPhotoTimelineHtml()
+      : `<div class="pc-empty-state">Photo timeline is loading…</div>`;
+  } else if (_fdocPhotosMode === "compare") {
+    contentHtml = typeof renderBeforeAfterCompareHtml === "function"
+      ? renderBeforeAfterCompareHtml()
+      : `<div class="pc-empty-state">Before and after comparison is loading…</div>`;
+  } else {
+    contentHtml = typeof renderLibraryPhotoGalleryHtml === "function"
+      ? renderLibraryPhotoGalleryHtml(_fdocGalleryCat, _fdocGalleryQuery)
+      : `<div class="pc-empty-state">Photo gallery is loading…</div>`;
+  }
+
+  body.innerHTML = `<div class="pc-container-wide pc-stack">
+    <input type="file" accept="image/*" multiple data-fdoc-role="add-photos-input" style="display:none;" onchange="onLibraryAddPhotosSelectedUI(this)" />
+    <div class="pc-group-head">
+      <div>
+        <h2 class="pc-set-group-title">Property photos</h2>
+        <p class="pc-set-desc">Browse workspace photos, organize by camera month, or compare before and after renovations side by side.</p>
+      </div>
+      <div class="pc-group-actions">${modeBarHtml}</div>
+    </div>
+    ${contentHtml}
+  </div>`;
+
+  if (_fdocPhotosMode === "gallery" && typeof hydrateLibraryPhotoGalleryThumbs === "function") {
+    hydrateLibraryPhotoGalleryThumbs(body);
+  }
+}
+
+function _renderFdocDocsTab(body) {
+  const root = _fdRoot();
+  const bridge = root.__pcMediaVaultBridge;
+  const hasTauriDocs = !!(bridge && bridge.hasTauri && typeof bridge.getDocsState === "function");
+  let rawDocs = [];
+  let isSample = false;
+  let isLoading = false;
+
+  if (hasTauriDocs) {
+    const dv = bridge.getDocsState();
+    if (!dv.loaded && !dv.loading && typeof bridge.refreshDocVault === "function") {
+      bridge.refreshDocVault(false);
+    }
+    isLoading = !!dv.loading;
+    rawDocs = Array.isArray(dv.docs) ? dv.docs : [];
+  } else {
+    isSample = true;
+    rawDocs = [
+      { fileName: "Main_House_Furnace_Service_Manual.pdf", category: "Manuals", folder: "Documents/Manuals", ext: "PDF", sizeBytes: 2420000, modifiedSecs: 1786838400 },
+      { fileName: "Well_Pump_Pressure_Tank_Warranty.pdf", category: "Warranties", folder: "Documents/Warranties", ext: "PDF", sizeBytes: 640000, modifiedSecs: 1785283200 },
+      { fileName: "Parcel_Boundary_Survey_Notes.pdf", category: "Legal & Title", folder: "Documents/Legal", ext: "PDF", sizeBytes: 3180000, modifiedSecs: 1782864000 },
+      { fileName: "Garage_Subpanel_Material_Receipt.pdf", category: "Receipts", folder: "Documents/Receipts", ext: "PDF", sizeBytes: 410000, modifiedSecs: 1787529600 },
+      { fileName: "Property_Master_Dossier_Export.html", category: "Exports", folder: "Exports/Sheets", ext: "HTML", sizeBytes: 185000, modifiedSecs: 1787961600, actionType: "report" }
+    ];
+  }
+
+  const docCats = ["ALL", "Manuals", "Warranties", "Projects", "Receipts", "Legal & Title", "Exports"];
+  const q = _fdocDocQuery.trim().toLowerCase();
+  const filtered = rawDocs.filter((d) => {
+    if (_fdocDocCat !== "ALL" && String(d.category || "") !== _fdocDocCat) return false;
+    if (!q) return true;
+    return `${d.fileName || ""} ${d.folder || ""} ${d.relPath || ""} ${d.category || ""} ${d.ext || ""}`.toLowerCase().includes(q);
+  });
+
+  const icoRefresh = `<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>`;
+  const fmtBytes = (b) => (!b ? "0 KB" : (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`));
+  const fmtDt = (secs) => {
+    if (!secs) return "";
+    const d = new Date(Number(secs) * 1000);
+    return Number.isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10);
+  };
+
+  let rowsHtml = "";
+  if (isLoading) {
+    rowsHtml = `<div class="pc-sheet-empty">Indexing documents in your active property folder…</div>`;
+  } else if (filtered.length === 0) {
+    rowsHtml = `<div class="pc-sheet-empty">${rawDocs.length === 0 ? "No PDFs, manuals, surveys, or exported sheets found in this property folder yet." : "No documents match this filter."}</div>`;
+  } else {
+    rowsHtml = filtered.slice(0, 200).map((d) => {
+      const dt = fmtDt(d.modifiedSecs);
+      const relEsc = _fdEsc(String(d.relPath || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'"));
+      const actionsHtml = hasTauriDocs
+        ? `<button type="button" class="btn-secondary" onclick="if(typeof openWorkspaceDocByPath==='function')openWorkspaceDocByPath('${relEsc}')">Open</button>
+           <button type="button" class="pc-btn-ghost" onclick="if(typeof revealWorkspaceDocByPath==='function')revealWorkspaceDocByPath('${relEsc}')">Show in folder</button>`
+        : (d.actionType === "report"
+          ? `<button type="button" class="btn-secondary" onclick="exportPropertyDossierHtml()">Export report</button>`
+          : `<button type="button" class="pc-btn-ghost" onclick="setFieldDocsTab('binder')">Include in report</button>`);
+      return `
+      <div class="pc-item-row">
+        <div class="pc-item-main">
+          <div class="pc-item-title-row">
+            <span class="doc-ext">${_fdEsc(d.ext || "DOC")}</span>
+            <strong class="pc-item-title">${_fdEsc(d.fileName)}</strong>
+            <span class="pc-status-tag">${_fdEsc(d.category || "Document")}</span>
+          </div>
+          <div class="pc-item-meta pc-num">${_fdEsc(d.folder || "Documents")}${dt ? ` · ${dt}` : ""} · ${fmtBytes(d.sizeBytes)}</div>
+        </div>
+        <div class="pc-item-actions" style="display:inline-flex; gap:6px; align-items:center;">
+          ${actionsHtml}
+        </div>
+      </div>`;
+    }).join("");
+  }
+
+  body.innerHTML = `<div class="pc-container-wide pc-stack">
+    <div class="pc-group-head">
+      <div>
+        <h2 class="pc-set-group-title">Documents and manuals <span class="pc-sheet-count">${rawDocs.length}</span></h2>
+        <p class="pc-set-desc">Equipment manuals, warranties, boundary surveys, receipts, and printable drawing sheets stored in your property folder.</p>
+      </div>
+      <div class="pc-group-actions">
+        <span class="pc-status-tag">${isSample ? "Sample data" : `${rawDocs.length} indexed`}</span>
+      </div>
+    </div>
+
+    <div class="pc-sheet">
+      <div class="pc-sheet-hdr" style="gap:8px;">
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          ${docCats.map((c) => {
+            const cArg = _fdEsc(c.replace(/'/g, "\\'"));
+            return `<button type="button" class="ot-chip" data-active="${_fdocDocCat === c ? "true" : "false"}" onclick="setFdocDocsFilterUI('${cArg}', null)">${c === "ALL" ? `All (${rawDocs.length})` : _fdEsc(c)}</button>`;
+          }).join("")}
+        </div>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <input type="text" aria-label="Search property documents" class="build-input" style="width:246px;" placeholder="Filter manuals or PDFs…" value="${_fdEsc(_fdocDocQuery)}" oninput="onFdocDocsQueryInput(this.value)" />
+          <button type="button" class="pc-icon-btn pc-icon-btn-outline" onclick="refreshLibraryDocsUI()" data-tip="Rescan documents folder" aria-label="Rescan documents folder">${icoRefresh}</button>
+        </div>
+      </div>
+      ${rowsHtml}
+    </div>
+  </div>`;
 }
 
 function _renderFdocGapsTab(body, catalog, score) {
@@ -922,12 +1197,11 @@ function _renderFdocGapsTab(body, catalog, score) {
     ${groupCards ? `<div class="pc-metric-strip">${groupCards}</div>` : ""}
     <div class="pc-group-head">
       <div>
-        <h2 class="pc-set-group-title">Details to confirm <span class="pc-sheet-count">${score.totalGaps}</span></h2>
+        <h2 class="pc-set-group-title">Property checklist <span class="pc-sheet-count">${score.totalGaps}</span></h2>
         <p class="pc-set-desc">Measurements, labels, and photos that make your plans and estimates accurate.</p>
       </div>
       <div class="pc-group-actions">
-        <button type="button" class="btn-secondary" onclick="exportFieldGapsCsv()">Export CSV</button>
-        <button type="button" class="btn-secondary" onclick="const d=this.closest('.pc-container').querySelector('.fdoc-add-gap-form'); if (d) { d.open = true; d.scrollIntoView({ block: 'nearest' }); const f = d.querySelector('input'); if (f) f.focus(); }">Add item</button>
+        <button type="button" class="pc-icon-btn pc-icon-btn-outline" onclick="exportFieldGapsCsv()" data-tip="Export checklist CSV" aria-label="Export checklist CSV"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
       </div>
     </div>
     <div class="pc-sheet">
@@ -994,14 +1268,14 @@ function _renderFdocNotesTab(body, catalog, notes) {
       </div>
     `).join("");
 
+  const icoCopy = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
+  const icoDl = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
+
   body.innerHTML = `<div class="pc-container">
     <div class="pc-group-head">
       <div>
         <h2 class="pc-set-group-title">Field notes <span class="pc-sheet-count">${notes.length}</span></h2>
         <p class="pc-set-desc">Record room measurements, breaker labels, water pressure readings, and site observations.</p>
-      </div>
-      <div class="pc-group-actions">
-        <button type="button" class="btn-secondary" onclick="exportFieldNotesCsv()">Export CSV</button>
       </div>
     </div>
 
@@ -1043,7 +1317,7 @@ function _renderFdocNotesTab(body, catalog, notes) {
       <div class="pc-set-card">
         <div class="pc-card-head">
           <h3 class="pc-card-title">Phone walkthrough prompt</h3>
-          <button type="button" class="btn-secondary" onclick="copyGeminiPhonePrompt()">Copy prompt</button>
+          <button type="button" class="pc-icon-btn pc-icon-btn-outline" onclick="copyGeminiPhonePrompt()" data-tip="Copy prompt" aria-label="Copy prompt">${icoCopy}</button>
         </div>
         <div style="padding:14px 16px; display:flex; flex-direction:column; gap:12px;">
           <label class="pc-field">Focus area
@@ -1060,7 +1334,10 @@ function _renderFdocNotesTab(body, catalog, notes) {
     <div class="pc-sheet">
       <div class="pc-sheet-hdr">
         <span class="pc-sheet-title">Saved property notes <span class="pc-sheet-count">${filteredNotes.length}</span></span>
-        <input type="text" aria-label="Search saved notes" class="build-input" style="width:220px;" placeholder="Filter notes" value="${_fdEsc(_fdocNoteQuery)}" oninput="onFdocNoteQueryInput(this.value)" />
+        <div style="display:flex; align-items:center; gap:8px;">
+          <input type="text" aria-label="Search saved notes" class="build-input" style="width:220px;" placeholder="Filter notes" value="${_fdEsc(_fdocNoteQuery)}" oninput="onFdocNoteQueryInput(this.value)" />
+          ${notes.length > 0 ? `<button type="button" class="pc-icon-btn pc-icon-btn-outline" onclick="exportFieldNotesCsv()" data-tip="Export notes CSV" aria-label="Export notes CSV">${icoDl}</button>` : ""}
+        </div>
       </div>
       ${notesRows}
     </div>
@@ -1070,6 +1347,9 @@ function _renderFdocNotesTab(body, catalog, notes) {
 function _renderFdocBinderTab(body, catalog, notes, score) {
   const prof = _fdProfile();
   const zoneCount = Object.keys(_getSourceItemsDict()).filter((k) => k !== "site_ground").length;
+  const icoPrint = `<svg class="pc-ico" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>`;
+  const icoCsv = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>`;
+  const icoDl = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
   body.innerHTML = `<div class="pc-container">
     <div class="pc-group-head">
       <div>
@@ -1077,10 +1357,8 @@ function _renderFdocBinderTab(body, catalog, notes, score) {
         <p class="pc-set-desc">Export verified specifications, checklist progress (${score.pct}% complete), climate settings, and saved notes for contractors, lenders, or your home binder.</p>
       </div>
       <div class="pc-group-actions">
-        <button type="button" class="btn-secondary" onclick="exportFieldGapsCsv()">Export checklist CSV</button>
-        <button type="button" class="btn-secondary" onclick="exportFieldNotesCsv()">Export field notes CSV</button>
-        <button type="button" class="btn-secondary" onclick="if(typeof window.backupWorkspaceNow==='function'){window.backupWorkspaceNow();}">Save backup</button>
-        <button type="button" class="btn-primary" onclick="exportPropertyDossierHtml()">Export printable report</button>
+        <button type="button" class="pc-icon-btn pc-icon-btn-outline" onclick="exportFieldGapsCsv()" data-tip="Export checklist CSV" aria-label="Export checklist CSV">${icoCsv}</button>
+        <button type="button" class="pc-icon-btn pc-icon-btn-outline" onclick="exportFieldNotesCsv()" data-tip="Export field notes CSV" aria-label="Export field notes CSV">${icoDl}</button>
       </div>
     </div>
 
@@ -1357,6 +1635,12 @@ function deleteCustomDataGapUI(gapId) {
 }
 
 if (typeof window !== "undefined") {
+  window.__refreshLibraryVaultView = () => {
+    const m = document.getElementById("field-docs-modal");
+    if (m && m.style.display === "flex" && (_fdocActiveTab === "photos" || _fdocActiveTab === "docs")) {
+      renderFieldDocsModal();
+    }
+  };
   window.__pcFieldDocsApi = {
     FALLBACK_GAP_ITEMS,
     getGapStateList,
@@ -1376,6 +1660,10 @@ if (typeof window !== "undefined") {
     openFieldDocsModal,
     closeFieldDocsModal,
     setFieldDocsTab,
+    setFdocPhotosModeUI,
+    setFdocGalleryCatUI,
+    setFdocDocsFilterUI,
+    syncFieldDocsContextualHeaderCta,
     renderFieldDocsModal
   };
 }

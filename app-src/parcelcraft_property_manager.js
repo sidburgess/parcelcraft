@@ -276,8 +276,9 @@ const DEFAULT_SAMPLE_STRUCTURES = [
   }
 ];
 
-let _propActiveTab = "switch"; // "switch" | "site" | "profile" | "land" | "editors"
-let _propEditorTool = "floorplan"; // "floorplan" | "satcal"
+let _propActiveTab = "profile"; // "profile" | "land" | "site" | "rooms" | "switch"
+let _propRoomsMode = "list"; // "list" | "sketch"
+let _propLandMode = "features"; // "features" | "satcal"
 let _editingStructId = null;
 
 function _pmRoot() {
@@ -488,13 +489,16 @@ function syncPropertyHeaderBranding() {
   }
 }
 
-function _normalizePropTab(tab) {
-  if (!tab || tab === "hub") return "switch";
-  return ["switch", "site", "profile", "rooms", "land", "editors"].includes(tab) ? tab : "switch";
+function _normalizePropTab(tab, subMode) {
+  if (!tab || tab === "details") return "profile";
+  if (tab === "hub" || tab === "properties") return "switch";
+  if (tab === "buildings") return "site";
+  if (tab === "editors") return subMode === "satcal" ? "land" : "rooms";
+  return ["profile", "land", "site", "rooms", "switch"].includes(tab) ? tab : "profile";
 }
 
-function openPropertyHubModal(tab) {
-  if (tab) _propActiveTab = _normalizePropTab(tab);
+function openPropertyHubModal(tab, subMode) {
+  if (tab) setPropertyHubTab(tab, subMode);
   if (typeof setActiveWorkspace === "function") {
     setActiveWorkspace("properties");
     return;
@@ -528,17 +532,43 @@ function setPropertyBuildingView(view, structId) {
   renderPropertyHubModal();
 }
 
-function setPropertyHubTab(tab, editorTool) {
-  _propActiveTab = _normalizePropTab(tab);
+function setPropRoomsModeUI(mode) {
+  _propActiveTab = "rooms";
+  _propRoomsMode = mode === "sketch" ? "sketch" : "list";
+  renderPropertyHubModal();
+}
+
+function setPropLandModeUI(mode) {
+  _propActiveTab = "land";
+  _propLandMode = mode === "satcal" ? "satcal" : "features";
+  renderPropertyHubModal();
+}
+
+function setPropertyHubTab(tab, subMode) {
+  if (tab === "editors") {
+    if (subMode === "satcal") {
+      _propActiveTab = "land";
+      _propLandMode = "satcal";
+    } else {
+      _propActiveTab = "rooms";
+      _propRoomsMode = "sketch";
+    }
+  } else {
+    _propActiveTab = _normalizePropTab(tab, subMode);
+    if (_propActiveTab === "rooms") {
+      _propRoomsMode = (subMode === "sketch" || subMode === "floorplan") ? "sketch" : (subMode === "list" ? "list" : _propRoomsMode);
+    } else if (_propActiveTab === "land") {
+      _propLandMode = subMode === "satcal" ? "satcal" : (subMode === "features" ? "features" : _propLandMode);
+    }
+  }
   _propSwitchSubView = null;
   _propBuildingView = "list";
-  if (editorTool) _propEditorTool = editorTool === "satcal" ? "satcal" : "floorplan";
   renderPropertyHubModal();
 }
 
 function stepBackPropertySubView() {
   if (_propActiveTab === "switch" && _propSwitchSubView === "new") {
-    _propSwitchSubView = "list";
+    _propSwitchSubView = null;
     renderPropertyHubModal();
     return true;
   }
@@ -548,7 +578,68 @@ function stepBackPropertySubView() {
     renderPropertyHubModal();
     return true;
   }
+  if (_propActiveTab === "rooms" && _propRoomsMode === "sketch") {
+    _propRoomsMode = "list";
+    renderPropertyHubModal();
+    return true;
+  }
+  if (_propActiveTab === "land" && _propLandMode === "satcal") {
+    _propLandMode = "features";
+    renderPropertyHubModal();
+    return true;
+  }
   return false;
+}
+
+function syncPropertyContextualHeaderCta() {
+  if (typeof document === "undefined") return;
+  const cta = document.getElementById("btn-prop-primary");
+  if (!cta) return;
+  if (_propActiveTab === "site") {
+    if (_propBuildingView === "form") {
+      cta.style.display = "none";
+    } else {
+      cta.style.display = "";
+      cta.textContent = "Add building";
+      cta.onclick = () => setPropertyBuildingView("form");
+    }
+  } else if (_propActiveTab === "land") {
+    if (_propLandMode === "satcal") {
+      cta.style.display = "";
+      cta.textContent = "Apply to 3D view";
+      cta.onclick = () => { if (typeof applySatCalibrationUI === "function") applySatCalibrationUI(); };
+    } else {
+      cta.style.display = "";
+      cta.textContent = "Permit site plan";
+      cta.onclick = () => exportPermitSitePlanHtml();
+    }
+  } else if (_propActiveTab === "rooms") {
+    if (_propRoomsMode === "sketch") {
+      cta.style.display = "";
+      cta.textContent = "Save to 3D";
+      cta.onclick = () => { if (typeof syncFloorplanTo3dUI === "function") syncFloorplanTo3dUI(); };
+    } else {
+      cta.style.display = "";
+      cta.textContent = "Add room";
+      cta.onclick = () => {
+        const inp = document.querySelector("#prop-body [data-prop-role='rm-name']");
+        if (inp) {
+          inp.scrollIntoView({ block: "nearest", behavior: "smooth" });
+          inp.focus();
+        }
+      };
+    }
+  } else if (_propActiveTab === "switch") {
+    if (_propSwitchSubView === "new") {
+      cta.style.display = "none";
+    } else {
+      cta.style.display = "";
+      cta.textContent = "New property";
+      cta.onclick = () => setPropertySwitchSubView("new");
+    }
+  } else {
+    cta.style.display = "none";
+  }
 }
 
 function renderPropertyHubModal() {
@@ -557,17 +648,17 @@ function renderPropertyHubModal() {
   _propActiveTab = _normalizePropTab(_propActiveTab);
 
   if (typeof restoreDockedPanels === "function") restoreDockedPanels();
+  syncPropertyContextualHeaderCta();
 
   const tabTitles = {
-    switch: "My properties",
-    site: "Buildings",
-    profile: "Property details",
-    rooms: "Rooms",
+    profile: "Details",
     land: "Land",
-    editors: "2D editors"
+    site: "Buildings",
+    rooms: "Rooms",
+    switch: "Properties"
   };
 
-  [["switch", "prop-tab-switch"], ["site", "prop-tab-site"], ["profile", "prop-tab-profile"], ["rooms", "prop-tab-rooms"], ["land", "prop-tab-land"], ["editors", "prop-tab-editors"]].forEach(([t, id]) => {
+  [["profile", "prop-tab-profile"], ["land", "prop-tab-land"], ["site", "prop-tab-site"], ["rooms", "prop-tab-rooms"], ["switch", "prop-tab-switch"]].forEach(([t, id]) => {
     const b = document.getElementById(id);
     if (b) b.setAttribute("data-active", _propActiveTab === t ? "true" : "false");
   });
@@ -584,41 +675,16 @@ function renderPropertyHubModal() {
 
   if (typeof setWorkspaceBreadcrumb === "function") {
     const crumbs = [
-      { label: "Properties", onClick: () => setPropertyHubTab("switch") },
-      { label: tabTitles[_propActiveTab] || "Properties", onClick: () => setPropertyHubTab(_propActiveTab) }
+      { label: "Property", onClick: () => setPropertyHubTab("profile") },
+      { label: tabTitles[_propActiveTab] || "Details", onClick: () => setPropertyHubTab(_propActiveTab) }
     ];
     if (_propActiveTab === "switch" && _propSwitchSubView === "new") {
       crumbs.push({ label: "New property" });
     } else if (_propActiveTab === "site" && _propBuildingView === "form") {
       const editMatch = _editingStructId ? structs.find((s) => s.id === _editingStructId) : null;
       crumbs.push({ label: editMatch ? editMatch.name : "Add building" });
-    } else if (_propActiveTab === "editors") {
-      crumbs.push({ label: _propEditorTool === "satcal" ? "Satellite map scale" : "Floor plan editor" });
     }
     setWorkspaceBreadcrumb(crumbs);
-  }
-
-  if (_propActiveTab === "editors") {
-    const activeEd = _propEditorTool === "satcal" ? "satcal" : "floorplan";
-    _propEditorTool = activeEd;
-    body.innerHTML = `<div class="pc-container-wide">
-      <div class="pc-subtab-bar">
-        <div class="seg-bar">
-          <button id="prop-sub-floorplan" class="seg-btn" data-active="${activeEd === "floorplan"}" onclick="setPropertyHubTab('editors','floorplan')">Floor plan editor</button>
-          <button id="prop-sub-satcal" class="seg-btn" data-active="${activeEd === "satcal"}" onclick="setPropertyHubTab('editors','satcal')">Satellite map scale</button>
-        </div>
-      </div>
-      <div id="prop-dock-host"></div>
-    </div>`;
-    const host = body.querySelector("#prop-dock-host");
-    if (activeEd === "satcal") {
-      if (typeof prepareSatCalibratorForDock === "function") prepareSatCalibratorForDock();
-      if (typeof dockModalIntoHost === "function") dockModalIntoHost("sat-cal-modal", host);
-    } else {
-      if (typeof prepareFloorplanSketcherForDock === "function") prepareFloorplanSketcherForDock();
-      if (typeof dockModalIntoHost === "function") dockModalIntoHost("floorplan-modal", host);
-    }
-    return;
   }
 
   if (_propActiveTab === "switch") {
@@ -707,7 +773,6 @@ function _renderPropSwitchTab(body, prof) {
           <button type="button" class="btn-secondary" onclick="browseAndOpenPropertyFolderUI()">Open folder…</button>
           <button type="button" class="btn-secondary" onclick="triggerPropertySeedFilePicker(this)" title="Import a saved property file (.json)">Import file</button>
           <input data-prop-role="seed-file" type="file" accept=".json" style="display:none;" onchange="onPropertySeedFileSelected(this)" aria-label="Property file to import" />
-          <button type="button" class="btn-primary" onclick="setPropertySwitchSubView('new')">New property</button>
         </div>
       </div>
       <div class="pc-set-card">
@@ -725,11 +790,6 @@ function _renderPropSwitchTab(body, prof) {
           </div>
         </details>
       </div>
-    </section>
-
-    <section class="pc-set-group" aria-labelledby="prop-loc-title">
-      <h2 id="prop-loc-title" class="pc-set-group-title">Location and boundary</h2>
-      ${typeof renderGisOnboardingCardHtml === "function" ? renderGisOnboardingCardHtml(prof) : ""}
     </section>
 
     <section class="pc-set-group" aria-labelledby="prop-files-title">
@@ -867,7 +927,7 @@ function _renderPropSiteTab(body, prof) {
           <button type="button" class="btn-secondary" onclick="selectStructureForEdit('${_pmEsc(s.id)}')">Edit</button>
           <button type="button" class="pc-btn-ghost" onclick="if(typeof focusItemIn3DWorkspace==='function') focusItemIn3DWorkspace('${_pmEsc(s.id)}', { inspectorTab: 'specs' }); else { closePropertyHubModal(); if(typeof selectItem==='function') selectItem('${_pmEsc(s.id)}', true); }">Show in 3D</button>
           <button type="button" class="pc-btn-ghost" onclick="if(typeof startDirectEditStructure3D==='function') startDirectEditStructure3D('${_pmEsc(s.id)}');" title="Move, resize, or rotate this building directly in the 3D view">Move in 3D</button>
-          <button type="button" class="pc-btn-ghost" onclick="closePropertyHubModal(); if(typeof openFloorplanSketcherModal==='function') openFloorplanSketcherModal('${_pmEsc(s.id)}');" title="Sketch rooms and fixtures on a 2D floor plan">Floor plan</button>
+          <button type="button" class="pc-btn-ghost" onclick="if(typeof openFloorplanSketcherModal==='function') openFloorplanSketcherModal('${_pmEsc(s.id)}');" title="Sketch rooms and fixtures on a 2D grid">Room sketch</button>
           <button type="button" class="pc-btn-ghost pc-btn-ghost-danger" onclick="deletePropertyStructureUI('${_pmEsc(s.id)}')" aria-label="Delete ${_pmEsc(s.name)}">Delete</button>
         </div>
       </div>`;
@@ -879,7 +939,6 @@ function _renderPropSiteTab(body, prof) {
         <h2 id="prop-bld-title" class="pc-set-group-title">Buildings <span class="pc-sheet-count">${structs.length}</span></h2>
         <div class="pc-group-actions">
           <button type="button" class="pc-btn-ghost" onclick="exportAllStructuresAndRebuild()" title="Redraw every building in the 3D view from this list">Refresh 3D view</button>
-          <button type="button" class="btn-primary" onclick="setPropertyBuildingView('form')">Add building</button>
         </div>
       </div>
       <div class="pc-set-card">${listHtml}</div>
@@ -917,7 +976,7 @@ function _renderPropSiteTab(body, prof) {
           </div>
           <div class="pc-set-control">
             <button type="button" class="btn-secondary" onclick="this.nextElementSibling.click()">Upload photo</button><input type="file" accept="image/*" style="display:none;" aria-label="Aerial photo to upload" onchange="onPropAerialFileSelected(this)" />
-            <button type="button" class="btn-secondary" onclick="closePropertyHubModal(); if(typeof openSatCalibratorModal==='function') openSatCalibratorModal();">Set scale</button>
+            <button type="button" class="btn-secondary" onclick="setPropertyHubTab('land', 'satcal')">Set scale</button>
           </div>
         </div>
         <div class="pc-set-row">
@@ -1031,18 +1090,44 @@ function _renderPropProfileTab(body, prof) {
       <span id="prop-details-save-note" class="pc-set-savebar-note" role="status" aria-live="polite">Changes apply after you save</span>
       <button type="button" class="btn-primary" onclick="submitSavePropertyProfile()">Save changes</button>
     </div>
+
+    <section id="prop-history-section" class="pc-set-group">
+      ${typeof renderPropertyHistorySectionHtml === "function" ? renderPropertyHistorySectionHtml() : ""}
+    </section>
   </div>`;
 }
 
 function _renderPropRoomsTab(body, prof, structs) {
   const rooms = getPropertyRoomsList();
+  const roomsModeBarHtml = `<div class="seg-bar" role="group" aria-label="Rooms view">
+    <button type="button" class="seg-btn" data-active="${_propRoomsMode !== "sketch"}" onclick="setPropRoomsModeUI('list')">Room list (${rooms.length})</button>
+    <button type="button" class="seg-btn" data-active="${_propRoomsMode === "sketch"}" onclick="setPropRoomsModeUI('sketch')">2D sketch</button>
+  </div>`;
+
+  if (_propRoomsMode === "sketch") {
+    body.innerHTML = `<div class="pc-container-wide pc-stack">
+      <div class="pc-group-head">
+        <div>
+          <h2 class="pc-set-group-title">2D room sketcher</h2>
+          <p class="pc-set-desc">Draw interior rooms and place doors, windows, outlets, and plumbing fixtures on a snapped grid.</p>
+        </div>
+        <div class="pc-group-actions">${roomsModeBarHtml}</div>
+      </div>
+      <div id="prop-dock-host"></div>
+    </div>`;
+    const host = body.querySelector("#prop-dock-host");
+    if (typeof prepareFloorplanSketcherForDock === "function") prepareFloorplanSketcherForDock();
+    if (typeof dockModalIntoHost === "function") dockModalIntoHost("floorplan-modal", host);
+    return;
+  }
+
   const structOpts = (structs.length ? structs : DEFAULT_SAMPLE_STRUCTURES)
     .map((s) => `<option value="${_pmEsc(s.id)}">${_pmEsc(s.name)}</option>`)
     .join("");
 
   const floorNameMap = { L1: "Main floor", L2: "Upper floor", B1: "Basement", ATTIC: "Attic", GARAGE: "Garage / bay" };
   const roomsHtml = rooms.length === 0
-    ? `<div class="pc-sheet-empty">No rooms yet. Add one with the form below, or draw rooms on a floor plan.</div>`
+    ? `<div class="pc-sheet-empty">No rooms yet. Add one with the form below, or switch to <strong>2D sketch</strong> to draw rooms on a grid.</div>`
     : rooms.map((r) => {
       const bldgMatch = (structs || []).find((st) => st.id === r.structId);
       const bldgLabel = bldgMatch ? bldgMatch.name : "Main residence";
@@ -1067,9 +1152,7 @@ function _renderPropRoomsTab(body, prof, structs) {
           <h2 id="prop-rooms-title" class="pc-set-group-title">Rooms <span class="pc-sheet-count">${rooms.length}</span></h2>
           <p class="pc-set-desc">Room sizes, ceiling heights, finishes, and notes about outlets or plumbing.</p>
         </div>
-        <div class="pc-group-actions">
-          <button type="button" class="btn-secondary" onclick="closePropertyHubModal(); if(typeof openFloorplanSketcherModal==='function') openFloorplanSketcherModal();" title="Draw rooms and place doors or outlets on a 2D grid">Draw on floor plan</button>
-        </div>
+        <div class="pc-group-actions">${roomsModeBarHtml}</div>
       </div>
       <div class="pc-set-card">${roomsHtml}</div>
     </section>
@@ -1097,6 +1180,28 @@ function _renderPropRoomsTab(body, prof, structs) {
 
 function _renderPropLandTab(body, prof, structs) {
   const features = getPropertySiteFeaturesList();
+  const landModeBarHtml = `<div class="seg-bar" role="group" aria-label="Land view">
+    <button type="button" class="seg-btn" data-active="${_propLandMode !== "satcal"}" onclick="setPropLandModeUI('features')">Boundary and features (${features.length})</button>
+    <button type="button" class="seg-btn" data-active="${_propLandMode === "satcal"}" onclick="setPropLandModeUI('satcal')">Satellite scale</button>
+  </div>`;
+
+  if (_propLandMode === "satcal") {
+    body.innerHTML = `<div class="pc-container-wide pc-stack">
+      <div class="pc-group-head">
+        <div>
+          <h2 class="pc-set-group-title">Satellite map scale</h2>
+          <p class="pc-set-desc">Click two points along a known measurement on an aerial image to scale your parcel automatically.</p>
+        </div>
+        <div class="pc-group-actions">${landModeBarHtml}</div>
+      </div>
+      <div id="prop-dock-host"></div>
+    </div>`;
+    const host = body.querySelector("#prop-dock-host");
+    if (typeof prepareSatCalibratorForDock === "function") prepareSatCalibratorForDock();
+    if (typeof dockModalIntoHost === "function") dockModalIntoHost("sat-cal-modal", host);
+    return;
+  }
+
   const kindOpts = ["Paddock / Fence", "Driveway / Culvert", "Forestry / Trees", "Well / Septic / Tank", "Soil / Legal / GIS", "Photo Lens"]
     .map((k) => `<option value="${k}">${k}</option>`)
     .join("");
@@ -1116,9 +1221,12 @@ function _renderPropLandTab(body, prof, structs) {
 
   body.innerHTML = `<div class="pc-container pc-stack">
     <section class="pc-set-group" aria-labelledby="prop-land-title">
-      <div>
-        <h2 id="prop-land-title" class="pc-set-group-title">Land features <span class="pc-sheet-count">${features.length}</span></h2>
-        <p class="pc-set-desc">Driveways, fences, wells, septic areas, and buried utility runs.</p>
+      <div class="pc-group-head">
+        <div>
+          <h2 id="prop-land-title" class="pc-set-group-title">Land features <span class="pc-sheet-count">${features.length}</span></h2>
+          <p class="pc-set-desc">Driveways, fences, wells, septic areas, and buried utility runs.</p>
+        </div>
+        <div class="pc-group-actions">${landModeBarHtml}</div>
       </div>
       <div class="pc-set-card">
         ${featHtml}
@@ -1159,9 +1267,14 @@ function _renderPropLandTab(body, prof, structs) {
       </div>
     </section>
 
+    <section class="pc-set-group" aria-labelledby="prop-loc-title">
+      <h2 id="prop-loc-title" class="pc-set-group-title">Location lookup</h2>
+      ${typeof renderGisOnboardingCardHtml === "function" ? renderGisOnboardingCardHtml(prof) : ""}
+    </section>
+
     <section class="pc-set-group" aria-labelledby="prop-bnd-title">
       <div>
-        <h2 id="prop-bnd-title" class="pc-set-group-title">Property boundary</h2>
+        <h2 id="prop-bnd-title" class="pc-set-group-title">Legal deed boundary</h2>
         <p class="pc-set-desc">Your boundary sets the lot outline in 3D, setback checks, and the permit site plan.</p>
       </div>
       ${typeof renderDeedImporterCardHtml === "function" ? renderDeedImporterCardHtml(prof) : ""}
@@ -1794,6 +1907,8 @@ if (typeof window !== "undefined") {
     openPropertyHubModal,
     closePropertyHubModal,
     setPropertyHubTab,
+    setPropRoomsModeUI,
+    setPropLandModeUI,
     stepBackPropertySubView,
     renderPropertyHubModal,
     applyPropertySeedBundle,
@@ -1804,8 +1919,14 @@ if (typeof window !== "undefined") {
     exportFullPropertyBundleUI
   };
   window.__parcelCraftPropertyApi = window.__pcPropertyApi;
-  if (typeof globalThis !== "undefined") globalThis.stepBackPropertySubView = stepBackPropertySubView;
+  if (typeof globalThis !== "undefined") {
+    globalThis.stepBackPropertySubView = stepBackPropertySubView;
+    globalThis.setPropRoomsModeUI = setPropRoomsModeUI;
+    globalThis.setPropLandModeUI = setPropLandModeUI;
+  }
   window.stepBackPropertySubView = stepBackPropertySubView;
+  window.setPropRoomsModeUI = setPropRoomsModeUI;
+  window.setPropLandModeUI = setPropLandModeUI;
   if (!isDesktopTauriRuntime() && typeof setTimeout === "function") {
     setTimeout(() => {
       try {

@@ -428,7 +428,7 @@
           </div>
           <div class="pc-set-control pc-set-control-start">
             <button type="button" class="btn-secondary" onclick="this.nextElementSibling.click()">Import GPS file</button><input type="file" accept=".geojson,.json,.kml,.gpx" style="display:none;" aria-label="GPS file to import" onchange="triggerGisFileImportUI(this)" />
-            <button type="button" class="btn-secondary" onclick="setPropertyHubTab('land')">From legal description</button>
+            <button type="button" class="btn-secondary" onclick="setPropertyHubTab('land', 'features'); setTimeout(() => { const el = document.querySelector('#deed-text-input'); if (el) { el.scrollIntoView({ block: 'nearest' }); el.focus(); } }, 30);">From legal description</button>
             <button type="button" class="btn-secondary" onclick="openSatCalibratorModal()">Trace over satellite</button>
             <button type="button" class="pc-btn-ghost" onclick="importSampleGpxWalkUI()">Try a sample fence walk</button>
           </div>

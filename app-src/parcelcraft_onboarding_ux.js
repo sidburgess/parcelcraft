@@ -191,7 +191,7 @@ function applyUxModeToDom(mode) {
     "tab-btn-portfolio": "Projects",
     "tab-btn-utilities": "Utilities",
     "tab-btn-gaps": "Library",
-    "tab-btn-property": "Properties",
+    "tab-btn-property": "Property",
     "tab-btn-guides": "Help",
     "tab-btn-settings": "Settings"
   };

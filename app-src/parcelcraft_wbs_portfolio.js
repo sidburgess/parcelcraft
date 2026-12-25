@@ -120,8 +120,10 @@ const FALLBACK_WBS_PLAN = {
 };
 
 const WBS_PLAN_STORAGE_KEY = "parcelcraft_wbs_plan_v1";
-let _wbsActiveTab = "packages"; // "packages" | "cashflow" | "zones" | "audits" | "ledger" | "shopping" | "tools"
-let _wbsSubTool = "shopping"; // "shopping" | "costbook" | "roadmap" | "compare" | "preflight" | "checklist" | "engcad"
+let _wbsActiveTab = "packages"; // "packages" | "schedule" | "tools" | "bids" | "shopping" | "cashflow"
+let _wbsSubTool = "roadmap"; // "shopping" | "costbook" | "roadmap" | "compare" | "cad" | "checks"
+let _wbsGroupBy = "list"; // "list" | "stage" | "building" | "trade"
+let _wbsChecksLens = "preflight"; // "preflight" | "checklist" | "audits"
 let _wbsShowAddForm = false;
 let _wbsEditingCode = null;
 let _wbsFilters = { structure: "ALL", tier: "ALL", readiness: "ALL", season: "ALL", zone: "ALL", query: "" };
@@ -346,6 +348,71 @@ function deleteExpenseUI(id) {
   renderWbsPortfolioModal();
 }
 
+function renderPropertyHistorySectionHtml() {
+  const isSimple = typeof getUxMode !== "function" || getUxMode() === "simple";
+  const { plan } = getWbsPlanData();
+  const history = getPropertyHistoryList();
+  const bldgNames = _getWbsBuildingNameMap(plan);
+  const opts = [`<option value="PARCEL">Whole property</option>`];
+  bldgNames.forEach((name, id) => opts.push(`<option value="${escWbs(id)}">${escWbs(name)}</option>`));
+  const openJs = `const d=this.closest('.pc-history-host').querySelector('.wbs-hist-form'); if (d) { d.open = true; d.scrollIntoView({ block: 'nearest' }); const f = d.querySelector('input'); if (f) f.focus(); }`;
+  return `<div class="pc-history-host pc-stack" oninput="event.stopPropagation()">
+    <div class="pc-group-head">
+      <div>
+        <h2 class="pc-set-group-title">Property history <span class="pc-sheet-count">${history.length}</span></h2>
+        <p class="pc-set-desc">Renovations, permits, deeds, and other milestones, newest first.</p>
+      </div>
+      <div class="pc-group-actions">
+        <button type="button" class="btn-secondary" onclick="${openJs}">Add event</button>
+      </div>
+    </div>
+    <div class="pc-sheet">
+      ${history.map(h => `
+        <div class="pc-item-row">
+          <div class="pc-item-row-main">
+            <div class="pc-item-row-name">
+              <span class="pc-num equip-meta">${escWbs(h.eventDate)}</span>
+              <strong>${escWbs(h.title)}</strong>
+              ${h.eraType ? `<span class="pc-status-tag">${escWbs(h.eraType)}</span>` : ""}
+            </div>
+            ${h.details ? `<div class="pc-item-row-note">${escWbs(h.details)}</div>` : ""}
+            ${(h.sourceDoc || (h.structureId && h.structureId !== "PARCEL")) ? `<div class="equip-meta">${[h.structureId && h.structureId !== "PARCEL" ? (bldgNames.get(h.structureId) || (!isSimple ? h.structureId : "")) : "", h.sourceDoc ? `Source: ${h.sourceDoc}` : ""].filter(Boolean).map(escWbs).join(" · ")}</div>` : ""}
+          </div>
+          <div class="pc-item-row-actions">
+            <button type="button" class="pc-btn-ghost pc-btn-ghost-danger" onclick="deleteHistoryUI('${escWbs(h.id)}')" aria-label="Remove history event ${escWbs(h.title)}">Remove</button>
+          </div>
+        </div>`).join("") || `<div class="pc-sheet-empty">No history yet. Use Add event to record when something was built, replaced, permitted, or sold.</div>`}
+    </div>
+    <details class="pc-form-card wbs-hist-form">
+      <summary class="pc-form-summary"><span>Add a history event</span><span class="pc-summary-chev" aria-hidden="true"></span></summary>
+      <div class="pc-form-body">
+        <div class="pc-form-grid">
+          <label class="pc-field" style="grid-column:span 2;">What happened *<input type="text" class="build-input wh-title" placeholder="e.g., Roof replaced" /></label>
+          <label class="pc-field">Year or date<input type="text" class="build-input wh-date" placeholder="e.g., 2019 or 2019-06-14" /></label>
+          <label class="pc-field">Event type<select class="build-select wh-era"><option>Renovation</option><option>Repair</option><option>Construction</option><option>Permit</option><option>Deed or sale</option><option>Inspection</option><option>Other</option></select></label>
+          <label class="pc-field">Building<select class="build-select wh-bldg">${opts.join("")}</select></label>
+          <label class="pc-field">Source<input type="text" class="build-input wh-src" placeholder="e.g., Permit number or deed book" /></label>
+          <label class="pc-field" style="grid-column:span 2;">Details<input type="text" class="build-input wh-det" placeholder="What was done, replaced, or changed" /></label>
+        </div>
+        <div class="pc-form-actions">
+          <button type="button" class="btn-primary" onclick="saveNewHistoryUI(this)">Save event</button>
+        </div>
+      </div>
+    </details>
+  </div>`;
+}
+
+function refreshPropertyHistorySectionDOM() {
+  if (typeof document !== "undefined") {
+    const host = document.querySelector("#prop-history-section");
+    if (host) {
+      host.innerHTML = renderPropertyHistorySectionHtml();
+      return;
+    }
+  }
+  renderWbsPortfolioModal();
+}
+
 function saveNewHistoryUI(btnEl) {
   const wrap = btnEl ? btnEl.closest(".wbs-hist-form") : null;
   if (!wrap) return;
@@ -359,7 +426,7 @@ function saveNewHistoryUI(btnEl) {
     details: wrap.querySelector(".wh-det")?.value || "",
     sourceDoc: wrap.querySelector(".wh-src")?.value || ""
   });
-  renderWbsPortfolioModal();
+  refreshPropertyHistorySectionDOM();
 }
 
 function deleteHistoryUI(id) {
@@ -373,15 +440,15 @@ function deleteHistoryUI(id) {
         const list = getPropertyHistoryList().slice();
         if (!list.some(x => x && x.id === snap.id)) list.unshift(snap);
         savePropertyHistoryList(list, true);
-        renderWbsPortfolioModal();
+        refreshPropertyHistorySectionDOM();
       },
       redo: () => {
         deletePropertyHistoryEvent(snap.id);
-        renderWbsPortfolioModal();
+        refreshPropertyHistorySectionDOM();
       }
     });
   }
-  renderWbsPortfolioModal();
+  refreshPropertyHistorySectionDOM();
 }
 
 function addOrUpdateWbsWorkPackage(wpInput) {
@@ -818,16 +885,76 @@ function closeWbsPortfolioModal() {
 
 function setWbsPortfolioTab(tab, subTool) {
   if (typeof toggleWbsActionsMenu === "function") toggleWbsActionsMenu(false);
-  const validTabs = ["packages", "cashflow", "zones", "audits", "ledger", "history", "shopping", "tools"];
-  _wbsActiveTab = validTabs.includes(tab) ? tab : "packages";
+  if (tab === "history" && typeof setPropertyHubTab === "function" && typeof setActiveWorkspace === "function") {
+    setPropertyHubTab("profile");
+    setActiveWorkspace("properties");
+    return;
+  }
+  if (tab === "zones") {
+    _wbsActiveTab = "packages";
+    _wbsGroupBy = "building";
+    renderWbsPortfolioModal();
+    return;
+  }
+  if (tab === "audits") {
+    _wbsActiveTab = "tools";
+    _wbsSubTool = "checks";
+    _wbsChecksLens = "audits";
+    renderWbsPortfolioModal();
+    return;
+  }
+  if (tab === "ledger" || tab === "budget") {
+    _wbsActiveTab = "cashflow";
+    renderWbsPortfolioModal();
+    return;
+  }
+  const normalizedTab = tab === "designs" ? "tools" : (tab === "gantt" ? "schedule" : tab);
+  const validTabs = ["packages", "schedule", "tools", "bids", "shopping", "cashflow", "history"];
+  _wbsActiveTab = validTabs.includes(normalizedTab) ? normalizedTab : "packages";
+
   if (subTool) {
-    _wbsSubTool = subTool;
+    if (subTool === "engcad") {
+      _wbsSubTool = "cad";
+    } else if (["preflight", "checklist", "audits"].includes(subTool)) {
+      _wbsChecksLens = subTool;
+      _wbsSubTool = "checks";
+    } else {
+      _wbsSubTool = subTool;
+    }
   } else if (_wbsActiveTab === "shopping" && !["shopping", "costbook"].includes(_wbsSubTool)) {
     _wbsSubTool = "shopping";
-  } else if (_wbsActiveTab === "tools" && !["roadmap", "compare", "preflight", "checklist", "engcad"].includes(_wbsSubTool)) {
+  } else if (_wbsActiveTab === "tools" && !["roadmap", "compare", "cad", "checks"].includes(_wbsSubTool)) {
     _wbsSubTool = "roadmap";
   }
   renderWbsPortfolioModal();
+}
+
+function setWbsGroupByUI(mode) {
+  _wbsGroupBy = ["list", "stage", "building", "trade"].includes(mode) ? mode : "list";
+  renderWbsPortfolioModal();
+}
+
+function setWbsChecksLensUI(lens) {
+  _wbsChecksLens = ["preflight", "checklist", "audits"].includes(lens) ? lens : "preflight";
+  _wbsActiveTab = "tools";
+  _wbsSubTool = "checks";
+  renderWbsPortfolioModal();
+}
+
+function openWbsAddReceiptUI() {
+  if (_wbsActiveTab !== "cashflow") {
+    _wbsActiveTab = "cashflow";
+    renderWbsPortfolioModal();
+  }
+  if (typeof document !== "undefined") {
+    const det = document.querySelector("#wbs-body .wbs-exp-form");
+    if (det) {
+      det.open = true;
+      if (typeof det.scrollIntoView === "function") det.scrollIntoView({ block: "nearest" });
+      const inp = det.querySelector("input");
+      if (inp && typeof inp.focus === "function") inp.focus();
+    }
+  }
 }
 
 function getWbsSubTool() {
@@ -967,6 +1094,35 @@ function populateWbsFilterDropdowns(plan) {
   if (seasonSel) seasonSel.value = _wbsFilters.season || "ALL";
 }
 
+function syncWbsContextualHeaderCta() {
+  if (typeof document === "undefined") return;
+  const cta = document.getElementById("btn-wbs-new-top");
+  if (!cta) return;
+  if (_wbsActiveTab === "packages") {
+    if (_wbsShowAddForm) {
+      cta.style.display = "none";
+    } else {
+      cta.style.display = "";
+      cta.textContent = "Add project";
+      cta.onclick = () => { setWbsPortfolioTab("packages"); toggleAddWbsPackageForm(); };
+    }
+  } else if (_wbsActiveTab === "tools") {
+    cta.style.display = "";
+    cta.textContent = "Open 3D Build";
+    cta.onclick = () => { if (typeof toggle3dPanelDrawer === "function") toggle3dPanelDrawer("planner"); };
+  } else if (_wbsActiveTab === "bids") {
+    cta.style.display = "";
+    cta.textContent = "Print bid packet";
+    cta.onclick = () => { if (typeof exportContractorBidPacketHtml === "function") exportContractorBidPacketHtml(); };
+  } else if (_wbsActiveTab === "cashflow") {
+    cta.style.display = "";
+    cta.textContent = "Add receipt";
+    cta.onclick = () => openWbsAddReceiptUI();
+  } else {
+    cta.style.display = "none";
+  }
+}
+
 function renderWbsPortfolioModal() {
   const isSimple = typeof getUxMode !== "function" || getUxMode() === "simple";
   const srcBadge = document.getElementById("wbs-source-badge");
@@ -976,8 +1132,9 @@ function renderWbsPortfolioModal() {
   if (!body || !kpiBar) return;
 
   if (typeof restoreDockedPanels === "function") restoreDockedPanels();
+  syncWbsContextualHeaderCta();
 
-  ["packages", "cashflow", "zones", "audits", "ledger", "history", "shopping", "tools"].forEach(t => {
+  ["packages", "schedule", "tools", "bids", "shopping", "cashflow"].forEach(t => {
     document.getElementById(`wbs-tab-${t}`)?.setAttribute("data-active", _wbsActiveTab === t ? "true" : "false");
   });
 
@@ -995,32 +1152,20 @@ function renderWbsPortfolioModal() {
 
   if (typeof setWorkspaceBreadcrumb === "function") {
     const tabNames = {
-      packages: "All projects",
-      cashflow: "Budget",
-      zones: "By area",
-      audits: "Review notes",
-      ledger: "Receipts",
-      history: "History",
+      packages: "Projects",
+      schedule: "Schedule",
+      tools: "Designs",
+      bids: "Bids",
       shopping: "Shopping",
-      tools: "Planning"
-    };
-    const subNames = {
-      shopping: "Shopping list",
-      costbook: "Price book",
-      roadmap: "Project roadmap",
-      compare: "Compare plans",
-      preflight: "Project checks",
-      checklist: "Inspection checklist",
-      engcad: "Drawings and calculators"
+      cashflow: "Budget",
+      history: "History"
     };
     const crumbs = [
       { label: "Projects", onClick: () => { _wbsShowAddForm = false; _wbsEditingCode = null; setWbsPortfolioTab("packages"); } },
-      { label: tabNames[_wbsActiveTab] || "All projects", onClick: () => { _wbsShowAddForm = false; _wbsEditingCode = null; setWbsPortfolioTab(_wbsActiveTab); } }
+      { label: tabNames[_wbsActiveTab] || "Projects", onClick: () => { _wbsShowAddForm = false; _wbsEditingCode = null; setWbsPortfolioTab(_wbsActiveTab); } }
     ];
     if (_wbsActiveTab === "packages" && _wbsShowAddForm) {
       crumbs.push({ label: _wbsEditingCode ? "Edit project" : "Add project" });
-    } else if (_wbsActiveTab === "shopping" || _wbsActiveTab === "tools") {
-      crumbs.push({ label: subNames[_wbsSubTool] || _wbsSubTool });
     }
     setWorkspaceBreadcrumb(crumbs);
   }
@@ -1043,17 +1188,41 @@ function renderWbsPortfolioModal() {
     if (_wbsActiveTab === "packages" && !_wbsShowAddForm) populateWbsFilterDropdowns(plan);
   }
 
+  if (_wbsActiveTab === "schedule") {
+    body.innerHTML = `<div class="pc-container-wide"><div id="wbs-schedule-host"></div></div>`;
+    const host = body.querySelector("#wbs-schedule-host");
+    if (typeof renderEngCadSection === "function") {
+      renderEngCadSection("gantt", host);
+    } else if (typeof dockModalIntoHost === "function") {
+      if (typeof setEngCadTab === "function") setEngCadTab("gantt");
+      dockModalIntoHost("engcad-modal", host);
+    }
+    return;
+  }
+
+  if (_wbsActiveTab === "bids") {
+    body.innerHTML = `<div class="pc-container-wide"><div id="wbs-bids-host"></div></div>`;
+    const host = body.querySelector("#wbs-bids-host");
+    if (typeof renderEngCadSection === "function") {
+      renderEngCadSection("bids", host);
+    } else if (typeof dockModalIntoHost === "function") {
+      if (typeof setEngCadTab === "function") setEngCadTab("bids");
+      dockModalIntoHost("engcad-modal", host);
+    }
+    return;
+  }
+
   if (_wbsActiveTab === "shopping") {
     const activeSub = ["shopping", "costbook"].includes(_wbsSubTool) ? _wbsSubTool : "shopping";
     _wbsSubTool = activeSub;
-    body.innerHTML = `<div class="pc-container-wide">
-      <div class="pc-subnav-layout">
-        <nav class="pc-subnav-rail" aria-label="Shopping sections">
-          <button id="wbs-sub-shopping" type="button" class="pc-subnav-btn" data-active="${activeSub === "shopping"}" onclick="setWbsPortfolioTab('shopping','shopping')">Shopping list</button>
-          <button id="wbs-sub-costbook" type="button" class="pc-subnav-btn" data-active="${activeSub === "costbook"}" onclick="setWbsPortfolioTab('shopping','costbook')">Price book</button>
-        </nav>
-        <div id="wbs-dock-host" style="min-width:0;"></div>
+    body.innerHTML = `<div class="pc-container-wide pc-stack">
+      <div class="pc-subtab-bar">
+        <div class="seg-bar" role="group" aria-label="Shopping view">
+          <button id="wbs-sub-shopping" type="button" class="seg-btn" data-active="${activeSub === "shopping"}" onclick="setWbsPortfolioTab('shopping','shopping')">Shopping list</button>
+          <button id="wbs-sub-costbook" type="button" class="seg-btn" data-active="${activeSub === "costbook"}" onclick="setWbsPortfolioTab('shopping','costbook')">Price book</button>
+        </div>
       </div>
+      <div id="wbs-dock-host" style="min-width:0;"></div>
     </div>`;
     const host = body.querySelector("#wbs-dock-host");
     if (activeSub === "costbook") {
@@ -1072,24 +1241,35 @@ function renderWbsPortfolioModal() {
   }
 
   if (_wbsActiveTab === "tools") {
-    const activeSub = ["roadmap", "compare", "preflight", "checklist", "engcad"].includes(_wbsSubTool) ? _wbsSubTool : "roadmap";
+    const activeSub = ["roadmap", "compare", "cad", "checks"].includes(_wbsSubTool) ? _wbsSubTool : "roadmap";
     _wbsSubTool = activeSub;
-    body.innerHTML = `<div class="pc-container-wide">
-      <div class="pc-subnav-layout">
-        <nav class="pc-subnav-rail" aria-label="Planning tools">
-          <button id="wbs-sub-roadmap" type="button" class="pc-subnav-btn" data-active="${activeSub === "roadmap"}" onclick="setWbsPortfolioTab('tools','roadmap')">Project roadmap</button>
-          <button id="wbs-sub-compare" type="button" class="pc-subnav-btn" data-active="${activeSub === "compare"}" onclick="setWbsPortfolioTab('tools','compare')">Compare plans</button>
-          <button id="wbs-sub-preflight" type="button" class="pc-subnav-btn" data-active="${activeSub === "preflight"}" onclick="setWbsPortfolioTab('tools','preflight')">Project checks</button>
-          <button id="wbs-sub-checklist" type="button" class="pc-subnav-btn" data-active="${activeSub === "checklist"}" onclick="setWbsPortfolioTab('tools','checklist')">Inspection checklist</button>
-          <button id="wbs-sub-engcad" type="button" class="pc-subnav-btn" data-active="${activeSub === "engcad"}" onclick="setWbsPortfolioTab('tools','engcad')">Drawings and calculators</button>
-        </nav>
-        <div id="wbs-dock-host" style="min-width:0;"></div>
+    const checksLensBar = activeSub === "checks"
+      ? `<div class="pc-chip-row" role="group" aria-label="Check type">
+          <button type="button" class="ot-chip" data-active="${_wbsChecksLens === "preflight"}" onclick="setWbsChecksLensUI('preflight')">Safety checks</button>
+          <button type="button" class="ot-chip" data-active="${_wbsChecksLens === "checklist"}" onclick="setWbsChecksLensUI('checklist')">Permit checklist</button>
+          <button type="button" class="ot-chip" data-active="${_wbsChecksLens === "audits"}" onclick="setWbsChecksLensUI('audits')">Review notes</button>
+        </div>`
+      : "";
+    body.innerHTML = `<div class="pc-container-wide pc-stack">
+      <div class="pc-subtab-bar" style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+        <div class="seg-bar" role="group" aria-label="3D design view">
+          <button id="wbs-sub-roadmap" type="button" class="seg-btn" data-active="${activeSub === "roadmap"}" onclick="setWbsPortfolioTab('tools','roadmap')">Roadmap</button>
+          <button id="wbs-sub-compare" type="button" class="seg-btn" data-active="${activeSub === "compare"}" onclick="setWbsPortfolioTab('tools','compare')">Compare</button>
+          <button id="wbs-sub-engcad" type="button" class="seg-btn" data-active="${activeSub === "cad"}" onclick="setWbsPortfolioTab('tools','cad')">2D sheets</button>
+          <button id="wbs-sub-checks" type="button" class="seg-btn" data-active="${activeSub === "checks"}" onclick="setWbsPortfolioTab('tools','checks')">Checks</button>
+        </div>
+        ${checksLensBar}
       </div>
+      <div id="wbs-dock-host" style="min-width:0;"></div>
     </div>`;
     const host = body.querySelector("#wbs-dock-host");
-    if (activeSub === "engcad") {
-      if (typeof renderEngCadModal === "function") renderEngCadModal();
-      if (typeof dockModalIntoHost === "function") dockModalIntoHost("engcad-modal", host);
+    if (activeSub === "cad") {
+      if (typeof renderEngCadSection === "function") {
+        renderEngCadSection("cad", host);
+      } else {
+        if (typeof renderEngCadModal === "function") renderEngCadModal();
+        if (typeof dockModalIntoHost === "function") dockModalIntoHost("engcad-modal", host);
+      }
     } else if (activeSub === "compare") {
       const selA = document.getElementById("cmp-scen-a");
       const selB = document.getElementById("cmp-scen-b");
@@ -1104,12 +1284,47 @@ function renderWbsPortfolioModal() {
       }
       if (typeof renderScenarioCompareBody === "function") renderScenarioCompareBody();
       if (typeof dockModalIntoHost === "function") dockModalIntoHost("scenario-compare-modal", host);
-    } else if (activeSub === "preflight") {
-      if (typeof renderPreflightQaModal === "function") renderPreflightQaModal();
-      if (typeof dockModalIntoHost === "function") dockModalIntoHost("preflight-modal", host);
-    } else if (activeSub === "checklist") {
-      if (typeof renderInspectionChecklistModal === "function") renderInspectionChecklistModal();
-      if (typeof dockModalIntoHost === "function") dockModalIntoHost("checklist-modal", host);
+    } else if (activeSub === "checks") {
+      if (_wbsChecksLens === "checklist") {
+        if (typeof renderInspectionChecklistModal === "function") renderInspectionChecklistModal();
+        if (typeof dockModalIntoHost === "function") dockModalIntoHost("checklist-modal", host);
+      } else if (_wbsChecksLens === "audits") {
+        const audits = Array.isArray(plan.adversarial_gc_audit_log) ? plan.adversarial_gc_audit_log : [];
+        const _sevTone = (s) => { const v = String(s || "").toUpperCase(); return v === "CRITICAL" ? "danger" : (v === "HIGH" ? "waiting" : "neutral"); };
+        const _splitGate = (txt) => {
+          const m = String(txt || "").match(/^\s*(RESOLVED|ACTIVE GATE|OPEN|PENDING)\s*[\u2014\-:]+\s*/i);
+          if (!m) return { state: "", text: String(txt || "") };
+          return { state: /resolved/i.test(m[1]) ? "Resolved" : "Open", text: String(txt).slice(m[0].length) };
+        };
+        const _scopeText = (s) => isSimple ? String(s || "").replace(/\s*\((?:WP|STR|EQ)-[^)]*\)/g, "") : String(s || "");
+        const _sevLabel = (s) => { const v = String(s || "").toLowerCase(); return v ? v.charAt(0).toUpperCase() + v.slice(1) + (isSimple ? " priority" : "") : "Note"; };
+        host.innerHTML = `<div class="pc-stack">
+          <div class="pc-group-head">
+            <div>
+              <h2 class="pc-set-group-title">${isSimple ? "Review notes" : "Reviews and hold points"} <span class="pc-sheet-count">${audits.length}</span></h2>
+              <p class="pc-set-desc">Things to confirm before work starts, in the order they matter.</p>
+            </div>
+          </div>
+          <div class="pc-sheet">
+            ${audits.map(a => `
+              <div class="pc-item-row">
+                <div class="pc-item-row-main">
+                  <div class="pc-item-row-name">
+                    <strong>${escWbs(a.defect_class)}</strong>
+                    <span class="pc-state" data-tone="${_sevTone(a.severity)}">${escWbs(_sevLabel(a.severity))}</span>
+                    ${!isSimple ? `<span class="gap-chip">${escWbs(a.audit_id)}</span>` : ""}
+                  </div>
+                  <div class="equip-meta">${[a.date, _scopeText(a.target_scope)].filter(Boolean).map(escWbs).join(" · ")}</div>
+                  <div class="pc-item-row-note">${escWbs(a.finding)}</div>
+                  ${a.resolution_or_gate ? (() => { const g = _splitGate(a.resolution_or_gate); return `<div class="pc-proj-note"><span class="pc-proj-note-lbl">${isSimple ? "Next step" : "Resolution"}</span> ${escWbs(g.text)}${g.state ? ` <span class="pc-state" data-tone="${g.state === "Resolved" ? "done" : "waiting"}">${g.state}</span>` : ""}</div>`; })() : ""}
+                </div>
+              </div>`).join("") || `<div class="pc-sheet-empty">No review notes yet.</div>`}
+          </div>
+        </div>`;
+      } else {
+        if (typeof renderPreflightQaModal === "function") renderPreflightQaModal();
+        if (typeof dockModalIntoHost === "function") dockModalIntoHost("preflight-modal", host);
+      }
     } else {
       if (typeof ensureRoadmapSelectionInit === "function") ensureRoadmapSelectionInit();
       if (typeof renderRoadmapModal === "function") renderRoadmapModal();
@@ -1153,8 +1368,26 @@ function renderWbsPortfolioModal() {
 
     const list = filterWbsWorkPackages(plan, metrics, _wbsFilters);
     const readyLabel = { DONE: "Done", READY: "Ready", IN_PROGRESS: "In progress", BLOCKED: "Waiting", DEFERRED: "Paused" };
+    if (typeof window !== "undefined" && typeof window.toggleWbsRowExpanded !== "function") {
+      window._wbsExpandedCode = undefined;
+      window.toggleWbsRowExpanded = function (code) {
+        const cur = window._wbsExpandedCode;
+        window._wbsExpandedCode = (cur === code) ? "__NONE__" : code;
+        renderWbsPortfolioModal();
+      };
+    }
+    const defaultOpenWp = list.find((w) => metrics.byCode[w.project_code]?.readiness === "READY") || list[0] || null;
+    const activeExpCode = (typeof window !== "undefined" && window._wbsExpandedCode !== undefined)
+      ? window._wbsExpandedCode
+      : (defaultOpenWp ? defaultOpenWp.project_code : "__NONE__");
 
-    const listHtml = list.map(wp => {
+    const icoChev = `<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>`;
+    const ico3d = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.3 7 12 12 20.7 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg>`;
+    const icoPlan = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`;
+    const icoEdit = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>`;
+    const icoTrash = `<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>`;
+
+    const renderWpRowHtml = (wp) => {
       const r = metrics.byCode[wp.project_code];
       const opts = Array.isArray(wp.options) ? wp.options : [];
       const downstream = parseWpCodeList(wp.unlocks_downstream);
@@ -1166,7 +1399,15 @@ function renderWbsPortfolioModal() {
         return (isSimple && rec && rec.wp && rec.wp.project_title) ? rec.wp.project_title : code;
       };
       const statusTone = { DONE: "done", READY: "ready", IN_PROGRESS: "active", BLOCKED: "waiting", DEFERRED: "paused" }[r.readiness] || "paused";
-      const metaParts = [
+      const isExpanded = activeExpCode === wp.project_code;
+      const chosenOptLabel = r.activeOpt ? r.activeOpt.name : "";
+      const summarySubParts = [
+        isSimple ? bldgLabel : wp.structure_id,
+        wp.zone_or_room,
+        chosenOptLabel || cleanStage,
+        wp.season_window || ""
+      ].filter(Boolean).map((x) => escWbs(x)).join(" · ");
+      const fullMetaParts = [
         isSimple ? bldgLabel : wp.structure_id,
         wp.zone_or_room,
         cleanStage,
@@ -1175,51 +1416,105 @@ function renderWbsPortfolioModal() {
         (!isSimple && wp.legacy_parent_prj) ? `Parent: ${wp.legacy_parent_prj}` : ""
       ].filter(Boolean).map((x) => escWbs(x)).join(" · ");
       return `
-        <div class="pc-list-row pc-proj-row" data-code="${escWbs(wp.project_code)}">
-          <div class="pc-proj-head">
-            <div class="pc-proj-title">
-              <strong class="pc-proj-name">${escWbs(wp.project_title)}</strong>
-              <span class="pc-state" data-tone="${statusTone}">${escWbs(badgeTxt)}</span>
-              ${!isSimple ? `<span class="gap-chip">${escWbs(wp.project_code)}</span>` : ""}
+        <div class="pc-proj-item" data-code="${escWbs(wp.project_code)}" data-expanded="${isExpanded ? "true" : "false"}">
+          <div class="pc-proj-summary-bar" role="button" tabindex="0" aria-expanded="${isExpanded ? "true" : "false"}" onclick="if(!event.target.closest('.pc-proj-stop')) toggleWbsRowExpanded('${escWbs(wp.project_code)}')" onkeydown="if((event.key==='Enter'||event.key===' ')&&!event.target.closest('.pc-proj-stop')){event.preventDefault();toggleWbsRowExpanded('${escWbs(wp.project_code)}');}">
+            <span class="pc-proj-chev" aria-hidden="true">${icoChev}</span>
+            <div class="pc-proj-main">
+              <div class="pc-proj-line1">
+                <strong class="pc-proj-name">${escWbs(wp.project_title)}</strong>
+                <span class="pc-state" data-tone="${statusTone}">${escWbs(badgeTxt)}</span>
+                ${!isSimple ? `<span class="gap-chip">${escWbs(wp.project_code)}</span>` : ""}
+              </div>
+              <div class="pc-proj-subline">${summarySubParts}</div>
             </div>
-            <div class="pc-proj-figures">
-              <strong class="pc-num">\$${r.mid.toLocaleString()}</strong>
-              <span class="pc-num equip-meta">${r.diyHrs} hrs</span>
-            </div>
-            <div class="pc-item-row-actions">
-              <button type="button" class="btn-secondary" onclick="toggleAddWbsPackageForm('${escWbs(wp.project_code)}')">Edit</button>
-              <button type="button" class="pc-btn-ghost" onclick="flyToWbsTarget('${escWbs(wp.project_code)}')">${isSimple ? "Show in 3D" : "Fly 3D"}</button>
-              <button type="button" class="pc-btn-ghost" onclick="launch3DScenarioFromWp('${escWbs(wp.project_code)}')">${isSimple ? "Plan in 3D" : "Open in 3D"}</button>
-              <button type="button" class="pc-btn-ghost pc-btn-ghost-danger" onclick="deleteWbsWorkPackageUI('${escWbs(wp.project_code)}')" aria-label="Remove ${escWbs(wp.project_title)}">Remove</button>
+            <div class="pc-proj-right pc-proj-stop">
+              <div class="pc-proj-cost-col">
+                <strong class="pc-num" style="font-size:0.96rem; color:var(--foreground);">\$${r.mid.toLocaleString()}</strong>
+                <div class="equip-meta pc-num" style="font-size:12px;">${r.diyHrs} hrs${r.actualSpend > 0 ? ` · \$${r.actualSpend.toLocaleString()} paid` : ""}</div>
+              </div>
+              <div class="pc-row-quiet-actions" style="gap:3px;">
+                <button type="button" class="pc-icon-btn" onclick="flyToWbsTarget('${escWbs(wp.project_code)}')" data-tip="Show in 3D" aria-label="Show in 3D: ${escWbs(wp.project_title)}">${ico3d}</button>
+                <button type="button" class="pc-icon-btn" onclick="launch3DScenarioFromWp('${escWbs(wp.project_code)}')" data-tip="Plan in 3D" aria-label="Plan in 3D: ${escWbs(wp.project_title)}">${icoPlan}</button>
+                <button type="button" class="pc-icon-btn" onclick="toggleAddWbsPackageForm('${escWbs(wp.project_code)}')" data-tip="Edit details" aria-label="Edit ${escWbs(wp.project_title)}">${icoEdit}</button>
+                <button type="button" class="pc-icon-btn pc-icon-btn-danger" onclick="deleteWbsWorkPackageUI('${escWbs(wp.project_code)}')" data-tip="Remove project" aria-label="Remove ${escWbs(wp.project_title)}">${icoTrash}</button>
+              </div>
             </div>
           </div>
-          <div class="pc-proj-meta">${metaParts}</div>
-          ${wp.critical_hold_point ? `<div class="pc-proj-note"><span class="pc-proj-note-lbl">${isSimple ? "Before you start" : "Hold point"}</span> ${escWbs(isSimple ? String(wp.critical_hold_point).replace(/\s*\(GAP-\d+\)/g, "") : wp.critical_hold_point)}</div>` : ""}
 
-          <div class="pc-row-controls">
-            <label class="pc-field pc-proj-f-status">Status
-              <select class="build-select" onchange="onWbsStatusChange('${escWbs(wp.project_code)}', this.value)">
-                ${[["Not Started", "Not started"], ["In Progress", "In progress"], ["Done", "Done"], ["Deferred", "Paused"]].map(([v, l]) => `<option value="${v}" ${r.status === v ? "selected" : ""}>${l}</option>`).join("")}
-              </select>
-            </label>
-            ${opts.length ? `
-              <label class="pc-field pc-proj-f-option">${isSimple ? "Chosen option" : "Option"}
-                <select class="build-select" onchange="onWbsOptionChange('${escWbs(wp.project_code)}', this.value)">
-                  ${opts.map(o => `<option value="${escWbs(o.opt_id)}" ${r.activeOpt && r.activeOpt.opt_id === o.opt_id ? "selected" : ""}>${escWbs(isSimple ? o.name : `${o.opt_id}: ${o.name}`)} (\$${Number(o.total_mid || 0).toLocaleString()})</option>`).join("")}
+          <div class="pc-proj-tray">
+            <div class="pc-proj-meta">${fullMetaParts}</div>
+            ${wp.critical_hold_point ? `<div class="pc-proj-note"><span class="pc-proj-note-lbl">${isSimple ? "Before you start" : "Hold point"}</span> ${escWbs(isSimple ? String(wp.critical_hold_point).replace(/\s*\(GAP-\d+\)/g, "") : wp.critical_hold_point)}</div>` : ""}
+
+            <div class="pc-row-controls">
+              <label class="pc-field pc-proj-f-status">Status
+                <select class="build-select" onchange="onWbsStatusChange('${escWbs(wp.project_code)}', this.value)">
+                  ${[["Not Started", "Not started"], ["In Progress", "In progress"], ["Done", "Done"], ["Deferred", "Paused"]].map(([v, l]) => `<option value="${v}" ${r.status === v ? "selected" : ""}>${l}</option>`).join("")}
                 </select>
-              </label>` : ""}
-            <label class="pc-field pc-proj-f-paid">Paid so far ($)
-              <input type="number" min="0" step="25" class="build-input pc-num" value="${r.actualSpend}" onchange="onWbsActualSpendChange('${escWbs(wp.project_code)}', this.value)" />
-            </label>
-          </div>
+              </label>
+              ${opts.length ? `
+                <label class="pc-field pc-proj-f-option">${isSimple ? "Chosen option" : "Option"}
+                  <select class="build-select" onchange="onWbsOptionChange('${escWbs(wp.project_code)}', this.value)">
+                    ${opts.map(o => `<option value="${escWbs(o.opt_id)}" ${r.activeOpt && r.activeOpt.opt_id === o.opt_id ? "selected" : ""}>${escWbs(isSimple ? o.name : `${o.opt_id}: ${o.name}`)} (\$${Number(o.total_mid || 0).toLocaleString()})</option>`).join("")}
+                  </select>
+                </label>` : ""}
+              <label class="pc-field pc-proj-f-paid">Paid so far ($)
+                <input type="number" min="0" step="25" class="build-input pc-num" value="${r.actualSpend}" onchange="onWbsActualSpendChange('${escWbs(wp.project_code)}', this.value)" />
+              </label>
+            </div>
 
-          ${(r.unmetPrereqs.length || downstream.length || (!isSimple && wp.open_data_gaps && wp.open_data_gaps !== "None")) ? `<div class="pc-proj-deps">
-            ${r.unmetPrereqs.length ? `<span class="pc-proj-dep" data-tone="waiting"><span class="pc-proj-note-lbl">${isSimple ? "Waiting on" : "Blocked by"}</span> ${r.unmetPrereqs.map(p => `<button type="button" class="pc-link-btn" onclick="jumpToWbsCode('${escWbs(p)}')">${escWbs(wpTitleForCode(p))}</button>`).join('<span aria-hidden="true">, </span>')}</span>` : ""}
-            ${downstream.length ? `<span class="pc-proj-dep"><span class="pc-proj-note-lbl">${isSimple ? "Enables next" : "Unlocks"}</span> ${downstream.map(d => `<button type="button" class="pc-link-btn" onclick="jumpToWbsCode('${escWbs(d)}')">${escWbs(wpTitleForCode(d))}</button>`).join('<span aria-hidden="true">, </span>')}</span>` : ""}
-            ${(!isSimple && wp.open_data_gaps && wp.open_data_gaps !== "None") ? `<span>· Gaps: ${escWbs(wp.open_data_gaps)}</span>` : ""}
-          </div>` : ""}
+            ${(r.unmetPrereqs.length || downstream.length || (!isSimple && wp.open_data_gaps && wp.open_data_gaps !== "None")) ? `<div class="pc-proj-deps">
+              ${r.unmetPrereqs.length ? `<span class="pc-proj-dep" data-tone="waiting"><span class="pc-proj-note-lbl">${isSimple ? "Waiting on" : "Blocked by"}</span> ${r.unmetPrereqs.map(p => `<button type="button" class="pc-link-btn" onclick="jumpToWbsCode('${escWbs(p)}')">${escWbs(wpTitleForCode(p))}</button>`).join('<span aria-hidden="true">, </span>')}</span>` : ""}
+              ${downstream.length ? `<span class="pc-proj-dep"><span class="pc-proj-note-lbl">${isSimple ? "Enables next" : "Unlocks"}</span> ${downstream.map(d => `<button type="button" class="pc-link-btn" onclick="jumpToWbsCode('${escWbs(d)}')">${escWbs(wpTitleForCode(d))}</button>`).join('<span aria-hidden="true">, </span>')}</span>` : ""}
+              ${(!isSimple && wp.open_data_gaps && wp.open_data_gaps !== "None") ? `<span>· Gaps: ${escWbs(wp.open_data_gaps)}</span>` : ""}
+            </div>` : ""}
+          </div>
         </div>`;
-    }).join("");
+    };
+
+    const groupBarHtml = `<div style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">
+      <span class="equip-meta" style="font-size:12px;">Group by</span>
+      <div class="seg-bar" role="group" aria-label="Group projects by">
+        <button type="button" class="seg-btn" data-active="${_wbsGroupBy === "list"}" onclick="setWbsGroupByUI('list')">List</button>
+        <button type="button" class="seg-btn" data-active="${_wbsGroupBy === "stage"}" onclick="setWbsGroupByUI('stage')">Stage</button>
+        <button type="button" class="seg-btn" data-active="${_wbsGroupBy === "building"}" onclick="setWbsGroupByUI('building')">Building</button>
+        <button type="button" class="seg-btn" data-active="${_wbsGroupBy === "trade"}" onclick="setWbsGroupByUI('trade')">Trade</button>
+      </div>
+      ${_wbsFilters.zone !== "ALL" ? `<button type="button" class="pc-btn-ghost" onclick="resetWbsFiltersUI()">Clear area filter</button>` : ""}
+    </div>`;
+
+    let groupedBodyHtml = "";
+    if (!list.length) {
+      groupedBodyHtml = `<div class="pc-empty-state" style="border:none;"><div>No projects match these filters. <button type="button" class="btn-secondary" onclick="resetWbsFiltersUI()">Show all</button></div></div>`;
+    } else if (_wbsGroupBy === "list") {
+      groupedBodyHtml = list.map(renderWpRowHtml).join("");
+    } else {
+      const buckets = new Map();
+      list.forEach((wp) => {
+        let key = "General";
+        if (_wbsGroupBy === "stage") {
+          key = (isSimple ? String(wp.phase_tier || "").replace(/^Tier\s+\d+\s*-\s*/i, "") : wp.phase_tier) || "General stage";
+        } else if (_wbsGroupBy === "building") {
+          const bName = wp.building_name || nameMap.get(wp.structure_id) || wp.structure_id || "Property";
+          key = wp.zone_or_room ? `${bName} · ${wp.zone_or_room}` : bName;
+        } else if (_wbsGroupBy === "trade") {
+          key = wp.trade_discipline || "General trade";
+        }
+        if (!buckets.has(key)) buckets.set(key, []);
+        buckets.get(key).push(wp);
+      });
+      groupedBodyHtml = Array.from(buckets.entries()).map(([gName, items]) => {
+        const subMid = items.reduce((s, w) => s + ((metrics.byCode[w.project_code] && metrics.byCode[w.project_code].mid) || 0), 0);
+        const subDone = items.filter((w) => metrics.byCode[w.project_code]?.status === "Done").length;
+        return `<div style="padding:8px 16px; background:var(--surface-subtle, var(--muted)); border-bottom:1px solid var(--border-subtle, var(--border)); display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <strong style="font-size:var(--pc-fs-sm); font-weight:600; color:var(--foreground);">${escWbs(gName)}</strong>
+            <span class="pc-sheet-count">${items.length}</span>
+            ${subDone > 0 ? `<span class="equip-meta">${subDone} done</span>` : ""}
+          </div>
+          <strong class="pc-num" style="font-size:var(--pc-fs-sm); color:var(--foreground);">\$${Math.round(subMid).toLocaleString()}</strong>
+        </div>${items.map(renderWpRowHtml).join("")}`;
+      }).join("");
+    }
 
     body.innerHTML = `<div class="pc-container">
       <div class="pc-sheet">
@@ -1229,119 +1524,9 @@ function renderWbsPortfolioModal() {
             <span class="pc-sheet-count">${list.length} of ${metrics.totalCount}</span>
             ${_wbsFilters.zone !== "ALL" ? `<span class="gap-chip">Area: ${escWbs(_wbsFilters.zone)}</span>` : ""}
           </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-            ${_wbsFilters.zone !== "ALL" ? `<button type="button" class="pc-btn-ghost" onclick="resetWbsFiltersUI()">Clear area filter</button>` : ""}
-            
-          </div>
+          ${groupBarHtml}
         </div>
-        ${listHtml || `<div class="pc-empty-state" style="border:none;"><div>No projects match these filters. <button type="button" class="btn-secondary" onclick="resetWbsFiltersUI()">Show all</button></div></div>`}
-      </div>
-    </div>`;
-    return;
-  }
-
-  if (_wbsActiveTab === "cashflow") {
-    const totalMid = Math.max(1, metrics.byTier.reduce((s, t) => s + (t.midTotal || 0), 0));
-    let runningMonths = 0;
-    const _plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-    const _months = (m) => { const v = Math.round(m * 10) / 10; return `${v} ${v === 1 ? "month" : "months"}`; };
-    const fundedBy = (() => {
-      const m = Number(metrics.monthsToFund) || 0;
-      if (m <= 0) return "";
-      const d = new Date();
-      d.setMonth(d.getMonth() + Math.ceil(m));
-      return d.toLocaleDateString(undefined, { month: "long", year: "numeric" });
-    })();
-    const tierRows = metrics.byTier.map(t => {
-      const tierMonths = metrics.monthlyBudgetUsd > 0 ? (t.remainingMid / metrics.monthlyBudgetUsd) : 0;
-      runningMonths += tierMonths;
-      const share = Math.round(((t.midTotal || 0) / totalMid) * 100);
-      const tierLabel = isSimple ? String(t.tier || "").replace(/^Tier\s+\d+\s*-\s*/i, "") : t.tier;
-      return `
-        <div class="pc-item-row pc-stage-row">
-          <div class="pc-item-row-main">
-            <div class="pc-item-row-name"><strong>${escWbs(tierLabel)}</strong></div>
-            <div class="equip-meta">${t.doneCount} of ${_plural(t.count, "project", "projects")} done · ${t.readyCount} ready · ${_plural(t.diyHrs, "DIY hour", "DIY hours")}</div>
-            <div class="pc-meter" role="img" aria-label="${share}% of the total estimate"><span style="width:${share}%"></span></div>
-            <div class="equip-meta">${t.remainingMid > 0 ? `${isSimple ? "Left to budget" : "Remaining"} \$${Math.round(t.remainingMid).toLocaleString()} · about ${_months(tierMonths)} · funded by month ${Math.ceil(runningMonths)}` : "Fully paid"}</div>
-          </div>
-          <div class="pc-item-row-actions"><strong class="pc-num">\$${Math.round(t.midTotal).toLocaleString()}</strong></div>
-        </div>`;
-    }).join("");
-
-    body.innerHTML = `<div class="pc-container">
-      <div class="pc-group-head">
-        <div>
-          <h2 class="pc-set-group-title">${isSimple ? "Monthly savings plan" : "Monthly self-funding simulation"}</h2>
-          <p class="pc-set-desc">${isSimple ? "Set how much you put toward projects each month to see when everything is paid for." : "Adjust the monthly allocation to project the funding timeline and the capital basis versus repair split."}</p>
-        </div>
-      </div>
-      <div class="pc-set-card">
-        <div class="pc-set-row">
-          <div class="pc-set-text">
-            <div class="pc-set-label"><label for="wbs-budget-input">Monthly project budget</label></div>
-            <p class="pc-set-desc">${fundedBy ? `At this rate, everything is paid for by about ${escWbs(fundedBy)}.` : "Everything is already paid for."}</p>
-          </div>
-          <div class="pc-set-control">
-            <div class="pc-input-affix">
-              <span aria-hidden="true">$</span>
-              <input id="wbs-budget-input" type="number" min="1" max="1000000" step="1" inputmode="numeric" value="${metrics.monthlyBudgetUsd}" onchange="onWbsMonthlyBudgetChange(this.value)" onkeydown="if(event.key==='Enter'){this.blur();}" class="build-input pc-num" />
-              <span aria-hidden="true">per month</span>
-            </div>
-          </div>
-        </div>
-        <div class="pc-set-row pc-set-row-stack">
-          <dl class="pc-facts pc-facts-wide">
-            <div><dt>${isSimple ? "Home improvements (tax basis)" : "Capital basis eligible"}</dt><dd class="pc-num">\$${metrics.capitalBasisMid.toLocaleString()}</dd></div>
-            <div><dt>${isSimple ? "Routine repairs and upkeep" : "Operating and repair portion"}</dt><dd class="pc-num">\$${Math.max(0, metrics.sumMid - metrics.capitalBasisMid).toLocaleString()}</dd></div>
-          </dl>
-        </div>
-      </div>
-      <div class="pc-group-head">
-        <div>
-          <h2 class="pc-set-group-title">Funding by stage <span class="pc-sheet-count">${metrics.byTier.length}</span></h2>
-          <p class="pc-set-desc">Stages are paid for in order. Bars show each stage's share of the total estimate.</p>
-        </div>
-      </div>
-      <div class="pc-sheet">
-        ${tierRows || `<div class="pc-sheet-empty">No project stages yet.</div>`}
-      </div>
-    </div>`;
-    return;
-  }
-
-  if (_wbsActiveTab === "zones") {
-    const zones = Array.isArray(plan.wbs_zone_workbooks) ? plan.wbs_zone_workbooks : [];
-    const wps = plan.work_packages || [];
-    const zonesHtml = zones.map(z => {
-      const zWps = wps.filter(w => w.wbs_zone === z.wbs_id);
-      const zMid = zWps.reduce((s, w) => s + ((metrics.byCode[w.project_code] && metrics.byCode[w.project_code].mid) || 0), 0);
-      const zDone = zWps.filter(w => metrics.byCode[w.project_code] && metrics.byCode[w.project_code].status === "Done").length;
-      const areaName = z.zone_or_room || z.building_name || z.wbs_id;
-      return `
-        <div class="pc-item-row">
-          <div class="pc-item-row-main">
-            <div class="pc-item-row-name">
-              <strong>${escWbs(areaName)}</strong>
-              ${!isSimple ? `<span class="gap-chip">${escWbs(z.wbs_id)}</span>` : ""}
-            </div>
-            <div class="equip-meta">${[z.zone_or_room ? z.building_name : "", `${zWps.length} ${zWps.length === 1 ? "project" : "projects"}`, `${zDone} done`].filter(Boolean).map(escWbs).join(" · ")}</div>
-          </div>
-          <div class="pc-item-row-actions">
-            <strong class="pc-num">\$${Math.round(zMid).toLocaleString()}</strong>
-            <button type="button" class="btn-secondary" onclick="filterWbsByZoneUI('${escWbs(z.wbs_id)}')" aria-label="View projects in ${escWbs(areaName)}">View projects</button>
-          </div>
-        </div>`;
-    }).join("") || `<div class="pc-sheet-empty">No project areas yet. Areas are created from the building and room you choose when adding a project.</div>`;
-    body.innerHTML = `<div class="pc-container">
-      <div class="pc-group-head">
-        <div>
-          <h2 class="pc-set-group-title">Project areas <span class="pc-sheet-count">${zones.length}</span></h2>
-          <p class="pc-set-desc">Projects grouped by building, floor, or part of the yard.</p>
-        </div>
-      </div>
-      <div class="pc-sheet">
-        ${zonesHtml}
+        ${groupedBodyHtml}
       </div>
     </div>`;
     return;
@@ -1358,141 +1543,124 @@ function renderWbsPortfolioModal() {
     return opts.join("");
   };
 
-  if (_wbsActiveTab === "ledger") {
-    const expenses = getPropertyExpensesList();
-    const capBasisSum = expenses.filter(e => e.basisType === "CAPITAL_BASIS").reduce((s, e) => s + (Number(e.amountUsd) || 0), 0);
-    const repairSum = expenses.filter(e => e.basisType !== "CAPITAL_BASIS").reduce((s, e) => s + (Number(e.amountUsd) || 0), 0);
-    const bldgNames = _getWbsBuildingNameMap(plan);
-    body.innerHTML = `<div class="pc-container">
-      <div class="pc-group-head">
-        <div>
-          <h2 class="pc-set-group-title">Receipts <span class="pc-sheet-count">${expenses.length}</span></h2>
-          <p class="pc-set-desc">${expenses.length ? `Improvements ${_wbsMoney(capBasisSum, true)} · Repairs ${_wbsMoney(repairSum, true)} · Total ${_wbsMoney(capBasisSum + repairSum, true)}` : "Keep receipts for improvements, which add to your home's tax basis, separate from routine repairs."}</p>
-        </div>
-        <div class="pc-group-actions">
-          <button type="button" class="btn-secondary" onclick="${_wbsOpenFormJs(".wbs-exp-form")}">Add receipt</button>
-        </div>
-      </div>
-      <div class="pc-sheet">
-        ${expenses.map(e => `
-          <div class="pc-item-row">
-            <div class="pc-item-row-main">
-              <div class="pc-item-row-name">
-                <strong>${escWbs(e.vendor)}</strong>
-                <span class="pc-status-tag">${e.basisType === "CAPITAL_BASIS" ? (isSimple ? "Improvement" : "Capital basis") : (isSimple ? "Repair" : "Repair / operating")}</span>
-                ${(!isSimple && e.projectCode) ? `<span class="gap-chip">${escWbs(e.projectCode)}</span>` : ""}
-              </div>
-              <div class="equip-meta">${[e.date, e.category, bldgNames.get(e.structureId) || "", e.description].filter(Boolean).map(escWbs).join(" · ")}</div>
-            </div>
-            <div class="pc-item-row-actions">
-              <strong class="pc-num">${_wbsMoney(e.amountUsd, true)}</strong>
-              <button type="button" class="pc-btn-ghost pc-btn-ghost-danger" onclick="deleteExpenseUI('${escWbs(e.id)}')" aria-label="Delete receipt from ${escWbs(e.vendor)}">Delete</button>
-            </div>
-          </div>`).join("") || `<div class="pc-sheet-empty">No receipts yet. Use Add receipt to record what you paid and whether it was an improvement or a repair.</div>`}
-      </div>
-      <details class="pc-form-card wbs-exp-form">
-        <summary class="pc-form-summary"><span>Add a receipt</span><span class="pc-summary-chev" aria-hidden="true"></span></summary>
-        <div class="pc-form-body">
-          <div class="pc-form-grid">
-            <label class="pc-field">Store or contractor *<input type="text" class="build-input we-vend" placeholder="e.g., Hardware store" /></label>
-            <label class="pc-field">Date<input type="date" class="build-input we-date" /></label>
-            <label class="pc-field">Amount ($)<input type="number" step="0.01" min="0" class="build-input we-amt" placeholder="0.00" /></label>
-            <label class="pc-field">Type<select class="build-select we-basis"><option value="CAPITAL_BASIS">Improvement</option><option value="REPAIR_OPEX">Routine repair</option></select></label>
-            <label class="pc-field">Category<input type="text" class="build-input we-cat" value="Home improvement" placeholder="e.g., Roofing" /></label>
-            <label class="pc-field">Building<select class="build-select we-bldg">${_wbsBldgOptions(false)}</select></label>
-            <label class="pc-field" style="grid-column:span 2;">What was bought or done *<input type="text" class="build-input we-desc" placeholder="e.g., Gutter guards and downspout extensions" /></label>
-            ${!isSimple ? `<label class="pc-field">Linked project code<input type="text" class="build-input we-wp" placeholder="Optional" /></label>` : ""}
-          </div>
-          <div class="pc-form-actions">
-            <button type="button" class="btn-primary" onclick="saveNewExpenseUI(this)">Save receipt</button>
-          </div>
-        </div>
-      </details>
-    </div>`;
-    return;
-  }
-
   if (_wbsActiveTab === "history") {
-    const history = getPropertyHistoryList();
-    const bldgNames = _getWbsBuildingNameMap(plan);
-    body.innerHTML = `<div class="pc-container">
-      <div class="pc-group-head">
-        <div>
-          <h2 class="pc-set-group-title">Property history <span class="pc-sheet-count">${history.length}</span></h2>
-          <p class="pc-set-desc">Renovations, permits, deeds, and other milestones, newest first.</p>
-        </div>
-        <div class="pc-group-actions">
-          <button type="button" class="btn-secondary" onclick="${_wbsOpenFormJs(".wbs-hist-form")}">Add event</button>
-        </div>
-      </div>
-      <div class="pc-sheet">
-        ${history.map(h => `
-          <div class="pc-item-row">
-            <div class="pc-item-row-main">
-              <div class="pc-item-row-name">
-                <span class="pc-num equip-meta">${escWbs(h.eventDate)}</span>
-                <strong>${escWbs(h.title)}</strong>
-                ${h.eraType ? `<span class="pc-status-tag">${escWbs(h.eraType)}</span>` : ""}
-              </div>
-              ${h.details ? `<div class="pc-item-row-note">${escWbs(h.details)}</div>` : ""}
-              ${(h.sourceDoc || (h.structureId && h.structureId !== "PARCEL")) ? `<div class="equip-meta">${[h.structureId && h.structureId !== "PARCEL" ? (bldgNames.get(h.structureId) || (!isSimple ? h.structureId : "")) : "", h.sourceDoc ? `Source: ${h.sourceDoc}` : ""].filter(Boolean).map(escWbs).join(" · ")}</div>` : ""}
-            </div>
-            <div class="pc-item-row-actions">
-              <button type="button" class="pc-btn-ghost pc-btn-ghost-danger" onclick="deleteHistoryUI('${escWbs(h.id)}')" aria-label="Remove history event ${escWbs(h.title)}">Remove</button>
-            </div>
-          </div>`).join("") || `<div class="pc-sheet-empty">No history yet. Use Add event to record when something was built, replaced, permitted, or sold.</div>`}
-      </div>
-      <details class="pc-form-card wbs-hist-form">
-        <summary class="pc-form-summary"><span>Add a history event</span><span class="pc-summary-chev" aria-hidden="true"></span></summary>
-        <div class="pc-form-body">
-          <div class="pc-form-grid">
-            <label class="pc-field" style="grid-column:span 2;">What happened *<input type="text" class="build-input wh-title" placeholder="e.g., Roof replaced" /></label>
-            <label class="pc-field">Year or date<input type="text" class="build-input wh-date" placeholder="e.g., 2019 or 2019-06-14" /></label>
-            <label class="pc-field">Event type<select class="build-select wh-era"><option>Renovation</option><option>Repair</option><option>Construction</option><option>Permit</option><option>Deed or sale</option><option>Inspection</option><option>Other</option></select></label>
-            <label class="pc-field">Building<select class="build-select wh-bldg">${_wbsBldgOptions(true)}</select></label>
-            <label class="pc-field">Source<input type="text" class="build-input wh-src" placeholder="e.g., Permit number or deed book" /></label>
-            <label class="pc-field" style="grid-column:span 2;">Details<input type="text" class="build-input wh-det" placeholder="What was done, replaced, or changed" /></label>
-          </div>
-          <div class="pc-form-actions">
-            <button type="button" class="btn-primary" onclick="saveNewHistoryUI(this)">Save event</button>
-          </div>
-        </div>
-      </details>
-    </div>`;
+    body.innerHTML = `<div class="pc-container">${renderPropertyHistorySectionHtml()}</div>`;
     return;
   }
 
-  const audits = Array.isArray(plan.adversarial_gc_audit_log) ? plan.adversarial_gc_audit_log : [];
-  const _sevTone = (s) => { const v = String(s || "").toUpperCase(); return v === "CRITICAL" ? "danger" : (v === "HIGH" ? "waiting" : "neutral"); };
-  const _splitGate = (txt) => {
-    const m = String(txt || "").match(/^\s*(RESOLVED|ACTIVE GATE|OPEN|PENDING)\s*[\u2014\-:]+\s*/i);
-    if (!m) return { state: "", text: String(txt || "") };
-    return { state: /resolved/i.test(m[1]) ? "Resolved" : "Open", text: String(txt).slice(m[0].length) };
-  };
-  const _scopeText = (s) => isSimple ? String(s || "").replace(/\s*\((?:WP|STR|EQ)-[^)]*\)/g, "") : String(s || "");
-  const _sevLabel = (s) => { const v = String(s || "").toLowerCase(); return v ? v.charAt(0).toUpperCase() + v.slice(1) + (isSimple ? " priority" : "") : "Note"; };
+  // Unified Budget + Receipts (planned funding + actual spend ledger on one cohesive page)
+  const totalMid = Math.max(1, metrics.byTier.reduce((s, t) => s + (t.midTotal || 0), 0));
+  let runningMonths = 0;
+  const _plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const _months = (m) => { const v = Math.round(m * 10) / 10; return `${v} ${v === 1 ? "month" : "months"}`; };
+  const fundedBy = (() => {
+    const m = Number(metrics.monthsToFund) || 0;
+    if (m <= 0) return "";
+    const d = new Date();
+    d.setMonth(d.getMonth() + Math.ceil(m));
+    return d.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  })();
+  const tierRows = metrics.byTier.map(t => {
+    const tierMonths = metrics.monthlyBudgetUsd > 0 ? (t.remainingMid / metrics.monthlyBudgetUsd) : 0;
+    runningMonths += tierMonths;
+    const share = Math.round(((t.midTotal || 0) / totalMid) * 100);
+    const tierLabel = isSimple ? String(t.tier || "").replace(/^Tier\s+\d+\s*-\s*/i, "") : t.tier;
+    return `
+      <div class="pc-item-row pc-stage-row">
+        <div class="pc-item-row-main">
+          <div class="pc-item-row-name"><strong>${escWbs(tierLabel)}</strong></div>
+          <div class="equip-meta">${t.doneCount} of ${_plural(t.count, "project", "projects")} done · ${t.readyCount} ready · ${_plural(t.diyHrs, "DIY hour", "DIY hours")}</div>
+          <div class="pc-meter" role="img" aria-label="${share}% of the total estimate"><span style="width:${share}%"></span></div>
+          <div class="equip-meta">${t.remainingMid > 0 ? `${isSimple ? "Left to budget" : "Remaining"} \$${Math.round(t.remainingMid).toLocaleString()} · about ${_months(tierMonths)} · funded by month ${Math.ceil(runningMonths)}` : "Fully paid"}</div>
+        </div>
+        <div class="pc-item-row-actions"><strong class="pc-num">\$${Math.round(t.midTotal).toLocaleString()}</strong></div>
+      </div>`;
+  }).join("");
+
+  const expenses = getPropertyExpensesList();
+  const capBasisSum = expenses.filter(e => e.basisType === "CAPITAL_BASIS").reduce((s, e) => s + (Number(e.amountUsd) || 0), 0);
+  const repairSum = expenses.filter(e => e.basisType !== "CAPITAL_BASIS").reduce((s, e) => s + (Number(e.amountUsd) || 0), 0);
+  const bldgNames = _getWbsBuildingNameMap(plan);
+
   body.innerHTML = `<div class="pc-container">
     <div class="pc-group-head">
       <div>
-        <h2 class="pc-set-group-title">${isSimple ? "Review notes" : "Reviews and hold points"} <span class="pc-sheet-count">${audits.length}</span></h2>
-        <p class="pc-set-desc">Things to confirm before work starts, in the order they matter.</p>
+        <h2 class="pc-set-group-title">${isSimple ? "Monthly savings plan" : "Monthly self-funding simulation"}</h2>
+        <p class="pc-set-desc">${isSimple ? "Set how much you put toward projects each month to see when everything is paid for." : "Adjust the monthly allocation to project the funding timeline and the capital basis versus repair split."}</p>
+      </div>
+    </div>
+    <div class="pc-set-card">
+      <div class="pc-set-row">
+        <div class="pc-set-text">
+          <div class="pc-set-label"><label for="wbs-budget-input">Monthly project budget</label></div>
+          <p class="pc-set-desc">${fundedBy ? `At this rate, everything is paid for by about ${escWbs(fundedBy)}.` : "Everything is already paid for."}</p>
+        </div>
+        <div class="pc-set-control">
+          <div class="pc-input-affix">
+            <span aria-hidden="true">$</span>
+            <input id="wbs-budget-input" type="number" min="1" max="1000000" step="1" inputmode="numeric" value="${metrics.monthlyBudgetUsd}" onchange="onWbsMonthlyBudgetChange(this.value)" onkeydown="if(event.key==='Enter'){this.blur();}" class="build-input pc-num" />
+            <span aria-hidden="true">per month</span>
+          </div>
+        </div>
+      </div>
+      <div class="pc-set-row pc-set-row-stack">
+        <dl class="pc-facts pc-facts-wide">
+          <div><dt>${isSimple ? "Home improvements (tax basis)" : "Capital basis eligible"}</dt><dd class="pc-num">\$${metrics.capitalBasisMid.toLocaleString()}</dd></div>
+          <div><dt>${isSimple ? "Routine repairs and upkeep" : "Operating and repair portion"}</dt><dd class="pc-num">\$${Math.max(0, metrics.sumMid - metrics.capitalBasisMid).toLocaleString()}</dd></div>
+        </dl>
+      </div>
+    </div>
+    <div class="pc-group-head">
+      <div>
+        <h2 class="pc-set-group-title">Funding by stage <span class="pc-sheet-count">${metrics.byTier.length}</span></h2>
+        <p class="pc-set-desc">Stages are paid for in order. Bars show each stage's share of the total estimate.</p>
       </div>
     </div>
     <div class="pc-sheet">
-      ${audits.map(a => `
+      ${tierRows || `<div class="pc-sheet-empty">No project stages yet.</div>`}
+    </div>
+
+    <div class="pc-group-head">
+      <div>
+        <h2 class="pc-set-group-title">Receipts <span class="pc-sheet-count">${expenses.length}</span></h2>
+        <p class="pc-set-desc">${expenses.length ? `Improvements ${_wbsMoney(capBasisSum, true)} · Repairs ${_wbsMoney(repairSum, true)} · Total ${_wbsMoney(capBasisSum + repairSum, true)}` : "Keep receipts for improvements, which add to your home's tax basis, separate from routine repairs."}</p>
+      </div>
+    </div>
+    <div class="pc-sheet">
+      ${expenses.map(e => `
         <div class="pc-item-row">
           <div class="pc-item-row-main">
             <div class="pc-item-row-name">
-              <strong>${escWbs(a.defect_class)}</strong>
-              <span class="pc-state" data-tone="${_sevTone(a.severity)}">${escWbs(_sevLabel(a.severity))}</span>
-              ${!isSimple ? `<span class="gap-chip">${escWbs(a.audit_id)}</span>` : ""}
+              <strong>${escWbs(e.vendor)}</strong>
+              <span class="pc-status-tag">${e.basisType === "CAPITAL_BASIS" ? (isSimple ? "Improvement" : "Capital basis") : (isSimple ? "Repair" : "Repair / operating")}</span>
+              ${(!isSimple && e.projectCode) ? `<span class="gap-chip">${escWbs(e.projectCode)}</span>` : ""}
             </div>
-            <div class="equip-meta">${[a.date, _scopeText(a.target_scope)].filter(Boolean).map(escWbs).join(" · ")}</div>
-            <div class="pc-item-row-note">${escWbs(a.finding)}</div>
-            ${a.resolution_or_gate ? (() => { const g = _splitGate(a.resolution_or_gate); return `<div class="pc-proj-note"><span class="pc-proj-note-lbl">${isSimple ? "Next step" : "Resolution"}</span> ${escWbs(g.text)}${g.state ? ` <span class="pc-state" data-tone="${g.state === "Resolved" ? "done" : "waiting"}">${g.state}</span>` : ""}</div>`; })() : ""}
+            <div class="equip-meta">${[e.date, e.category, bldgNames.get(e.structureId) || "", e.description].filter(Boolean).map(escWbs).join(" · ")}</div>
           </div>
-        </div>`).join("") || `<div class="pc-sheet-empty">No review notes yet.</div>`}
+          <div class="pc-item-row-actions">
+            <strong class="pc-num">${_wbsMoney(e.amountUsd, true)}</strong>
+            <button type="button" class="pc-btn-ghost pc-btn-ghost-danger" onclick="deleteExpenseUI('${escWbs(e.id)}')" aria-label="Delete receipt from ${escWbs(e.vendor)}">Delete</button>
+          </div>
+        </div>`).join("") || `<div class="pc-sheet-empty">No receipts yet. Use Add receipt to record what you paid and whether it was an improvement or a repair.</div>`}
     </div>
+    <details class="pc-form-card wbs-exp-form">
+      <summary class="pc-form-summary"><span>Add a receipt</span><span class="pc-summary-chev" aria-hidden="true"></span></summary>
+      <div class="pc-form-body">
+        <div class="pc-form-grid">
+          <label class="pc-field">Store or contractor *<input type="text" class="build-input we-vend" placeholder="e.g., Hardware store" /></label>
+          <label class="pc-field">Date<input type="date" class="build-input we-date" /></label>
+          <label class="pc-field">Amount ($)<input type="number" step="0.01" min="0" class="build-input we-amt" placeholder="0.00" /></label>
+          <label class="pc-field">Type<select class="build-select we-basis"><option value="CAPITAL_BASIS">Improvement</option><option value="REPAIR_OPEX">Routine repair</option></select></label>
+          <label class="pc-field">Category<input type="text" class="build-input we-cat" value="Home improvement" placeholder="e.g., Roofing" /></label>
+          <label class="pc-field">Building<select class="build-select we-bldg">${_wbsBldgOptions(false)}</select></label>
+          <label class="pc-field" style="grid-column:span 2;">What was bought or done *<input type="text" class="build-input we-desc" placeholder="e.g., Gutter guards and downspout extensions" /></label>
+          ${!isSimple ? `<label class="pc-field">Linked project code<input type="text" class="build-input we-wp" placeholder="Optional" /></label>` : ""}
+        </div>
+        <div class="pc-form-actions">
+          <button type="button" class="btn-primary" onclick="saveNewExpenseUI(this)">Save receipt</button>
+        </div>
+      </div>
+    </details>
   </div>`;
 }
 
@@ -1567,6 +1735,7 @@ if (typeof window !== "undefined") {
     savePropertyHistoryList,
     addPropertyHistoryEvent,
     deletePropertyHistoryEvent,
+    renderPropertyHistorySectionHtml,
     getWbsState,
     setWbsState,
     parseWpCodeList,
@@ -1576,6 +1745,9 @@ if (typeof window !== "undefined") {
     mapWbsToTargetId,
     launch3DScenarioFromWp,
     setWbsPortfolioTab,
+    setWbsGroupByUI,
+    setWbsChecksLensUI,
+    openWbsAddReceiptUI,
     getWbsPortfolioTab,
     getWbsSubTool,
     stepBackWbsSubView,
@@ -1587,8 +1759,17 @@ if (typeof window !== "undefined") {
 if (typeof globalThis !== "undefined") {
   globalThis.stepBackWbsSubView = stepBackWbsSubView;
   globalThis.toggleWbsActionsMenu = toggleWbsActionsMenu;
+  globalThis.renderPropertyHistorySectionHtml = renderPropertyHistorySectionHtml;
+  globalThis.setWbsGroupByUI = setWbsGroupByUI;
+  globalThis.setWbsChecksLensUI = setWbsChecksLensUI;
+  globalThis.openWbsAddReceiptUI = openWbsAddReceiptUI;
 }
 if (typeof window !== "undefined") {
   window.stepBackWbsSubView = stepBackWbsSubView;
   window.toggleWbsActionsMenu = toggleWbsActionsMenu;
+  window.renderPropertyHistorySectionHtml = renderPropertyHistorySectionHtml;
+  window.setWbsGroupByUI = setWbsGroupByUI;
+  window.setWbsChecksLensUI = setWbsChecksLensUI;
+  window.openWbsAddReceiptUI = openWbsAddReceiptUI;
 }
+

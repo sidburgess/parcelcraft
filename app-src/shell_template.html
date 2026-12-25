@@ -869,6 +869,7 @@ __HEAD_EXTRA__
   }
   .pc-docked-panel > .equip-list { padding: 0; overflow: visible; }
   .pc-docked-panel > .equip-hdr .close-btn { display: none !important; }
+  #prop-dock-host > .pc-docked-panel > .equip-hdr { display: none !important; }
   .pc-subtab-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; align-items: center; }
   .save-pill {
     display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 7px; border-radius: 999px;
@@ -1438,6 +1439,179 @@ __HEAD_EXTRA__
     .pc-set-row { grid-template-columns: minmax(0, 1fr); gap: 10px; }
     .pc-set-control { justify-content: flex-start; }
   }
+
+  /* ===================================================================
+     v7.2 Craft Layer — Purposeful Iconography, Instant Tooltips,
+     Direct Manipulation & Domain-True Spatial / Electrical Surfaces
+     =================================================================== */
+  .pc-icon-btn {
+    width: 32px; height: 32px; padding: 0; border-radius: 5px;
+    border: 1px solid transparent; background: transparent; color: var(--muted-foreground);
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    position: relative; transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+  }
+  .pc-icon-btn svg, .pc-icon-btn .pc-ico { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+  .pc-icon-btn:hover { background: var(--surface-hover); color: var(--foreground); }
+  .pc-icon-btn-outline { border-color: var(--border-subtle, var(--border)); background: var(--surface-card, var(--card)); color: var(--foreground); }
+  .pc-icon-btn-outline:hover { border-color: var(--border); background: var(--surface-hover); }
+  .pc-icon-btn-danger:hover { color: var(--accent-red); background: var(--status-err-bg, var(--surface-hover)); border-color: transparent; }
+  .pc-icon-btn[data-active="true"] { background: var(--sidebar-active, var(--surface-subtle)); color: var(--foreground); border-color: var(--border); }
+
+  /* Crisp instant tooltips on [data-tip] controls */
+  [data-tip] { position: relative; }
+  [data-tip]::after {
+    content: attr(data-tip);
+    position: absolute; bottom: calc(100% + 6px); right: 0;
+    padding: 4px 8px; border-radius: 5px;
+    background: #101828; color: #f8fafc; border: 1px solid rgba(255,255,255,0.12);
+    font-size: 12px; font-weight: 500; line-height: 1.25; letter-spacing: 0;
+    white-space: nowrap; pointer-events: none; opacity: 0; transform: translateY(2px);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28); z-index: 98;
+    transition: opacity 0.12s ease, transform 0.12s ease;
+  }
+  .top-bar [data-tip]::after { bottom: auto; top: calc(100% + 6px); left: 50%; right: auto; transform: translate(-50%, -2px); }
+  @media (hover: hover) {
+    [data-tip]:hover::after { opacity: 1; transform: translateY(0); }
+    .top-bar [data-tip]:hover::after { opacity: 1; transform: translate(-50%, 0); }
+  }
+  [data-tip]:focus-visible::after { opacity: 1; transform: translateY(0); }
+  .top-bar [data-tip]:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
+
+  /* Home Studio: Proportional Architectural Building Footprint Strip */
+  .pc-bldg-strip { display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; }
+  .pc-bldg-card {
+    flex: 1 1 220px; display: flex; align-items: center; gap: 12px; padding: 11px 14px;
+    border-radius: 7px; border: 1px solid var(--border-subtle, var(--border));
+    background: var(--surface-card, var(--card)); color: var(--foreground);
+    cursor: pointer; text-align: left; position: relative; min-width: 0;
+    transition: border-color 0.14s ease, background 0.14s ease;
+  }
+  .pc-bldg-card:hover { border-color: var(--foreground); background: var(--surface-hover); }
+  .pc-bldg-plan {
+    width: 56px; height: 46px; border-radius: 5px; flex-shrink: 0;
+    background-color: var(--surface-subtle, var(--background));
+    background-image: linear-gradient(to right, rgba(128,128,128,0.11) 1px, transparent 1px), linear-gradient(to bottom, rgba(128,128,128,0.11) 1px, transparent 1px);
+    background-size: 9px 9px;
+    border: 1px solid var(--border-subtle, var(--border));
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+  }
+  .pc-bldg-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .pc-bldg-name { font-size: 0.933rem; font-weight: 600; color: var(--foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pc-bldg-dims { font-size: 12px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pc-bldg-jump {
+    width: 20px; height: 20px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center;
+    color: var(--muted-foreground); opacity: 0.55; flex-shrink: 0; transition: opacity 0.12s ease, color 0.12s ease;
+  }
+  .pc-bldg-card:hover .pc-bldg-jump { opacity: 1; color: var(--foreground); }
+  .pc-bldg-card-add { flex: 0 0 54px; padding: 0; border-style: dashed; color: var(--muted-foreground); justify-content: center; min-height: 68px; }
+  .pc-bldg-card-add:hover { color: var(--foreground); border-color: var(--border); }
+
+  /* Direct-Manipulation Check-Circle Task Rows */
+  .pc-task-row {
+    display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px;
+    border-bottom: 1px solid var(--border-subtle, var(--border));
+    transition: background 0.12s ease;
+  }
+  .pc-task-row:last-child { border-bottom: none; }
+  @media (hover: hover) { .pc-task-row:hover { background: var(--surface-hover); } }
+  .pc-task-check {
+    width: 20px; height: 20px; margin-top: 1px; border-radius: 999px; padding: 0;
+    border: 1.75px solid var(--border); background: var(--surface-card, var(--card));
+    color: transparent; cursor: pointer; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: border-color 0.12s ease, color 0.12s ease, background 0.12s ease;
+  }
+  .pc-task-check svg { width: 11px; height: 11px; stroke: currentColor; fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+  .pc-task-check[data-tone="danger"] { border-color: var(--accent-red); }
+  .pc-task-check[data-tone="waiting"] { border-color: var(--accent-amber); }
+  .pc-task-check:hover, .pc-task-check:focus-visible { border-color: var(--accent-green); background: var(--primary-soft); color: var(--accent-green); }
+  .pc-row-quiet-actions { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; opacity: 0.48; transition: opacity 0.12s ease; }
+  .pc-task-row:hover .pc-row-quiet-actions, .pc-task-row:focus-within .pc-row-quiet-actions,
+  .pc-proj-item:hover .pc-row-quiet-actions, .pc-proj-item:focus-within .pc-row-quiet-actions { opacity: 1; }
+
+  /* Linear-Grade Scannable Project Rows with Expandable Configuration Tray */
+  .pc-proj-item { border-bottom: 1px solid var(--border-subtle, var(--border)); background: var(--surface-card, var(--card)); }
+  .pc-proj-item:last-child { border-bottom: none; }
+  .pc-proj-summary-bar {
+    display: flex; align-items: center; gap: 10px 14px; padding: 12px 16px; cursor: pointer;
+    transition: background 0.12s ease; flex-wrap: wrap;
+  }
+  @media (hover: hover) { .pc-proj-summary-bar:hover { background: var(--surface-hover); } }
+  .pc-proj-chev {
+    width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center;
+    color: var(--muted-foreground); flex-shrink: 0; transition: transform 0.14s ease;
+  }
+  .pc-proj-chev svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; }
+  .pc-proj-item[data-expanded="true"] .pc-proj-chev { transform: rotate(90deg); color: var(--foreground); }
+  .pc-proj-main { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .pc-proj-line1 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+  .pc-proj-subline { font-size: 12.5px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pc-proj-right { display: flex; align-items: center; gap: 12px; flex-shrink: 0; margin-left: auto; }
+  .pc-proj-cost-col { text-align: right; font-variant-numeric: tabular-nums; line-height: 1.25; min-width: 84px; }
+  .pc-proj-tray {
+    display: none; flex-direction: column; gap: 12px;
+    padding: 14px 20px 16px 44px; border-top: 1px solid var(--border-subtle, var(--border));
+    background: var(--surface-subtle, var(--background));
+  }
+  .pc-proj-item[data-expanded="true"] .pc-proj-tray { display: flex; }
+
+  /* Physical Two-Column Electrical Breaker Panel Directory & Center Busbar */
+  .pc-bus-panel {
+    border: 1.5px solid var(--border); border-radius: 8px; overflow: hidden;
+    background: var(--surface-card, var(--card));
+  }
+  .pc-bus-hdr {
+    display: grid; grid-template-columns: minmax(0, 1fr) 118px 28px 118px minmax(0, 1fr);
+    align-items: center; padding: 8px 14px; background: var(--surface-subtle, var(--background));
+    border-bottom: 1px solid var(--border); font-size: 12px; font-weight: 600; color: var(--muted-foreground);
+    letter-spacing: 0.01em;
+  }
+  .pc-bus-pair {
+    display: grid; grid-template-columns: minmax(0, 1fr) 118px 28px 118px minmax(0, 1fr);
+    align-items: stretch; border-bottom: 1px solid var(--border-subtle, var(--border)); min-height: 46px;
+  }
+  .pc-bus-pair:last-child { border-bottom: none; }
+  .pc-bus-ckt {
+    padding: 8px 12px; display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 0;
+    font-size: 0.88rem; cursor: pointer; transition: background 0.12s ease;
+  }
+  .pc-bus-ckt:hover { background: var(--surface-hover); }
+  .pc-bus-ckt-r { text-align: right; align-items: flex-end; }
+  .pc-bus-ckt-open { color: var(--muted-foreground); font-size: 12px; opacity: 0.65; font-style: normal; }
+  .pc-bus-ckt-open:hover { opacity: 1; color: var(--foreground); }
+  .pc-bus-slot-cell {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px;
+    background: var(--surface-subtle, var(--background)); border-left: 1px solid var(--border-subtle, var(--border)); border-right: 1px solid var(--border-subtle, var(--border));
+    font-variant-numeric: tabular-nums;
+  }
+  .pc-bus-slot-num { font-size: 12px; font-weight: 600; color: var(--muted-foreground); min-width: 34px; text-align: center; white-space: nowrap; }
+  .pc-brk-switch {
+    height: 26px; min-width: 60px; padding: 0 7px; border-radius: 4px;
+    background: var(--primary); color: var(--primary-foreground);
+    font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+    letter-spacing: -0.01em; box-shadow: inset 0 -1px 0 rgba(0,0,0,0.25); white-space: nowrap;
+  }
+  .pc-brk-switch[data-2p="true"] { background: #b45309; color: #ffffff; }
+  .pc-brk-knockout {
+    height: 24px; min-width: 60px; border-radius: 4px; border: 1px dashed var(--border);
+    display: inline-flex; align-items: center; justify-content: center; font-size: 12px; color: var(--muted-foreground); opacity: 0.55;
+  }
+  .pc-bus-spine {
+    background: repeating-linear-gradient(to bottom, var(--surface-subtle, var(--background)) 0px, var(--surface-subtle, var(--background)) 8px, rgba(180, 83, 9, 0.14) 8px, rgba(180, 83, 9, 0.14) 10px);
+    display: flex; align-items: center; justify-content: center; position: relative;
+  }
+  .pc-bus-spine::before {
+    content: ""; width: 4px; height: 100%; background: var(--border); display: block;
+  }
+  .pc-bus-lug {
+    width: 8px; height: 8px; border-radius: 999px; background: var(--muted-foreground); border: 1.5px solid var(--surface-card, var(--card)); position: absolute;
+  }
+  @media (max-width: 920px) {
+    .pc-bus-hdr { display: none; }
+    .pc-bus-pair { grid-template-columns: minmax(0, 1fr) 104px; }
+    .pc-bus-spine { display: none; }
+    .pc-bus-ckt-r { text-align: left; align-items: flex-start; order: 4; }
+  }
 </style>
 </head>
 <body>
@@ -1450,7 +1624,10 @@ __HEAD_EXTRA__
       <span id="save-state-pill" class="save-pill hide-md" data-state="saved" role="status" aria-live="polite" title="All changes are saved automatically to your local property folder">Saved</span>
       <span class="bar-sep tb-crumb-sep hide-sm" aria-hidden="true"></span>
       <nav id="ws-breadcrumb" class="ws-crumb hide-sm" aria-label="Breadcrumb">3D Property View</nav>
-      <button id="btn-3d-panels" onclick="toggle3dPanelDrawer()" class="hdr-btn only-3d" title="Open 3D panels: Items, Renovate, Layers, Photos, Files (Shortcut: [)">Panels</button>
+      <button id="btn-3d-panels" type="button" onclick="toggle3dPanelDrawer()" class="hdr-btn hdr-icon-btn only-3d" aria-label="Open 3D panels" data-tip="Toggle panels [">
+        <svg class="pc-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
+        <span class="sr-only">Panels</span>
+      </button>
       <button id="btn-tree-top" onclick="setLeftTab(state.leftTab==='explorer'?null:'explorer')" class="hdr-btn hide-xl only-3d" title="Browse all items and rooms in your property (Shortcut: [)">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h6v4H4zM14 10h6v4h-6zM14 17h6v4h-6zM7 9v10h7M7 12h7"/></svg>
         <span>Items</span>
@@ -1463,14 +1640,15 @@ __HEAD_EXTRA__
         <div id="preset-picker-menu" class="tb-dd-menu" role="listbox" tabindex="-1" aria-label="Views and buildings"></div>
         <select id="preset-select" class="sr-only" aria-hidden="true" tabindex="-1" aria-label="Jump to view or building" onchange="applyPreset(this.value)"></select>
       </div>
-      <button id="btn-save-bookmark" onclick="openBookmarkModal()" class="hdr-btn hide-xl only-3d" title="Save or open your camera viewpoints"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><span>Views</span></button>
+      <button id="btn-save-bookmark" onclick="setLeftTab('bookmarks')" class="hdr-btn hide-xl only-3d" title="Save or jump to camera viewpoints right beside the 3D view"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><span>Views</span></button>
       <div id="scenario-picker-wrap" class="tb-dd-wrap only-3d" onkeydown="handleTopDropdownKeydown(event, 'scenario')">
-        <button id="scenario-picker-btn" type="button" class="hdr-btn tb-dd-btn tb-dd-scen" aria-haspopup="listbox" aria-controls="scenario-picker-menu" aria-expanded="false" aria-label="Project plan selector" onclick="toggleTopDropdown('scenario')">
-          <span id="scenario-picker-label" class="tb-dd-lbl">Existing Property</span>
+        <button id="scenario-picker-btn" type="button" class="hdr-btn tb-dd-btn tb-dd-scen" aria-haspopup="listbox" aria-controls="scenario-picker-menu" aria-expanded="false" aria-label="Design option selector" onclick="toggleTopDropdown('scenario')">
+          <span class="hide-xl" style="color:var(--muted-foreground); font-weight:500;">Option:</span>
+          <span id="scenario-picker-label" class="tb-dd-lbl">Existing property</span>
           <span class="tb-dd-caret" aria-hidden="true">▾</span>
         </button>
-        <div id="scenario-picker-menu" class="tb-dd-menu" role="listbox" tabindex="-1" aria-label="Project plans"></div>
-        <select id="scenario-select" class="sr-only" aria-hidden="true" tabindex="-1" aria-label="Project plan selector" onchange="onScenarioSelectChange(this.value)"></select>
+        <div id="scenario-picker-menu" class="tb-dd-menu" role="listbox" tabindex="-1" aria-label="Design options"></div>
+        <select id="scenario-select" class="sr-only" aria-hidden="true" tabindex="-1" aria-label="Design option selector" onchange="onScenarioSelectChange(this.value)"></select>
       </div>
     </div>
 
@@ -1482,10 +1660,10 @@ __HEAD_EXTRA__
       </div>
 
       <!-- Camera Navigation + Architectural Elevation / Cross-Section Projection -->
-      <div class="seg-bar only-3d" title="Switch between 3D Orbit, Eye-Level WASD Walk, and 2D Survey Plan">
+      <div class="seg-bar only-3d" title="Switch between 3D Orbit, Eye-Level WASD Walk, and 2D Top View">
         <button id="cam-orbit" onclick="setNavMode('orbit')" class="seg-btn" data-active="true">Orbit</button>
         <button id="cam-walk" onclick="setNavMode('walk')" class="seg-btn">Walk</button>
-        <button id="cam-plan" onclick="setNavMode('plan')" class="seg-btn hide-md">Plan</button>
+        <button id="cam-plan" onclick="setNavMode('plan')" class="seg-btn hide-md">Top view</button>
       </div>
 
       <button id="btn-mep-xray" onclick="toggleMepXray()" class="hdr-btn only-3d" title="See through walls and floors to inspect pipes, wiring, and ducts (Shortcut: U)">X-Ray</button>
@@ -1497,7 +1675,7 @@ __HEAD_EXTRA__
           <label class="pc-field">Building view
             <select id="elev-select" class="elev-select" aria-label="Building view" onchange="setElevationView(this.value)">
               <option value="3d">3D View</option>
-              <option value="plan">Top-Down Plan</option>
+              <option value="plan">Top View (2D)</option>
               <option value="east">East Side</option>
               <option value="south">South Side</option>
               <option value="west">West Side (Rear)</option>
@@ -1527,7 +1705,7 @@ __HEAD_EXTRA__
         </div>
       </div>
 
-      <button id="compass-btn" type="button" aria-label="Reset camera to face North" onclick="snapNorthUp()" class="hdr-btn hide-md only-3d" title="Point camera straight North (Shortcut: N)">
+      <button id="compass-btn" type="button" aria-label="Reset camera to face North" onclick="snapNorthUp()" class="hdr-btn hide-md only-3d" data-tip="Face North N">
         <svg id="compass-needle" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
           <polygon points="12,2 16,12 12,10 8,12" fill="#dc2626" stroke="none"></polygon>
           <polygon points="12,22 16,12 12,14 8,12" fill="currentColor" opacity="0.45" stroke="none"></polygon>
@@ -1535,7 +1713,10 @@ __HEAD_EXTRA__
         <span>N</span>
       </button>
 
-      <button id="btn-inspector-toggle" onclick="toggleInspector()" class="hdr-btn only-3d" title="Show or hide details for whatever you clicked in 3D (Shortcut: ])">Info</button>
+      <button id="btn-inspector-toggle" type="button" onclick="toggleInspector()" class="hdr-btn hdr-icon-btn only-3d" aria-label="Toggle selection details" data-tip="Toggle details ]">
+        <svg class="pc-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="15" y1="4" x2="15" y2="20"/></svg>
+        <span class="sr-only">Details</span>
+      </button>
       <span class="bar-sep only-3d hide-md" aria-hidden="true"></span>
       <button id="btn-search" type="button" aria-label="Search" onclick="openSearchModal()" class="search-trigger" title="Search rooms, buildings, projects, or utilities (/ or Ctrl+K)">
         <svg class="pc-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
@@ -1568,9 +1749,9 @@ __HEAD_EXTRA__
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
         <span class="rail-lbl">3D View</span>
       </button>
-      <button id="tab-btn-property" onclick="setActiveWorkspace('properties')" class="rail-btn" title="Switch properties, add buildings, or edit land and room details">
+      <button id="tab-btn-property" onclick="setActiveWorkspace('properties')" class="rail-btn" title="Property details and history, land boundary, buildings, rooms, and saved properties">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
-        <span class="rail-lbl">Properties</span>
+        <span class="rail-lbl">Property</span>
       </button>
       <button id="tab-btn-portfolio" onclick="setActiveWorkspace('projects')" class="rail-btn" title="Home projects, budgets, shopping lists, and receipts">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="20"/></svg>
@@ -1604,13 +1785,10 @@ __HEAD_EXTRA__
       </div>
       <div class="drawer-tabs" role="tablist" aria-label="3D Panels">
         <button id="tab-btn-explorer" onclick="setLeftTab('explorer')" class="drawer-tab-btn" title="Browse buildings, rooms, and equipment (Shortcut: [)">Items</button>
-        <button id="tab-btn-planner" onclick="setLeftTab('planner')" class="drawer-tab-btn" title="Plan renovations, additions, framing, plumbing, or wiring (B)">Renovate</button>
+        <button id="tab-btn-planner" onclick="setLeftTab('planner')" class="drawer-tab-btn" title="3D renovation build tools and design options (Shortcut: B)">Build</button>
         <button id="tab-btn-layers" onclick="setLeftTab('layers')" class="drawer-tab-btn" title="Show or hide levels, roofs, trees, and utilities">Layers</button>
-        <button id="tab-btn-photos" onclick="setLeftTab('photos')" class="drawer-tab-btn" title="Property Photo Library (Shortcut: H)">Photos</button>
-        <button id="tab-btn-docs" onclick="setLeftTab('docs')" class="drawer-tab-btn" title="Manuals, Warranties &amp; Documents (Shortcut: J)">Files</button>
-        <button id="tab-btn-bookmarks" onclick="openBookmarkModal()" class="drawer-tab-btn" title="Saved 3D Camera Views">Views</button>
-        <button id="tab-btn-engcad" onclick="openEngCadModal('cad')" class="drawer-tab-btn pro-only" title="2D Floor Plans, Site Calculators, Schedule &amp; Contractor Bids">Plans &amp; tools</button>
-        <button id="tab-btn-help" onclick="setLeftTab('help')" class="drawer-tab-btn pro-only" title="Controls &amp; Keyboard Shortcuts">Keys</button>
+        <button id="tab-btn-bookmarks" onclick="setLeftTab('bookmarks')" class="drawer-tab-btn" title="Save or jump to camera viewpoints right beside the 3D view">Views</button>
+        <button id="tab-btn-photos" onclick="setLeftTab('photos')" class="drawer-tab-btn" title="3D-pinned photos and camera overlay (Shortcut: H)">Pins</button>
       </div>
 
       <!-- Virtualized 3-Lens Nested BIM Object Tree Outliner -->
@@ -1646,7 +1824,7 @@ __HEAD_EXTRA__
         <div class="ot-foot" title="Click any internal object at 0% explode to auto-ghost the shell in X-Ray!">Click: Inspect &amp; X-Ray · Dbl-Click: Fly To · Eye icon: Hide · Isolate</div>
       </div>
 
-      <!-- Drive Photo Vault Pane -->
+      <!-- 3D Photo Pins & Camera Overlay Pane -->
       <div id="pane-photos" class="ot-pane">
         <div class="ot-toolbar">
           <div style="display:flex; flex-wrap:wrap; gap:3px;">
@@ -1674,10 +1852,10 @@ __HEAD_EXTRA__
         <div id="photo-vault-viewport" class="ot-viewport">
           <div id="photo-vault-grid" class="pv-grid"></div>
         </div>
-        <div class="ot-foot">Click: Full Preview · Overlay on 3D · Open in Windows Photos</div>
+        <div class="ot-foot" style="display:flex; justify-content:space-between; align-items:center; gap:6px;"><span>Click: Pin or Overlay on 3D</span><button type="button" class="pc-link-btn" onclick="openFieldDocsModal('photos')">Full gallery in Library &rarr;</button></div>
       </div>
 
-      <!-- Drive Docs & Manuals Vault Pane -->
+      <!-- Drive Docs & Manuals Vault Pane (legacy shortcut support) -->
       <div id="pane-docs" class="ot-pane">
         <div class="ot-toolbar">
           <div style="display:flex; flex-wrap:wrap; gap:3px;">
@@ -1701,10 +1879,22 @@ __HEAD_EXTRA__
           </div>
         </div>
         <div id="doc-vault-list" class="ot-viewport"></div>
-        <div class="ot-foot">Open: Launch in Windows Default App · Folder: Reveal in Explorer</div>
+        <div class="ot-foot" style="display:flex; justify-content:space-between; align-items:center; gap:6px;"><span>Open or reveal file</span><button type="button" class="pc-link-btn" onclick="openFieldDocsModal('docs')">Full list in Library &rarr;</button></div>
       </div>
 
       <div id="left-drawer-scroll" class="drawer-scroll">
+
+        <div id="pane-bookmarks" style="display:none;">
+          <div class="insp-card" style="margin-bottom:8px;">
+            <div class="insp-label" style="margin-bottom:4px;">Save Current Camera Angle</div>
+            <div style="display:flex; gap:5px;">
+              <input id="bm-drawer-name" type="text" aria-label="Saved camera view name" class="build-input" placeholder="e.g., Front porch angle" onkeydown="if(event.key==='Enter')saveCurrentCameraBookmarkUI(true)" />
+              <button type="button" onclick="saveCurrentCameraBookmarkUI(true)" class="ot-chip" data-active="true">Save view</button>
+            </div>
+          </div>
+          <div class="ctrl-title" style="margin-bottom:6px;"><span>Saved Views</span></div>
+          <div id="bookmark-drawer-list"></div>
+        </div>
 
         <div id="pane-layers" style="display:none;">
           <div class="ctrl-sec">
@@ -1839,60 +2029,60 @@ __HEAD_EXTRA__
           </div>
 
           <div id="planner-sub-scenarios">
-            <div class="panel-sec-hdr" style="margin-top:0;">Project Plan Actions</div>
+            <div class="panel-sec-hdr" style="margin-top:0;">Design Option Actions</div>
             <div class="studio-row-flex">
-              <button id="btn-scen-new" onclick="promptNewScenario()" class="ot-chip" data-active="true">New plan</button>
+              <button id="btn-scen-new" onclick="promptNewScenario()" class="ot-chip" data-active="true">New option</button>
               <button id="btn-scen-clone" onclick="cloneActiveScenarioUI()" class="ot-chip">Copy</button>
               <button id="btn-scen-merge" onclick="mergeIntoActiveScenarioUI()" class="ot-chip">Combine</button>
               <button id="btn-scen-import" onclick="triggerScenarioImport()" class="ot-chip">Import file</button>
               <input id="scenario-import-file" type="file" accept=".json" style="display:none;" onchange="onScenarioFileImport(this)" />
             </div>
 
-            <div class="panel-sec-hdr">Tools, Checks &amp; Pricing</div>
+            <div class="panel-sec-hdr">Open in Projects</div>
             <div class="action-grid-2">
-              <button id="btn-scen-compare" onclick="openScenarioCompareModal()" class="studio-card-btn"><span>Compare Plans</span></button>
-              <button id="btn-scen-roadmap" onclick="openRoadmapModal()" class="studio-card-btn" title="Combined cost and timeline across plans"><span>Roadmap</span></button>
-              <button id="btn-scen-qa" onclick="openPreflightQaModal()" class="studio-card-btn" title="Check your project for safety and fit issues"><span>Safety &amp; Fit Checks</span></button>
-              <button id="btn-scen-shop" onclick="openShoppingListModal('active')" class="studio-card-btn" title="Materials shopping list for this plan"><span>Shopping List</span></button>
+              <button id="btn-scen-compare" onclick="openScenarioCompareModal()" class="studio-card-btn"><span>Compare Options</span></button>
+              <button id="btn-scen-roadmap" onclick="openRoadmapModal()" class="studio-card-btn" title="Combined cost and timeline across options"><span>Roadmap</span></button>
+              <button id="btn-scen-qa" onclick="openPreflightQaModal()" class="studio-card-btn" title="Check your design option for safety and fit issues"><span>Safety Checks</span></button>
+              <button id="btn-scen-shop" onclick="openShoppingListModal('active')" class="studio-card-btn" title="Materials shopping list for this option"><span>Shopping List</span></button>
               <button id="btn-scen-checklist" onclick="openInspectionChecklistModal()" class="studio-card-btn" title="Permits and inspection checklist"><span>Permit Checklist</span></button>
-              <button id="btn-scen-costbook" onclick="openCostBookModal()" class="studio-card-btn" title="Adjust local material prices and labor rates"><span>Material Prices</span></button>
-              <button id="btn-scen-portfolio" onclick="openWbsPortfolioModal()" class="studio-card-btn" style="grid-column:span 2; justify-content:center;" title="Open all projects, budget, and receipts"><span>All Projects</span></button>
-              <button id="btn-scen-engcad" onclick="openEngCadModal('cad')" class="studio-card-btn pro-only" style="grid-column:span 2; justify-content:center;" title="Export 2D Floor Plans, Site Calculators, Schedule &amp; Bids"><span>2D Floor Plans, Calculators, Schedule &amp; Bids</span></button>
+              <button id="btn-scen-costbook" onclick="openCostBookModal()" class="studio-card-btn" title="Adjust local material prices and labor rates"><span>Price Book</span></button>
+              <button id="btn-scen-portfolio" onclick="openWbsPortfolioModal()" class="studio-card-btn" style="grid-column:span 2; justify-content:center;" title="Open all projects, schedule, bids, and budget"><span>All Projects</span></button>
+              <button id="btn-scen-engcad" onclick="openEngCadModal('cad')" class="studio-card-btn pro-only" style="grid-column:span 2; justify-content:center;" title="Export 2D drawing sheets (DXF / SVG / HTML)"><span>2D Drawing Sheets</span></button>
             </div>
 
             <div class="panel-sec-hdr">Export &amp; Print</div>
             <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:4px; margin-bottom:8px;">
-              <button id="btn-scen-sheet" onclick="exportActiveScenarioPlanSheetHtml()" class="ot-chip" style="justify-content:center;" title="Printable drawing package with floor plans and quantities">Plans</button>
-              <button id="btn-scen-report" onclick="exportActiveScenarioReportMd()" class="ot-chip" style="justify-content:center;" title="Export project summary">Summary</button>
-              <button id="btn-scen-bom" onclick="exportActiveScenarioBomCsv()" class="ot-chip" style="justify-content:center;">List</button>
+              <button id="btn-scen-sheet" onclick="exportActiveScenarioPlanSheetHtml()" class="ot-chip" style="justify-content:center;" title="Printable 2D drawing sheet with quantities">2D sheet</button>
+              <button id="btn-scen-report" onclick="exportActiveScenarioReportMd()" class="ot-chip" style="justify-content:center;" title="Export option summary">Summary</button>
+              <button id="btn-scen-bom" onclick="exportActiveScenarioBomCsv()" class="ot-chip" style="justify-content:center;">BOM CSV</button>
               <button id="btn-scen-export" onclick="exportActiveScenarioJson()" class="ot-chip" style="justify-content:center;">Save file</button>
             </div>
-            <div class="ctrl-title" style="margin-bottom:4px;"><span>Project Plans</span><span id="scen-total-count">6</span></div>
+            <div class="ctrl-title" style="margin-bottom:4px;"><span>Design Options</span><span id="scen-total-count">6</span></div>
             <div id="scen-new-box" class="scen-card" style="display:none; border-color:var(--primary);">
-              <div style="font-weight:700; margin-bottom:4px;">Create Project Plan</div>
+              <div style="font-weight:700; margin-bottom:4px;">Create Design Option</div>
               <div style="display:flex; gap:5px;">
                 <input id="scen-new-name-input" type="text" class="build-input" placeholder="e.g., Shop Electrical &amp; Heat Upgrade" onkeydown="if(event.key==='Enter')confirmNewScenarioUI()" />
                 <button onclick="confirmNewScenarioUI()" class="ot-chip" data-active="true">Create</button>
-                <button type="button" aria-label="Cancel new plan" onclick="cancelNewScenarioUI()" class="ot-chip">&times;</button>
+                <button type="button" aria-label="Cancel new option" onclick="cancelNewScenarioUI()" class="ot-chip">&times;</button>
               </div>
             </div>
             <div id="scen-rename-box" class="scen-card" style="display:none; border-color:var(--primary);">
-              <div style="font-weight:700; margin-bottom:4px;">Rename Selected Plan</div>
+              <div style="font-weight:700; margin-bottom:4px;">Rename Design Option</div>
               <div style="display:flex; gap:5px;">
-                <input id="scen-rename-input" type="text" class="build-input" placeholder="New plan name" onkeydown="if(event.key==='Enter')confirmRenameScenarioUI()" />
+                <input id="scen-rename-input" type="text" class="build-input" placeholder="New option name" onkeydown="if(event.key==='Enter')confirmRenameScenarioUI()" />
                 <button onclick="confirmRenameScenarioUI()" class="ot-chip" data-active="true">Save</button>
-                <button type="button" aria-label="Cancel rename plan" onclick="cancelRenameScenarioUI()" class="ot-chip">&times;</button>
+                <button type="button" aria-label="Cancel rename option" onclick="cancelRenameScenarioUI()" class="ot-chip">&times;</button>
               </div>
             </div>
             <div id="scen-merge-box" class="scen-card" style="display:none; border-color:#38bdf8;">
-              <div style="font-weight:700; margin-bottom:4px;">Combine Into Active Plan</div>
+              <div style="font-weight:700; margin-bottom:4px;">Combine Into Active Option</div>
               <div style="display:flex; gap:5px;">
                 <select id="scen-merge-src" class="build-select" style="flex:1;"></select>
                 <button onclick="confirmMergeScenarioUI()" class="ot-chip" data-active="true">Combine</button>
               </div>
             </div>
             <div id="scenario-list" style="margin-bottom:10px;"></div>
-            <div class="ctrl-title" style="margin-bottom:4px;"><span>Items in This Plan</span><span id="scen-elem-count">0 items</span></div>
+            <div class="ctrl-title" style="margin-bottom:4px;"><span>Items in This Option</span><span id="scen-elem-count">0 items</span></div>
             <div id="scenario-elements-list"></div>
           </div>
 
@@ -2160,7 +2350,7 @@ __HEAD_EXTRA__
         </div>
         <div class="dock-sep"></div>
         <button id="btn-dock-draw" class="seg-btn" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('fence');" title="Click points on your yard to draw a fence, driveway, or utility run"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Draw</span></button>
-        <button id="btn-dock-floorplan" class="seg-btn" onclick="if(typeof setQuickViewPresetUI==='function') setQuickViewPresetUI('inside');" title="Slice roofs off to inspect interior rooms and fixtures"><svg class="pc-ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 10h18M10 10v11"/></svg><span>Floor Plan</span></button>
+        <button id="btn-dock-floorplan" class="seg-btn" onclick="if(typeof openFloorplanSketcherModal==='function') openFloorplanSketcherModal(state.selectedId);" title="Sketch interior rooms, doors, and fixtures on a 2D grid"><svg class="pc-ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 10h18M10 10v11"/></svg><span>Room sketch</span></button>
         <div class="dock-sep hide-sm"></div>
         <span id="cursor-coords" class="hide-sm" style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-weight:600;">120 ft W, 120 ft N · Ground</span>
         <span class="hide-md" style="opacity:0.35;">|</span>
@@ -2222,7 +2412,7 @@ __HEAD_EXTRA__
     <div class="equip-hdr">
       <div class="ws-title">Equipment</div>
       <div style="display:flex; align-items:center; gap:6px;">
-        <button id="btn-equip-export" onclick="exportEquipmentRegisterCsv()" class="btn-secondary" title="Download Equipment List as CSV">Export CSV</button>
+        <button id="btn-equip-export" type="button" onclick="exportEquipmentRegisterCsv()" class="pc-icon-btn pc-icon-btn-outline" data-tip="Export equipment CSV" aria-label="Export equipment CSV"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
         <button type="button" aria-label="Close equipment list" class="close-btn" onclick="closeEquipmentRegister()" title="Close Equipment List">&times;</button>
       </div>
     </div>
@@ -2247,7 +2437,7 @@ __HEAD_EXTRA__
     <div class="equip-hdr">
       <div class="ws-title">Compare plans</div>
       <div style="display:flex; align-items:center; gap:6px;">
-        <button id="btn-cmp-export" onclick="exportScenarioComparisonCsv()" class="btn-secondary">Export CSV</button>
+        <button id="btn-cmp-export" type="button" onclick="exportScenarioComparisonCsv()" class="pc-icon-btn pc-icon-btn-outline" data-tip="Export comparison CSV" aria-label="Export comparison CSV"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
         <button type="button" aria-label="Close plan comparison" class="close-btn" onclick="closeScenarioCompareModal()" title="Close">&times;</button>
       </div>
     </div>
@@ -2325,9 +2515,9 @@ __HEAD_EXTRA__
     <div class="equip-hdr">
       <div class="ws-title">Project roadmap</div>
       <div style="display:flex; align-items:center; gap:6px;">
-        <button id="btn-roadmap-shop" onclick="openShoppingListModal('roadmap')" class="btn-secondary" title="Build combined shopping list for checked plans">Shopping list</button>
-        <button id="btn-roadmap-csv" onclick="exportRoadmapCsv()" class="btn-secondary">Export CSV</button>
-        <button id="btn-roadmap-md" onclick="exportRoadmapBriefMd()" class="btn-secondary">Export summary</button>
+        <button id="btn-roadmap-shop" type="button" onclick="openShoppingListModal('roadmap')" class="btn-secondary"><svg class="pc-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></svg><span>Shopping list</span></button>
+        <button id="btn-roadmap-csv" type="button" onclick="exportRoadmapCsv()" class="pc-icon-btn pc-icon-btn-outline" data-tip="Export roadmap CSV" aria-label="Export roadmap CSV"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+        <button id="btn-roadmap-md" type="button" onclick="exportRoadmapBriefMd()" class="pc-icon-btn pc-icon-btn-outline" data-tip="Export summary Markdown" aria-label="Export summary Markdown"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg></button>
         <button type="button" aria-label="Close roadmap" class="close-btn" onclick="closeRoadmapModal()" title="Close (Esc)">&times;</button>
       </div>
     </div>
@@ -2649,7 +2839,7 @@ __HEAD_EXTRA__
     <div class="equip-hdr">
       <div class="ws-title">Project checks</div>
       <div style="display:flex; align-items:center; gap:6px;">
-        <button id="btn-qa-export" onclick="exportPreflightQaCsv()" class="btn-secondary">Export CSV</button>
+        <button id="btn-qa-export" type="button" onclick="exportPreflightQaCsv()" class="pc-icon-btn pc-icon-btn-outline" data-tip="Export checks CSV" aria-label="Export checks CSV"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
         <button type="button" aria-label="Close project checks" class="close-btn" onclick="closePreflightQaModal()" title="Close (Esc)">&times;</button>
       </div>
     </div>
@@ -2664,7 +2854,7 @@ __HEAD_EXTRA__
     <div class="equip-hdr">
       <div class="ws-title">Shopping list</div>
       <div style="display:flex; align-items:center; gap:6px;">
-        <button id="btn-shop-export" onclick="exportShoppingListCsv()" class="btn-secondary">Export CSV</button>
+        <button id="btn-shop-export" type="button" onclick="exportShoppingListCsv()" class="pc-icon-btn pc-icon-btn-outline" data-tip="Export shopping list CSV" aria-label="Export shopping list CSV"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
         <button type="button" aria-label="Close shopping list" class="close-btn" onclick="closeShoppingListModal()" title="Close (Esc)">&times;</button>
       </div>
     </div>
@@ -2693,7 +2883,7 @@ __HEAD_EXTRA__
     <div class="equip-hdr">
       <div class="ws-title">Inspection checklist</div>
       <div style="display:flex; align-items:center; gap:6px;">
-        <button id="btn-chk-export" onclick="exportInspectionChecklistCsv()" class="btn-secondary">Export CSV</button>
+        <button id="btn-chk-export" type="button" onclick="exportInspectionChecklistCsv()" class="pc-icon-btn pc-icon-btn-outline" data-tip="Export checklist CSV" aria-label="Export checklist CSV"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
         <button type="button" aria-label="Close inspection checklist" class="close-btn" onclick="closeInspectionChecklistModal()" title="Close (Esc)">&times;</button>
       </div>
     </div>
@@ -2732,14 +2922,14 @@ __HEAD_EXTRA__
             <span class="ws-title">Projects</span>
             <span id="wbs-source-badge" class="pc-status-tag" hidden>Sample data</span>
           </div>
-          <div class="ws-sub hide-md">Track improvements, receipts, shopping lists, and seasonal steps</div>
+          <div class="ws-sub hide-md">Scope, schedule, 3D design options, contractor bids, materials, and budget</div>
         </div>
       </div>
       <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
         <div id="wbs-actions-wrap" class="tb-dd-wrap">
           <button id="btn-wbs-actions" type="button" class="btn-secondary" aria-haspopup="menu" aria-controls="wbs-actions-menu" aria-expanded="false" onclick="if(typeof toggleWbsActionsMenu==='function') toggleWbsActionsMenu();">Actions <span class="tb-dd-caret" aria-hidden="true">▾</span></button>
           <div id="wbs-actions-menu" class="tb-dd-menu" role="menu" style="left:auto; right:0; min-width:210px;">
-            <button id="btn-wbs-renovate" type="button" role="menuitem" class="tb-dd-item" onclick="toggleWbsActionsMenu(false); toggle3dPanelDrawer('planner')">Open in 3D Renovate</button>
+            <button id="btn-wbs-renovate" type="button" role="menuitem" class="tb-dd-item" onclick="toggleWbsActionsMenu(false); toggle3dPanelDrawer('planner')">Open in 3D Build</button>
             <button id="btn-wbs-shop" type="button" role="menuitem" class="tb-dd-item" onclick="toggleWbsActionsMenu(false); openCostBookModal()">Material &amp; labor prices</button>
             <div class="ctx-menu-sep"></div>
             <button id="btn-wbs-csv" type="button" role="menuitem" class="tb-dd-item" onclick="toggleWbsActionsMenu(false); exportWbsPortfolioCsv()">Export CSV</button>
@@ -2753,20 +2943,18 @@ __HEAD_EXTRA__
     <div class="equip-tools" style="padding-bottom:0;">
       <div class="seg-bar" style="flex-wrap:wrap;">
         <button id="wbs-tab-packages" onclick="setWbsPortfolioTab('packages')" class="seg-btn" data-active="true"><svg class="pc-ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg> Projects</button>
-        <button id="wbs-tab-cashflow" onclick="setWbsPortfolioTab('cashflow')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg> Budget</button>
-        <button id="wbs-tab-zones" onclick="setWbsPortfolioTab('zones')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg> By area</button>
-        <button id="wbs-tab-audits" onclick="setWbsPortfolioTab('audits')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg> Review notes</button>
-        <button id="wbs-tab-ledger" onclick="setWbsPortfolioTab('ledger')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg> Receipts</button>
-        <button id="wbs-tab-history" onclick="setWbsPortfolioTab('history')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> History</button>
+        <button id="wbs-tab-schedule" onclick="setWbsPortfolioTab('schedule')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg> Schedule</button>
+        <button id="wbs-tab-tools" onclick="setWbsPortfolioTab('tools')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.3 7 12 12 20.7 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg> Designs</button>
+        <button id="wbs-tab-bids" onclick="setWbsPortfolioTab('bids')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg> Bids</button>
         <button id="wbs-tab-shopping" onclick="setWbsPortfolioTab('shopping')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg> Shopping</button>
-        <button id="wbs-tab-tools" onclick="setWbsPortfolioTab('tools')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg> Planning</button>
+        <button id="wbs-tab-cashflow" onclick="setWbsPortfolioTab('cashflow')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg> Budget</button>
       </div>
     </div>
     <div class="pc-wbs-scroll">
       <div class="pc-container">
         <div id="wbs-kpi-bar" style="flex:1 1 360px; min-width:0;"></div>
         <div id="wbs-filter-bar" class="equip-tools" style="gap:8px;">
-          <select id="wbs-flt-struct" aria-label="Filter by building" class="build-select" style="width:160px;" onchange="onWbsFilterChange()"></select>
+          <select id="wbs-flt-struct" aria-label="Filter by building" class="build-select" style="width:184px;" onchange="onWbsFilterChange()"></select>
           <select id="wbs-flt-tier" aria-label="Filter by project stage" class="build-select" style="width:190px;" onchange="onWbsFilterChange()"></select>
           <select id="wbs-flt-ready" aria-label="Filter by status" class="build-select" style="width:146px;" onchange="onWbsFilterChange()">
             <option value="ALL">All statuses</option>
@@ -2799,28 +2987,28 @@ __HEAD_EXTRA__
           <span class="ws-title">Utilities</span>
           <span id="util-source-badge" class="pc-status-tag" hidden>Sample data</span>
         </div>
-        <span class="ws-sub">Breaker panels, power capacity, water shutoffs, bills, and equipment</span>
+        <span class="ws-sub">Electrical panels, water lines, mechanical equipment, site calculators, bills, and testing</span>
       </div>
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-        <button id="btn-util-equip" type="button" onclick="setUtilitiesTab('equipment'); if (typeof toggleAddEquipmentForm === 'function') toggleAddEquipmentForm(true);" class="btn-primary">Add equipment</button>
+        <button id="btn-util-equip" type="button" onclick="if(typeof openUtilInlineFormUI==='function') openUtilInlineFormUI('.util-add-panel-form');" class="btn-primary">Add panel</button>
       </div>
     </div>
     <div class="equip-tools" style="justify-content:space-between; padding-bottom:0;">
       <div class="seg-bar" style="flex-wrap:wrap;">
-        <button id="util-tab-panels" onclick="setUtilitiesTab('panels')" class="seg-btn" data-active="true"><svg class="pc-ico" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> Breaker panels</button>
-        <button id="util-tab-nec" onclick="setUtilitiesTab('nec')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a6 6 0 0 1-12 0V8z"/></svg> Power capacity</button>
-        <button id="util-tab-water" onclick="setUtilitiesTab('water')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg> Water lines</button>
-        <button id="util-tab-accounts" onclick="setUtilitiesTab('accounts')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg> Utility bills</button>
-        <button id="util-tab-labs" onclick="setUtilitiesTab('labs')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/></svg> Lab tests</button>
-        <button id="util-tab-equipment" onclick="setUtilitiesTab('equipment')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> Equipment</button>
+        <button id="util-tab-panels" onclick="setUtilitiesTab('panels')" class="seg-btn" data-active="true"><svg class="pc-ico" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> Electrical</button>
+        <button id="util-tab-water" onclick="setUtilitiesTab('water')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg> Water</button>
+        <button id="util-tab-equipment" onclick="setUtilitiesTab('equipment')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 1 1 0-4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> Equipment</button>
+        <button id="util-tab-calculators" onclick="setUtilitiesTab('calculators')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 10h8M8 14h2M14 14h2M8 18h2M14 18h2"/></svg> Calculators</button>
+        <button id="util-tab-accounts" onclick="setUtilitiesTab('accounts')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg> Bills</button>
+        <button id="util-tab-labs" onclick="setUtilitiesTab('labs')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/></svg> Testing</button>
       </div>
     </div>
     <div id="util-body" class="equip-list"></div>
   </div>
 </div>
 
-<!-- Property Library, Checklist & Reports Workspace Page -->
-<div id="field-docs-modal" class="cmd-backdrop ws-page" role="dialog" aria-modal="true" aria-label="Property Library and Checklist">
+<!-- Property Library, Photos, Documents & Reports Workspace Page -->
+<div id="field-docs-modal" class="cmd-backdrop ws-page" role="dialog" aria-modal="true" aria-label="Property Library">
   <div class="equip-box">
     <div class="equip-hdr">
       <div>
@@ -2828,21 +3016,19 @@ __HEAD_EXTRA__
           <span class="ws-title">Library</span>
           <span id="fdoc-progress-badge" class="pc-hdr-meta"></span>
         </div>
-        <span class="ws-sub">Missing details checklist, room notes, photos, manuals, and printable reports</span>
+        <span class="ws-sub">Photos, manuals and surveys, field notes, verification checklist, and printable reports</span>
       </div>
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-        <button id="btn-lib-photos" onclick="toggle3dPanelDrawer('photos')" class="btn-secondary"><svg class="pc-ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><path d="M21 15l-5-5L5 19"/></svg> Photos</button>
-        <button id="btn-lib-docs" onclick="toggle3dPanelDrawer('docs')" class="btn-secondary"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> Documents</button>
+        <button id="btn-fdoc-primary" type="button" onclick="if(typeof triggerLibraryAddPhotosUI==='function')triggerLibraryAddPhotosUI()" class="btn-primary">Add photos</button>
       </div>
     </div>
     <div class="equip-tools" style="justify-content:space-between; padding-bottom:0;">
       <div class="seg-bar" style="flex-wrap:wrap;">
-        <button id="fdoc-tab-gaps" onclick="setFieldDocsTab('gaps')" class="seg-btn" data-active="true"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg> Missing details</button>
-        <button id="fdoc-tab-notes" onclick="setFieldDocsTab('notes')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg> Field notes</button>
-        <button id="fdoc-tab-binder" onclick="setFieldDocsTab('binder')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg> Printable report</button>
-        <button id="fdoc-tab-intake" onclick="setFieldDocsTab('intake')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> Quick add</button>
-        <button id="fdoc-tab-compare" onclick="setFieldDocsTab('compare')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg> Before and after</button>
-        <button id="fdoc-tab-timeline" onclick="setFieldDocsTab('timeline')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg> Photo timeline</button>
+        <button id="fdoc-tab-photos" onclick="setFieldDocsTab('photos')" class="seg-btn" data-active="true"><svg class="pc-ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><path d="M21 15l-5-5L5 19"/></svg> Photos</button>
+        <button id="fdoc-tab-docs" onclick="setFieldDocsTab('docs')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> Documents</button>
+        <button id="fdoc-tab-notes" onclick="setFieldDocsTab('notes')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg> Notes</button>
+        <button id="fdoc-tab-gaps" onclick="setFieldDocsTab('gaps')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg> Checklist</button>
+        <button id="fdoc-tab-binder" onclick="setFieldDocsTab('binder')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg> Report</button>
       </div>
     </div>
     <div id="fdoc-body" class="equip-list"></div>
@@ -2861,7 +3047,7 @@ __HEAD_EXTRA__
     </div>
     <div class="equip-tools">
       <div class="seg-bar" style="flex-wrap:wrap;">
-        <button id="engcad-tab-cad" onclick="setEngCadTab('cad')" class="seg-btn" data-active="true"><svg class="pc-ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg> Floor plans</button>
+        <button id="engcad-tab-cad" onclick="setEngCadTab('cad')" class="seg-btn" data-active="true"><svg class="pc-ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg> 2D sheets</button>
         <button id="engcad-tab-calc" onclick="setEngCadTab('calc')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 10h8M8 14h2M14 14h2M8 18h2M14 18h2"/></svg> Site calculators</button>
         <button id="engcad-tab-gantt" onclick="setEngCadTab('gantt')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg> Project schedule</button>
         <button id="engcad-tab-bids" onclick="setEngCadTab('bids')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg> Contractor bids</button>
@@ -2872,25 +3058,27 @@ __HEAD_EXTRA__
 </div>
 
 <!-- ParcelCraft Property & Buildings Hub Workspace Page -->
-<div id="property-modal" class="cmd-backdrop ws-page" role="dialog" aria-modal="true" aria-label="Properties">
+<div id="property-modal" class="cmd-backdrop ws-page" role="dialog" aria-modal="true" aria-label="Property">
   <div class="equip-box">
     <div class="equip-hdr">
       <div>
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          <span class="ws-title">Properties</span>
+          <span class="ws-title">Property</span>
           <span id="prop-active-badge" class="pc-hdr-meta">My Property</span>
         </div>
-        <span class="ws-sub">Switch properties, add buildings, adjust rooms, and manage property files</span>
+        <span class="ws-sub">Ownership details and history, land boundary, buildings, rooms, and saved properties</span>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <button id="btn-prop-primary" type="button" class="btn-primary" style="display:none;">Add building</button>
       </div>
     </div>
     <div class="equip-tools" style="justify-content:space-between; padding-bottom:0;">
       <div class="seg-bar" style="flex-wrap:wrap;">
-        <button id="prop-tab-switch" onclick="setPropertyHubTab('switch')" class="seg-btn" data-active="true"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg> My properties</button>
-        <button id="prop-tab-site" onclick="setPropertyHubTab('site')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"/></svg> Buildings</button>
-        <button id="prop-tab-profile" onclick="setPropertyHubTab('profile')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l2 2"/></svg> Property details</button>
-        <button id="prop-tab-rooms" onclick="setPropertyHubTab('rooms')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h18M12 4v16"/></svg> Rooms</button>
+        <button id="prop-tab-profile" onclick="setPropertyHubTab('profile')" class="seg-btn" data-active="true"><svg class="pc-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l2 2"/></svg> Details</button>
         <button id="prop-tab-land" onclick="setPropertyHubTab('land')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg> Land</button>
-        <button id="prop-tab-editors" onclick="setPropertyHubTab('editors')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg> 2D editors</button>
+        <button id="prop-tab-site" onclick="setPropertyHubTab('site')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"/></svg> Buildings</button>
+        <button id="prop-tab-rooms" onclick="setPropertyHubTab('rooms')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h18M12 4v16"/></svg> Rooms</button>
+        <button id="prop-tab-switch" onclick="setPropertyHubTab('switch')" class="seg-btn"><svg class="pc-ico" viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg> Properties</button>
       </div>
       <span id="prop-registry-label" class="equip-meta" hidden></span>
     </div>
@@ -3059,8 +3247,8 @@ __HEAD_EXTRA__
     </div>
     <div class="equip-tools" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
       <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; flex:1;">
-        <select id="fp-struct-select" aria-label="Select building for 2D floor plan" class="build-select" style="width:200px;" onchange="onFpStructLevelChange()"></select>
-        <select id="fp-level-select" aria-label="Select floor level" class="build-select" style="width:155px;" onchange="onFpStructLevelChange()">
+        <select id="fp-struct-select" aria-label="Select building for 2D floor plan" class="build-select" style="width:242px;" onchange="onFpStructLevelChange()"></select>
+        <select id="fp-level-select" aria-label="Select floor level" class="build-select" style="width:184px;" onchange="onFpStructLevelChange()">
           <option value="L1">Main Floor (L1)</option>
           <option value="L2">Second Floor (L2)</option>
           <option value="ATTIC">Attic / Loft</option>

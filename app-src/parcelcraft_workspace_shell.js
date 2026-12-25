@@ -50,8 +50,8 @@
     },
     properties: {
       id: "properties",
-      label: "Properties",
-      title: "Properties",
+      label: "Property",
+      title: "Property",
       modalId: "property-modal",
       railBtnId: "tab-btn-property",
       renderFnName: "renderPropertyHubModal"
@@ -398,7 +398,8 @@
   }
 
   function setActiveWorkspace(wsId, opts) {
-    const targetId = WORKSPACES[wsId] ? wsId : "3d";
+    const aliasId = wsId === "property" ? "properties" : wsId;
+    const targetId = WORKSPACES[aliasId] ? aliasId : "3d";
     const prevId = activeWorkspaceId;
     const ws = WORKSPACES[targetId];
     const options = opts || {};

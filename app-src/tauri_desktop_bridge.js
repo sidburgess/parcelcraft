@@ -502,6 +502,7 @@
     } finally {
       PV_STATE.loading = false;
       renderPhotoVaultGrid();
+      if (typeof window.__refreshLibraryVaultView === "function") window.__refreshLibraryVaultView();
     }
   }
 
@@ -1290,7 +1291,7 @@
     if (!sumEl) return null;
     const diag = typeof window.getParcelCraftDiagnostics === "function"
       ? window.getParcelCraftDiagnostics()
-      : { version: "7.1.0", structureCount: 0, roomCount: 0, scenarioCount: 0, lastFrameMs: 0, frameCount: 0, renderErrors: 0 };
+      : { version: "7.2.0", structureCount: 0, roomCount: 0, scenarioCount: 0, lastFrameMs: 0, frameCount: 0, renderErrors: 0 };
     if (!hasTauri) {
       if (badgeEl) {
         badgeEl.textContent = diag.renderErrors === 0 ? "Healthy" : `${diag.renderErrors} Render Warn`;
@@ -1661,6 +1662,7 @@
     } finally {
       DV_STATE.loading = false;
       renderDocVaultList();
+      if (typeof window.__refreshLibraryVaultView === "function") window.__refreshLibraryVaultView();
     }
   }
 
@@ -1684,10 +1686,16 @@
     const keywords = ["furnace", "water", "panel", "generator", "well", "garage", "softener", "dryer", "washer", "heater", "dehumidifier", "roof", "septic"];
     const combined = `${code || ""} ${name || ""}`.toLowerCase();
     const hitKw = keywords.find((kw) => combined.includes(kw)) || "";
-    DV_STATE.category = hitKw ? "ALL" : "Manuals";
+    const targetCat = hitKw ? "ALL" : "Manuals";
+    DV_STATE.category = targetCat;
     DV_STATE.query = hitKw;
     const inp = document.getElementById("doc-vault-search");
     if (inp) inp.value = hitKw;
+    if (typeof getActiveWorkspace === "function" && getActiveWorkspace() !== "3d" && typeof openFieldDocsModal === "function") {
+      if (typeof setFdocDocsFilterUI === "function") setFdocDocsFilterUI(targetCat, hitKw);
+      openFieldDocsModal("docs");
+      return;
+    }
     if (typeof state !== "undefined" && state.leftTab !== "docs" && typeof setLeftTab === "function") {
       setLeftTab("docs");
     } else {
@@ -1696,6 +1704,15 @@
   };
   window.openWorkspaceDocByPath = (relPath) => invoke("open_workspace_file", { relPath }).catch(() => {});
   window.revealWorkspaceDocByPath = (relPath) => invoke("reveal_workspace_file", { relPath }).catch(() => {});
+  window.__pcMediaVaultBridge = {
+    hasTauri,
+    getPhotosState: () => PV_STATE,
+    getDocsState: () => DV_STATE,
+    refreshPhotoVault,
+    refreshDocVault,
+    openPhotoLightbox,
+    readPhotoDataUrl
+  };
 
   if (!Array.isArray(window.__customBookmarks)) {
     if (hasTauri) {
