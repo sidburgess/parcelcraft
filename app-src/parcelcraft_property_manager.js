@@ -173,6 +173,9 @@ function resetAllInMemoryPropertyState(opts = {}) {
   root.GROUND_JPG_B64 = "";
   if (opts && opts.clearRegistry) {
     root.__registeredProperties = [];
+    if (typeof root.resetStartupAndWhatsNewInMemoryState === "function") {
+      try { root.resetStartupAndWhatsNewInMemoryState(); } catch (e) {}
+    }
   }
   if (typeof SCEN_STATE !== "undefined" && SCEN_STATE) {
     SCEN_STATE.scenarios = (typeof createBaselineOnlyScenarios === "function" && isDesk)
@@ -872,6 +875,13 @@ function _renderPropSwitchTab(body, prof) {
             <button type="button" class="btn-secondary" onclick="exportFullPropertyBundleUI()">Save backup file</button>
             <button type="button" class="btn-secondary" onclick="if(typeof savePropertyBundleAsUI==='function') savePropertyBundleAsUI(); else exportFullPropertyBundleUI();">Save backup as…</button>
           </div>
+        </div>
+        <div class="pc-set-row">
+          <div class="pc-set-text">
+            <div class="pc-set-label">Feature overview</div>
+            <p class="pc-set-desc">Walk through ParcelCraft&#39;s 3D modeling, utilities, renovation ROI, seasonal planners, and exports.</p>
+          </div>
+          <div class="pc-set-control"><button type="button" class="btn-secondary" onclick="if(typeof openStartupFeatureTour==='function')openStartupFeatureTour(0, { manual: true });">Open feature overview</button></div>
         </div>
         <div class="pc-set-row">
           <div class="pc-set-text">

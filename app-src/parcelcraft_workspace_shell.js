@@ -103,6 +103,22 @@
       modalId: "cmd-modal",
       railBtnId: null,
       renderFnName: null
+    },
+    welcome: {
+      id: "welcome",
+      label: "Feature overview",
+      title: "Feature Overview",
+      modalId: "startup-tour-modal",
+      railBtnId: null,
+      renderFnName: "renderStartupFeatureTour"
+    },
+    whatsnew: {
+      id: "whatsnew",
+      label: "What's new",
+      title: "What's New",
+      modalId: "whats-new-modal",
+      railBtnId: null,
+      renderFnName: "renderWhatsNewModal"
     }
   };
 

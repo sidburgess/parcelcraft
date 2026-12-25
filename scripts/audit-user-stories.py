@@ -86,6 +86,8 @@ ALL_39_VIEWS = [
     ("Library -> Report", "setFieldDocsTab('binder'); setActiveWorkspace('library');"),
     ("Help -> Guides", "openGuidesModal();"),
     ("Settings -> All sections", "openDesktopSettingsModal('appearance');"),
+    ("Welcome -> Startup Feature Overview", "openStartupFeatureTour(0, { manual: true });"),
+    ("Updates -> What's New Center", "openWhatsNewModal('All');"),
 ]
 
 
@@ -716,6 +718,98 @@ def run_audit(screenshots_dir: Path | None = None):
             e2e_passed += 1
             print("  PASS: E2E-10 — 1024x768 x 3 Themes x Simple/Pro x Standard/Large + keyboard step-back & listbox focus")
 
+            # E2E-13: Startup Feature Overview Wizard + Settings Trigger & Illustrated What's New Notification Center
+            page.set_viewport_size({"width": 1366, "height": 840})
+            page.evaluate("""() => {
+              document.documentElement.classList.remove('high-contrast');
+              document.documentElement.classList.add('light');
+              setTextScaleUI('standard');
+              setUxMode('simple');
+            }""")
+            e2e13 = page.evaluate("""() => {
+              // 1. Launch Startup Feature Overview from Settings -> General
+              openDesktopSettingsModal('general');
+              const setTourBtn = document.getElementById('btn-settings-feature-tour');
+              const setTourChk = document.getElementById('set-show-startup-tour');
+              if (!setTourBtn || !setTourChk) return { ok: false, reason: 'missing_settings_controls' };
+
+              openStartupFeatureTour(0, { manual: true });
+              const step1Title = document.querySelector('#stour-body .pc-stour-heading')?.textContent || '';
+              const hasStep1Svg = Boolean(document.querySelector('#stour-body svg'));
+              stepStartupTourUI(2); // Jump to Step 3 (Projects & appraisal ROI)
+              const step3Title = document.querySelector('#stour-body .pc-stour-heading')?.textContent || '';
+              const hasStep3Svg = Boolean(document.querySelector('#stour-body svg'));
+
+              // Toggle "Show feature overview on future startups" ON then OFF
+              onToggleStartupTourRepeatUI(true);
+              const autoWhenEnabled = shouldAutoOpenStartupTour();
+              onToggleStartupTourRepeatUI(false);
+              const autoAfterSeen = shouldAutoOpenStartupTour();
+              closeStartupFeatureTour({ returnToPrevious: true });
+
+              // 2. Open What's New Notification Center from top-bar #btn-whats-new
+              syncWhatsNewBadgeUI();
+              const unreadBefore = getWhatsNewUnreadCount();
+              const bellDotBefore = document.getElementById('whats-new-unread-dot')?.style.display;
+              openWhatsNewModal('All');
+              const cardCountAll = document.querySelectorAll('#whats-new-body .pc-wn-card').length;
+              const svgCountAll = document.querySelectorAll('#whats-new-body .pc-wn-figure svg').length;
+
+              // Filter by Land category
+              setWhatsNewFilterUI('Land');
+              const cardCountLand = document.querySelectorAll('#whats-new-body .pc-wn-card').length;
+
+              // Deep-link launch to Appraisal ROI marks that card read and opens Projects
+              launchWhatsNewFeatureUI('wn-v760-urar-appraisal');
+              const wsAfterLaunch = getActiveWorkspace();
+              const unreadAfterOne = getWhatsNewUnreadCount();
+
+              // Mark all read clears top-bar unread indicator dot
+              openWhatsNewModal('All');
+              markAllWhatsNewReadUI();
+              const unreadAfterAll = getWhatsNewUnreadCount();
+              const bellDotAfter = document.getElementById('whats-new-unread-dot')?.style.display;
+              closeWhatsNewModal();
+
+              return {
+                ok: true,
+                step1Title,
+                hasStep1Svg,
+                step3Title,
+                hasStep3Svg,
+                autoWhenEnabled,
+                autoAfterSeen,
+                unreadBefore,
+                bellDotBefore,
+                cardCountAll,
+                svgCountAll,
+                cardCountLand,
+                wsAfterLaunch,
+                unreadAfterOne,
+                unreadAfterAll,
+                bellDotAfter
+              };
+            }""")
+            assert (
+                e2e13["ok"]
+                and e2e13["hasStep1Svg"]
+                and e2e13["hasStep3Svg"]
+                and "appraisal" in e2e13["step3Title"].lower()
+                and e2e13["autoWhenEnabled"] is True
+                and e2e13["autoAfterSeen"] is False
+                and e2e13["unreadBefore"] >= 6
+                and e2e13["bellDotBefore"] == "block"
+                and e2e13["cardCountAll"] == 8
+                and e2e13["svgCountAll"] == 8
+                and e2e13["cardCountLand"] == 3
+                and e2e13["wsAfterLaunch"] == "projects"
+                and e2e13["unreadAfterOne"] == e2e13["unreadBefore"] - 1
+                and e2e13["unreadAfterAll"] == 0
+                and e2e13["bellDotAfter"] == "none"
+            ), f"E2E-13 failed: {e2e13}"
+            e2e_passed += 1
+            print("  PASS: E2E-13 — Startup Feature Overview (5 visual chapters, smart hide/repeat, Settings trigger) & What's New gallery")
+
             if console_errors:
                 failures.extend([f"Console error: {e}" for e in console_errors])
             if page_errors:
@@ -731,7 +825,7 @@ def run_audit(screenshots_dir: Path | None = None):
             print(f"  FAIL: {f}", file=sys.stderr)
         sys.exit(1)
 
-    print(f"\nUser story & 7-gate Chromium audit summary: {len(ALL_39_VIEWS)} / {len(ALL_39_VIEWS)} views clean, {e2e_passed} / 12 compound E2E journeys passed, 0 runtime errors.")
+    print(f"\nUser story & 7-gate Chromium audit summary: {len(ALL_39_VIEWS)} / {len(ALL_39_VIEWS)} views clean, {e2e_passed} / 13 compound E2E journeys passed, 0 runtime errors.")
 
 
 if __name__ == "__main__":

@@ -507,9 +507,11 @@ function updateSearchResults(qRaw) {
     { wsId: "library", title: "Library", sub: "Photos, documents, field notes, checklist, and printable property report" },
     { wsId: "settings", title: "Settings", sub: "Appearance, units, estimates, backups, local AI, updates, and privacy" },
     { wsId: "help", title: "Help", sub: "Step-by-step guides, spotlight tour, and keyboard shortcuts" },
+    { wsId: "welcome", title: "Feature overview", sub: "Visual startup tour of 3D modeling, utilities, project ROI, seasonal tools, and exports" },
+    { wsId: "whatsnew", title: "What's new", sub: "Illustrated release notifications, diagrams, and direct links to recent features" },
     { wsId: "assistant", title: "Assistant", sub: "Offline local AI helper for drafting projects, notes, and summaries" }
   ].forEach(pg => {
-    if (!q || `${pg.wsId} ${pg.title} ${pg.sub} page workspace open go to`.toLowerCase().includes(q)) {
+    if (!q || `${pg.wsId} ${pg.title} ${pg.sub} page workspace open go to startup tour release notes notifications updates`.toLowerCase().includes(q)) {
       list.push({ kind: "workspace", wsId: pg.wsId, cat: "Page", title: pg.title, sub: pg.sub });
     }
   });

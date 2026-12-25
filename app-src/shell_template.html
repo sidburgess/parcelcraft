@@ -930,7 +930,8 @@ __HEAD_EXTRA__
     html.text-large #preset-picker-btn { max-width: 92px; }
     html.text-large #scenario-picker-btn { max-width: 106px; }
     html.text-large .brand-pill { max-width: 92px; padding: 0 6px; font-size: 12px; }
-    .search-trigger { padding: 0 6px; }
+    .search-trigger { padding: 0 7px; }
+    .search-trigger .search-trigger-lbl,
     .search-trigger .kbd-tag { display: none; }
     #btn-ai-assistant-fab span { display: none; }
     :root { --sidebar-w: 188px; }
@@ -1651,6 +1652,110 @@ __HEAD_EXTRA__
     .pc-bus-spine { display: none; }
     .pc-bus-ckt-r { text-align: left; align-items: flex-start; order: 4; }
   }
+  .whats-new-btn { position: relative; }
+  .whats-new-dot {
+    position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 999px;
+    background: var(--accent-sky); box-shadow: 0 0 0 2px var(--surface-sidebar, var(--background));
+    pointer-events: none;
+  }
+  html.high-contrast .whats-new-dot { background: #facc15; }
+  .pc-stour-stage {
+    display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 22px;
+    padding: 20px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface-card, var(--card)); align-items: stretch;
+  }
+  .pc-stour-visual {
+    display: flex; flex-direction: column; gap: 10px; min-width: 0;
+  }
+  .pc-stour-svg-frame {
+    border-radius: 8px; border: 1px solid var(--border-subtle, var(--border));
+    background: var(--surface-subtle, var(--background)); padding: 10px;
+    display: flex; align-items: center; justify-content: center; min-height: 210px;
+  }
+  .pc-stour-caption {
+    font-size: var(--pc-fs-xs); color: var(--muted-foreground); line-height: 1.45; text-wrap: pretty;
+  }
+  .pc-stour-copy {
+    display: flex; flex-direction: column; gap: 12px; min-width: 0;
+  }
+  .pc-stour-heading {
+    margin: 0; font-size: var(--pc-fs-lg); font-weight: 600; letter-spacing: -0.02em;
+    color: var(--foreground); line-height: 1.25; text-wrap: balance;
+  }
+  .pc-stour-lead {
+    margin: 0; font-size: var(--pc-fs-sm); color: var(--muted-foreground);
+    line-height: 1.55; max-width: 66ch; text-wrap: pretty;
+  }
+  .pc-stour-points {
+    display: flex; flex-direction: column; gap: 10px; margin-top: 2px;
+  }
+  .pc-stour-point {
+    display: grid; grid-template-columns: 8px minmax(0, 1fr); gap: 10px; align-items: start;
+  }
+  .pc-stour-point-dot {
+    width: 6px; height: 6px; border-radius: 999px; background: var(--accent-sky); margin-top: 6px;
+  }
+  .pc-stour-point-title {
+    font-size: var(--pc-fs-sm); font-weight: 600; color: var(--foreground); line-height: 1.35;
+  }
+  .pc-stour-point-desc {
+    font-size: var(--pc-fs-xs); color: var(--muted-foreground); line-height: 1.45; text-wrap: pretty;
+  }
+  .pc-stour-pref-wrap {
+    display: flex; flex-direction: column; gap: 2px; min-width: 0;
+  }
+  .pc-stour-pref-label {
+    display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+    font-size: var(--pc-fs-sm); font-weight: 500; color: var(--foreground);
+  }
+  .pc-stour-pref-hint {
+    font-size: var(--pc-fs-xs); color: var(--muted-foreground); padding-left: 24px;
+  }
+  .pc-stour-actions {
+    display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .stour-chapter-btn[data-done="true"]:not([data-active="true"]) {
+    color: var(--foreground);
+  }
+  .pc-wn-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px;
+  }
+  .pc-wn-card {
+    display: flex; flex-direction: column; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface-card, var(--card)); overflow: hidden; min-width: 0;
+  }
+  .pc-wn-card[data-unread="true"] {
+    border-color: var(--accent-sky);
+  }
+  .pc-wn-figure {
+    background: var(--surface-subtle, var(--background)); border-bottom: 1px solid var(--border-subtle, var(--border));
+    padding: 10px 12px; display: flex; align-items: center; justify-content: center;
+  }
+  .pc-wn-body {
+    padding: 14px 16px 10px 16px; display: flex; flex-direction: column; gap: 8px; flex: 1;
+  }
+  .pc-wn-meta {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  }
+  .pc-wn-title {
+    margin: 0; font-size: var(--pc-fs-md); font-weight: 600; letter-spacing: -0.01em;
+    color: var(--foreground); line-height: 1.3; text-wrap: balance;
+  }
+  .pc-wn-desc {
+    margin: 0; font-size: var(--pc-fs-sm); color: var(--muted-foreground); line-height: 1.5; text-wrap: pretty;
+  }
+  .pc-wn-points {
+    margin: 2px 0 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px;
+    font-size: var(--pc-fs-xs); color: var(--foreground); line-height: 1.45;
+  }
+  .pc-wn-foot {
+    padding: 10px 16px 14px 16px; border-top: 1px solid var(--border-subtle, var(--border));
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  }
+  @media (max-width: 960px) {
+    .pc-stour-stage { grid-template-columns: minmax(0, 1fr); padding: 14px; }
+    .pc-wn-grid { grid-template-columns: minmax(0, 1fr); }
+  }
 </style>
 </head>
 <body>
@@ -1765,6 +1870,10 @@ __HEAD_EXTRA__
       <button id="btn-ai-assistant-fab" type="button" class="hdr-btn ai-fab" onclick="toggleAiAssistantModal()" aria-label="Local AI Assistant" title="Open Offline Local AI Assistant (Ctrl+J)">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"/></svg>
         <span>Assistant</span>
+      </button>
+      <button id="btn-whats-new" type="button" class="hdr-btn hdr-icon-btn whats-new-btn" onclick="openWhatsNewModal()" aria-label="What&#39;s new" data-tip="What&#39;s new">
+        <svg class="pc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span id="whats-new-unread-dot" class="whats-new-dot" aria-hidden="true"></span>
       </button>
       <button id="btn-ux-mode" onclick="toggleUxModeUI()" class="hdr-btn" title="Switch between clean Simple Mode (plain English) and Pro / Engineering Mode">Simple</button>
       __THEME_BTN__
@@ -2622,6 +2731,14 @@ __HEAD_EXTRA__
                 <h3 class="pc-set-group-title">Getting started</h3>
                 <div class="pc-set-card">
                   <div class="pc-set-row">
+                    <div class="pc-set-text"><div class="pc-set-label">Feature overview</div><p class="pc-set-desc">Tour ParcelCraft&#39;s 3D modeling, underground utilities, renovation ROI, seasonal planners, and open exports.</p></div>
+                    <div class="pc-set-control"><button id="btn-settings-feature-tour" type="button" onclick="openStartupFeatureTour(0, { manual: true })" class="btn-secondary">Open feature overview</button></div>
+                  </div>
+                  <div class="pc-set-row">
+                    <div class="pc-set-text"><label class="pc-set-label" for="set-show-startup-tour">Show feature overview on startup</label><p class="pc-set-desc">Open the feature overview automatically each time ParcelCraft starts. By default, it appears once on your first visit.</p></div>
+                    <div class="pc-set-control"><input id="set-show-startup-tour" type="checkbox" class="pc-check" onchange="onToggleShowStartupTourSettingUI(this.checked)" /></div>
+                  </div>
+                  <div class="pc-set-row">
                     <div class="pc-set-text"><div class="pc-set-label">Setup wizard</div><p class="pc-set-desc">Walk through naming your property, setting land size, and adding starter buildings.</p></div>
                     <div class="pc-set-control"><button type="button" onclick="openOnboardingWizard(0)" class="btn-secondary">Run setup wizard</button></div>
                   </div>
@@ -2867,6 +2984,13 @@ __HEAD_EXTRA__
                     <button id="btn-check-update" type="button" onclick="checkAppUpdateUI(false)" class="btn-secondary">Check for updates</button>
                     <button id="btn-install-update" type="button" onclick="installAppUpdateUI()" class="btn-primary" style="display:none;">Install and restart</button>
                   </div>
+                </div>
+                <div class="pc-set-row">
+                  <div class="pc-set-text">
+                    <div class="pc-set-label">What&#39;s new<span id="set-whats-new-badge" class="pc-status-tag">New</span></div>
+                    <p class="pc-set-desc">Browse recent feature releases with visual diagrams and direct links to try each tool.</p>
+                  </div>
+                  <div class="pc-set-control"><button id="btn-settings-whats-new" type="button" onclick="openWhatsNewModal()" class="btn-secondary">View what&#39;s new</button></div>
                 </div>
                 <div class="pc-set-row">
                   <div class="pc-set-text">
@@ -3177,8 +3301,10 @@ __HEAD_EXTRA__
         </div>
         <div class="ws-sub">Step-by-step walkthroughs, tips, and shortcuts</div>
       </div>
-      <div style="display:flex; align-items:center; gap:8px;">
-        <button id="btn-start-spotlight" class="btn-primary" onclick="startSpotlightTour(0)">Start interactive tour</button>
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <button id="btn-help-feature-overview" type="button" class="btn-secondary" onclick="openStartupFeatureTour(0, { manual: true })">Feature overview</button>
+        <button id="btn-help-whats-new" type="button" class="btn-secondary" onclick="openWhatsNewModal()">What&#39;s new</button>
+        <button id="btn-start-spotlight" type="button" class="btn-primary" onclick="startSpotlightTour(0)">Start interactive tour</button>
       </div>
     </div>
     <div class="guide-layout">
@@ -3218,6 +3344,61 @@ __HEAD_EXTRA__
 <div id="setup-checklist-wrap" class="setup-checklist-wrap" style="display:none;">
   <div id="setup-checklist-card" class="setup-checklist-card"></div>
   <button id="setup-checklist-pill" class="setup-checklist-pill" onclick="toggleSetupChecklistOpen()" title="Open your step-by-step property setup checklist">Setup progress: 0 / 6</button>
+</div>
+
+<!-- Pre-Setup Guided Feature Overview Page -->
+<div id="startup-tour-modal" class="cmd-backdrop ws-page" role="dialog" aria-modal="true" aria-label="Welcome to ParcelCraft">
+  <div class="equip-box">
+    <div class="equip-hdr">
+      <div>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <span class="ws-title">Welcome to ParcelCraft</span>
+          <span class="pc-status-tag">Feature overview</span>
+        </div>
+        <div class="ws-sub">See how 3D land modeling, underground utilities, renovation ROI, seasonal care, and backups work together before you begin</div>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <button id="btn-stour-skip-top" type="button" class="btn-secondary" onclick="skipStartupTourToSetupUI()">Skip overview</button>
+      </div>
+    </div>
+    <div class="equip-tools" style="padding-bottom:0;">
+      <div id="stour-steps-bar" class="seg-bar" role="tablist" aria-label="Feature overview chapters" style="flex-wrap:wrap;"></div>
+    </div>
+    <div class="equip-list" style="overscroll-behavior:contain;">
+      <div class="pc-container">
+        <div id="stour-body" style="display:flex; flex-direction:column; gap:16px;"></div>
+        <div id="stour-footer" style="margin-top:16px; padding:14px 0 4px 0; border-top:1px solid var(--border-subtle, var(--border)); display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Illustrated What's New & Feature Rollout Notification Center -->
+<div id="whats-new-modal" class="cmd-backdrop ws-page" role="dialog" aria-modal="true" aria-label="What&#39;s new">
+  <div class="equip-box">
+    <div class="equip-hdr">
+      <div>
+        <button type="button" class="pc-back-link" onclick="closeWhatsNewModal()">&larr; Back</button>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <span class="ws-title">What&#39;s new</span>
+          <span id="wn-unread-summary" class="pc-status-tag">Updates</span>
+        </div>
+        <div class="ws-sub">Recent capabilities rolled out in ParcelCraft, complete with architectural diagrams and direct links</div>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <button id="btn-wn-open-tour" type="button" class="btn-secondary" onclick="openStartupFeatureTour(0, { manual: true })">Feature overview</button>
+        <button id="btn-wn-mark-all" type="button" class="btn-primary" onclick="markAllWhatsNewReadUI()">Mark all as read</button>
+      </div>
+    </div>
+    <div class="equip-tools" style="padding-bottom:0;">
+      <div id="wn-filter-bar" class="seg-bar" style="flex-wrap:wrap;"></div>
+    </div>
+    <div class="equip-list" style="overscroll-behavior:contain;">
+      <div class="pc-container">
+        <div id="whats-new-body"></div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <!-- 4-Step First-Run Guided Setup Page -->

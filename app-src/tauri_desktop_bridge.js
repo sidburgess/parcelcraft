@@ -843,6 +843,14 @@
     if (rateEl) rateEl.value = String(cfg.defaultLaborRate !== undefined ? cfg.defaultLaborRate : 0);
     if (unitsEl) unitsEl.value = cfg.preferredUnits === "metric" ? "metric" : "imperial";
     if (retEl) retEl.value = String(Math.max(3, Math.min(200, Math.round(Number(cfg.backupRetention) || 20))));
+    const tourChkEl = document.getElementById("set-show-startup-tour");
+    if (tourChkEl) {
+      const tourSt = typeof window.getStartupTourState === "function" ? window.getStartupTourState() : null;
+      tourChkEl.checked = Boolean(tourSt ? tourSt.showOnStartup : cfg.showStartupOverview);
+    }
+    if (typeof window.syncWhatsNewBadgeUI === "function") {
+      window.syncWhatsNewBadgeUI();
+    }
     const verEl = document.getElementById("set-app-version");
     const localVer = window.__PARCELCRAFT_BUILD_VERSION || "3.5.0";
     if (verEl) verEl.textContent = `v${localVer}`;
@@ -1194,10 +1202,13 @@
     const rateEl = document.getElementById("set-default-labor-rate");
     const unitsEl = document.getElementById("set-units");
     const retEl = document.getElementById("set-backup-retention");
+    const tourChkEl = document.getElementById("set-show-startup-tour");
+    const prevCfg = window.__desktopAppSettings || {};
 
     const contNum = parseFloat(contEl ? contEl.value : "15");
     const rateNum = parseFloat(rateEl ? rateEl.value : "0");
     const retNum = parseInt(retEl ? retEl.value : "20", 10);
+    const showStartupOverview = tourChkEl ? Boolean(tourChkEl.checked) : Boolean(prevCfg.showStartupOverview);
     const nextCfg = {
       workspacePath: (pathEl && pathEl.value.trim()) || "",
       theme: normalizeThemeName(themeEl ? themeEl.value : "light"),
@@ -1210,8 +1221,14 @@
       backupDestinationDir: (destDirEl && destDirEl.value.trim()) || "",
       defaultLaborRate: Number.isFinite(rateNum) ? Math.max(0, Math.min(500, rateNum)) : 0,
       preferredUnits: unitsEl && unitsEl.value === "metric" ? "metric" : "imperial",
-      backupRetention: Number.isFinite(retNum) ? Math.max(3, Math.min(200, retNum)) : 20
+      backupRetention: Number.isFinite(retNum) ? Math.max(3, Math.min(200, retNum)) : 20,
+      showStartupOverview,
+      startupOverviewCompleted: Boolean(prevCfg.startupOverviewCompleted || showStartupOverview),
+      lastSeenWhatsNewVersion: String(prevCfg.lastSeenWhatsNewVersion || "")
     };
+    if (typeof window.onToggleShowStartupTourSettingUI === "function" && tourChkEl) {
+      window.onToggleShowStartupTourSettingUI(showStartupOverview);
+    }
 
     try { localStorage.setItem(APP_SETTINGS_LS_KEY, JSON.stringify(nextCfg)); } catch (e) {}
 
@@ -1377,7 +1394,7 @@
     if (!sumEl) return null;
     const diag = typeof window.getParcelCraftDiagnostics === "function"
       ? window.getParcelCraftDiagnostics()
-      : { version: "7.6.0", structureCount: 0, roomCount: 0, scenarioCount: 0, lastFrameMs: 0, frameCount: 0, renderErrors: 0 };
+      : { version: "7.7.0", structureCount: 0, roomCount: 0, scenarioCount: 0, lastFrameMs: 0, frameCount: 0, renderErrors: 0 };
     if (!hasTauri) {
       if (badgeEl) {
         badgeEl.textContent = diag.renderErrors === 0 ? "Healthy" : `${diag.renderErrors} Render Warn`;

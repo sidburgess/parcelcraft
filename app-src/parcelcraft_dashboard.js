@@ -496,11 +496,12 @@ function renderDashboardModal() {
     ? `<div class="pc-set-callout" role="status" style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; padding:10px 14px;">
         <span style="font-size:var(--pc-fs-sm); color:var(--foreground);"><strong>Viewing sample property</strong> — Set up your own parcel or load a saved property file (.json) anytime.</span>
         <div style="display:inline-flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <button type="button" class="btn-secondary" onclick="if(typeof openStartupFeatureTour==='function') openStartupFeatureTour(0, { manual: true });">Feature overview</button>
           <button type="button" class="btn-secondary" onclick="if(typeof openOnboardingWizard==='function') openOnboardingWizard(0);">Set up my property</button>
           <button type="button" class="pc-btn-ghost" onclick="dismissHomeSampleCalloutUI()">Dismiss</button>
         </div>
       </div>`
-    : "";
+    : (typeof renderHomeWhatsNewCalloutHtml === "function" ? renderHomeWhatsNewCalloutHtml() : "");
 
   // Spatial Building Footprint Strip — proportional mini architectural plan silhouettes
   const structs = typeof getPropertyStructuresList === "function" ? (getPropertyStructuresList() || []) : [];

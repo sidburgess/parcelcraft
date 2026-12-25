@@ -379,6 +379,9 @@ function closeOnboardingWizard(markDone = true) {
   if (typeof window !== "undefined") {
     window.__pcLastWipeSummary = null;
   }
+  if (typeof closeStartupFeatureTour === "function" && typeof getActiveWorkspace === "function" && getActiveWorkspace() === "welcome") {
+    closeStartupFeatureTour({ markSeen: markDone, returnToPrevious: true });
+  }
   if (typeof goBackWorkspace === "function" && typeof getActiveWorkspace === "function" && getActiveWorkspace() === "setup") {
     goBackWorkspace("3d");
   } else {
@@ -752,8 +755,9 @@ function renderOnboardingWizard() {
       </div>` : "";
     bodyEl.innerHTML = `
       ${wipeBannerHtml}
-      <div style="font-size:var(--pc-fs-sm); color:var(--muted-foreground);">
-        Choose how you want to set up your property workspace. Everything stays stored locally on your computer.
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; font-size:var(--pc-fs-sm); color:var(--muted-foreground);">
+        <span>Choose how you want to set up your property workspace. Everything stays stored locally on your computer.</span>
+        <button type="button" class="pc-btn-ghost" onclick="if(typeof openStartupFeatureTour==='function') openStartupFeatureTour(0, { manual: true });">View feature overview &rarr;</button>
       </div>
       <div class="onb-grid-2">
         <button type="button" class="onb-card" style="padding:18px 20px; gap:8px;" data-selected="${_onbDraft.landMode !== 'deed'}" onclick="_onbDraft.landMode='preset'; setOnboardingStep(1)">
@@ -1332,7 +1336,12 @@ if (typeof window !== "undefined") {
         applyUxModeToDom(getUxMode());
         applyTextScaleToDom(getTextScale());
         renderSetupChecklistUI();
-        if (shouldAutoOpenOnboarding()) openOnboardingWizard(0);
+        if (typeof syncWhatsNewBadgeUI === "function") syncWhatsNewBadgeUI();
+        if (typeof shouldAutoOpenStartupTour === "function" && shouldAutoOpenStartupTour() && typeof openStartupFeatureTour === "function") {
+          openStartupFeatureTour(0, { manual: false });
+        } else if (shouldAutoOpenOnboarding()) {
+          openOnboardingWizard(0);
+        }
       } catch (e) {}
     }, 120);
   }

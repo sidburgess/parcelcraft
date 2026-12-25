@@ -1031,6 +1031,24 @@ window.addEventListener("keydown", e => {
     }
     return;
   }
+  const stourModal = document.getElementById("startup-tour-modal");
+  if (stourModal && stourModal.style.display === "flex") {
+    if (e.key === "Escape" && typeof skipStartupTourToSetupUI === "function") {
+      skipStartupTourToSetupUI();
+    } else if (!typing && e.key === "ArrowRight" && typeof stepStartupTourUI === "function") {
+      e.preventDefault();
+      stepStartupTourUI(1);
+    } else if (!typing && e.key === "ArrowLeft" && typeof stepStartupTourUI === "function") {
+      e.preventDefault();
+      stepStartupTourUI(-1);
+    }
+    return;
+  }
+  const wnModal = document.getElementById("whats-new-modal");
+  if (wnModal && wnModal.style.display === "flex") {
+    if (e.key === "Escape" && typeof closeWhatsNewModal === "function") closeWhatsNewModal();
+    return;
+  }
   const onbModal = document.getElementById("onboarding-modal");
   if (onbModal && onbModal.style.display === "flex") {
     if (e.key === "Escape" && typeof closeOnboardingWizard === "function") closeOnboardingWizard(false);

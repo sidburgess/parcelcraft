@@ -128,6 +128,12 @@ pub struct AppSettings {
     pub preferred_units: String,
     #[serde(default = "default_backup_retention")]
     pub backup_retention: usize,
+    #[serde(default)]
+    pub show_startup_overview: bool,
+    #[serde(default)]
+    pub startup_overview_completed: bool,
+    #[serde(default)]
+    pub last_seen_whats_new_version: String,
 }
 
 fn default_theme_str() -> String { "light".to_string() }
@@ -163,6 +169,9 @@ impl Default for AppSettings {
             default_labor_rate: 0.0,
             preferred_units: default_units_str(),
             backup_retention: default_backup_retention(),
+            show_startup_overview: false,
+            startup_overview_completed: false,
+            last_seen_whats_new_version: String::new(),
         }
     }
 }
@@ -288,6 +297,7 @@ pub fn sanitize_app_settings(mut s: AppSettings) -> AppSettings {
         "imperial".to_string()
     };
     s.backup_retention = s.backup_retention.clamp(3, 200);
+    s.last_seen_whats_new_version = s.last_seen_whats_new_version.trim().to_string();
     s
 }
 
@@ -333,6 +343,20 @@ pub fn load_app_settings_from_registry(reg_path: &Path) -> AppSettings {
         .flatten()
         .and_then(|v| v.parse::<usize>().ok())
         .unwrap_or_else(default_backup_retention);
+    let show_startup_overview = get_pref_db(&conn, "show_startup_overview")
+        .ok()
+        .flatten()
+        .map(|v| v == "true")
+        .unwrap_or(false);
+    let startup_overview_completed = get_pref_db(&conn, "startup_overview_completed")
+        .ok()
+        .flatten()
+        .map(|v| v == "true")
+        .unwrap_or(false);
+    let last_seen_whats_new_version = get_pref_db(&conn, "last_seen_whats_new_version")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
     sanitize_app_settings(AppSettings {
         workspace_path: active_ws,
         theme,
@@ -346,6 +370,9 @@ pub fn load_app_settings_from_registry(reg_path: &Path) -> AppSettings {
         default_labor_rate,
         preferred_units,
         backup_retention,
+        show_startup_overview,
+        startup_overview_completed,
+        last_seen_whats_new_version,
     })
 }
 
@@ -367,6 +394,17 @@ pub fn save_app_settings_to_registry(reg_path: &Path, settings: &AppSettings) ->
     set_pref_db(&conn, "default_labor_rate", &format!("{:.2}", clean.default_labor_rate))?;
     set_pref_db(&conn, "preferred_units", &clean.preferred_units)?;
     set_pref_db(&conn, "backup_retention", &clean.backup_retention.to_string())?;
+    set_pref_db(
+        &conn,
+        "show_startup_overview",
+        if clean.show_startup_overview { "true" } else { "false" },
+    )?;
+    set_pref_db(
+        &conn,
+        "startup_overview_completed",
+        if clean.startup_overview_completed { "true" } else { "false" },
+    )?;
+    set_pref_db(&conn, "last_seen_whats_new_version", &clean.last_seen_whats_new_version)?;
     if !clean.workspace_path.is_empty() {
         let ws = PathBuf::from(&clean.workspace_path);
         let prop = register_property_db(reg_path, &ws, "", "", "", true)?;
@@ -3126,6 +3164,9 @@ mod tests {
                 theme: "light".to_string(),
                 contingency_pct: 22.5,
                 auto_watch_drive: false,
+                show_startup_overview: true,
+                startup_overview_completed: true,
+                last_seen_whats_new_version: "7.7.0".to_string(),
                 ..AppSettings::default()
             },
         )
@@ -3135,6 +3176,9 @@ mod tests {
         assert_eq!(reloaded.theme, "light");
         assert_eq!(reloaded.contingency_pct, 22.5);
         assert_eq!(reloaded.auto_watch_drive, false);
+        assert_eq!(reloaded.show_startup_overview, true);
+        assert_eq!(reloaded.startup_overview_completed, true);
+        assert_eq!(reloaded.last_seen_whats_new_version, "7.7.0");
         assert!(reloaded.workspace_path.ends_with("SampleLot"));
 
         let _ = fs::remove_dir_all(&tmp);
@@ -3297,6 +3341,7 @@ mod tests {
                 default_labor_rate: 75.0,
                 preferred_units: "metric".to_string(),
                 backup_retention: 12,
+                ..AppSettings::default()
             },
         )
         .unwrap();

@@ -12,6 +12,7 @@ const paramWorldPath = path.join(rootDir, "app-src", "parcelcraft_parametric_wor
 const srcPath = path.join(rootDir, "app-src", "parcelcraft_planner_scenarios.js");
 const guidesPath = path.join(rootDir, "app-src", "parcelcraft_guides_coach.js");
 const onbPath = path.join(rootDir, "app-src", "parcelcraft_onboarding_ux.js");
+const startupWnPath = path.join(rootDir, "app-src", "parcelcraft_startup_whatsnew.js");
 const visPath = path.join(rootDir, "app-src", "parcelcraft_visual_studio.js");
 const dashPath = path.join(rootDir, "app-src", "parcelcraft_dashboard.js");
 const wsPath = path.join(rootDir, "app-src", "parcelcraft_workspace_shell.js");
@@ -29,6 +30,7 @@ const paramWorldCode = fs.readFileSync(paramWorldPath, "utf8");
 const srcCode = fs.readFileSync(srcPath, "utf8");
 const guidesCode = fs.readFileSync(guidesPath, "utf8");
 const onbCode = fs.readFileSync(onbPath, "utf8");
+const startupWnCode = fs.readFileSync(startupWnPath, "utf8");
 const visCode = fs.readFileSync(visPath, "utf8");
 const dashCode = fs.readFileSync(dashPath, "utf8");
 const wsCode = fs.readFileSync(wsPath, "utf8");
@@ -135,6 +137,7 @@ function makeSandbox() {
   vm.runInContext(srcCode, sandbox, { filename: "parcelcraft_planner_scenarios.js" });
   vm.runInContext(guidesCode, sandbox, { filename: "parcelcraft_guides_coach.js" });
   vm.runInContext(onbCode, sandbox, { filename: "parcelcraft_onboarding_ux.js" });
+  vm.runInContext(startupWnCode, sandbox, { filename: "parcelcraft_startup_whatsnew.js" });
   vm.runInContext(visCode, sandbox, { filename: "parcelcraft_visual_studio.js" });
   vm.runInContext(dashCode, sandbox, { filename: "parcelcraft_dashboard.js" });
   vm.runInContext(wsCode, sandbox, { filename: "parcelcraft_workspace_shell.js" });
@@ -148,6 +151,7 @@ function makeSandbox() {
     winObj,
     interchangeApi: winObj.__pcInterchangeApi,
     appraisalPlowApi: winObj.__pcAppraisalPlowApi,
+    startupWhatsNewApi: winObj.__pcStartupWhatsNewApi,
     propApi: winObj.__pcPropertyApi,
     api: winObj.__pcScenarioApi,
     guidesApi: winObj.__pcGuidesApi,
@@ -2735,15 +2739,15 @@ check("120. Setup Wizard legal description intake & single/multi-page PDF deed s
   assert.equal(wizStructs.length, 2);
 });
 
-check("121. Keyboard arrow-key navigation & focus restoration for top-bar custom dropdowns + v7.6.0 version parity", () => {
+check("121. Keyboard arrow-key navigation & focus restoration for top-bar custom dropdowns + v7.7.0 version parity", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, "package.json"), "utf8"));
   const tauriConf = JSON.parse(fs.readFileSync(path.join(rootDir, "src-tauri", "tauri.conf.json"), "utf8"));
   const cargoToml = fs.readFileSync(path.join(rootDir, "src-tauri", "Cargo.toml"), "utf8");
   const bridgeSrc = fs.readFileSync(path.join(rootDir, "app-src", "tauri_desktop_bridge.js"), "utf8");
-  assert.equal(pkg.version, "7.6.0");
-  assert.equal(tauriConf.version, "7.6.0");
-  assert.match(cargoToml, /version\s*=\s*"7\.6\.0"/);
-  assert.match(bridgeSrc, /version:\s*"7\.6\.0"/);
+  assert.equal(pkg.version, "7.7.0");
+  assert.equal(tauriConf.version, "7.7.0");
+  assert.match(cargoToml, /version\s*=\s*"7\.7\.0"/);
+  assert.match(bridgeSrc, /version:\s*"7\.7\.0"/);
 
   const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
   assert.match(html, /id="preset-picker-wrap"[^>]*onkeydown="handleTopDropdownKeydown\(event, 'preset'\)"/);
@@ -4355,6 +4359,124 @@ await checkAsync("147. ST-0014 (ER-0005) Cloud & external backup destination fol
   assert.equal(savedAs.savedPath, "D:/CloudSync/ParcelCraftBackups/Bundle.json");
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 147 test groups passed.`);
+check("148. v7.7.0 Pre-setup Startup Feature Overview Wizard: 5 SVG chapters, skip, smart auto-hide after first visit, repeat toggle & Settings trigger", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  ["startup-tour-modal", "stour-steps-bar", "stour-body", "stour-footer", "btn-stour-skip-top", "btn-settings-feature-tour", "set-show-startup-tour", "btn-help-feature-overview"].forEach((id) => {
+    assert.ok(html.includes(`id="${id}"`), `Expected #${id} in shell_template.html`);
+  });
+
+  const sb = makeSandbox();
+  const domMap = new Map();
+  const getEl = (id) => {
+    if (!domMap.has(id)) {
+      domMap.set(id, { id, innerHTML: "", textContent: "", checked: false, disabled: false, style: { display: "none" }, setAttribute: () => {}, getAttribute: () => null });
+    }
+    return domMap.get(id);
+  };
+  sb.sandbox.document.getElementById = (id) => getEl(id);
+  const swApi = sb.startupWhatsNewApi;
+  assert.equal(swApi.STARTUP_TOUR_STEPS.length, 5);
+
+  // Fresh unconfigured profile auto-opens Startup Feature Overview before Property Setup
+  sb.propApi.setActivePropertyProfile({ code: "PROP-01", name: "New Property" }, true);
+  assert.equal(swApi.shouldAutoOpenStartupTour(), true);
+
+  assert.equal(swApi.openStartupFeatureTour(0, { manual: false }), true);
+  assert.match(getEl("stour-body").innerHTML, /<svg viewBox="0 0 464 232"/);
+  assert.match(getEl("stour-body").innerHTML, /Model your exact parcel, buildings, and interior rooms/);
+  assert.match(getEl("stour-footer").innerHTML, /Explore sample property/);
+
+  // Step through all 5 chapters and verify each renders an architectural SVG diagram
+  for (let i = 0; i < 5; i++) {
+    swApi.setStartupTourStepUI(i);
+    assert.match(getEl("stour-body").innerHTML, /<svg viewBox="0 0 464 232"/, `Chapter ${i + 1} missing SVG rendering`);
+  }
+  assert.match(getEl("stour-footer").innerHTML, /Set up my property/);
+
+  // Skipping on first run marks overview completed -> smart auto-hide on future launches, and transitions to Setup Wizard
+  let setupOpenedAt = null;
+  sb.winObj.openOnboardingWizard = (s) => { setupOpenedAt = s; };
+  const dest = swApi.skipStartupTourToSetupUI();
+  assert.equal(dest, "setup");
+  assert.equal(setupOpenedAt, 0);
+  assert.equal(swApi.shouldAutoOpenStartupTour(), false, "Startup overview must auto-hide on future opens once seen/skipped");
+
+  // Enabling 'Show feature overview on startup' in Settings re-enables startup auto-open
+  swApi.onToggleShowStartupTourSettingUI(true);
+  assert.equal(swApi.shouldAutoOpenStartupTour(), true);
+  assert.equal(getEl("set-show-startup-tour").checked, true);
+
+  // Manual relaunch from Settings/Help closes back to workspace rather than forcing Setup Wizard
+  setupOpenedAt = null;
+  swApi.openStartupFeatureTour(2, { manual: true });
+  assert.equal(getEl("btn-stour-skip-top").textContent, "Close overview");
+  assert.equal(swApi.skipStartupTourToSetupUI(), "workspace");
+  assert.equal(setupOpenedAt, null);
+
+  // Turning off repeat toggle hides it again on future launches
+  swApi.onToggleStartupTourRepeatUI(false);
+  assert.equal(swApi.shouldAutoOpenStartupTour(), false);
+});
+
+check("149. v7.7.0 Illustrated What's New Notification Center: top-bar unread bell dot, SVG diagrams, category filter, deep links & mark-all-read", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  ["btn-whats-new", "whats-new-unread-dot", "whats-new-modal", "wn-filter-bar", "whats-new-body", "wn-unread-summary", "btn-wn-mark-all", "btn-settings-whats-new", "set-whats-new-badge"].forEach((id) => {
+    assert.ok(html.includes(`id="${id}"`), `Expected #${id} in shell_template.html`);
+  });
+
+  const sb = makeSandbox();
+  const attrs = new Map();
+  const domMap = new Map();
+  const getEl = (id) => {
+    if (!domMap.has(id)) {
+      domMap.set(id, {
+        id,
+        innerHTML: "",
+        textContent: "",
+        className: "",
+        disabled: false,
+        style: { display: "none" },
+        setAttribute: (k, v) => attrs.set(`${id}:${k}`, String(v)),
+        getAttribute: (k) => attrs.get(`${id}:${k}`) || null
+      });
+    }
+    return domMap.get(id);
+  };
+  sb.sandbox.document.getElementById = (id) => getEl(id);
+  const swApi = sb.startupWhatsNewApi;
+
+  const totalItems = swApi.WHATS_NEW_RELEASES.length;
+  assert.ok(totalItems >= 8);
+  const unreadInit = swApi.syncWhatsNewBadgeUI();
+  assert.equal(unreadInit, totalItems);
+  assert.equal(getEl("whats-new-unread-dot").style.display, "block");
+  assert.match(attrs.get("btn-whats-new:aria-label") || "", /unread updates/);
+
+  // Home dashboard callout renders when unread updates exist, and renders SVG diagrams inside #whats-new-modal
+  assert.match(swApi.renderHomeWhatsNewCalloutHtml(), /See what&#39;s new/);
+  swApi.openWhatsNewModal("All");
+  const svgMatches = getEl("whats-new-body").innerHTML.match(/<svg viewBox=/g) || [];
+  assert.equal(svgMatches.length, totalItems, "Every What's New feature card must include a visual SVG rendering");
+
+  // Filter by Utilities category
+  swApi.setWhatsNewFilterUI("Utilities");
+  assert.match(getEl("whats-new-body").innerHTML, /APWA 811 uniform utility colors/);
+
+  // Launching a feature marks it read and routes to its canonical workspace
+  const routed = swApi.launchWhatsNewFeatureUI("wn-v760-apwa-811");
+  assert.equal(routed, "open_water");
+  assert.equal(sb.wsApi.getActiveWorkspace(), "utilities");
+  assert.equal(swApi.getWhatsNewUnreadCount(), totalItems - 1);
+
+  // Mark all as read clears unread count, hides top-bar dot, and suppresses Home release banner
+  assert.equal(swApi.markAllWhatsNewReadUI(), 0);
+  assert.equal(swApi.getWhatsNewUnreadCount(), 0);
+  assert.equal(getEl("whats-new-unread-dot").style.display, "none");
+  assert.equal(attrs.get("btn-whats-new:aria-label"), "What's new");
+  assert.equal(swApi.renderHomeWhatsNewCalloutHtml(), "");
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 149 test groups passed.`);
+
 
 
