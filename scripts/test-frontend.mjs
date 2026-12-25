@@ -277,7 +277,7 @@ check("10. Interactive Studio Guides cover all 11 topics with valid steps and ac
     "open_costbook", "open_roadmap", "open_settings", "open_portfolio",
     "open_util_panels", "open_util_nec", "open_util_water",
     "open_field_docs", "open_field_notes", "open_field_binder",
-    "open_eng_cad", "open_eng_calc", "open_eng_gantt", "open_eng_bids", "start_tape"
+    "open_eng_cad", "open_eng_calc", "open_eng_gantt", "open_eng_bids", "open_budget", "start_tape"
   ]);
   for (const g of guidesApi.STUDIO_GUIDES) {
     assert.ok(g.id && g.title && g.short);
@@ -302,7 +302,7 @@ check("11. Context Coach computes accurate hints across Orbit, Walk, Plan, Tape 
   assert.equal(walkMsg.badge, "WALK");
 
   const planMsg = guidesApi.getContextCoachMessage({ navMode: "plan", baselineLocked: true });
-  assert.equal(planMsg.badge, "2D PLAN");
+  assert.equal(planMsg.badge, "TOP VIEW");
 
   const tape0 = guidesApi.getContextCoachMessage({ measureMode: true, measurePtCount: 0, unlockedScenario: true });
   assert.equal(tape0.badge, "TAPE");
@@ -1405,7 +1405,7 @@ check("67. Plain-English Help Guides reflect v4.x 5-workspace shell without lega
   assert.equal(gSrc.includes("Google Drive Photo Vault"), false, "Found legacy Drive Photo Vault in guides");
   assert.equal(gSrc.includes("+ Open in 3D Studio"), false, "Found legacy + Open in 3D Studio in guides");
   assert.match(gSrc, /Open projects/);
-  assert.match(gSrc, /Open library/);
+  assert.match(gSrc, /Open documents|Open library/);
 });
 
 check("68. Remaining pop-up tool dialogs use .ws-title and .btn-primary/.btn-secondary hierarchy", () => {
@@ -2711,15 +2711,15 @@ check("120. Setup Wizard legal description intake & single/multi-page PDF deed s
   assert.equal(wizStructs.length, 2);
 });
 
-check("121. Keyboard arrow-key navigation & focus restoration for top-bar custom dropdowns + v7.2.0 version parity", () => {
+check("121. Keyboard arrow-key navigation & focus restoration for top-bar custom dropdowns + v7.3.0 version parity", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, "package.json"), "utf8"));
   const tauriConf = JSON.parse(fs.readFileSync(path.join(rootDir, "src-tauri", "tauri.conf.json"), "utf8"));
   const cargoToml = fs.readFileSync(path.join(rootDir, "src-tauri", "Cargo.toml"), "utf8");
   const bridgeSrc = fs.readFileSync(path.join(rootDir, "app-src", "tauri_desktop_bridge.js"), "utf8");
-  assert.equal(pkg.version, "7.2.0");
-  assert.equal(tauriConf.version, "7.2.0");
-  assert.match(cargoToml, /version\s*=\s*"7\.2\.0"/);
-  assert.match(bridgeSrc, /version:\s*"7\.2\.0"/);
+  assert.equal(pkg.version, "7.3.0");
+  assert.equal(tauriConf.version, "7.3.0");
+  assert.match(cargoToml, /version\s*=\s*"7\.3\.0"/);
+  assert.match(bridgeSrc, /version:\s*"7\.3\.0"/);
 
   const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
   assert.match(html, /id="preset-picker-wrap"[^>]*onkeydown="handleTopDropdownKeydown\(event, 'preset'\)"/);
@@ -3590,4 +3590,175 @@ check("134. v7.2 OOUX & 2-level IA invariants: 6-noun home map, max 2-level dept
   assert.match(dsText, /Five Governing Information Architecture Laws/);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 134 test groups passed.`);
+check("135. v7.3 User Story Governance Matrix, >=12px floor, zero-bleed multi-property switch, 1-click remediation handoffs & WCAG 2.5.7 controls", () => {
+  // 1. Governance matrix completeness (120 atomic stories + 12 E2E journeys + 7 gates)
+  const matrixPath = path.join(rootDir, "docs", "USER_STORY_AUDIT_MATRIX.md");
+  assert.equal(fs.existsSync(matrixPath), true, "Missing docs/USER_STORY_AUDIT_MATRIX.md");
+  const matrixMd = fs.readFileSync(matrixPath, "utf8");
+  for (let i = 1; i <= 120; i++) {
+    const id = `US-${String(i).padStart(3, "0")}`;
+    assert.ok(matrixMd.includes(id), `Missing ${id} in docs/USER_STORY_AUDIT_MATRIX.md`);
+  }
+  for (let i = 1; i <= 12; i++) {
+    const eid = `E2E-${String(i).padStart(2, "0")}`;
+    assert.ok(matrixMd.includes(eid), `Missing ${eid} in docs/USER_STORY_AUDIT_MATRIX.md`);
+  }
+  ["G1", "G2", "G3", "G4", "G5", "G6", "G7"].forEach((gid) => {
+    assert.ok(matrixMd.includes(`| **${gid}.`), `Missing gate ${gid} in docs/USER_STORY_AUDIT_MATRIX.md`);
+  });
+
+  // 2. Gate G7 static CSS & inline style typography floor (>= 12px across app-src)
+  const appFiles = fs.readdirSync(path.join(rootDir, "app-src")).filter((f) => f.endsWith(".html") || f.endsWith(".js"));
+  for (const fname of appFiles) {
+    const content = fs.readFileSync(path.join(rootDir, "app-src", fname), "utf8");
+    const subPxMatches = [...content.matchAll(/font-size\s*:\s*(\d+(?:\.\d+)?)px/gi)];
+    for (const m of subPxMatches) {
+      const px = Number(m[1]);
+      assert.ok(px >= 12, `Gate G7 violation in app-src/${fname}: font-size ${px}px < 12px (${m[0]})`);
+    }
+    const subRemMatches = [...content.matchAll(/font-size\s*:\s*(0\.\d+)rem/gi)];
+    for (const m of subRemMatches) {
+      const rem = Number(m[1]);
+      assert.ok(rem >= 0.75, `Gate G7 violation in app-src/${fname}: font-size ${rem}rem < 0.75rem (${m[0]})`);
+    }
+  }
+
+  // 3. Browser/local submitCreateNewProperty zero-bleed isolation (US-006, E2E-09)
+  const iso = makeSandbox();
+  const domMap = new Map();
+  const makeInput = (val = "") => ({ value: String(val), focus: () => {}, scrollIntoView: () => {} });
+  iso.sandbox.document.getElementById = (id) => domMap.get(id) || null;
+  iso.propApi.applyPropertySeedBundle({
+    profile: { code: "PROP-A", name: "First Private Parcel" },
+    structures: [{ id: "STR-01", name: "Main Residence", category: "Residence", xFt: 80, yFt: 90, widthFt: 40, lengthFt: 30, eaveFt: 9, ridgeFt: 16 }],
+    rooms: [{ id: "RM-BLEED-1", structId: "STR-01", name: "Secret Vault Room", level: "L1", widthFt: 12, lengthFt: 14 }],
+    accounts: [{ id: "AC-BLEED-1", serviceType: "Electric", provider: "Test Power", accountNumber: "9988", monthlyEstUsd: 120 }],
+    labTests: [{ id: "LAB-BLEED-1", sampleType: "Well Water", labName: "Test Lab", overallResult: "PASS", analyteSummary: "pH 7.1" }],
+    expenses: [{ id: "EXP-BLEED-1", date: "2026-04-01", vendor: "Test Lumber", basisType: "CAPITAL_BASIS", amountUsd: 1200, description: "Framing" }],
+    history: [{ id: "HI-BLEED-1", eventDate: "1990", eraType: "Construction", structureId: "STR-01", title: "Built house" }]
+  }, false);
+  iso.fieldDocsApi.saveFieldNotesList([{ id: "NOTE-BLEED-1", targetId: "STR-01", category: "Measurement", text: "Private Property A note", createdAt: "2026-04-01" }], true);
+  iso.fieldDocsApi.addCustomDataGap({ gapId: "GAP-BLEED-1", targetName: "Property A Gap", group: "Buildings", summary: "Private Property A checklist item" });
+  assert.equal(iso.propApi.getPropertyRoomsList().length, 1);
+  assert.equal(iso.wbsApi.getPropertyExpensesList().length, 1);
+  assert.equal(iso.utilApi.getPropertyAccountsList().length, 1);
+  assert.equal(iso.utilApi.getPropertyLabTestsList().length, 1);
+  assert.equal(iso.wbsApi.getPropertyHistoryList().length, 1);
+  assert.equal(iso.fieldDocsApi.getFieldNotesList().length, 1);
+  assert.equal(iso.fieldDocsApi.getCustomGapsList().length, 1);
+
+  const newPropFields = {
+    "[data-prop-role='new-name']": makeInput("Clean Second Parcel"),
+    "[data-prop-role='new-code']": makeInput("CLNP-02"),
+    "[data-prop-role='new-addr']": makeInput("200 Clearview Rd")
+  };
+  domMap.set("prop-body", { innerHTML: "", querySelector: (sel) => newPropFields[sel] || null });
+  iso.sandbox.submitCreateNewProperty();
+
+  assert.equal(iso.propApi.getActivePropertyProfile().name, "Clean Second Parcel");
+  assert.equal(iso.propApi.getPropertyRoomsList().length, 0, "New property must not inherit rooms from previous property");
+  assert.equal(iso.wbsApi.getPropertyExpensesList().length, 0, "New property must not inherit expenses from previous property");
+  assert.equal(iso.utilApi.getPropertyAccountsList().length, 0, "New property must not inherit utility accounts from previous property");
+  assert.equal(iso.utilApi.getPropertyLabTestsList().length, 0, "New property must not inherit lab tests from previous property");
+  assert.equal(iso.wbsApi.getPropertyHistoryList().length, 0, "New property must not inherit history from previous property");
+  assert.equal(iso.fieldDocsApi.getFieldNotesList().length, 0, "New property must not inherit field notes from previous property");
+  assert.equal(iso.fieldDocsApi.getCustomGapsList().length, 0, "New property must not inherit custom checklist items from previous property");
+
+  // 4. 1-click Utilities -> Projects remediation handoffs & blank Project ID auto-assignment (US-042, US-056, US-062, US-067, US-076, E2E-04)
+  const wbsFields = {
+    ".wbs-f-code": makeInput(""),
+    ".wbs-f-title": makeInput(""),
+    ".wbs-f-struct": makeInput("STR-01"),
+    ".wbs-f-zone": makeInput("Utility / Panel"),
+    ".wbs-f-trade": makeInput("Electrical"),
+    ".wbs-f-tier": makeInput("Tier 1 - Safety & Infrastructure"),
+    ".wbs-f-prereq": makeInput("NONE"),
+    ".wbs-f-season": makeInput("Any Season"),
+    ".wbs-f-mid": makeInput("3200"),
+    ".wbs-f-hrs": makeInput("4"),
+    ".wbs-f-hold": makeInput("")
+  };
+  const wbsCrudForm = {
+    querySelector: (sel) => wbsFields[sel] || null
+  };
+  domMap.set("wbs-modal", { style: { display: "none" } });
+  domMap.set("wbs-kpi-bar", { innerHTML: "", style: {} });
+  domMap.set("wbs-body", {
+    innerHTML: "",
+    querySelector: (sel) => (sel === ".wbs-crud-form" ? wbsCrudForm : (wbsFields[sel] || null))
+  });
+
+  const panelPayload = iso.utilApi.planUtilityRemediationProjectUI("panel_hazard", "Legacy Main Panel", "STR-01");
+  assert.equal(panelPayload.trade, "Electrical");
+  assert.match(panelPayload.title, /Replace Legacy Main Panel with modern 200A breaker panel/);
+  assert.match(iso.sandbox.document.getElementById("wbs-body").innerHTML, /Replace Legacy Main Panel with modern 200A breaker panel/);
+  wbsFields[".wbs-f-code"].value = ""; // Blank Project ID in Simple mode
+  wbsFields[".wbs-f-title"].value = panelPayload.title;
+  iso.sandbox.saveWbsWorkPackageFromUI();
+  const savedWps = iso.wbsApi.getWbsPlanData().plan.work_packages;
+  const createdWp = savedWps.find((w) => /Replace Legacy Main Panel/.test(w.project_title));
+  assert.ok(createdWp, "Expected work package saved even when Project ID input is left blank");
+  assert.match(createdWp.project_code, /^WP-[A-Z0-9]+$/, "Expected auto-assigned WP-* code when blank");
+
+  const necPayload = iso.utilApi.planUtilityRemediationProjectUI("nec_overload", 200);
+  assert.match(necPayload.title, /Upgrade main electrical service from 200A to 400A/);
+  const freezePayload = iso.utilApi.planUtilityRemediationProjectUI("water_freeze", 2, 42);
+  assert.equal(freezePayload.trade, "Plumbing & Site");
+  const labPayload = iso.utilApi.planUtilityRemediationProjectUI("lab_action", "Coliform", "Shock-chlorinate well");
+  assert.match(labPayload.title, /Remediation & filtration for Coliform/);
+
+  // 5. Work package <-> 3D Design Option binding & non-toggling explicit drawer open (US-021, US-045, E2E-03)
+  let openedDrawerTab = null;
+  const leftDrawer = { style: { display: "none", width: "" }, setAttribute: () => {} };
+  domMap.set("left-drawer", leftDrawer);
+  iso.sandbox.setLeftTab = (t) => {
+    iso.sandbox.state.leftTab = iso.sandbox.state.leftTab === t ? null : t;
+    leftDrawer.style.display = iso.sandbox.state.leftTab ? "flex" : "none";
+    openedDrawerTab = iso.sandbox.state.leftTab;
+  };
+  iso.onbApi.setUxMode("simple");
+  iso.wbsApi.launch3DScenarioFromWp(createdWp.project_code);
+  const linkedScen = iso.wbsApi.findLinkedScenarioForWp(createdWp);
+  assert.ok(linkedScen, "Expected findLinkedScenarioForWp to locate linked 3D scenario");
+  assert.equal(linkedScen.wbsCode, createdWp.project_code);
+  assert.doesNotMatch(linkedScen.name, /^WP-/, "Simple-mode 3D design option name should omit raw WP-* code prefix");
+  assert.equal(openedDrawerTab, "planner");
+  // Calling toggle3dPanelDrawer('planner') again when already on planner must keep drawer open
+  iso.wsApi.toggle3dPanelDrawer("planner");
+  assert.equal(iso.sandbox.state.leftTab, "planner", "Explicit toggle3dPanelDrawer('planner') must keep Build drawer open");
+
+  // 6. WCAG 2.2 2.5.7 keyboard & numeric precision controls for Room Sketch & Satellite Scale (US-032, US-035, E2E-02)
+  const newRm = iso.visApi.addDefaultFpRoomUI();
+  assert.ok(newRm && newRm.id, "addDefaultFpRoomUI must create and select a room without pointer drag");
+  const startX = Number(newRm.xFt || 0);
+  const startY = Number(newRm.yFt || 0);
+  const nudged = iso.visApi.nudgeSelectedFpRoomUI(2, -1);
+  assert.equal(nudged.xFt, startX + 2);
+  assert.equal(nudged.yFt, startY - 1);
+  const withDoor = iso.visApi.addFixtureToSelectedFpRoomUI("door");
+  assert.equal(withDoor.fixtures.length, 1);
+  assert.equal(withDoor.fixtures[0].kind, "door");
+  const satPts = iso.visApi.setSatCalDefaultSpanUI();
+  assert.equal(Array.isArray(satPts) && satPts.length, 2, "setSatCalDefaultSpanUI must set 2 calibration points without mouse drag");
+
+  // 7. Universal filter recovery, 2-level Global Search indexing, Simple-mode deed chip & Help guide routing
+  const eqSearchSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_equipment_search.js"), "utf8");
+  const deedSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_deed_parser.js"), "utf8");
+  const guidesSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_guides_coach.js"), "utf8");
+  const mediaSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_media_contractor.js"), "utf8");
+  const engSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_engineering_cad.js"), "utf8");
+
+  assert.doesNotMatch(deedSrc, /class="gap-chip">No closed polygon yet/, "Deed empty polygon pill must not use Pro .gap-chip in Simple mode");
+  assert.match(guidesSrc, /case "open_gaps":[\s\S]{0,120}openFieldDocsModal\("gaps"\)/, "Help guide open_gaps must route to Library -> Checklist");
+  iso.guidesApi.runGuideAction("open_gaps");
+  assert.equal(iso.wsApi.getActiveWorkspace(), "library", "runGuideAction('open_gaps') must switch active workspace to library");
+  assert.match(eqSearchSrc, /kind:\s*"subpage"/);
+  assert.match(eqSearchSrc, /kind:\s*"wbs_wp"/);
+  assert.match(eqSearchSrc, /kind:\s*"prop_room"/);
+  assert.match(eqSearchSrc, /kind:\s*"equip_row"/);
+  assert.doesNotMatch(eqSearchSrc, /title:\s*"Properties"/, "Global Search must use singular 'Property'");
+  assert.match(mediaSrc, /resetPhotoTimelineFiltersUI/);
+  assert.match(engSrc, /Show all \$\{compared\.length\} quotes/);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 135 test groups passed.`);

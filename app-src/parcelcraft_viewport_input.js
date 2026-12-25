@@ -428,7 +428,7 @@ function updateMeasureBanner() {
   const dW = (-b.x) - (-a.x), dN = b.y - a.y, dZ = (b.z || 0) - (a.z || 0);
   const canBuild = state.measurePts.length >= 2 && typeof isBaselineScenarioActive === "function" && !isBaselineScenarioActive();
   const buildUi = canBuild
-    ? ` <select style="margin-left:8px; height:auto; padding:2px 6px; line-height:1.2; font-size:11px; border-radius:4px; background:var(--background); color:var(--foreground); border:1px solid var(--border);"><option value="stud_wall">Stud Wall</option><option value="wire_run">Wire / Conduit</option><option value="water_pipe">Water PEX/Cu</option><option value="dwv_pipe">PVC DWV Drain</option><option value="gas_pipe">LP Gas Line</option><option value="duct_run">Duct / Flue</option><option value="fence_run">Fence Run</option><option value="trench">Utility Trench</option></select><button onclick="convertTapeToBuildElement()" class="ot-chip" data-active="true" style="margin-left:4px; height:22px;">Build along tape</button>`
+    ? ` <select style="margin-left:8px; height:auto; padding:2px 6px; line-height:1.2; font-size:12px; border-radius:4px; background:var(--background); color:var(--foreground); border:1px solid var(--border);"><option value="stud_wall">Stud Wall</option><option value="wire_run">Wire / Conduit</option><option value="water_pipe">Water PEX/Cu</option><option value="dwv_pipe">PVC DWV Drain</option><option value="gas_pipe">LP Gas Line</option><option value="duct_run">Duct / Flue</option><option value="fence_run">Fence Run</option><option value="trench">Utility Trench</option></select><button onclick="convertTapeToBuildElement()" class="ot-chip" data-active="true" style="margin-left:4px; height:22px;">Build along tape</button>`
     : "";
   el.innerHTML = `<span>Horiz: <strong>${total.toFixed(1)}'</strong> (${fmtArchFtIn(total, false)}) · ΔW=${dW >= 0 ? '+' : ''}${dW.toFixed(1)}' · ΔN=${dN >= 0 ? '+' : ''}${dN.toFixed(1)}'${Math.abs(dZ) > 0.1 ? ' · ΔEL=' + fmtArchFtIn(dZ) : ''}</span>${buildUi} <button onclick="clearMeasure()" style="margin-left:8px; text-decoration:underline; background:none; border:none; color:inherit; cursor:pointer; font-size:12px;">Reset</button>`;
   if (typeof updateContextCoach === "function") updateContextCoach();
@@ -894,6 +894,8 @@ window.addEventListener("keydown", e => {
   const ptLbModal = document.getElementById("pt-lightbox-modal");
   if (ptLbModal && ptLbModal.style.display === "flex") {
     if (e.key === "Escape" && typeof closePhotoTimelineLightbox === "function") closePhotoTimelineLightbox();
+    else if (e.key === "ArrowLeft" && typeof stepPhotoTimelineLightbox === "function") { e.preventDefault(); stepPhotoTimelineLightbox(-1); }
+    else if (e.key === "ArrowRight" && typeof stepPhotoTimelineLightbox === "function") { e.preventDefault(); stepPhotoTimelineLightbox(1); }
     return;
   }
   const ctxMenu = document.getElementById("ctx-menu-3d");
@@ -943,7 +945,7 @@ window.addEventListener("keydown", e => {
     }
   }
 
-  // 3. Global Undo / Redo across all workspaces (Home, Properties, Projects, Utilities, Library, 3D View)
+  // 3. Global Undo / Redo across all workspaces (Home, Property, Projects, Utilities, Library, 3D View)
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !typing) {
     e.preventDefault();
     const in3d = typeof getActiveWorkspace !== "function" || getActiveWorkspace() === "3d";
@@ -970,8 +972,13 @@ window.addEventListener("keydown", e => {
     return;
   }
 
-  // 4. Global Alt+1..6 & Alt+, workspace navigation
+  // 4. Global Alt+1..6, Alt+,, & Alt+ArrowLeft workspace navigation
   if (!typing && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+    if (e.key === "ArrowLeft" && typeof goBackWorkspace === "function") {
+      e.preventDefault();
+      goBackWorkspace("3d");
+      return;
+    }
     const wsMap = { "1": "home", "2": "3d", "3": "properties", "4": "projects", "5": "utilities", "6": "library", ",": "settings" };
     if (wsMap[e.key] && typeof setActiveWorkspace === "function") {
       e.preventDefault();
@@ -1018,7 +1025,10 @@ window.addEventListener("keydown", e => {
   }
   const dashModal = document.getElementById("dashboard-modal");
   if (dashModal && dashModal.style.display === "flex") {
-    if (e.key === "Escape" && typeof closeDashboardModal === "function") closeDashboardModal();
+    if (e.key === "Escape") {
+      if (typeof goBackWorkspace === "function") goBackWorkspace("3d");
+      else if (typeof closeDashboardModal === "function") closeDashboardModal();
+    }
     return;
   }
   const onbModal = document.getElementById("onboarding-modal");
@@ -1035,7 +1045,8 @@ window.addEventListener("keydown", e => {
   if (propModal && propModal.style.display === "flex") {
     if (e.key === "Escape") {
       if (typeof stepBackPropertySubView === "function" && stepBackPropertySubView()) return;
-      if (typeof closePropertyHubModal === "function") closePropertyHubModal();
+      if (typeof goBackWorkspace === "function") goBackWorkspace("3d");
+      else if (typeof closePropertyHubModal === "function") closePropertyHubModal();
     }
     return;
   }
@@ -1078,18 +1089,25 @@ window.addEventListener("keydown", e => {
         return;
       }
       if (typeof stepBackWbsSubView === "function" && stepBackWbsSubView()) return;
-      if (typeof closeWbsPortfolioModal === "function") closeWbsPortfolioModal();
+      if (typeof goBackWorkspace === "function") goBackWorkspace("3d");
+      else if (typeof closeWbsPortfolioModal === "function") closeWbsPortfolioModal();
     }
     return;
   }
   const utModal = document.getElementById("utilities-modal");
   if (utModal && utModal.style.display === "flex") {
-    if (e.key === "Escape" && typeof closeUtilitiesModal === "function") closeUtilitiesModal();
+    if (e.key === "Escape") {
+      if (typeof goBackWorkspace === "function") goBackWorkspace("3d");
+      else if (typeof closeUtilitiesModal === "function") closeUtilitiesModal();
+    }
     return;
   }
   const fdModal = document.getElementById("field-docs-modal");
   if (fdModal && fdModal.style.display === "flex") {
-    if (e.key === "Escape" && typeof closeFieldDocsModal === "function") closeFieldDocsModal();
+    if (e.key === "Escape") {
+      if (typeof goBackWorkspace === "function") goBackWorkspace("3d");
+      else if (typeof closeFieldDocsModal === "function") closeFieldDocsModal();
+    }
     return;
   }
   const ecModal = document.getElementById("engcad-modal");
@@ -1135,7 +1153,7 @@ window.addEventListener("keydown", e => {
     else if (state.leftTab) setLeftTab(null);
   } else if (k === "b") setLeftTab(state.leftTab === "planner" ? null : "planner");
   else if (k === "h") setLeftTab(state.leftTab === "photos" ? null : "photos");
-  else if (k === "j") setLeftTab(state.leftTab === "docs" ? null : "docs");
+  else if (k === "j") { if (typeof openFieldDocsModal === "function") openFieldDocsModal("docs"); }
   else if (k === "c") captureViewportSnapshotPng();
   else if (k === "x") toggleExplodeQuick();
   else if (k === "u") toggleMepXray();

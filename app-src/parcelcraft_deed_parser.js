@@ -1148,7 +1148,7 @@
 
   function _renderDeedMetricsHtml(trav) {
     if (!trav || !trav.localPoints || trav.localPoints.length < 3) {
-      return `<span class="gap-chip">No closed polygon yet</span>`;
+      return `<span class="pc-status-tag">No closed polygon yet</span>`;
     }
     const cLabel = trav.closureStatus === "closed"
       ? `Closed (${trav.closureErrorFt.toFixed(2)}')`

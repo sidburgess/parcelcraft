@@ -989,6 +989,10 @@ function snapNorthUp() {
 }
 
 function setLeftTab(tab) {
+  if ((tab === "docs" || tab === "gaps") && typeof openFieldDocsModal === "function") {
+    openFieldDocsModal(tab);
+    return;
+  }
   if (tab && typeof getActiveWorkspace === "function" && getActiveWorkspace() !== "3d" && typeof setActiveWorkspace === "function") {
     setActiveWorkspace("3d", { silent: true });
   }
@@ -1006,7 +1010,6 @@ function setLeftTab(tab) {
   if (topBuildBtn) topBuildBtn.setAttribute("data-active", state.leftTab === "planner" ? "true" : "false");
   const panelsBtn = document.getElementById("btn-3d-panels");
   if (panelsBtn) panelsBtn.setAttribute("data-active", state.leftTab ? "true" : "false");
-
   const topViewsBtn = document.getElementById("btn-save-bookmark");
   if (topViewsBtn) topViewsBtn.setAttribute("data-active", state.leftTab === "bookmarks" ? "true" : "false");
 
@@ -1017,15 +1020,15 @@ function setLeftTab(tab) {
   const resizer = document.getElementById("left-drawer-resizer");
   if (expPane) expPane.style.display = (state.leftTab === "explorer") ? "flex" : "none";
   if (photosPane) photosPane.style.display = (state.leftTab === "photos") ? "flex" : "none";
-  if (docsPane) docsPane.style.display = (state.leftTab === "docs") ? "flex" : "none";
-  if (scrollWrap) scrollWrap.style.display = (state.leftTab && state.leftTab !== "explorer" && state.leftTab !== "photos" && state.leftTab !== "docs") ? "block" : "none";
+  if (docsPane) docsPane.style.display = "none";
+  if (scrollWrap) scrollWrap.style.display = (state.leftTab && state.leftTab !== "explorer" && state.leftTab !== "photos") ? "block" : "none";
   if (resizer) resizer.style.display = (state.leftTab === "explorer") ? "block" : "none";
 
-  ["explorer", "planner", "layers", "bookmarks", "photos", "docs", "gaps", "help"].forEach(t => {
-    const btn = (t !== "gaps" && t !== "docs" && t !== "help") ? document.getElementById("tab-btn-" + t) : null;
+  ["explorer", "planner", "layers", "bookmarks", "photos", "help"].forEach(t => {
+    const btn = (t !== "help") ? document.getElementById("tab-btn-" + t) : null;
     const pane = document.getElementById("pane-" + t);
     if (btn) btn.setAttribute("data-active", state.leftTab === t ? "true" : "false");
-    if (pane && t !== "explorer" && t !== "photos" && t !== "docs") pane.style.display = state.leftTab === t ? "block" : "none";
+    if (pane && t !== "explorer" && t !== "photos") pane.style.display = state.leftTab === t ? "block" : "none";
   });
   const titles = {
     explorer: "Buildings & Items",
@@ -1033,8 +1036,6 @@ function setLeftTab(tab) {
     layers: "Show / Hide Layers",
     bookmarks: "Saved Camera Views",
     photos: "3D Photo Pins",
-    docs: "Documents & Manuals",
-    gaps: "Property Checklist",
     help: "Keyboard Shortcuts"
   };
   const dt = document.getElementById("drawer-title");
@@ -1043,8 +1044,6 @@ function setLeftTab(tab) {
   if (state.leftTab === "planner" && typeof renderPlannerPane === "function") renderPlannerPane();
   if (state.leftTab === "bookmarks" && typeof renderBookmarkList === "function") renderBookmarkList();
   if (state.leftTab === "photos" && typeof openAndRefreshPhotoVault === "function") openAndRefreshPhotoVault();
-  if (state.leftTab === "docs" && typeof openAndRefreshDocVault === "function") openAndRefreshDocVault();
-  if (state.leftTab === "gaps") renderGapsPane();
   if (typeof updateContextCoach === "function") updateContextCoach();
   requestRender();
 }

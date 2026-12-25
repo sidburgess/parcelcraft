@@ -656,7 +656,7 @@ function buildPrintablePanelDirectoryHtml(panelInfo) {
   tr { break-inside: avoid; page-break-inside: avoid; }
   th, td { border: 1px solid #334155; padding: 6px 8px; font-size: 12px; text-align: left; }
   th { background: #e2e8f0; font-weight: 700; }
-  .panel-foot { margin-top: 10px; font-size: 11px; color: #475569; font-weight: 600; }
+  .panel-foot { margin-top: 10px; font-size: 12px; color: #475569; font-weight: 600; }
   @media print { body { padding: 0; } .no-print { display: none !important; } }
 </style>
 </head><body>
@@ -917,6 +917,75 @@ function deleteLabTestUI(id) {
   renderUtilitiesModal();
 }
 
+function planUtilityRemediationProjectUI(kind, arg1, arg2) {
+  if (typeof openPrefilledWbsProjectFormUI !== "function") return null;
+  const prof = typeof getActivePropertyProfile === "function" ? getActivePropertyProfile() : {};
+  const frostIn = Number(prof.climateFrostIn || 36) || 36;
+  const structs = typeof getPropertyStructuresList === "function" ? (getPropertyStructuresList() || []) : [];
+  const primaryBldgId = (structs[0] && structs[0].id) ? String(structs[0].id) : "STR-01";
+  if (kind === "panel_hazard") {
+    const panelName = String(arg1 || "Main panel").trim();
+    const rawArg2 = String(arg2 || "").trim();
+    const bldgId = (rawArg2 && (!structs.length || structs.some((s) => s && s.id === rawArg2))) ? rawArg2 : primaryBldgId;
+    return openPrefilledWbsProjectFormUI({
+      title: `Replace ${panelName} with modern 200A breaker panel`,
+      structureId: bldgId,
+      zone: "Utility / Panel",
+      trade: "Electrical",
+      tier: "Tier 1 - Safety & Infrastructure",
+      midUsd: 3200,
+      diyHrs: 4,
+      season: "Any Season",
+      holdNote: "Pull electrical permit and schedule utility meter disconnect before replacement."
+    });
+  }
+  if (kind === "nec_overload") {
+    const curAmps = Number(arg1 || 100) || 100;
+    const nextAmps = curAmps < 200 ? 200 : 400;
+    return openPrefilledWbsProjectFormUI({
+      title: `Upgrade main electrical service from ${curAmps}A to ${nextAmps}A`,
+      structureId: primaryBldgId,
+      zone: "Main Service Entrance",
+      trade: "Electrical",
+      tier: "Tier 1 - Safety & Infrastructure",
+      midUsd: nextAmps >= 400 ? 5400 : 3400,
+      diyHrs: 6,
+      season: "Any Season",
+      holdNote: "Confirm utility transformer capacity and weatherhead/meter base rating before adding heavy 240V loads."
+    });
+  }
+  if (kind === "water_freeze") {
+    const count = Number(arg1 || 1) || 1;
+    return openPrefilledWbsProjectFormUI({
+      title: `Re-trench ${count} shallow water ${count === 1 ? "line" : "lines"} below ${frostIn}" frost line`,
+      structureId: primaryBldgId,
+      zone: "Yard Water Distribution",
+      trade: "Plumbing & Site",
+      tier: "Tier 1 - Safety & Infrastructure",
+      midUsd: Math.max(1200, count * 950),
+      diyHrs: Math.max(8, count * 6),
+      season: "Warm-Weather Outdoor",
+      holdNote: `Call 811 utility locate before trenching to at least ${Math.ceil(frostIn / 12 + 0.5)} ft depth.`
+    });
+  }
+  if (kind === "lab_action") {
+    const sampleType = String(arg1 || "Well water").trim();
+    const rec = String(arg2 || "Install filtration / shock-chlorinate and re-test").trim();
+    return openPrefilledWbsProjectFormUI({
+      title: `Remediation & filtration for ${sampleType}`,
+      structureId: primaryBldgId,
+      zone: "Well / Water Treatment",
+      trade: "Plumbing & Water Quality",
+      tier: "Tier 1 - Safety & Infrastructure",
+      midUsd: 1650,
+      diyHrs: 6,
+      season: "Any Season",
+      holdNote: rec
+    });
+  }
+  return null;
+}
+
 function syncUtilitiesContextualHeaderCta() {
   if (typeof document === "undefined") return;
   const cta = document.getElementById("btn-util-equip");
@@ -1034,7 +1103,10 @@ function renderUtilitiesModal() {
 
     const hazardHtml = p && p.isFpeHazard
       ? `<div class="pc-alert" data-tone="danger" role="note">
-          <div class="pc-alert-title">This panel needs inspection or replacement</div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+            <div class="pc-alert-title">This panel needs inspection or replacement</div>
+            <button type="button" class="btn-secondary" onclick="planUtilityRemediationProjectUI('panel_hazard', '${escUtil(p.panelId).replace(/'/g, "\\'")}', '${escUtil(p.buildingId || "STR-01").replace(/'/g, "\\'")}')">Plan panel upgrade in Projects &rarr;</button>
+          </div>
           <div class="pc-alert-body">Older panels of this type are a known safety risk. Plan a main panel upgrade in Projects before adding heavy 240V tools, heaters, or EV chargers.</div>
         </div>`
       : "";
@@ -1204,6 +1276,15 @@ function renderUtilitiesModal() {
       const pctClamped = Math.min(100, calc.utilizationPct);
       const statusLabel = isSimple ? ({ OVERLOAD: "Over capacity", TIGHT: "Tight margin", PASS: "Room to spare", OK: "Room to spare" }[calc.status] || calc.status) : ({ OVERLOAD: "Overload", TIGHT: "Tight", PASS: "Pass", OK: "Pass" }[calc.status] || calc.status);
       const statusTone = calc.status === "OVERLOAD" ? "danger" : (calc.status === "TIGHT" ? "waiting" : "ready");
+      const overloadAlertHtml = calc.status === "OVERLOAD"
+        ? `<div class="pc-alert" data-tone="danger" role="note">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+              <div class="pc-alert-title">Estimated demand (${calc.demandAmps}A) exceeds your ${calc.serviceAmps}A main service</div>
+              <button type="button" class="btn-secondary" onclick="planUtilityRemediationProjectUI('nec_overload', ${calc.serviceAmps})">Plan ${calc.serviceAmps < 200 ? "200A" : "400A"} service upgrade in Projects &rarr;</button>
+            </div>
+            <div class="pc-alert-body">Upgrade the main electrical service before energizing new 240V shop subpanels, heaters, or EV chargers.</div>
+          </div>`
+        : "";
 
       body.innerHTML = `<div class="pc-container">
         <div class="pc-group-head">
@@ -1213,6 +1294,7 @@ function renderUtilitiesModal() {
           </div>
           <div class="pc-group-actions">${elecModeBarHtml}</div>
         </div>
+        ${overloadAlertHtml}
         <div class="pc-sheet">
           <div class="pc-sheet-hdr">
             <span class="pc-sheet-title">Service load summary</span>
@@ -1353,7 +1435,11 @@ function renderUtilitiesModal() {
         <div class="pc-sheet-hdr">
           <span class="pc-sheet-title">Saved test reports <span class="pc-sheet-count">${labsList.length}</span></span>
         </div>
-        ${labsList.map(l => `
+        ${labsList.map(l => {
+          const needsRemediation = l.overallResult !== "PASS";
+          const stArg = escUtil(String(l.sampleType || "Well water").replace(/'/g, "\\'"));
+          const recArg = escUtil(String(l.recommendations || l.analyteSummary || "Follow up on lab test findings").replace(/'/g, "\\'"));
+          return `
           <div class="pc-item-row">
             <div class="pc-item-main">
               <div class="pc-item-title-row">
@@ -1364,10 +1450,12 @@ function renderUtilitiesModal() {
               ${l.analyteSummary ? `<div class="pc-item-meta" style="color:var(--foreground);">${escUtil(l.analyteSummary)}</div>` : ""}
               ${l.recommendations ? `<div class="pc-item-meta">Recommended: ${escUtil(l.recommendations)}</div>` : ""}
             </div>
-            <div class="pc-item-actions">
+            <div class="pc-item-actions" style="display:inline-flex; gap:6px; align-items:center; flex-wrap:wrap;">
+              ${needsRemediation ? `<button type="button" class="pc-btn-ghost" onclick="planUtilityRemediationProjectUI('lab_action', '${stArg}', '${recArg}')">Plan treatment in Projects</button>` : ""}
               <button type="button" class="pc-btn-ghost pc-btn-ghost-danger" onclick="deleteLabTestUI('${escUtil(l.id)}')" aria-label="Delete lab report from ${escUtil(l.sampleDate)}">Delete</button>
             </div>
-          </div>`).join("") || `<div class="pc-sheet-empty">No lab tests saved yet. Add a water or soil test below to keep a record over time.</div>`}
+          </div>`;
+        }).join("") || `<div class="pc-sheet-empty">No lab tests saved yet. Add a water or soil test below to keep a record over time.</div>`}
       </div>
       <details class="pc-form-card util-lab-form">
         <summary class="pc-form-summary"><span>Log a lab test</span><span class="pc-summary-chev" aria-hidden="true"></span></summary>
@@ -1401,8 +1489,14 @@ function renderUtilitiesModal() {
   const waterZones = Array.from(new Set(wData.runs.map((r) => String(r.zone || "").trim()).filter(Boolean))).sort();
   const freezeAlertHtml = wData.shallowFreezeRiskCount > 0
     ? `<div class="pc-alert" data-tone="warning" role="note">
-        <div class="pc-alert-title">${wData.shallowFreezeRiskCount} shallow ${wData.shallowFreezeRiskCount === 1 ? "line is" : "lines are"} at risk of freezing</div>
-        <div class="pc-alert-body">Lines buried 3 feet deep or less should be drained or blown out before a hard freeze.</div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+          <div class="pc-alert-title">${wData.shallowFreezeRiskCount} shallow ${wData.shallowFreezeRiskCount === 1 ? "line is" : "lines are"} at risk of freezing</div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            ${_utilWaterFilter !== "NEED" ? `<button type="button" class="pc-btn-ghost" onclick="setUtilWaterFilterUI('NEED')">Filter lines needing drain</button>` : ""}
+            <button type="button" class="btn-secondary" onclick="planUtilityRemediationProjectUI('water_freeze', ${wData.shallowFreezeRiskCount})">Plan frost-depth trenching in Projects &rarr;</button>
+          </div>
+        </div>
+        <div class="pc-alert-body">Lines buried above your parcel's frost depth should be drained or blown out before a hard freeze, or re-trenched below frost line for year-round service.</div>
       </div>`
     : "";
   const icoWaterDl = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
@@ -1446,7 +1540,7 @@ function renderUtilitiesModal() {
           </div>
           <div class="equip-meta">${/blue/i.test(r.networkColor) ? "Year-round" : (/red/i.test(r.networkColor) ? "Seasonal" : escUtil(r.networkColor))} · ${escUtil(r.zone)} · ${escUtil(r.material)} · ${r.depthFt} ft deep · ${escUtil(r.outletType)}</div>
           ${r.notes ? `<div style="font-size:var(--pc-fs-sm); color:var(--foreground);">${escUtil(r.notes)}</div>` : ""}
-        </div>`).join("") || `<div class="pc-empty-state" style="border:none;"><div>No buried water lines match this filter.</div></div>`}
+        </div>`).join("") || `<div class="pc-sheet-empty">${wData.totalRuns > 0 ? `No water lines match this filter. <button type="button" class="pc-link-btn" onclick="setUtilWaterFilterUI('ALL')">Show all ${wData.totalRuns} water lines</button>` : "No buried water lines recorded yet. Add a line below or draw one on the 3D map."}</div>`}
     </div>
     <details class="pc-form-card util-add-water-form">
       <summary class="pc-form-summary"><span>Add a water line</span><span class="pc-summary-chev" aria-hidden="true"></span></summary>
@@ -1471,10 +1565,12 @@ function renderUtilitiesModal() {
 if (typeof globalThis !== "undefined") {
   globalThis.setUtilElectricalModeUI = setUtilElectricalModeUI;
   globalThis.openUtilInlineFormUI = openUtilInlineFormUI;
+  globalThis.planUtilityRemediationProjectUI = planUtilityRemediationProjectUI;
 }
 if (typeof window !== "undefined") {
   window.setUtilElectricalModeUI = setUtilElectricalModeUI;
   window.openUtilInlineFormUI = openUtilInlineFormUI;
+  window.planUtilityRemediationProjectUI = planUtilityRemediationProjectUI;
   window.__pcUtilitiesApi = {
     FALLBACK_PANELS_ROWS,
     FALLBACK_WATER_ROWS,
@@ -1502,6 +1598,7 @@ if (typeof window !== "undefined") {
     setUtilitiesTab,
     setUtilElectricalModeUI,
     openUtilInlineFormUI,
+    planUtilityRemediationProjectUI,
     getUtilitiesTab,
     openUtilitiesModal,
     closeUtilitiesModal

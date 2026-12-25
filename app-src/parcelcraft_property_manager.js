@@ -1171,7 +1171,7 @@ function _renderPropRoomsTab(body, prof, structs) {
           <label class="pc-field" data-span="2">Room notes (outlets, plumbing, etc.)<input data-prop-role="rm-notes" type="text" class="build-input" placeholder="Floor drain, sub-panel, egress…" /></label>
         </div>
         <div class="pc-card-foot">
-          <button type="button" class="btn-primary" onclick="submitAddPropertyRoomUI()">Add room</button>
+          <button type="button" class="btn-primary" onclick="submitAddPropertyRoomUI()">Save room</button>
         </div>
       </div>
     </section>
@@ -1313,6 +1313,8 @@ function submitCreateNewProperty() {
   if (typeof root.__createPropertyWorkspace === "function" && wsPath) {
     root.__createPropertyWorkspace(wsPath, prof, structs);
   } else {
+    purgePropertyBrowserCache();
+    resetAllInMemoryPropertyState();
     setPropertyStructuresList(structs);
     setActivePropertyProfile(prof, false);
     if (typeof showDesktopToast === "function") {

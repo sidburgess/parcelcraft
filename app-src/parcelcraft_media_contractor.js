@@ -276,10 +276,10 @@
     <h2>${matRows ? "3" : "2"}. Contractor Quote &amp; Signature Block</h2>
     <p style="font-size:12px; color:#334155;">Please include permit fees, disposal, mobilization, materials, labor, and warranty terms in your itemized total below. Verify all field measurements on site prior to ordering materials.</p>
     <div class="sig-grid">
-      <div><div class="sig-line"></div><div style="font-size:11px;">Company / Contractor Name &amp; License #</div></div>
-      <div><div class="sig-line"></div><div style="font-size:11px;">Total Quoted Price ($) &amp; Valid Until Date</div></div>
-      <div><div class="sig-line"></div><div style="font-size:11px;">Estimated Start &amp; Completion Dates</div></div>
-      <div><div class="sig-line"></div><div style="font-size:11px;">Contractor Signature &amp; Date</div></div>
+      <div><div class="sig-line"></div><div style="font-size:12px;">Company / Contractor Name &amp; License #</div></div>
+      <div><div class="sig-line"></div><div style="font-size:12px;">Total Quoted Price ($) &amp; Valid Until Date</div></div>
+      <div><div class="sig-line"></div><div style="font-size:12px;">Estimated Start &amp; Completion Dates</div></div>
+      <div><div class="sig-line"></div><div style="font-size:12px;">Contractor Signature &amp; Date</div></div>
     </div>
   </div>
 </body>
@@ -760,6 +760,11 @@
     return prevIdx >= 0 ? existingList[prevIdx] : pin;
   }
 
+  function resetPhotoTimelineFiltersUI() {
+    _ptFilters = { year: "ALL", category: "ALL", query: "" };
+    if (typeof renderFieldDocsModal === "function") renderFieldDocsModal();
+  }
+
   function onPhotoTimelineFilterChange() {
     if (typeof document === "undefined") return;
     _ptFilters.year = document.querySelector("#pt-flt-year")?.value || "ALL";
@@ -825,7 +830,7 @@
             </div>
           </div>`;
         }).join("")}
-      </div>`).join("") : `<div class="pc-sheet"><div class="pc-sheet-empty">No photos match these timeline filters.</div></div>`;
+      </div>`).join("") : `<div class="pc-sheet"><div class="pc-sheet-empty">${photos.length > 0 ? `No photos match these timeline filters. <button type="button" class="pc-link-btn" onclick="resetPhotoTimelineFiltersUI()">Show all ${photos.length} photos</button>` : "No photos indexed in this property folder yet."}</div></div>`;
 
     return `
       <div class="pc-stack">
@@ -897,7 +902,7 @@
     const icoRefresh = `<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>`;
 
     const cardsHtml = filtered.length === 0
-      ? `<div class="pc-sheet-empty">No photos match this filter. Try clearing the search filter or select <strong>Add photos</strong> above.</div>`
+      ? `<div class="pc-sheet-empty">${flatAll.length > 0 ? `No photos match these filters. <button type="button" class="pc-link-btn" onclick="if(typeof resetFdocGalleryFiltersUI==='function')resetFdocGalleryFiltersUI()">Show all ${flatAll.length} photos</button>` : "No photos indexed yet. Select <strong>Add photos</strong> above to get started."}</div>`
       : `<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(244px, 1fr)); gap:14px; padding:16px;">
           ${filtered.map((p) => {
             const pk = _photoKey(p);
@@ -991,6 +996,7 @@
     closePhotoTimelineLightbox,
     sendActiveTimelineLightboxToBeforeAfter,
     onPhotoTimelineFilterChange,
+    resetPhotoTimelineFiltersUI,
     sendPhotoToBeforeAfter,
     renderPhotoTimelineHtml,
     renderLibraryPhotoGalleryHtml,

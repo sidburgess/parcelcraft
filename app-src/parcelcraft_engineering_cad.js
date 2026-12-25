@@ -1035,7 +1035,7 @@ function _renderEngBidsTab(body, isSimple) {
   }).join("");
 
   const rowsHtml = filtered.length === 0
-    ? `<div class="pc-sheet-empty">No contractor quotes saved yet. Add a quote on the left to compare it against your project estimate.</div>`
+    ? `<div class="pc-sheet-empty">${compared.length > 0 ? `No saved quotes match this status filter. <button type="button" class="pc-link-btn" onclick="onEngQuoteFilterChange('ALL')">Show all ${compared.length} quotes</button>` : "No contractor quotes saved yet. Add a quote on the left to compare it against your project estimate."}</div>`
     : filtered.map((q) => {
         const sign = q.deltaUsd > 0 ? "+" : "";
         const projTitle = titleByCode.get(q.wpCode) || q.wpCode;

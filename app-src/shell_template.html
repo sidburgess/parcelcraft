@@ -81,6 +81,7 @@ __HEAD_EXTRA__
     background: var(--surface-subtle, var(--background)); color: var(--foreground); border: 1px solid var(--border-subtle, var(--border));
     letter-spacing: -0.005em; white-space: nowrap; max-width: 170px; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0;
   }
+  [hidden] { display: none !important; }
   .brand-pill:hover { background: var(--surface-hover); border-color: var(--border); }
   .tb-dd-wrap { position: relative; display: inline-flex; align-items: center; flex-shrink: 0; }
   .tb-dd-btn {
@@ -89,7 +90,7 @@ __HEAD_EXTRA__
   }
   .tb-dd-scen { border-color: var(--border-subtle, var(--border)); max-width: 168px; }
   .tb-dd-lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-  .tb-dd-caret { font-size: 10px; opacity: 0.72; flex-shrink: 0; line-height: 1; }
+  .tb-dd-caret { font-size: 12px; opacity: 0.72; flex-shrink: 0; line-height: 1; }
   .tb-dd-menu {
     display: none; position: absolute; top: calc(100% + 5px); left: 0; z-index: 60;
     min-width: 224px; max-width: 310px; max-height: 360px; overflow-y: auto; overscroll-behavior: contain;
@@ -99,7 +100,7 @@ __HEAD_EXTRA__
     flex-direction: column; gap: 2px;
   }
   .tb-dd-group {
-    font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase;
+    font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
     color: var(--muted-foreground); padding: 6px 8px 3px 8px;
   }
   .tb-dd-item {
@@ -136,7 +137,7 @@ __HEAD_EXTRA__
   }
   .search-trigger:hover { border-color: var(--border); color: var(--foreground); }
   .kbd-tag {
-    font-size: 11px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 12px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
     padding: 0 5px; border-radius: 4px; border: 1px solid var(--border-subtle, var(--border)); background: var(--surface-card, var(--card)); color: var(--muted-foreground);
   }
   .seg-bar {
@@ -174,7 +175,7 @@ __HEAD_EXTRA__
     padding: 2px 6px 8px 10px; margin-bottom: 2px;
   }
   .sidebar-section-lbl {
-    font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;
+    font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
     color: var(--muted-foreground); padding: 10px 10px 4px 10px; white-space: nowrap;
   }
   .sidebar-head .sidebar-section-lbl { padding: 0; }
@@ -552,7 +553,7 @@ __HEAD_EXTRA__
 
   /* Grouped Studio Cards, Mode Tags, Context Coach & Interactive Guides */
   .panel-sec-hdr {
-    font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
     color: var(--muted-foreground); margin: 8px 0 4px 0;
   }
   .studio-row-flex { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
@@ -564,7 +565,7 @@ __HEAD_EXTRA__
   }
   .studio-card-btn:hover { border-color: var(--primary); background: var(--card); }
   .tool-mode-tag {
-    margin-left: auto; font-size: 10.5px; font-weight: 700; padding: 1px 5px; border-radius: 999px;
+    margin-left: auto; font-size: 12px; font-weight: 700; padding: 1px 5px; border-radius: 999px;
     background: var(--card); border: 1px solid var(--border); color: var(--muted-foreground); flex-shrink: 0;
   }
   .build-btn[data-active="true"] .tool-mode-tag { background: rgba(255,255,255,0.20); color: #ffffff; border-color: rgba(255,255,255,0.35); }
@@ -575,7 +576,7 @@ __HEAD_EXTRA__
   }
   .kit-card-btn:hover { border-color: var(--primary); background: var(--card); }
   .kit-card-title { font-weight: 600; font-size: 12px; line-height: 1.25; }
-  .kit-card-meta { font-size: 11px; color: var(--muted-foreground); font-family: ui-monospace, Consolas, monospace; }
+  .kit-card-meta { font-size: 12px; color: var(--muted-foreground); font-family: ui-monospace, Consolas, monospace; }
 
   .coach-bar {
     position: absolute; bottom: 64px; left: 50%; transform: translateX(-50%); z-index: 21;
@@ -585,14 +586,14 @@ __HEAD_EXTRA__
   }
   .coach-bar.collapsed #coach-text, .coach-bar.collapsed #coach-keys { display: none; }
   .coach-badge {
-    padding: 2px 7px; border-radius: 999px; font-size: 11.5px; font-weight: 700; color: var(--primary-foreground);
+    padding: 2px 7px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--primary-foreground);
     background: var(--primary); letter-spacing: 0.03em; white-space: nowrap; flex-shrink: 0;
   }
   .coach-text { color: var(--foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 460px; }
   .coach-keys { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
   .coach-kbd {
     padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border); background: var(--background);
-    color: var(--muted-foreground); font-size: 11px; font-family: ui-monospace, Consolas, monospace; white-space: nowrap;
+    color: var(--muted-foreground); font-size: 12px; font-family: ui-monospace, Consolas, monospace; white-space: nowrap;
   }
 
   .guide-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); flex: 1; min-height: 0; background: var(--surface-page, var(--background)); }
@@ -642,7 +643,7 @@ __HEAD_EXTRA__
   .pv-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .pv-meta { padding: 5px 7px; display: flex; flex-direction: column; gap: 2px; }
   .pv-name { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .pv-sub { font-size: 11.5px; color: var(--muted-foreground); display: flex; justify-content: space-between; gap: 4px; }
+  .pv-sub { font-size: 12px; color: var(--muted-foreground); display: flex; justify-content: space-between; gap: 4px; }
   .pv-lightbox-img { max-width: 100%; max-height: 62vh; object-fit: contain; border-radius: 6px; background: #020617; }
   .desktop-toast {
     display: none; position: fixed; right: 14px; bottom: 52px; z-index: 65; max-width: 440px;
@@ -659,7 +660,7 @@ __HEAD_EXTRA__
   }
   .doc-row:hover { background: var(--card); }
   .doc-ext {
-    display: inline-block; padding: 1px 5px; border-radius: 4px; font-size: 11px; font-weight: 700;
+    display: inline-block; padding: 1px 5px; border-radius: 4px; font-size: 12px; font-weight: 700;
     font-family: ui-monospace, Consolas, monospace; background: var(--primary); color: var(--primary-foreground);
   }
 
@@ -911,10 +912,10 @@ __HEAD_EXTRA__
     .seg-btn, .hdr-btn, .ai-fab { padding: 0 6px; font-size: 12px; }
     html.text-large .top-bar .hdr-btn,
     html.text-large .top-bar .seg-btn,
-    html.text-large .top-bar .ai-fab { padding: 0 5px; font-size: 11.5px; }
+    html.text-large .top-bar .ai-fab { padding: 0 5px; font-size: 12px; }
     html.text-large #preset-picker-btn { max-width: 92px; }
     html.text-large #scenario-picker-btn { max-width: 106px; }
-    html.text-large .brand-pill { max-width: 92px; padding: 0 6px; font-size: 11.5px; }
+    html.text-large .brand-pill { max-width: 92px; padding: 0 6px; font-size: 12px; }
     .search-trigger { padding: 0 6px; }
     .search-trigger .kbd-tag { display: none; }
     #btn-ai-assistant-fab span { display: none; }
@@ -1671,7 +1672,7 @@ __HEAD_EXTRA__
       <div id="pro-tools-wrap" class="pro-only pro-tools-wrap only-3d">
         <button id="btn-pro-tools" onclick="toggleProToolsMenu()" class="hdr-btn" title="Advanced Views, Map Overlays, Height Ruler, Equipment &amp; Tape Tools">Pro Tools ▾</button>
         <div id="pro-tools-menu" class="pro-tools-menu">
-          <div style="font-weight:600; font-size:11px; color:var(--muted-foreground);">PRO TOOLS</div>
+          <div style="font-weight:600; font-size:12px; color:var(--muted-foreground);">PRO TOOLS</div>
           <label class="pc-field">Building view
             <select id="elev-select" class="elev-select" aria-label="Building view" onchange="setElevationView(this.value)">
               <option value="3d">3D View</option>
@@ -1968,7 +1969,7 @@ __HEAD_EXTRA__
             <label class="chk-line"><span>Contour Lines (2 ft)</span><input id="chk-layer-contours" type="checkbox" onchange="toggleLayer('contours', this.checked)" /></label>
             <label class="chk-line"><span>Rainwater Flow Arrows</span><input id="chk-layer-runoff" type="checkbox" onchange="toggleLayer('runoff', this.checked)" /></label>
             <label class="chk-line"><span>Setbacks &amp; Well/Septic Rings</span><input id="chk-layer-setbacks" type="checkbox" onchange="toggleLayer('setbacks', this.checked)" /></label>
-            <div id="terrain-hydro-summary" style="font-size:11px; color:var(--muted-foreground); margin-top:4px; line-height:1.35;">Terrain &amp; setbacks ready</div>
+            <div id="terrain-hydro-summary" style="font-size:12px; color:var(--muted-foreground); margin-top:4px; line-height:1.35;">Terrain &amp; setbacks ready</div>
           </div>
 
           <div class="ctrl-sec">
@@ -2115,7 +2116,7 @@ __HEAD_EXTRA__
               <div class="ctrl-title" style="margin-bottom:4px;"><span id="build-disc-tools-title">Framing Tools</span></div>
               <div id="build-tool-grid" class="build-tool-grid"></div>
 
-              <div class="ctrl-title" style="margin-bottom:4px; margin-top:4px;"><span>Quick Assembly Kits (1-Click)</span><span style="font-size:11px; color:var(--muted-foreground);">At View</span></div>
+              <div class="ctrl-title" style="margin-bottom:4px; margin-top:4px;"><span>Quick Assembly Kits (1-Click)</span><span style="font-size:12px; color:var(--muted-foreground);">At View</span></div>
               <div id="build-kits-grid" class="build-tool-grid" style="margin-bottom:7px;"></div>
 
               <div id="build-draft-bar" class="insp-card" style="padding:7px 9px; margin-bottom:8px; border-color:#38bdf8;">
@@ -3226,7 +3227,10 @@ __HEAD_EXTRA__
         <label style="font-size:var(--pc-fs-sm); display:inline-flex; flex-direction:row; align-items:center; gap:6px;">Known distance (ft)<input id="sat-cal-dist" type="number" step="1" min="5" value="100" class="build-input pc-num" style="width:92px;" oninput="renderSatCalCanvas()" /></label>
         <label style="font-size:var(--pc-fs-sm); display:inline-flex; flex-direction:row; align-items:center; gap:6px;">Opacity<input id="sat-cal-opacity" type="range" min="20" max="100" value="85" style="width:100px; accent-color:var(--primary);" /></label>
       </div>
-      <button type="button" class="btn-secondary" onclick="resetSatCalPoints()">Reset points</button>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <button type="button" class="btn-secondary" onclick="setSatCalDefaultSpanUI()">Set reference span</button>
+        <button type="button" class="btn-secondary" onclick="resetSatCalPoints()">Reset points</button>
+      </div>
     </div>
     <div style="padding:14px; display:flex; flex-direction:column; gap:10px; background:var(--surface-card, var(--card)); border-radius:8px; border:1px solid var(--border-subtle, var(--border)); overflow:auto;">
       <div id="sat-cal-readout" class="equip-meta">Choose an aerial image, then click two points along a known distance (such as a building wall or driveway) to scale your lot.</div>

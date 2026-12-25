@@ -1249,7 +1249,7 @@ function getParcelCraftDiagnostics() {
   const rooms = typeof getPropertyRoomsList === "function" ? (getPropertyRoomsList() || []) : [];
   const scens = (typeof SCEN_STATE !== "undefined" && Array.isArray(SCEN_STATE.scenarios)) ? SCEN_STATE.scenarios : [];
   return {
-    version: (typeof window !== "undefined" && window.__PARCELCRAFT_BUILD_VERSION) || "7.2.0",
+    version: (typeof window !== "undefined" && window.__PARCELCRAFT_BUILD_VERSION) || "7.3.0",
     activeWorkspace: typeof getActiveWorkspace === "function" ? getActiveWorkspace() : "3d",
     structureCount: structs.length,
     roomCount: rooms.length,

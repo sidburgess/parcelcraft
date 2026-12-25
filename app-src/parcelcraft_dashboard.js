@@ -443,8 +443,25 @@ function addMaintenanceTaskUI() {
     seasonHint: g("dash-mnt-cat") || "Recurring",
     notes: g("dash-mnt-notes")
   });
-  _dashMaintFormOpen = false;
   renderDashboardModal();
+}
+
+let _homeSampleCalloutDismissed = false;
+
+function dismissHomeSampleCalloutUI() {
+  _homeSampleCalloutDismissed = true;
+  renderDashboardModal();
+}
+
+function openDashMaintDetailsUI() {
+  if (typeof document === "undefined") return;
+  const det = document.querySelector("#dashboard-body .dash-mnt-form");
+  if (det) {
+    det.open = true;
+    if (typeof det.scrollIntoView === "function") det.scrollIntoView({ block: "nearest" });
+    const inp = det.querySelector(".dash-mnt-title");
+    if (inp && typeof inp.focus === "function") inp.focus();
+  }
 }
 
 function renderDashboardModal() {
@@ -469,6 +486,18 @@ function renderDashboardModal() {
   const icoPlan3d = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`;
   const icoDownload = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
   const icoPlus = `<svg viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
+
+  const isDesk = typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime();
+  const isUnconfiguredSample = !isDesk && (!_homeSampleCalloutDismissed) && (!s.profile.name || s.profile.name === "New Property" || s.profile.name === "Sample Homestead");
+  const sampleCalloutHtml = isUnconfiguredSample
+    ? `<div class="pc-set-callout" role="status" style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; padding:10px 14px;">
+        <span style="font-size:var(--pc-fs-sm); color:var(--foreground);"><strong>Viewing sample property</strong> — Set up your own parcel or load a saved property file (.json) anytime.</span>
+        <div style="display:inline-flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <button type="button" class="btn-secondary" onclick="if(typeof openOnboardingWizard==='function') openOnboardingWizard(0);">Set up my property</button>
+          <button type="button" class="pc-btn-ghost" onclick="dismissHomeSampleCalloutUI()">Dismiss</button>
+        </div>
+      </div>`
+    : "";
 
   // Spatial Building Footprint Strip — proportional mini architectural plan silhouettes
   const structs = typeof getPropertyStructuresList === "function" ? (getPropertyStructuresList() || []) : [];
@@ -531,39 +560,24 @@ function renderDashboardModal() {
         <div class="equip-meta">No reminders scheduled yet.</div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
           <button type="button" class="btn-secondary" onclick="loadStarterMaintenanceTasksUI()">Load starter reminders</button>
-          <button type="button" class="btn-secondary" onclick="toggleDashMaintForm(true)">Add reminder</button>
+          <button type="button" class="btn-secondary" onclick="openDashMaintDetailsUI()">Add reminder</button>
         </div>
       </div>`;
-
-  const inlineMaintForm = _dashMaintFormOpen ? `
-    <div style="padding:14px 16px; border-bottom:1px solid var(--border-subtle); background:var(--surface-subtle);">
-      <div class="pc-form-grid">
-        <label class="pc-field" style="grid-column:span 2;">Task name *<input type="text" class="build-input dash-mnt-title" placeholder="e.g., Chimney sweep or furnace filter" /></label>
-        <label class="pc-field">Category<input type="text" class="build-input dash-mnt-cat" value="Mechanical" placeholder="Category" /></label>
-        <label class="pc-field">Repeat every (months)<input type="number" min="1" class="build-input dash-mnt-int" value="12" title="Interval in months" /></label>
-        <label class="pc-field">Next due date<input type="text" class="build-input dash-mnt-due" placeholder="YYYY-MM-DD" /></label>
-        <label class="pc-field">Notes<input type="text" class="build-input dash-mnt-notes" placeholder="Filter size, phone #, etc." /></label>
-      </div>
-      <div class="pc-form-actions" style="margin-top:10px;">
-        <button type="button" class="btn-secondary" onclick="toggleDashMaintForm(false)">Cancel</button>
-        <button type="button" class="btn-primary" onclick="addMaintenanceTaskUI()">Save reminder</button>
-      </div>
-    </div>` : "";
 
   const readyRows = s.readyWorkPackages.length
     ? s.readyWorkPackages.map((r) => `
       <div class="pc-list-row">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; width:100%;">
           <div style="min-width:0; flex:1;">
             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
               ${!isSimple ? `<span class="gap-chip">${_dashEsc(r.wp.project_code)}</span>` : ""}
-              <strong style="font-size:0.9rem; font-weight:600; color:var(--foreground);">${_dashEsc(r.wp.project_title)}</strong>
+              <button type="button" class="pc-link-btn" style="font-size:0.9rem; font-weight:600; color:var(--foreground); text-decoration:none; text-align:left;" onclick="if(typeof openWbsProjectFromHomeUI==='function') openWbsProjectFromHomeUI('${_dashEsc(r.wp.project_code)}'); else if(typeof openWbsPortfolioModal==='function') openWbsPortfolioModal();">${_dashEsc(r.wp.project_title)}</button>
             </div>
             <div class="equip-meta" style="font-variant-numeric:tabular-nums;">${fmtUsd(r.mid)} · ${r.diyHrs || 0} DIY hrs${r.wp.building_name ? ` · ${_dashEsc(r.wp.building_name)}` : ""}</div>
           </div>
           <div style="display:flex; align-items:center; gap:2px; flex-shrink:0;">
-            <button type="button" class="pc-icon-btn" onclick="if(typeof flyToWbsTarget==='function') flyToWbsTarget('${_dashEsc(r.wp.project_code)}');" data-tip="Show in 3D" aria-label="Show in 3D">${ico3dJump}</button>
-            <button type="button" class="pc-icon-btn" onclick="if(typeof launch3DScenarioFromWp==='function') launch3DScenarioFromWp('${_dashEsc(r.wp.project_code)}');" data-tip="Plan in 3D" aria-label="Plan in 3D">${icoPlan3d}</button>
+            <button type="button" class="pc-icon-btn" onclick="if(typeof flyToWbsTarget==='function') flyToWbsTarget('${_dashEsc(r.wp.project_code)}');" data-tip="Show in 3D" aria-label="Show in 3D: ${_dashEsc(r.wp.project_title)}">${ico3dJump}</button>
+            <button type="button" class="pc-icon-btn" onclick="if(typeof launch3DScenarioFromWp==='function') launch3DScenarioFromWp('${_dashEsc(r.wp.project_code)}');" data-tip="Plan in 3D" aria-label="Plan in 3D: ${_dashEsc(r.wp.project_title)}">${icoPlan3d}</button>
           </div>
         </div>
       </div>`).join("")
@@ -619,6 +633,7 @@ function renderDashboardModal() {
 
   body.innerHTML = `
     <div class="pc-container">
+      ${sampleCalloutHtml}
       <div class="pc-bldg-strip">
         ${bldgCardsHtml}
         ${addBldgCardHtml}
@@ -647,9 +662,8 @@ function renderDashboardModal() {
         <div class="pc-sheet">
           <div class="pc-sheet-hdr">
             <span class="pc-sheet-title">Maintenance reminders <span class="pc-sheet-count">${s.maintenance.tasks.length}</span></span>
-            <button type="button" class="pc-icon-btn pc-icon-btn-outline" onclick="toggleDashMaintForm()" data-tip="Add reminder" aria-label="Add reminder">${icoPlus}</button>
+            <button type="button" class="pc-icon-btn pc-icon-btn-outline" onclick="openDashMaintDetailsUI()" data-tip="Add reminder" aria-label="Add reminder">${icoPlus}</button>
           </div>
-          ${inlineMaintForm}
           <div>${taskRows}</div>
           <details class="pc-form-card dash-mnt-form">
             <summary class="pc-form-summary"><span>Add a reminder</span><span class="pc-summary-chev" aria-hidden="true"></span></summary>
@@ -691,7 +705,7 @@ function renderDashboardModal() {
             </div>
             <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:2px; padding:6px;">
               <button type="button" class="pc-action-item" onclick="if(typeof setActiveWorkspace==='function') setActiveWorkspace('3d');">${qaIco('<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.3 7 12 12 20.7 7"/><line x1="12" y1="22" x2="12" y2="12"/>')}<span>Explore in 3D</span></button>
-              <button type="button" class="pc-action-item" onclick="closeDashboardModal(); if(typeof openFloorplanSketcherModal==='function') openFloorplanSketcherModal();">${qaIco('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 10h18M10 10v11"/>')}<span>Floor plan editor</span></button>
+              <button type="button" class="pc-action-item" onclick="if(typeof openFloorplanSketcherModal==='function') openFloorplanSketcherModal();">${qaIco('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 10h18M10 10v11"/>')}<span>Room sketch</span></button>
               <button type="button" class="pc-action-item" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('driveway')">${qaIco('<path d="M4 19L10 5M20 19L14 5M12 7v2M12 12v2M12 17v2"/>')}<span>Draw driveway</span></button>
               <button type="button" class="pc-action-item" onclick="if(typeof startPathDrawMode==='function') startPathDrawMode('fence')">${qaIco('<path d="M4 6v14M12 6v14M20 6v14M4 10h16M4 15h16"/>')}<span>Draw fence</span></button>
               <button type="button" class="pc-action-item" onclick="if(typeof setActiveWorkspace==='function'){ setActiveWorkspace('utilities'); if(typeof setUtilitiesTab==='function') setUtilitiesTab('panels'); }">${qaIco('<rect x="5" y="3" width="14" height="18" rx="2"/><line x1="12" y1="7" x2="12" y2="17"/><line x1="8" y1="9" x2="10" y2="9"/><line x1="14" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="10" y2="13"/><line x1="14" y1="13" x2="16" y2="13"/>')}<span>Breaker panels</span></button>
@@ -757,6 +771,8 @@ if (typeof window !== "undefined") {
     openDashboardModal,
     closeDashboardModal,
     renderDashboardModal,
+    dismissHomeSampleCalloutUI,
+    openDashMaintDetailsUI,
     setQuickViewPresetUI
   };
 }

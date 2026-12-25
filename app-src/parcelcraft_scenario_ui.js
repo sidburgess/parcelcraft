@@ -472,15 +472,15 @@ function exportActiveScenarioPlanSheetHtml() {
   @media print { .no-print { display: none !important; } body { padding: 0; } .sheet { page-break-after: always; margin-bottom: 0; } .sheet:last-child { page-break-after: auto; } }
   .sheet-hdr { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px solid #0f172a; padding-bottom: 8px; margin-bottom: 12px; }
   .sheet-hdr h1 { margin: 0; font-size: 20px; }
-  .sheet-meta { text-align: right; font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: #334155; }
+  .sheet-meta { text-align: right; font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: #334155; }
   .snap-img { width: 100%; border: 1px solid #94a3b8; border-radius: 6px; margin-bottom: 12px; display: block; }
   .two-up { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
   .kpi-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 14px; }
   .kpi { border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 10px; background: #f8fafc; }
-  .kpi-lbl { font-size: 11px; color: #475569; font-weight: 700; text-transform: uppercase; }
+  .kpi-lbl { font-size: 12px; color: #475569; font-weight: 700; text-transform: uppercase; }
   .kpi-val { font-size: 17px; font-weight: 800; margin-top: 2px; }
   h2 { font-size: 14px; margin: 12px 0 6px 0; border-bottom: 1px solid #cbd5e1; padding-bottom: 3px; }
-  table { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 11px; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 12px; }
   th, td { border: 1px solid #cbd5e1; padding: 5px 7px; text-align: left; }
   th { background: #e2e8f0; font-weight: 700; }
 </style>
@@ -768,7 +768,7 @@ function renderBuildToolsUI() {
         }).matCost;
       });
       return `<button onclick="placeBuildKitAtView('${escHtml(k.id)}')" class="kit-card-btn" title="${escHtml(k.desc)}"><span class="kit-card-title">+ ${escHtml(k.label)}</span><span class="kit-card-meta">${k.items.length} pcs · ~\$${kitCost.toLocaleString()}</span></button>`;
-    }).join("") || `<span style="font-size:11px; color:var(--muted-foreground);">No kits for this trade</span>`;
+    }).join("") || `<span style="font-size:12px; color:var(--muted-foreground);">No kits for this trade</span>`;
   }
   if (typeof updateContextCoach === "function") updateContextCoach();
 
@@ -1306,11 +1306,11 @@ function buildSelectedProposedCardHtml() {
       </div>`
     : "";
   const vertexHint = (el.pts && el.pts.length >= 2)
-    ? `<div style="font-size:11px; color:#38bdf8; margin-bottom:6px;">Tip: Drag the blue end handles in 3D to stretch, or click Move in 3D</div>`
+    ? `<div style="font-size:12px; color:var(--accent-sky); margin-bottom:6px;">Tip: Drag the blue end handles in 3D to stretch, or click Move in 3D</div>`
     : "";
   const clashHint = evaluateLiveProposedClashHint(el.tool, el.pts, el.z0, sc, el.id);
   const clashHtml = clashHint
-    ? `<div style="font-size:11px; font-weight:600; padding:5px 8px; border-radius:6px; margin-bottom:6px; border:1px solid ${clashHint.level === "error" ? "#ef4444" : "#f59e0b"}; color:${clashHint.level === "error" ? "#fca5a5" : "#fde68a"}; background:rgba(15,23,42,0.5);">${escHtml(clashHint.message)}</div>`
+    ? `<div style="font-size:12px; font-weight:600; padding:5px 8px; border-radius:6px; margin-bottom:6px; border:1px solid ${clashHint.level === "error" ? "#ef4444" : "#f59e0b"}; color:${clashHint.level === "error" ? "var(--accent-red)" : "var(--accent-amber)"}; background:var(--surface-raised);">${escHtml(clashHint.message)}</div>`
     : "";
   const curStep = getProposedNudgeStepFt();
   const isMoving3d = typeof SCEN_STATE !== "undefined" && SCEN_STATE.moveElementModeId === el.id;
@@ -1371,7 +1371,7 @@ function buildSelectedProposedCardHtml() {
         <button onclick="nudgeSelectedProposedByStep(0, 0, -1)" class="ot-chip">&#9660; Down</button>
       </div>
       <div style="display:flex; align-items:center; gap:3px; flex-wrap:wrap; margin-bottom:6px;">
-        <span style="font-size:11px; color:var(--muted-foreground); font-weight:600;">Rotate:</span>
+        <span style="font-size:12px; color:var(--muted-foreground); font-weight:600;">Rotate:</span>
         <button onclick="rotateSelectedProposed(-90)" class="ot-chip">&#8634; -90&deg;</button>
         <button onclick="rotateSelectedProposed(-15)" class="ot-chip">&#8634; -15&deg;</button>
         <button onclick="rotateSelectedProposed(15)" class="ot-chip">&#8635; +15&deg;</button>

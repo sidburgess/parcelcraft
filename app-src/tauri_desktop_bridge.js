@@ -1291,7 +1291,7 @@
     if (!sumEl) return null;
     const diag = typeof window.getParcelCraftDiagnostics === "function"
       ? window.getParcelCraftDiagnostics()
-      : { version: "7.2.0", structureCount: 0, roomCount: 0, scenarioCount: 0, lastFrameMs: 0, frameCount: 0, renderErrors: 0 };
+      : { version: "7.3.0", structureCount: 0, roomCount: 0, scenarioCount: 0, lastFrameMs: 0, frameCount: 0, renderErrors: 0 };
     if (!hasTauri) {
       if (badgeEl) {
         badgeEl.textContent = diag.renderErrors === 0 ? "Healthy" : `${diag.renderErrors} Render Warn`;
@@ -1624,7 +1624,7 @@
       top.appendChild(acts);
 
       const meta = document.createElement("div");
-      meta.style.cssText = "font-size:11px; color:var(--muted-foreground); display:flex; justify-content:space-between; gap:6px;";
+      meta.style.cssText = "font-size:12px; color:var(--muted-foreground); display:flex; justify-content:space-between; gap:6px;";
       const folderEl = document.createElement("span");
       folderEl.style.cssText = "white-space:nowrap; overflow:hidden; text-overflow:ellipsis;";
       const dt = formatDateShort(d.modifiedSecs);
@@ -1685,22 +1685,18 @@
   window.openDocVaultSearch = (code, name) => {
     const keywords = ["furnace", "water", "panel", "generator", "well", "garage", "softener", "dryer", "washer", "heater", "dehumidifier", "roof", "septic"];
     const combined = `${code || ""} ${name || ""}`.toLowerCase();
-    const hitKw = keywords.find((kw) => combined.includes(kw)) || "";
+    const hitKw = keywords.find((kw) => combined.includes(kw)) || String(name || code || "").trim().split(/\s+/)[0] || "";
     const targetCat = hitKw ? "ALL" : "Manuals";
     DV_STATE.category = targetCat;
     DV_STATE.query = hitKw;
     const inp = document.getElementById("doc-vault-search");
     if (inp) inp.value = hitKw;
-    if (typeof getActiveWorkspace === "function" && getActiveWorkspace() !== "3d" && typeof openFieldDocsModal === "function") {
+    if (typeof openFieldDocsModal === "function") {
       if (typeof setFdocDocsFilterUI === "function") setFdocDocsFilterUI(targetCat, hitKw);
       openFieldDocsModal("docs");
       return;
     }
-    if (typeof state !== "undefined" && state.leftTab !== "docs" && typeof setLeftTab === "function") {
-      setLeftTab("docs");
-    } else {
-      refreshDocVault(false);
-    }
+    refreshDocVault(false);
   };
   window.openWorkspaceDocByPath = (relPath) => invoke("open_workspace_file", { relPath }).catch(() => {});
   window.revealWorkspaceDocByPath = (relPath) => invoke("reveal_workspace_file", { relPath }).catch(() => {});

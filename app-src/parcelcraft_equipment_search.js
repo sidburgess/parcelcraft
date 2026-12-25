@@ -297,6 +297,16 @@ function deleteEquipServiceEntry(entryId) {
   renderEquipmentRegister();
 }
 
+function resetEquipFiltersUI() {
+  state.equipFilter = "ALL";
+  ["ALL", "SAFETY", "MAINTENANCE", "ACTIVE", "RETIRED"].forEach(k => {
+    document.getElementById("equip-flt-" + k)?.setAttribute("data-active", k === "ALL" ? "true" : "false");
+  });
+  const inp = document.getElementById("equip-search");
+  if (inp) inp.value = "";
+  renderEquipmentRegister();
+}
+
 function renderEquipmentRegister() {
   const box = document.getElementById("equip-list");
   if (!box) return;
@@ -306,7 +316,7 @@ function renderEquipmentRegister() {
   const cntEl = document.getElementById("equip-count");
   if (cntEl) cntEl.textContent = rows.length === allEquip.length ? `${allEquip.length} ${allEquip.length === 1 ? "item" : "items"}` : `${rows.length} of ${allEquip.length}`;
   const today = new Date().toISOString().slice(0, 10);
-  const canOpenManuals = typeof window.openDocVaultSearch === "function" && window.__desktopWorkspaceStatus && window.__desktopWorkspaceStatus.exists;
+  const canOpenManuals = typeof window.openDocVaultSearch === "function";
   const structs = typeof getPropertyStructuresList === "function" ? getPropertyStructuresList() : [];
   const structOpts = (structs.length ? structs : [{ id: "STR-01", name: "Main building" }]).map(s => `<option value="${escHtml(s.id)}">${escHtml(s.name || s.id)}</option>`).join("");
   const addFormHtml = _showAddEquipForm ? `
@@ -333,7 +343,7 @@ function renderEquipmentRegister() {
         </div>
       </div>` : "";
   if (!rows.length) {
-    box.innerHTML = addFormHtml + `<div class="pc-sheet"><div class="pc-sheet-empty">${allEquip.length ? "No equipment matches this filter." : "No equipment yet. Use Add equipment to record your furnace, water heater, well pump, or panels."}</div></div>`;
+    box.innerHTML = addFormHtml + `<div class="pc-sheet"><div class="pc-sheet-empty">${allEquip.length ? `No equipment matches these filters. <button type="button" class="pc-link-btn" onclick="resetEquipFiltersUI()">Show all ${allEquip.length} items</button>` : "No equipment yet. Use Add equipment to record your furnace, water heater, well pump, or panels."}</div></div>`;
     return;
   }
   const STATE = {
@@ -369,7 +379,7 @@ function renderEquipmentRegister() {
         </div>`
       : "";
     const manualsBtn = canOpenManuals
-      ? `<button type="button" onclick="closeEquipmentRegister(); openDocVaultSearch('${escHtml(r.code)}', '${escHtml(r.name).replace(/'/g, "&#39;")}')" class="pc-btn-ghost">Manuals</button>`
+      ? `<button type="button" onclick="if(!(typeof isModalDocked==='function'&&isModalDocked('equip-modal'))) closeEquipmentRegister(); openDocVaultSearch('${escHtml(r.code)}', '${escHtml(r.name).replace(/'/g, "&#39;")}')" class="pc-btn-ghost">Manuals</button>`
       : "";
     const delBtn = (!window.__parcelCraftActiveRichPack && r.code)
       ? `<button type="button" onclick="deleteEquipmentEntryUI('${escHtml(r.code)}')" class="pc-btn-ghost pc-btn-ghost-danger" aria-label="Remove ${escHtml(r.name)}">Remove</button>`
@@ -477,17 +487,55 @@ function updateSearchResults(qRaw) {
   [
     { wsId: "home", title: "Home", sub: "Property overview, reminders, and quick actions" },
     { wsId: "3d", title: "3D View", sub: "Explore your land, buildings, and utilities in 3D" },
-    { wsId: "properties", title: "Properties", sub: "Switch properties, edit buildings, rooms, and land boundaries" },
-    { wsId: "projects", title: "Projects", sub: "Plan renovations, budgets, shopping lists, and receipts" },
-    { wsId: "utilities", title: "Utilities", sub: "Breaker panels, power capacity, water lines, bills, and lab tests" },
-    { wsId: "library", title: "Library", sub: "Missing details, field notes, photos, and printable reports" },
-    { wsId: "settings", title: "Settings", sub: "Appearance, units, files, backups, updates, and privacy" },
-    { wsId: "help", title: "Help", sub: "Step-by-step guides and keyboard shortcuts" },
-    { wsId: "assistant", title: "Assistant", sub: "Ask questions about your buildings, setbacks, panels, or budget" },
-    { wsId: "views", title: "Saved views", sub: "Jump to bookmarked camera angles around your property" }
+    { wsId: "properties", title: "Property", sub: "Property details, history, land boundary, buildings, rooms, and switcher" },
+    { wsId: "projects", title: "Projects", sub: "Projects, schedule, 3D designs, contractor bids, shopping, and budget" },
+    { wsId: "utilities", title: "Utilities", sub: "Breaker panels, capacity, water lines, equipment, calculators, bills, and testing" },
+    { wsId: "library", title: "Library", sub: "Photos, documents, field notes, checklist, and printable property report" },
+    { wsId: "settings", title: "Settings", sub: "Appearance, units, estimates, backups, local AI, updates, and privacy" },
+    { wsId: "help", title: "Help", sub: "Step-by-step guides, spotlight tour, and keyboard shortcuts" },
+    { wsId: "assistant", title: "Assistant", sub: "Offline local AI helper for drafting projects, notes, and summaries" }
   ].forEach(pg => {
     if (!q || `${pg.wsId} ${pg.title} ${pg.sub} page workspace open go to`.toLowerCase().includes(q)) {
       list.push({ kind: "workspace", wsId: pg.wsId, cat: "Page", title: pg.title, sub: pg.sub });
+    }
+  });
+
+  // Level-2 canonical workspace tabs & lenses (v7.3 OOUX 2-level IA)
+  const subPages = [
+    { wsId: "properties", tabFn: "prop", tab: "profile", title: "Property › Details & history", kw: "owner deed parcel tax snow frost climate safety history timeline", sub: "Ownership, tax ID, snow/frost loads, safety advisories, and history" },
+    { wsId: "properties", tabFn: "prop", tab: "land", subMode: "features", title: "Property › Land & legal boundary", kw: "deed metes bounds plss gis gpx geojson kml permit site plan driveway fence", sub: "Deed parser, GPS import, land features, and printable permit site plan" },
+    { wsId: "properties", tabFn: "prop", tab: "land", subMode: "satcal", title: "Property › Satellite map scale", kw: "aerial drone photo calibrate scale lot", sub: "Scale a satellite or drone image to two known reference points" },
+    { wsId: "properties", tabFn: "prop", tab: "site", title: "Property › Buildings", kw: "structures house garage barn shed dimensions roof", sub: "Add, resize, or move buildings on your parcel" },
+    { wsId: "properties", tabFn: "prop", tab: "rooms", subMode: "list", title: "Property › Rooms", kw: "interior ceiling floor finish rooms", sub: "Tabular room dimensions, ceiling heights, and finishes" },
+    { wsId: "properties", tabFn: "prop", tab: "rooms", subMode: "sketch", title: "Property › Room sketch (2D)", kw: "floorplan floor plan 2d sketch walls doors outlets plumbing", sub: "Interactive 2D floor grid with rooms, doors, windows, and fixtures" },
+    { wsId: "properties", tabFn: "prop", tab: "switch", title: "Property › Saved properties", kw: "switch new property folder import export json bundle", sub: "Switch parcels, create a new property, or import/export JSON bundles" },
+    { wsId: "projects", tabFn: "wbs", tab: "schedule", title: "Projects › Schedule", kw: "gantt timeline months calendar prerequisites season", sub: "Multi-month project timeline ordered by prerequisites and weather windows" },
+    { wsId: "projects", tabFn: "wbs", tab: "tools", subMode: "roadmap", title: "Projects › Designs (Roadmap)", kw: "3d design options roadmap combine", sub: "Select which 3D design options roll up into your master build plan" },
+    { wsId: "projects", tabFn: "wbs", tab: "tools", subMode: "compare", title: "Projects › Designs (Compare)", kw: "compare options diff delta cost", sub: "Side-by-side cost and material differences between two 3D options" },
+    { wsId: "projects", tabFn: "wbs", tab: "tools", subMode: "cad", title: "Projects › 2D sheets (DXF / SVG)", kw: "cad dxf svg architectural drawing blueprint export", sub: "True-scale 2D architectural sheets and AutoCAD DXF / SVG exports" },
+    { wsId: "projects", tabFn: "wbs", tab: "tools", subMode: "checks", title: "Projects › Safety & permit checks", kw: "preflight inspection rough-in permit review notes", sub: "3D safety checks, sequenced permit checklist, and review notes" },
+    { wsId: "projects", tabFn: "wbs", tab: "bids", title: "Projects › Contractor bids", kw: "quotes contractors bid packet scope of work award", sub: "Print contractor bid packets, compare quotes, and accept to budget" },
+    { wsId: "projects", tabFn: "wbs", tab: "shopping", subMode: "shopping", title: "Projects › Shopping list", kw: "materials lumber takeoff hardware store waste", sub: "Hardware-store material list with waste allowance and aisle checkboxes" },
+    { wsId: "projects", tabFn: "wbs", tab: "shopping", subMode: "costbook", title: "Projects › Price book", kw: "unit prices labor rate hourly cost override", sub: "Customize local material prices and DIY hourly labor rate" },
+    { wsId: "projects", tabFn: "wbs", tab: "cashflow", title: "Projects › Budget & receipts", kw: "monthly savings runway invoices receipts cpa capital tax basis", sub: "Monthly savings simulation, stage funding bars, and tax-basis receipts" },
+    { wsId: "utilities", tabFn: "util", tab: "panels", subMode: "panels", title: "Utilities › Electrical panels", kw: "breaker box circuits busbar directory door label fpe", sub: "Two-column physical breaker schedules and printable door directories" },
+    { wsId: "utilities", tabFn: "util", tab: "panels", subMode: "nec", title: "Utilities › Electrical capacity", kw: "nec 220.82 load check amps service upgrade ev charger", sub: "Check main breaker headroom for new shop subpanels, heaters, or EVs" },
+    { wsId: "utilities", tabFn: "util", tab: "water", title: "Utilities › Water lines", kw: "shutoffs hydrants seasonal winterize freeze blowout buried", sub: "Year-round and seasonal buried water runs and fall winterization checks" },
+    { wsId: "utilities", tabFn: "util", tab: "equipment", title: "Utilities › Equipment", kw: "furnace water heater well pump generator manuals service log", sub: "Mechanical and safety hardware register, manuals, and service history" },
+    { wsId: "utilities", tabFn: "util", tab: "calculators", title: "Utilities › Calculators", kw: "snow load roof span rafters concrete footings bags propane well pump tdh", sub: "Snow load roof spans, frost footings & concrete bags, propane, and well pump TDH" },
+    { wsId: "utilities", tabFn: "util", tab: "accounts", title: "Utilities › Bills & accounts", kw: "electric propane internet providers monthly cost", sub: "Utility providers, account numbers, emergency contacts, and monthly averages" },
+    { wsId: "utilities", tabFn: "util", tab: "labs", title: "Utilities › Water & soil testing", kw: "lab reports coliform nitrate hardness arsenic ph", sub: "Well water quality and soil lab report history" },
+    { wsId: "library", tabFn: "fdoc", tab: "photos", subMode: "gallery", title: "Library › Photos (Gallery)", kw: "pictures images gallery gps pins", sub: "Full-width property photo gallery with category chips and 3D pin status" },
+    { wsId: "library", tabFn: "fdoc", tab: "photos", subMode: "timeline", title: "Library › Photos (Timeline)", kw: "exif camera date month batch tag", sub: "Photos grouped chronologically by EXIF camera month with batch tagging" },
+    { wsId: "library", tabFn: "fdoc", tab: "photos", subMode: "compare", title: "Library › Photos (Before & after)", kw: "compare split slider renovation progress", sub: "Split-screen before and after photo comparison slider" },
+    { wsId: "library", tabFn: "fdoc", tab: "docs", title: "Library › Documents & manuals", kw: "pdfs warranties surveys manuals files vault", sub: "Searchable appliance manuals, warranties, boundary surveys, and exports" },
+    { wsId: "library", tabFn: "fdoc", tab: "notes", title: "Library › Field notes", kw: "measurements observations walkthrough prompt camera angle", sub: "Timestamped field notes with 3D camera links and mobile walkthrough prompt" },
+    { wsId: "library", tabFn: "fdoc", tab: "gaps", title: "Library › Checklist", kw: "verify measurements missing details progress", sub: "Property verification checklist to confirm real-world dimensions and specs" },
+    { wsId: "library", tabFn: "fdoc", tab: "binder", title: "Library › Printable report", kw: "master dossier export binder insurance lender print", sub: "Formatted Letter-size Master Property Dossier across all records" }
+  ];
+  subPages.forEach((sp) => {
+    if (q && `${sp.title} ${sp.kw} ${sp.sub}`.toLowerCase().includes(q)) {
+      list.push({ kind: "subpage", wsId: sp.wsId, tabFn: sp.tabFn, tab: sp.tab, subMode: sp.subMode || "", cat: "Section", title: sp.title, sub: sp.sub });
     }
   });
 
@@ -500,9 +548,42 @@ function updateSearchResults(qRaw) {
   if (!q || "tree buildings items list hide isolate search browse".includes(q) || q.includes("tree") || q.includes("bom") || q.includes("list")) {
     list.push({ kind: "tree", cat: "Action", title: "Open buildings and items tree ([)", sub: "Browse, filter, hide, or isolate any building, room, or part in 3D" });
   }
+
+  // Live domain entities when query >= 2 chars: Projects, Rooms, Equipment, 3D Parts
   if (q && q.length >= 2) {
-    const cat = ensurePropertyCatalog();
     const qToks = q.split(/\s+/).filter(Boolean);
+    if (typeof getWbsPlanData === "function") {
+      const wps = (getWbsPlanData()?.plan?.work_packages || []);
+      for (let i = 0, hits = 0; i < wps.length && hits < 6; i++) {
+        const wp = wps[i];
+        const hay = `${wp.project_title} ${wp.project_code} ${wp.trade_discipline} ${wp.zone_or_room} ${wp.building_name || ""}`.toLowerCase();
+        if (qToks.every((tk) => hay.includes(tk))) {
+          hits++;
+          list.push({ kind: "wbs_wp", cat: "Project", code: wp.project_code, title: wp.project_title, sub: `${wp.trade_discipline || "Project"} · ${wp.zone_or_room || "Property"}` });
+        }
+      }
+    }
+    if (typeof getPropertyRoomsList === "function") {
+      const rms = getPropertyRoomsList() || [];
+      for (let i = 0, hits = 0; i < rms.length && hits < 5; i++) {
+        const rm = rms[i];
+        const hay = `${rm.name} ${rm.level || ""} ${rm.floorType || ""} ${rm.notes || ""}`.toLowerCase();
+        if (qToks.every((tk) => hay.includes(tk))) {
+          hits++;
+          list.push({ kind: "prop_room", cat: "Room", id: rm.id, title: rm.name, sub: `${rm.widthFt}' × ${rm.lengthFt}' · ${rm.floorType || "Room"}` });
+        }
+      }
+    }
+    const eqs = getEquipmentRegisterList() || [];
+    for (let i = 0, hits = 0; i < eqs.length && hits < 5; i++) {
+      const eq = eqs[i];
+      const hay = `${eq.name} ${eq.code || ""} ${eq.location || ""} ${eq.makeModel || ""} ${eq.notes || ""}`.toLowerCase();
+      if (qToks.every((tk) => hay.includes(tk))) {
+        hits++;
+        list.push({ kind: "equip_row", cat: "Equipment", code: eq.code, title: eq.name, sub: `${eq.location || "Utilities"} · ${eq.makeModel || ""}` });
+      }
+    }
+    const cat = ensurePropertyCatalog();
     for (let i = 0, hits = 0; i < cat.partsList.length && hits < 9; i++) {
       const pm = cat.partsList[i];
       const hay = `${pm.name} ${pm.partId} ${pm.cat} ${PART_CAT_LABELS[pm.cat]||""} ${pm.code} ${pm.mat}`.toLowerCase();
@@ -536,8 +617,8 @@ function updateSearchResults(qRaw) {
   }
   if (typeof SCEN_STATE !== "undefined") {
     SCEN_STATE.scenarios.forEach(sc => {
-      if (!q || `${sc.name} ${sc.desc} scenario build project plan`.toLowerCase().includes(q)) {
-        list.push({ kind: "scenario", cat: "Plan", id: sc.id, title: sc.name, sub: sc.locked ? "Existing property (baseline)" : `${sc.elements.length} added · ${sc.demolishedIds.length} removed` });
+      if (!q || `${sc.name} ${sc.desc} scenario build project plan option`.toLowerCase().includes(q)) {
+        list.push({ kind: "scenario", cat: "Option", id: sc.id, title: sc.name, sub: sc.locked ? "Existing property (baseline)" : `${sc.elements.length} added · ${sc.demolishedIds.length} removed` });
       }
     });
     BUILD_DISCIPLINES.forEach(d => {
@@ -595,9 +676,34 @@ function execSearchResult(idx) {
     if (typeof setActiveWorkspace === "function") setActiveWorkspace(r.wsId);
     return;
   }
+  if (r.kind === "subpage") {
+    if (r.tabFn === "prop" && typeof setPropertyHubTab === "function") setPropertyHubTab(r.tab, r.subMode || undefined);
+    else if (r.tabFn === "wbs" && typeof setWbsPortfolioTab === "function") setWbsPortfolioTab(r.tab, r.subMode || undefined);
+    else if (r.tabFn === "util" && typeof setUtilitiesTab === "function") setUtilitiesTab(r.tab, r.subMode || undefined);
+    else if (r.tabFn === "fdoc" && typeof setFieldDocsTab === "function") setFieldDocsTab(r.tab, r.subMode || undefined);
+    if (typeof setActiveWorkspace === "function") setActiveWorkspace(r.wsId);
+    return;
+  }
+  if (r.kind === "wbs_wp") {
+    if (typeof openWbsProjectFromHomeUI === "function") openWbsProjectFromHomeUI(r.code);
+    else if (typeof setActiveWorkspace === "function") setActiveWorkspace("projects");
+    return;
+  }
+  if (r.kind === "prop_room") {
+    if (typeof setPropertyHubTab === "function") setPropertyHubTab("rooms", "list");
+    if (typeof setActiveWorkspace === "function") setActiveWorkspace("properties");
+    return;
+  }
+  if (r.kind === "equip_row") {
+    if (typeof setUtilitiesTab === "function") setUtilitiesTab("equipment");
+    if (typeof setActiveWorkspace === "function") setActiveWorkspace("utilities");
+    const inp = document.getElementById("equip-search");
+    if (inp) { inp.value = r.title || ""; renderEquipmentRegister(); }
+    return;
+  }
   if (typeof setActiveWorkspace === "function") setActiveWorkspace("3d");
   if (r.kind === "tree") setLeftTab("explorer");
-  else if (r.kind === "scenario") { if (state.leftTab !== "planner") setLeftTab("planner"); selectScenarioById(r.id, true); }
+  else if (r.kind === "scenario") { if (typeof toggle3dPanelDrawer === "function") toggle3dPanelDrawer("planner"); else if (state.leftTab !== "planner") setLeftTab("planner"); selectScenarioById(r.id, true); }
   else if (r.kind === "buildmode") { openBuildStudio(); setBuildDiscipline(r.id); }
   else if (r.kind === "mepxray") toggleMepXray();
   else if (r.kind === "explode") toggleExplodeQuick();
@@ -611,8 +717,10 @@ function execSearchResult(idx) {
 }
 if (typeof globalThis !== "undefined") {
   globalThis.syncSearchClosedState = syncSearchClosedState;
+  globalThis.resetEquipFiltersUI = resetEquipFiltersUI;
 }
 if (typeof window !== "undefined") {
   window.syncSearchClosedState = syncSearchClosedState;
+  window.resetEquipFiltersUI = resetEquipFiltersUI;
 }
 

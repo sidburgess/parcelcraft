@@ -459,14 +459,18 @@ function addOrUpdateWbsWorkPackage(wpInput) {
   const pkgs = cloned.work_packages || [];
   const mid = Number(wpInput.est_mid_usd !== undefined ? wpInput.est_mid_usd : (wpInput.options && wpInput.options[0] ? wpInput.options[0].total_mid : 0)) || 0;
   const hrs = Number(wpInput.diy_hours_est || 8) || 0;
+  const sid = String(wpInput.structure_id || "STR-01").trim();
+  const matchedStruct = typeof getPropertyStructuresList === "function"
+    ? (getPropertyStructuresList() || []).find((s) => s && s.id === sid)
+    : null;
   const item = {
     project_code: code,
     wbs_zone: String(wpInput.wbs_zone || "WBS-01").trim(),
     legacy_parent_prj: String(wpInput.legacy_parent_prj || "").trim(),
     project_title: String(wpInput.project_title || code).trim(),
     trade_discipline: String(wpInput.trade_discipline || "General Construction").trim(),
-    structure_id: String(wpInput.structure_id || "STR-01").trim(),
-    building_name: String(wpInput.building_name || wpInput.structure_id || "Main Property").trim(),
+    structure_id: sid,
+    building_name: String(wpInput.building_name || (matchedStruct && matchedStruct.name) || sid || "Main Property").trim(),
     zone_or_room: String(wpInput.zone_or_room || "General").trim(),
     phase_tier: String(wpInput.phase_tier || "Tier 1 - Site & Prep").trim(),
     commitment_status: String(wpInput.commitment_status || "Planned").trim(),
@@ -511,7 +515,10 @@ function deleteWbsWorkPackage(code) {
   return cloned.work_packages.length;
 }
 
+let _wbsPrefillDraft = null;
+
 function toggleAddWbsPackageForm(editCode) {
+  _wbsPrefillDraft = null;
   if (editCode) {
     _wbsEditingCode = editCode;
     _wbsShowAddForm = true;
@@ -522,12 +529,58 @@ function toggleAddWbsPackageForm(editCode) {
   renderWbsPortfolioModal();
 }
 
+function openPrefilledWbsProjectFormUI(prefill) {
+  _wbsEditingCode = null;
+  _wbsPrefillDraft = prefill && typeof prefill === "object" ? { ...prefill } : null;
+  _wbsActiveTab = "packages";
+  _wbsShowAddForm = true;
+  if (typeof setActiveWorkspace === "function") {
+    setActiveWorkspace("projects");
+  } else {
+    renderWbsPortfolioModal();
+  }
+  if (typeof document !== "undefined") {
+    const titleInp = document.getElementById("wbs-body")?.querySelector?.(".wbs-f-title");
+    if (titleInp && typeof titleInp.focus === "function") titleInp.focus();
+  }
+  return _wbsPrefillDraft;
+}
+
+function openWbsProjectFromHomeUI(code) {
+  const cleanCode = String(code || "").trim();
+  _wbsShowAddForm = false;
+  _wbsEditingCode = null;
+  _wbsActiveTab = "packages";
+  _wbsFilters = { structure: "ALL", tier: "ALL", readiness: "ALL", season: "ALL", zone: "ALL", query: "" };
+  if (typeof window !== "undefined" && cleanCode) {
+    window._wbsExpandedCode = cleanCode;
+  }
+  if (typeof setActiveWorkspace === "function") {
+    setActiveWorkspace("projects");
+  } else {
+    renderWbsPortfolioModal();
+  }
+  if (typeof document !== "undefined" && cleanCode) {
+    const row = document.getElementById("wbs-body")?.querySelector?.(`.pc-proj-item[data-code="${cleanCode}"]`);
+    if (row && typeof row.scrollIntoView === "function") {
+      row.scrollIntoView({ block: "nearest" });
+    }
+  }
+}
+
 function saveWbsWorkPackageFromUI(btnEl) {
-  const form = btnEl ? btnEl.closest(".wbs-crud-form") : document.querySelector("#wbs-body .wbs-crud-form");
+  const form = btnEl ? btnEl.closest(".wbs-crud-form") : document.getElementById("wbs-body")?.querySelector?.(".wbs-crud-form");
   if (!form) return;
-  const code = String(form.querySelector(".wbs-f-code")?.value || "").trim();
+  const rawCode = String(form.querySelector(".wbs-f-code")?.value || "").trim();
   const title = String(form.querySelector(".wbs-f-title")?.value || "").trim();
-  if (!code || !title) return;
+  if (!title) {
+    if (typeof showDesktopToast === "function") {
+      showDesktopToast("Project name needed", "Enter a project name before saving.", { hideFileActions: true });
+    }
+    form.querySelector(".wbs-f-title")?.focus?.();
+    return;
+  }
+  const code = rawCode || ("WP-" + Date.now().toString(36).slice(-4).toUpperCase());
   addOrUpdateWbsWorkPackage({
     project_code: code,
     project_title: title,
@@ -543,6 +596,8 @@ function saveWbsWorkPackageFromUI(btnEl) {
   });
   _wbsShowAddForm = false;
   _wbsEditingCode = null;
+  _wbsPrefillDraft = null;
+  if (typeof window !== "undefined") window._wbsExpandedCode = code;
   renderWbsPortfolioModal();
 }
 
@@ -814,25 +869,39 @@ function flyToWbsTarget(projectCode) {
   if (typeof selectItem === "function") selectItem(targetId, true);
 }
 
+function findLinkedScenarioForWp(wp) {
+  if (!wp || typeof SCEN_STATE === "undefined" || !Array.isArray(SCEN_STATE.scenarios)) return null;
+  const normTitle = String(wp.project_title || "").trim().toLowerCase();
+  return SCEN_STATE.scenarios.find((s) => {
+    if (!s || s.locked) return false;
+    if (s.wbsCode === wp.project_code) return true;
+    if (wp.legacy_parent_prj && s.id === wp.legacy_parent_prj) return true;
+    const sn = String(s.name || "").trim().toLowerCase();
+    return Boolean(normTitle && (sn === normTitle || sn === `${String(wp.project_code || "").toLowerCase()}: ${normTitle}`));
+  }) || null;
+}
+
 function launch3DScenarioFromWp(projectCode) {
   const { plan } = getWbsPlanData();
   const wp = (plan.work_packages || []).find(w => w.project_code === projectCode);
   if (!wp || typeof SCEN_STATE === "undefined") return null;
 
+  const isSimple = typeof getUxMode !== "function" || getUxMode() === "simple";
   const targetId = mapWbsToTargetId(wp);
-  const existing = (SCEN_STATE.scenarios || []).find(
-    s => !s.locked && (s.wbsCode === wp.project_code || (wp.legacy_parent_prj && s.id === wp.legacy_parent_prj))
-  );
+  const existing = findLinkedScenarioForWp(wp);
   let activeScen = existing;
   if (existing) {
     SCEN_STATE.activeId = existing.id;
     SCEN_STATE.viewMode = "proposed";
+    if (!existing.wbsCode) existing.wbsCode = wp.project_code;
     saveScenariosToStorage();
   } else {
-    const shortTitle = String(wp.project_title || "").slice(0, 44);
-    activeScen = createScenario(`${wp.project_code}: ${shortTitle}`, {
+    const rawTitle = String(wp.project_title || "Renovation Option").trim();
+    const shortTitle = rawTitle.length > 64 ? rawTitle.slice(0, 62).replace(/\s+\S*$/, "") + "…" : rawTitle;
+    const scenName = isSimple ? shortTitle : `${wp.project_code}: ${shortTitle}`;
+    activeScen = createScenario(scenName, {
       targetId,
-      desc: `${wp.trade_discipline} (${wp.phase_tier}) — ${wp.critical_hold_point || ""}`,
+      desc: `${wp.trade_discipline || "Renovation"} (${wp.phase_tier || "Planned"})${wp.critical_hold_point ? ` — ${wp.critical_hold_point}` : ""}`,
       demolishedIds: [],
       elements: []
     });
@@ -840,12 +909,24 @@ function launch3DScenarioFromWp(projectCode) {
     saveScenariosToStorage();
   }
 
-  closeWbsPortfolioModal();
+  if (typeof toggle3dPanelDrawer === "function") {
+    toggle3dPanelDrawer("planner");
+  } else {
+    closeWbsPortfolioModal();
+    if (typeof setLeftTab === "function" && typeof state !== "undefined" && state.leftTab !== "planner") setLeftTab("planner");
+  }
   if (typeof syncScenarioAfterMutation === "function") syncScenarioAfterMutation(true);
-  if (typeof setLeftTab === "function" && typeof state !== "undefined" && state.leftTab !== "planner") setLeftTab("planner");
   if (typeof setPlannerSubTab === "function") setPlannerSubTab("build");
+  if (typeof selectItem === "function") {
+    const resolvedId = (typeof window !== "undefined" && window.__pcWorkspaceApi && typeof window.__pcWorkspaceApi.focusItemIn3DWorkspace === "function" && typeof ITEMS !== "undefined" && !ITEMS[targetId])
+      ? targetId
+      : targetId;
+    try {
+      if (typeof ITEMS !== "undefined" && ITEMS[resolvedId]) selectItem(resolvedId, true);
+    } catch (_) {}
+  }
   if (typeof showDesktopToast === "function") {
-    showDesktopToast("3D Scenario Ready", `${activeScen.name} -> target ${targetId}`, { hideFileActions: true });
+    showDesktopToast("3D Design Option Ready", `${activeScen.name} is active in 3D Build.`, { hideFileActions: true });
   }
   return activeScen;
 }
@@ -1062,11 +1143,19 @@ function filterWbsByZoneUI(zoneId) {
 
 function _getWbsBuildingNameMap(plan) {
   const map = new Map();
+  let firstName = "";
   if (typeof getPropertyStructuresList === "function") {
-    (getPropertyStructuresList() || []).forEach(s => { if (s && s.id && s.name) map.set(s.id, s.name); });
+    (getPropertyStructuresList() || []).forEach(s => {
+      if (s && s.id && s.name) {
+        map.set(s.id, s.name);
+        if (!firstName) firstName = s.name;
+      }
+    });
   }
   ((plan && plan.wbs_zone_workbooks) || []).forEach(z => { if (z && z.structure_id && z.building_name && !map.has(z.structure_id)) map.set(z.structure_id, z.building_name); });
   ((plan && plan.work_packages) || []).forEach(w => { if (w && w.structure_id && w.building_name && !map.has(w.structure_id)) map.set(w.structure_id, w.building_name); });
+  if (firstName && !map.has("STR-01")) map.set("STR-01", firstName);
+  if (!map.has("PARCEL")) map.set("PARCEL", "Parcel Grounds");
   return map;
 }
 
@@ -1144,10 +1233,11 @@ function renderWbsPortfolioModal() {
   const nameMap = _getWbsBuildingNameMap(plan);
 
   if (srcBadge) {
+    const hasSampleRows = !isLiveDrive && Array.isArray(plan.work_packages) && plan.work_packages.length > 0;
     srcBadge.textContent = "Sample data";
     srcBadge.className = "pc-status-tag";
-    srcBadge.hidden = !!isLiveDrive;
-    srcBadge.title = isLiveDrive ? "" : "These are example projects. Add your own to replace them.";
+    srcBadge.hidden = !hasSampleRows;
+    srcBadge.title = hasSampleRows ? "These are example projects. Add your own to replace them." : "";
   }
 
   if (typeof setWorkspaceBreadcrumb === "function") {
@@ -1336,7 +1426,19 @@ function renderWbsPortfolioModal() {
   if (_wbsActiveTab === "packages") {
     if (_wbsShowAddForm) {
       const editWp = _wbsEditingCode ? (plan.work_packages || []).find((x) => x.project_code === _wbsEditingCode) : null;
-      const editMid = editWp && editWp.options && editWp.options[0] ? Number(editWp.options[0].total_mid || 0) : 2500;
+      const pf = !editWp && _wbsPrefillDraft ? _wbsPrefillDraft : null;
+      const editMid = editWp && editWp.options && editWp.options[0]
+        ? Number(editWp.options[0].total_mid || 0)
+        : (pf && Number.isFinite(Number(pf.midUsd)) ? Number(pf.midUsd) : 2500);
+      const valTitle = editWp ? editWp.project_title : (pf ? (pf.title || "") : "");
+      const valStruct = editWp ? editWp.structure_id : (pf ? (pf.structureId || "STR-01") : "STR-01");
+      const valZone = editWp ? editWp.zone_or_room : (pf ? (pf.zone || "General") : "General");
+      const valTrade = editWp ? editWp.trade_discipline : (pf ? (pf.trade || "General Construction") : "General Construction");
+      const valTier = editWp ? editWp.phase_tier : (pf ? (pf.tier || "Tier 1 - Site & Prep") : "Tier 1 - Site & Prep");
+      const valHrs = editWp ? editWp.diy_hours_est : (pf && Number.isFinite(Number(pf.diyHrs)) ? Number(pf.diyHrs) : 12);
+      const valPrereq = editWp ? editWp.upstream_prerequisites : (pf ? (pf.prereq || "NONE") : "NONE");
+      const valSeason = editWp ? editWp.season_window : (pf ? (pf.season || "Any Season") : "Any Season");
+      const valHold = editWp ? editWp.critical_hold_point : (pf ? (pf.holdNote || "") : "");
       body.innerHTML = `<div class="pc-container-narrow">
         <div class="pc-subpage-head">
           <button type="button" class="pc-back-link" onclick="toggleAddWbsPackageForm()">&larr; Projects</button>
@@ -1345,17 +1447,17 @@ function renderWbsPortfolioModal() {
         </div>
         <div class="insp-card wbs-crud-form" style="display:flex; flex-direction:column; gap:14px;">
           <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
-            <label class="pc-field">Project ID *<input type="text" class="build-input wbs-f-code" placeholder="e.g., WP-04-01" value="${escWbs(editWp ? editWp.project_code : "")}" ${editWp ? "readonly" : ""} /></label>
-            <label class="pc-field" style="grid-column:span 2;">Project name *<input type="text" class="build-input wbs-f-title" placeholder="e.g., Replace Garage Sub-Panel" value="${escWbs(editWp ? editWp.project_title : "")}" /></label>
-            <label class="pc-field">Building<input type="text" class="build-input wbs-f-struct" placeholder="e.g., STR-01" value="${escWbs(editWp ? editWp.structure_id : "STR-01")}" /></label>
-            <label class="pc-field">Room or area<input type="text" class="build-input wbs-f-zone" placeholder="e.g., Garage Bay" value="${escWbs(editWp ? editWp.zone_or_room : "General")}" /></label>
-            <label class="pc-field">Trade / type<input type="text" class="build-input wbs-f-trade" placeholder="e.g., Electrical" value="${escWbs(editWp ? editWp.trade_discipline : "General Construction")}" /></label>
-            <label class="pc-field">Stage<input type="text" class="build-input wbs-f-tier" placeholder="e.g., Tier 1 - Site & Prep" value="${escWbs(editWp ? editWp.phase_tier : "Tier 1 - Site & Prep")}" /></label>
+            <label class="pc-field" style="grid-column:span 2;">Project name *<input type="text" class="build-input wbs-f-title" placeholder="e.g., Replace Garage Sub-Panel" value="${escWbs(valTitle)}" /></label>
+            <label class="pc-field">Project ID (optional)<input type="text" class="build-input wbs-f-code" placeholder="Auto-assigned if blank" value="${escWbs(editWp ? editWp.project_code : "")}" ${editWp ? "readonly" : ""} /></label>
+            <label class="pc-field">Building<input type="text" class="build-input wbs-f-struct" placeholder="e.g., STR-01" value="${escWbs(valStruct)}" /></label>
+            <label class="pc-field">Room or area<input type="text" class="build-input wbs-f-zone" placeholder="e.g., Garage Bay" value="${escWbs(valZone)}" /></label>
+            <label class="pc-field">Trade / type<input type="text" class="build-input wbs-f-trade" placeholder="e.g., Electrical" value="${escWbs(valTrade)}" /></label>
+            <label class="pc-field">Stage<input type="text" class="build-input wbs-f-tier" placeholder="e.g., Tier 1 - Site & Prep" value="${escWbs(valTier)}" /></label>
             <label class="pc-field">Estimated cost ($)<input type="number" step="50" class="build-input wbs-f-mid" placeholder="2500" value="${editMid}" /></label>
-            <label class="pc-field">DIY hours<input type="number" step="1" class="build-input wbs-f-hrs" placeholder="12" value="${editWp ? editWp.diy_hours_est : 12}" /></label>
-            <label class="pc-field">Do after (optional)<input type="text" class="build-input wbs-f-prereq" placeholder="NONE or WP-01-01" value="${escWbs(editWp ? editWp.upstream_prerequisites : "NONE")}" /></label>
-            <label class="pc-field">Best season<input type="text" class="build-input wbs-f-season" placeholder="e.g., Any Season" value="${escWbs(editWp ? editWp.season_window : "Any Season")}" /></label>
-            <label class="pc-field" style="grid-column:1 / -1;">Before-you-start note<input type="text" class="build-input wbs-f-hold" placeholder="Permit check, shutoff step, or key measurement to confirm first…" value="${escWbs(editWp ? editWp.critical_hold_point : "")}" /></label>
+            <label class="pc-field">DIY hours<input type="number" step="1" class="build-input wbs-f-hrs" placeholder="12" value="${valHrs}" /></label>
+            <label class="pc-field">Do after (optional)<input type="text" class="build-input wbs-f-prereq" placeholder="NONE or WP-01-01" value="${escWbs(valPrereq)}" /></label>
+            <label class="pc-field">Best season<input type="text" class="build-input wbs-f-season" placeholder="e.g., Any Season" value="${escWbs(valSeason)}" /></label>
+            <label class="pc-field" style="grid-column:1 / -1;">Before-you-start note<input type="text" class="build-input wbs-f-hold" placeholder="Permit check, shutoff step, or key measurement to confirm first…" value="${escWbs(valHold)}" /></label>
           </div>
           <div class="pc-form-actions">
             <button type="button" class="btn-secondary" onclick="toggleAddWbsPackageForm()">Cancel</button>
@@ -1391,8 +1493,9 @@ function renderWbsPortfolioModal() {
       const r = metrics.byCode[wp.project_code];
       const opts = Array.isArray(wp.options) ? wp.options : [];
       const downstream = parseWpCodeList(wp.unlocks_downstream);
+      const linkedScen = findLinkedScenarioForWp(wp);
       const badgeTxt = isSimple ? (readyLabel[r.readiness] || r.readiness) : r.readiness;
-      const bldgLabel = wp.building_name || nameMap.get(wp.structure_id) || wp.structure_id;
+      const bldgLabel = nameMap.get(wp.structure_id) || wp.building_name || wp.structure_id;
       const cleanStage = isSimple ? String(wp.phase_tier || "").replace(/^Tier\s+\d+\s*-\s*/i, "") : (wp.phase_tier || "");
       const wpTitleForCode = (code) => {
         const rec = metrics.byCode[code];
@@ -1442,7 +1545,13 @@ function renderWbsPortfolioModal() {
           </div>
 
           <div class="pc-proj-tray">
-            <div class="pc-proj-meta">${fullMetaParts}</div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <div class="pc-proj-meta">${fullMetaParts}</div>
+              <div style="display:inline-flex; align-items:center; gap:6px; font-size:12px;">
+                <span class="pc-status-tag">${linkedScen ? `3D design: ${escWbs(linkedScen.name)} (${(linkedScen.elements || []).length} items)` : "3D design: Not modeled yet"}</span>
+                <button type="button" class="pc-link-btn" onclick="launch3DScenarioFromWp('${escWbs(wp.project_code)}')">${linkedScen ? "Open in 3D Build &rarr;" : "Start 3D design &rarr;"}</button>
+              </div>
+            </div>
             ${wp.critical_hold_point ? `<div class="pc-proj-note"><span class="pc-proj-note-lbl">${isSimple ? "Before you start" : "Hold point"}</span> ${escWbs(isSimple ? String(wp.critical_hold_point).replace(/\s*\(GAP-\d+\)/g, "") : wp.critical_hold_point)}</div>` : ""}
 
             <div class="pc-row-controls">
@@ -1494,7 +1603,7 @@ function renderWbsPortfolioModal() {
         if (_wbsGroupBy === "stage") {
           key = (isSimple ? String(wp.phase_tier || "").replace(/^Tier\s+\d+\s*-\s*/i, "") : wp.phase_tier) || "General stage";
         } else if (_wbsGroupBy === "building") {
-          const bName = wp.building_name || nameMap.get(wp.structure_id) || wp.structure_id || "Property";
+          const bName = nameMap.get(wp.structure_id) || wp.building_name || wp.structure_id || "Property";
           key = wp.zone_or_room ? `${bName} · ${wp.zone_or_room}` : bName;
         } else if (_wbsGroupBy === "trade") {
           key = wp.trade_discipline || "General trade";
@@ -1743,7 +1852,10 @@ if (typeof window !== "undefined") {
     computeWbsPortfolioMetrics,
     filterWbsWorkPackages,
     mapWbsToTargetId,
+    findLinkedScenarioForWp,
     launch3DScenarioFromWp,
+    openPrefilledWbsProjectFormUI,
+    openWbsProjectFromHomeUI,
     setWbsPortfolioTab,
     setWbsGroupByUI,
     setWbsChecksLensUI,
@@ -1763,6 +1875,9 @@ if (typeof globalThis !== "undefined") {
   globalThis.setWbsGroupByUI = setWbsGroupByUI;
   globalThis.setWbsChecksLensUI = setWbsChecksLensUI;
   globalThis.openWbsAddReceiptUI = openWbsAddReceiptUI;
+  globalThis.openPrefilledWbsProjectFormUI = openPrefilledWbsProjectFormUI;
+  globalThis.openWbsProjectFromHomeUI = openWbsProjectFromHomeUI;
+  globalThis.findLinkedScenarioForWp = findLinkedScenarioForWp;
 }
 if (typeof window !== "undefined") {
   window.stepBackWbsSubView = stepBackWbsSubView;
@@ -1771,5 +1886,8 @@ if (typeof window !== "undefined") {
   window.setWbsGroupByUI = setWbsGroupByUI;
   window.setWbsChecksLensUI = setWbsChecksLensUI;
   window.openWbsAddReceiptUI = openWbsAddReceiptUI;
+  window.openPrefilledWbsProjectFormUI = openPrefilledWbsProjectFormUI;
+  window.openWbsProjectFromHomeUI = openWbsProjectFromHomeUI;
+  window.findLinkedScenarioForWp = findLinkedScenarioForWp;
 }
 

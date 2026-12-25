@@ -938,18 +938,123 @@ function _bindFpCanvasEvents() {
   });
 }
 
+function setSatCalDefaultSpanUI() {
+  _satCalState.pts = [
+    { nx: 0.25, ny: 0.5 },
+    { nx: 0.75, ny: 0.5 }
+  ];
+  renderSatCalCanvas();
+  return _satCalState.pts;
+}
+
+function addDefaultFpRoomUI() {
+  const m = _getFpStructAndMetrics();
+  const structId = m ? m.s.id : (_fpState.structId || "STR-01");
+  const level = _fpState.level || "L1";
+  const existing = (typeof getPropertyRoomsList === "function" ? getPropertyRoomsList() : [])
+    .filter((r) => r.structId === structId && (r.level || "L1") === level);
+  const offset = (existing.length % 4) * 3;
+  const rm = createRoomFromCanvasRect(structId, level, `Room ${existing.length + 1}`, {
+    xFt: -4 + offset,
+    yFt: -3 + offset,
+    widthFt: 12,
+    lengthFt: 12
+  });
+  if (rm) {
+    _fpState.selectedRoomId = rm.id;
+    if (typeof pushGlobalUndo === "function") {
+      const createdId = rm.id;
+      const snap = JSON.parse(JSON.stringify(rm));
+      pushGlobalUndo({
+        silent: true,
+        label: `Add ${snap.name}`,
+        undo: () => {
+          savePropertyRoomsList(getPropertyRoomsList().filter((r) => r.id !== createdId), true);
+          if (_fpState.selectedRoomId === createdId) _fpState.selectedRoomId = null;
+          renderFloorplanCanvas();
+        },
+        redo: () => {
+          const list = getPropertyRoomsList().slice();
+          if (!list.some((r) => r.id === snap.id)) list.push(snap);
+          savePropertyRoomsList(list, true);
+          _fpState.selectedRoomId = snap.id;
+          renderFloorplanCanvas();
+        }
+      });
+    }
+    renderFloorplanCanvas();
+  }
+  return rm;
+}
+
+function nudgeSelectedFpRoomUI(dxFt, dyFt) {
+  if (!_fpState.selectedRoomId) return null;
+  const updated = moveRoomInFloorplan(_fpState.selectedRoomId, Number(dxFt || 0), Number(dyFt || 0));
+  if (updated && typeof pushGlobalUndo === "function") {
+    const rid = _fpState.selectedRoomId;
+    const dx = Number(dxFt || 0), dy = Number(dyFt || 0);
+    pushGlobalUndo({
+      silent: true,
+      label: `Move ${updated.name}`,
+      undo: () => { moveRoomInFloorplan(rid, -dx, -dy); renderFloorplanCanvas(); },
+      redo: () => { moveRoomInFloorplan(rid, dx, dy); renderFloorplanCanvas(); }
+    });
+  }
+  renderFloorplanCanvas();
+  return updated;
+}
+
+function addFixtureToSelectedFpRoomUI(kind) {
+  if (!_fpState.selectedRoomId) return null;
+  const cleanKind = String(kind || "door").toLowerCase();
+  const updated = addFloorplanFixture(_fpState.selectedRoomId, {
+    kind: cleanKind,
+    label: cleanKind.toUpperCase(),
+    rx: cleanKind === "door" ? -2 : (cleanKind === "window" ? 2 : 0),
+    ry: cleanKind === "outlet" ? -2 : 2
+  });
+  renderFloorplanCanvas();
+  return updated;
+}
+
 function updateSelectedFpRoomUI(btnEl) {
   const wrap = document.getElementById("fp-room-inspector");
-  if (!wrap || !_fpState.selectedRoomId || typeof getPropertyRoomsList !== "function") return;
+  if (!wrap || !_fpState.selectedRoomId || typeof getPropertyRoomsList !== "function") return null;
   const list = [...getPropertyRoomsList()];
   const idx = list.findIndex((r) => r.id === _fpState.selectedRoomId);
-  if (idx < 0) return;
+  if (idx < 0) return null;
+  const prevSnap = JSON.parse(JSON.stringify(list[idx]));
   const name = wrap.querySelector(".fp-r-name")?.value?.trim() || list[idx].name;
-  const w = Math.max(4, Number(wrap.querySelector(".fp-r-w")?.value || list[idx].widthFt));
-  const l = Math.max(4, Number(wrap.querySelector(".fp-r-l")?.value || list[idx].lengthFt));
-  list[idx] = { ...list[idx], name, widthFt: w, lengthFt: l };
+  const wVal = Number(wrap.querySelector(".fp-r-w")?.value);
+  const lVal = Number(wrap.querySelector(".fp-r-l")?.value);
+  const xVal = Number(wrap.querySelector(".fp-r-x")?.value);
+  const yVal = Number(wrap.querySelector(".fp-r-y")?.value);
+  const w = Math.max(4, Number.isFinite(wVal) && wVal > 0 ? Number(wVal.toFixed(1)) : Number(list[idx].widthFt || 10));
+  const l = Math.max(4, Number.isFinite(lVal) && lVal > 0 ? Number(lVal.toFixed(1)) : Number(list[idx].lengthFt || 10));
+  const xFt = Number.isFinite(xVal) ? Number(xVal.toFixed(1)) : Number(list[idx].xFt || 0);
+  const yFt = Number.isFinite(yVal) ? Number(yVal.toFixed(1)) : Number(list[idx].yFt || 0);
+  const nextSnap = { ...list[idx], name, widthFt: w, lengthFt: l, xFt, yFt };
+  list[idx] = nextSnap;
   savePropertyRoomsList(list, true);
+  if (typeof pushGlobalUndo === "function") {
+    const rid = nextSnap.id;
+    pushGlobalUndo({
+      silent: true,
+      label: `Update ${nextSnap.name}`,
+      undo: () => {
+        const cur = getPropertyRoomsList().slice();
+        const i = cur.findIndex((r) => r.id === rid);
+        if (i >= 0) { cur[i] = prevSnap; savePropertyRoomsList(cur, true); renderFloorplanCanvas(); }
+      },
+      redo: () => {
+        const cur = getPropertyRoomsList().slice();
+        const i = cur.findIndex((r) => r.id === rid);
+        if (i >= 0) { cur[i] = nextSnap; savePropertyRoomsList(cur, true); renderFloorplanCanvas(); }
+      }
+    });
+  }
   renderFloorplanCanvas();
+  return nextSnap;
 }
 
 function deleteSelectedFpRoomUI(id) {
@@ -1106,23 +1211,40 @@ function renderFloorplanCanvas() {
     const selRm = rooms.find((r) => r.id === _fpState.selectedRoomId) || rooms[0] || null;
     if (selRm && !_fpState.selectedRoomId) _fpState.selectedRoomId = selRm.id;
     insp.innerHTML = `
-      <div class="equip-row">
-        <strong>Rooms on this floor (${rooms.length})</strong>
-        <div class="equip-meta">Drag on the grid in <strong>Draw room</strong> mode to add walls, or select <strong>Door</strong>, <strong>Window</strong>, <strong>Outlet</strong>, or <strong>Plumbing</strong> to place fixtures.</div>
+      <div class="equip-row" style="display:flex; flex-direction:column; gap:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <strong>Rooms on this floor (${rooms.length})</strong>
+          <button type="button" class="btn-secondary" onclick="addDefaultFpRoomUI()">Add room</button>
+        </div>
+        <div class="equip-meta">Drag on the grid or click <strong>Add room</strong>, then type exact dimensions or place fixtures below.</div>
       </div>
       ${selRm ? `
-        <div class="equip-row">
+        <div class="equip-row" style="display:flex; flex-direction:column; gap:8px;">
           <div style="font-weight:600; font-size:var(--pc-fs-sm);">Selected: ${_vsEsc(selRm.name)}</div>
           <label class="pc-field">Room name<input type="text" class="build-input fp-r-name" value="${_vsEsc(selRm.name)}" /></label>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-            <label class="pc-field">Width (ft)<input type="number" class="build-input fp-r-w" value="${selRm.widthFt}" /></label>
-            <label class="pc-field">Length (ft)<input type="number" class="build-input fp-r-l" value="${selRm.lengthFt}" /></label>
+            <label class="pc-field">Width (ft)<input type="number" step="0.5" min="4" class="build-input fp-r-w pc-num" value="${selRm.widthFt}" /></label>
+            <label class="pc-field">Length (ft)<input type="number" step="0.5" min="4" class="build-input fp-r-l pc-num" value="${selRm.lengthFt}" /></label>
+            <label class="pc-field">X offset (ft)<input type="number" step="0.5" class="build-input fp-r-x pc-num" value="${Number(selRm.xFt || 0)}" /></label>
+            <label class="pc-field">Y offset (ft)<input type="number" step="0.5" class="build-input fp-r-y pc-num" value="${Number(selRm.yFt || 0)}" /></label>
+          </div>
+          <div style="display:flex; gap:4px; flex-wrap:wrap;" role="group" aria-label="Nudge selected room 1 foot">
+            <button type="button" class="ot-chip" onclick="nudgeSelectedFpRoomUI(-1, 0)" aria-label="Move room 1 foot west">&larr; 1'</button>
+            <button type="button" class="ot-chip" onclick="nudgeSelectedFpRoomUI(1, 0)" aria-label="Move room 1 foot east">&rarr; 1'</button>
+            <button type="button" class="ot-chip" onclick="nudgeSelectedFpRoomUI(0, -1)" aria-label="Move room 1 foot north">&uarr; 1'</button>
+            <button type="button" class="ot-chip" onclick="nudgeSelectedFpRoomUI(0, 1)" aria-label="Move room 1 foot south">&darr; 1'</button>
+          </div>
+          <div style="display:flex; gap:4px; flex-wrap:wrap;" role="group" aria-label="Add fixture to selected room">
+            <button type="button" class="ot-chip" onclick="addFixtureToSelectedFpRoomUI('door')">Add door</button>
+            <button type="button" class="ot-chip" onclick="addFixtureToSelectedFpRoomUI('window')">Add window</button>
+            <button type="button" class="ot-chip" onclick="addFixtureToSelectedFpRoomUI('outlet')">Add outlet</button>
+            <button type="button" class="ot-chip" onclick="addFixtureToSelectedFpRoomUI('plumbing')">Add plumbing</button>
           </div>
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:4px;">
-            <button type="button" class="pc-btn-ghost pc-btn-ghost-danger" onclick="deleteSelectedFpRoomUI('${_vsEsc(selRm.id)}')">Delete</button>
+            <button type="button" class="pc-btn-ghost pc-btn-ghost-danger" onclick="deleteSelectedFpRoomUI('${_vsEsc(selRm.id)}')" aria-label="Delete ${_vsEsc(selRm.name)}">Delete</button>
             <button type="button" class="btn-secondary" onclick="updateSelectedFpRoomUI(this)">Update room</button>
           </div>
-        </div>` : `<div class="equip-row"><div class="equip-meta">Drag across the floor grid to draw your first room.</div></div>`}
+        </div>` : `<div class="equip-row"><div class="equip-meta">Click <strong>Add room</strong> above or drag across the floor grid to start sketching.</div></div>`}
       ${rooms.map((r) => `
         <button type="button" class="ot-chip" style="justify-content:space-between; display:flex; width:100%;" data-active="${r.id === _fpState.selectedRoomId}" onclick="_fpState.selectedRoomId='${_vsEsc(r.id)}'; renderFloorplanCanvas();">
           <span>${_vsEsc(r.name)}</span>
@@ -1721,11 +1843,16 @@ if (typeof window !== "undefined") {
     openSatCalibratorModal,
     closeSatCalibratorModal,
     applySatCalibrationUI,
+    setSatCalDefaultSpanUI,
     createRoomFromCanvasRect,
     moveRoomInFloorplan,
     resizeRoomCornerInFloorplan,
     snapFloorplanPtToRooms,
     addFloorplanFixture,
+    addDefaultFpRoomUI,
+    nudgeSelectedFpRoomUI,
+    addFixtureToSelectedFpRoomUI,
+    updateSelectedFpRoomUI,
     openFloorplanSketcherModal,
     closeFloorplanSketcherModal,
     setFloorplanTool,

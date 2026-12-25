@@ -365,16 +365,17 @@ function computeDocumentationScorecard(catalog, notesList) {
 
 function updateGapRecordState(key, patch) {
   const catalog = collectPropertyGapCatalog();
-  const row = catalog.find((r) => r.id === key);
+  const row = catalog.find((r) => r.id === key || r.gapId === key || r.customRecordId === key);
   if (!row) return getGapStateList();
+  const canonicalKey = row.id;
 
   const nextList = getGapStateList().slice();
-  const idx = nextList.findIndex((x) => x.id === key);
-  const base = idx >= 0 ? { ...nextList[idx] } : { id: key, gapId: row.gapId, itemId: row.itemId, itemName: row.itemName };
+  const idx = nextList.findIndex((x) => x.id === canonicalKey || x.gapId === row.gapId);
+  const base = idx >= 0 ? { ...nextList[idx] } : { id: canonicalKey, gapId: row.gapId, itemId: row.itemId, itemName: row.itemName };
   const merged = {
     ...base,
     ...patch,
-    id: key,
+    id: canonicalKey,
     gapId: row.gapId,
     updatedAt: new Date().toISOString().slice(0, 10)
   };
@@ -561,7 +562,7 @@ function buildPropertyMasterDossierHtml(opts) {
   .print-btn { padding: 7px 14px; border-radius: 6px; border: 1px solid #0369a1; background: #0369a1; color: #ffffff; font-weight: 700; cursor: pointer; font-size: 13px; }
   .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 14px 0; }
   .kpi { border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; background: #f8fafc; break-inside: avoid; page-break-inside: avoid; }
-  .kpi-lbl { font-size: 11px; text-transform: uppercase; color: #475569; font-weight: 700; }
+  .kpi-lbl { font-size: 12px; text-transform: uppercase; color: #475569; font-weight: 700; }
   .kpi-val { font-size: 20px; font-weight: 800; color: #0369a1; }
   table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12px; }
   thead { display: table-header-group; }
@@ -569,7 +570,7 @@ function buildPropertyMasterDossierHtml(opts) {
   th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; vertical-align: top; }
   th { background: #f1f5f9; font-weight: 700; }
   .warn { border-left: 4px solid #dc2626; background: #fef2f2; padding: 10px 12px; border-radius: 6px; margin: 12px 0; font-size: 13px; break-inside: avoid; page-break-inside: avoid; }
-  .print-footer { margin-top: 28px; padding-top: 10px; border-top: 1px solid #cbd5e1; font-size: 11.5px; color: #475569; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  .print-footer { margin-top: 28px; padding-top: 10px; border-top: 1px solid #cbd5e1; font-size: 12px; color: #475569; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
   @media print { body { margin: 0; } .no-print { display: none !important; } }
 </style>
 </head>
@@ -1058,7 +1059,9 @@ function _renderFdocDocsTab(body) {
   if (isLoading) {
     rowsHtml = `<div class="pc-sheet-empty">Indexing documents in your active property folder…</div>`;
   } else if (filtered.length === 0) {
-    rowsHtml = `<div class="pc-sheet-empty">${rawDocs.length === 0 ? "No PDFs, manuals, surveys, or exported sheets found in this property folder yet." : "No documents match this filter."}</div>`;
+    rowsHtml = `<div class="pc-sheet-empty">${rawDocs.length === 0
+      ? "No PDFs, manuals, surveys, or exported sheets found in this property folder yet."
+      : `No documents match ${_fdocDocQuery.trim() ? `"${_fdEsc(_fdocDocQuery.trim())}"` : `category "${_fdEsc(_fdocDocCat)}"`}. <button type="button" class="pc-link-btn" onclick="setFdocDocsFilterUI('ALL', '')">Show all ${rawDocs.length} documents</button>`}</div>`;
   } else {
     rowsHtml = filtered.slice(0, 200).map((d) => {
       const dt = fmtDt(d.modifiedSecs);
@@ -1115,6 +1118,19 @@ function _renderFdocDocsTab(body) {
   </div>`;
 }
 
+function resetFdocGapFiltersUI() {
+  _fdocGapFilter = "ALL";
+  _fdocGapGroup = "ALL";
+  _fdocGapQuery = "";
+  renderFieldDocsModal();
+}
+
+function resetFdocGalleryFiltersUI() {
+  _fdocGalleryCat = "ALL";
+  _fdocGalleryQuery = "";
+  renderFieldDocsModal();
+}
+
 function _renderFdocGapsTab(body, catalog, score) {
   const isSimple = typeof getUxMode !== "function" || getUxMode() === "simple";
   const groups = Array.from(new Set(catalog.map((r) => r.group))).sort();
@@ -1149,7 +1165,7 @@ function _renderFdocGapsTab(body, catalog, score) {
   const rowsHtml = filtered.length === 0
     ? (catalog.length === 0
       ? `<div class="pc-sheet-empty">Nothing to confirm yet. As you add buildings, utilities, and equipment, details worth measuring or photographing will appear here. You can also add your own item.</div>`
-      : `<div class="pc-sheet-empty">No items match these filters. <button type="button" class="pc-link-btn" onclick="onFdocGapFilterSelect('ALL')">Show all ${catalog.length} items</button></div>`)
+      : `<div class="pc-sheet-empty">No items match these filters. <button type="button" class="pc-link-btn" onclick="resetFdocGapFiltersUI()">Show all ${catalog.length} items</button></div>`)
     : filtered.map((r) => `
       <div class="pc-list-row" data-gap-key="${_fdEsc(r.id)}" style="flex-direction:column; align-items:stretch; gap:8px;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
@@ -1247,7 +1263,9 @@ function _renderFdocNotesTab(body, catalog, notes) {
   });
 
   const notesRows = filteredNotes.length === 0
-    ? `<div class="pc-sheet-empty">No property notes saved yet. Add a measurement, photo note, or inspection reminder above — saved automatically to your property folder.</div>`
+    ? (notes.length > 0
+      ? `<div class="pc-sheet-empty">No saved notes match "${_fdEsc(_fdocNoteQuery.trim())}". <button type="button" class="pc-link-btn" onclick="onFdocNoteQueryInput('')">Show all ${notes.length} notes</button></div>`
+      : `<div class="pc-sheet-empty">No property notes saved yet. Add a measurement, photo note, or inspection reminder above — saved automatically to your property folder.</div>`)
     : filteredNotes.map((n) => `
       <div class="pc-item-row">
         <div class="pc-item-main">
@@ -1662,7 +1680,9 @@ if (typeof window !== "undefined") {
     setFieldDocsTab,
     setFdocPhotosModeUI,
     setFdocGalleryCatUI,
+    resetFdocGalleryFiltersUI,
     setFdocDocsFilterUI,
+    resetFdocGapFiltersUI,
     syncFieldDocsContextualHeaderCta,
     renderFieldDocsModal
   };

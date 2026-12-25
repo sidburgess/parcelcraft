@@ -480,6 +480,10 @@
     }
     if (typeof setLeftTab !== "function") return;
     if (tab) {
+      if (typeof state !== "undefined" && state.leftTab === tab) {
+        const dr = typeof document !== "undefined" ? document.getElementById("left-drawer") : null;
+        if (dr && dr.style.display === "flex") return;
+      }
       setLeftTab(tab);
       return;
     }

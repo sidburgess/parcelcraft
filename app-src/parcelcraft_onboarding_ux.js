@@ -847,7 +847,7 @@ function renderOnboardingWizard() {
     }).join("");
     bodyEl.innerHTML = `
       <div style="font-size:var(--pc-fs-sm); color:var(--muted-foreground);">
-        Choose starter buildings to place on your 3D land. You can resize, move, or add buildings anytime in <strong>Properties</strong>.
+        Choose starter buildings to place on your 3D land. You can resize, move, or add buildings anytime in <strong>Property</strong>.
       </div>
       <div class="onb-grid-2">${bCards}</div>`;
     footEl.innerHTML = `
@@ -889,7 +889,7 @@ function renderOnboardingWizard() {
     <div class="pc-sheet">
       <div class="pc-sheet-hdr"><span class="pc-sheet-title">Where to find things</span></div>
       <div style="padding:14px 16px; font-size:var(--pc-fs-sm); color:var(--muted-foreground); line-height:1.6;">
-        Use the left sidebar to move between <strong>Home</strong>, <strong>3D View</strong>, <strong>Projects</strong>, <strong>Utilities</strong>, <strong>Library</strong>, and <strong>Properties</strong>. Use the bottom 3D dock to switch <strong>Exterior</strong>, <strong>Inside</strong>, or <strong>Underground</strong>, and switch between <strong>Simple</strong> and <strong>Pro</strong> in the top bar anytime.
+        Use the left sidebar to move between <strong>Home</strong>, <strong>3D View</strong>, <strong>Property</strong>, <strong>Projects</strong>, <strong>Utilities</strong>, and <strong>Library</strong>. Use the bottom 3D dock to switch <strong>Exterior</strong>, <strong>Inside</strong>, or <strong>Underground</strong>, and switch between <strong>Simple</strong> and <strong>Pro</strong> in the top bar anytime.
       </div>
     </div>`;
   footEl.innerHTML = `
