@@ -6,28 +6,14 @@
 (function () {
   "use strict";
 
-  function _makeBaPlaceholderSvg(side, mode) {
-    const isBefore = side === "before";
-    const bg = mode === "hc" ? (isBefore ? "#050811" : "#0a0f1c") : (mode === "dark" ? (isBefore ? "#141922" : "#1a202c") : (isBefore ? "#f1f5f9" : "#e2e8f0"));
-    const dash = mode === "hc" ? "#facc15" : (mode === "dark" ? "#334155" : (isBefore ? "#cbd5e1" : "#94a3b8"));
-    const fg = mode === "hc" ? "#ffffff" : (mode === "dark" ? "#f2f4f7" : "#0f172a");
-    const sub = mode === "hc" ? "#f1f5f9" : (mode === "dark" ? "#98a2b3" : "#475569");
-    const x = isBefore ? 225 : 675;
-    const title = isBefore ? "Before photo" : "After photo";
-    const hint = isBefore ? "Choose a starting condition photo above" : "Choose a finished photo or 3D snapshot";
-    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
-      `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="460" viewBox="0 0 900 460"><rect width="900" height="460" fill="${bg}"/><rect x="24" y="24" width="852" height="412" rx="10" fill="none" stroke="${dash}" stroke-width="1.5" stroke-dasharray="6 5"/><text x="${x}" y="218" fill="${fg}" font-family="Inter, 'Segoe UI Variable Text', system-ui, sans-serif" font-size="18" font-weight="600" text-anchor="middle">${title}</text><text x="${x}" y="244" fill="${sub}" font-family="Inter, 'Segoe UI Variable Text', system-ui, sans-serif" font-size="13" text-anchor="middle">${hint}</text></svg>`
-    );
-  }
-
-  const _beforeSvg = _makeBaPlaceholderSvg("before", "light");
-  const _afterSvg = _makeBaPlaceholderSvg("after", "light");
+  const _beforeSampleSrc = "./renderings/compare_before_sample.webp";
+  const _afterSampleSrc = "./renderings/compare_after_sample.webp";
 
   const _baState = {
-    beforeSrc: _beforeSvg,
-    afterSrc: _afterSvg,
-    beforeLabel: "Before",
-    afterLabel: "After",
+    beforeSrc: _beforeSampleSrc,
+    afterSrc: _afterSampleSrc,
+    beforeLabel: "Before · Raw framing (sample)",
+    afterLabel: "After · Insulated shop (sample)",
     splitPct: 50
   };
 
@@ -79,30 +65,32 @@
 
   function renderBeforeAfterCompareHtml() {
     const pct = _baState.splitPct;
-    const cls = (typeof document !== "undefined" && document.documentElement) ? document.documentElement.classList : null;
-    const mode = cls ? (cls.contains("high-contrast") ? "hc" : (cls.contains("light") ? "light" : "dark")) : "light";
-    const bSrc = _baState.beforeSrc === _beforeSvg ? _makeBaPlaceholderSvg("before", mode) : _baState.beforeSrc;
-    const aSrc = _baState.afterSrc === _afterSvg ? _makeBaPlaceholderSvg("after", mode) : _baState.afterSrc;
+    const bSrc = _baState.beforeSrc || _beforeSampleSrc;
+    const aSrc = _baState.afterSrc || _afterSampleSrc;
+    const showingSample = bSrc === _beforeSampleSrc && aSrc === _afterSampleSrc;
     return `
       <div class="pc-stack">
         <div class="pc-sheet">
           <div class="pc-sheet-hdr" style="gap:8px;">
-            <span class="pc-sheet-title">Side-by-side slider</span>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span class="pc-sheet-title">Side-by-side slider</span>
+              ${showingSample ? `<span class="pc-status-tag">Sample workshop preview</span>` : ""}
+            </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
               <label class="btn-secondary" style="cursor:pointer;">Choose before photo<input type="file" accept="image/*" style="display:none;" onchange="onBeforeAfterFileChange('before', this)" /></label>
               <label class="btn-secondary" style="cursor:pointer;">Choose after photo<input type="file" accept="image/*" style="display:none;" onchange="onBeforeAfterFileChange('after', this)" /></label>
             </div>
           </div>
-          <div id="ba-stage" style="position:relative; width:100%; height:400px; overflow:hidden; background:var(--surface-subtle);">
-            <img id="ba-before-img" src="${bSrc}" alt="Before photo" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block;" />
+          <div id="ba-stage" style="position:relative; width:100%; height:400px; overflow:hidden; background:#141820;">
+            <img id="ba-before-img" src="${_mcEsc(bSrc)}" alt="Before photo" decoding="async" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block;" />
             <div id="ba-after-wrap" style="position:absolute; inset:0; clip-path:inset(0 0 0 ${pct}%); overflow:hidden;">
-              <img id="ba-after-img" src="${aSrc}" alt="After photo" style="width:100%; height:100%; object-fit:cover; display:block;" />
+              <img id="ba-after-img" src="${_mcEsc(aSrc)}" alt="After photo" decoding="async" style="width:100%; height:100%; object-fit:cover; display:block;" />
             </div>
             <div id="ba-divider-line" style="position:absolute; top:0; bottom:0; left:${pct}%; width:2px; background:#ffffff; box-shadow:0 0 0 1px rgba(15,23,42,0.72); pointer-events:none;">
               <span style="position:absolute; top:50%; left:50%; transform:translate(-50%, -50%); width:28px; height:28px; border-radius:999px; background:#ffffff; border:1.5px solid #0f172a; box-shadow:0 2px 6px rgba(15,23,42,0.32); display:inline-flex; align-items:center; justify-content:center;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 7 4 12 9 17"/><polyline points="15 7 20 12 15 17"/></svg></span>
             </div>
-            <span style="position:absolute; top:12px; left:12px; padding:3px 9px; border-radius:6px; background:rgba(15,23,42,0.86); border:1px solid rgba(255,255,255,0.16); color:#f8fafc; font-size:12px; font-weight:600;">${_mcEsc(_baState.beforeLabel)}</span>
-            <span style="position:absolute; top:12px; right:12px; padding:3px 9px; border-radius:6px; background:rgba(15,23,42,0.86); border:1px solid rgba(255,255,255,0.16); color:#f8fafc; font-size:12px; font-weight:600;">${_mcEsc(_baState.afterLabel)}</span>
+            <span class="pc-render-pill" style="position:absolute; top:12px; left:12px;">${_mcEsc(_baState.beforeLabel)}</span>
+            <span class="pc-render-pill" style="position:absolute; top:12px; right:12px;">${_mcEsc(_baState.afterLabel)}</span>
           </div>
           <div style="display:flex; align-items:center; gap:12px; padding:12px 16px; border-top:1px solid var(--border-subtle); background:var(--surface-card);">
             <label for="ba-split-slider" style="font-size:var(--pc-fs-sm); font-weight:500; color:var(--foreground); white-space:nowrap;">Comparison split</label>
@@ -598,14 +586,19 @@
 
   function _buildTimelineFallbackSvg(p) {
     const title = _mcEsc(p.fileName || "Photo");
-    const cat = _mcEsc(p.category || "General");
+    const rawCat = String(p.category || "General");
+    const cat = _mcEsc(rawCat);
     const dt = _mcEsc(p._isoDate || "Undated");
-    return `<svg viewBox="0 0 640 240" width="100%" style="max-height:260px; display:block; background:#f1f5f9;" role="img" aria-label="${title}">
-      <rect width="640" height="240" fill="#f1f5f9"/>
-      <rect x="20" y="20" width="600" height="200" rx="8" fill="none" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="6 5"/>
-      <text x="320" y="114" text-anchor="middle" fill="#0f172a" font-size="15" font-family="Segoe UI, Arial, sans-serif" font-weight="600">${cat} · ${dt}</text>
-      <text x="320" y="138" text-anchor="middle" fill="#475569" font-size="12.5" font-family="Segoe UI, Arial, sans-serif">Sample preview — open your property folder in ParcelCraft Desktop for full-resolution photos</text>
-    </svg>`;
+    const slug = /util|elect|plumb|water|septic/i.test(rawCat)
+      ? "utilities_811_section"
+      : (/inter|room|shop|framing|renov/i.test(rawCat) ? "compare_after_sample" : "parcel_3d_cutaway");
+    return `<figure class="pc-render-plate" style="max-height:280px; border-radius:8px; border:1px solid var(--border);">
+      <img class="pc-render-img" src="./renderings/${slug}.webp" alt="${title}" decoding="async" />
+      <figcaption class="pc-render-badges">
+        <span class="pc-render-pill">${cat} &middot; ${dt}</span>
+        <span class="pc-render-pill">Sample preview</span>
+      </figcaption>
+    </figure>`;
   }
 
   function _renderTimelineLightboxActive() {

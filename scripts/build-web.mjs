@@ -174,5 +174,28 @@ fs.copyFileSync(fontSrc, path.join(distDir, "InterVariable-latin.woff2"));
 if (fs.existsSync(fontLicenseSrc)) {
   fs.copyFileSync(fontLicenseSrc, path.join(distDir, "LICENSE-Inter.txt"));
 }
+
+const renderingsSrcDir = path.join(rootDir, "assets", "renderings");
+const renderingsDistDir = path.join(distDir, "renderings");
+if (!fs.existsSync(renderingsSrcDir)) {
+  throw new Error("Missing bundled architectural renderings directory: assets/renderings");
+}
+fs.mkdirSync(renderingsDistDir, { recursive: true });
+const bundledRenderings = fs.readdirSync(renderingsSrcDir).filter((f) => f.endsWith(".webp"));
+if (bundledRenderings.length === 0) {
+  throw new Error("No .webp architectural renderings found in assets/renderings");
+}
+for (const file of bundledRenderings) {
+  if (forbiddenRx.test(file)) {
+    throw new Error(`Zero-Hardcoded-Property Guard failed on rendering filename: ${file}`);
+  }
+  fs.copyFileSync(path.join(renderingsSrcDir, file), path.join(renderingsDistDir, file));
+}
+const referencedRenderings = [...new Set([...fullJs.matchAll(/\.\/renderings\/([a-z0-9_-]+\.webp)/g)].map((m) => m[1]))];
+const missingRenderings = referencedRenderings.filter((f) => !bundledRenderings.includes(f));
+if (missingRenderings.length > 0) {
+  throw new Error(`Missing bundled rendering files referenced in JS: ${missingRenderings.join(", ")}`);
+}
+
 fs.writeFileSync(path.join(distDir, "index.html"), outHtml, "utf8");
-console.log(`Built desktop frontend dist/index.html (${(Buffer.byteLength(outHtml, "utf8") / 1024).toFixed(1)} KB + InterVariable-latin.woff2, ${idMatches.length} DOM ID refs checked, 0 hardcoded property hits)`);
+console.log(`Built desktop frontend dist/index.html (${(Buffer.byteLength(outHtml, "utf8") / 1024).toFixed(1)} KB + InterVariable-latin.woff2 + ${bundledRenderings.length} WebP renderings, ${idMatches.length} DOM ID refs checked, 0 hardcoded property hits)`);

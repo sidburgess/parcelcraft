@@ -26,6 +26,7 @@ const MIME_TYPES = {
   ".json": "application/json; charset=utf-8",
   ".woff2": "font/woff2",
   ".svg": "image/svg+xml",
+  ".webp": "image/webp",
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
@@ -321,7 +322,7 @@ const server = http.createServer(async (req, res) => {
     const buf = fs.readFileSync(filePath);
     const cacheHdr = ext === ".woff2"
       ? "public, max-age=31536000, immutable"
-      : "public, max-age=60";
+      : (ext === ".webp" ? "public, max-age=86400" : "public, max-age=60");
 
     res.writeHead(200, {
       "Content-Type": mime,

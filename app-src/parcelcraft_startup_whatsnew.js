@@ -1,10 +1,10 @@
 // ============================================================================
-// PARCELCRAFT v7.7.0 — GUIDED STARTUP FEATURE OVERVIEW & ILLUSTRATED WHAT'S NEW
-//   1. Pre-Setup Feature Overview ("Welcome to ParcelCraft") with multi-theme
-//      architectural SVG renderings, immediate skip, smart auto-hide after
+// PARCELCRAFT v7.8.0 — GUIDED STARTUP FEATURE OVERVIEW & ILLUSTRATED WHAT'S NEW
+//   1. Pre-Setup Feature Overview ("Welcome to ParcelCraft") with high-DPI 3D
+//      architectural cutaway renderings, immediate skip, smart auto-hide after
 //      first launch, "Show on future startups" toggle, and Settings launcher.
 //   2. In-App What's New Notification Center (#whats-new-modal + #btn-whats-new)
-//      with bespoke visual diagrams, plain-English explanations, unread badge
+//      with studio 3D renderings, plain-English explanations, unread badge
 //      tracking, category filters, and 1-click "Open feature" deep links.
 // ============================================================================
 
@@ -44,241 +44,118 @@ function _swEsc(val) {
 
 function _swCurrentAppVersion() {
   const root = _swRoot();
-  return String(root.__PARCELCRAFT_BUILD_VERSION || "7.7.0");
+  return String(root.__PARCELCRAFT_BUILD_VERSION || "7.8.0");
 }
 
 // ----------------------------------------------------------------------------
-// A. Bespoke Multi-Theme Architectural SVG Renderings
-//    Every color uses semantic CSS custom properties (--surface-card,
-//    --surface-subtle, --foreground, --muted-foreground, --border, --primary,
-//    --primary-text, --primary-soft, --accent-sky, --accent-green,
-//    --accent-amber, --accent-red) with font-size >= 12 and font-weight <= 600.
+// A. High-DPI 3D Architectural Render Plates + Theme-Native Inter Spec Pills
+//    Bundled offline in dist/renderings/*.webp (1120x630 16:9) for instant
+//    local & web rendering, paired with live DOM Inter legend pills for WCAG
+//    AAA contrast across Light, Dark, and High-Contrast themes.
 // ----------------------------------------------------------------------------
 
-function _buildStartupSvg3dLand() {
-  return `<svg viewBox="0 0 464 232" width="100%" height="100%" role="img" aria-label="3D parcel boundary, setback envelope, and cutaway building diagram">
-    <rect x="6" y="6" width="452" height="220" rx="8" fill="var(--surface-card)" stroke="var(--border)" stroke-width="1"/>
-    <g opacity="0.28" stroke="var(--border)" stroke-width="1">
-      <line x1="24" y1="56" x2="440" y2="56"/><line x1="24" y1="100" x2="440" y2="100"/>
-      <line x1="24" y1="144" x2="440" y2="144"/><line x1="24" y1="188" x2="440" y2="188"/>
-      <line x1="98" y1="20" x2="98" y2="208"/><line x1="186" y1="20" x2="186" y2="208"/>
-      <line x1="274" y1="20" x2="274" y2="208"/><line x1="362" y1="20" x2="362" y2="208"/>
-    </g>
-    <!-- Deed Parcel Polygon & Inset Setback Ring -->
-    <polygon points="56,180 110,46 376,54 408,184" fill="var(--primary-soft)" stroke="var(--accent-amber)" stroke-width="2"/>
-    <polygon points="80,168 122,62 358,68 384,170" fill="none" stroke="var(--accent-sky)" stroke-width="1.5" stroke-dasharray="5 4"/>
-    <!-- Main Residence Floor Cutaway -->
-    <rect x="122" y="86" width="136" height="66" rx="3" fill="var(--surface-subtle)" stroke="var(--foreground)" stroke-width="1.75"/>
-    <line x1="192" y1="86" x2="192" y2="152" stroke="var(--foreground)" stroke-width="1.25"/>
-    <line x1="122" y1="119" x2="192" y2="119" stroke="var(--foreground)" stroke-width="1.25"/>
-    <text x="157" y="107" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">Kitchen</text>
-    <text x="157" y="140" text-anchor="middle" fill="var(--muted-foreground)" font-size="12" font-weight="500">Bath</text>
-    <text x="225" y="124" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">Living</text>
-    <!-- Outbuilding / Workshop -->
-    <rect x="284" y="92" width="70" height="44" rx="3" fill="var(--surface-card)" stroke="var(--foreground)" stroke-width="1.5"/>
-    <line x1="288" y1="114" x2="350" y2="114" stroke="var(--muted-foreground)" stroke-width="1" stroke-dasharray="3 3"/>
-    <text x="319" y="154" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="500">Workshop</text>
-    <!-- North Compass & Deed Callout -->
-    <circle cx="416" cy="36" r="16" fill="var(--surface-subtle)" stroke="var(--border)" stroke-width="1"/>
-    <polygon points="416,23 421,37 416,34 411,37" fill="var(--accent-red)"/>
-    <text x="416" y="49" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">N</text>
-    <rect x="22" y="20" width="158" height="26" rx="5" fill="var(--surface-subtle)" stroke="var(--border)" stroke-width="1"/>
-    <text x="101" y="37" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">Deed: 5.00 ac closed</text>
-    <text x="232" y="208" text-anchor="middle" fill="var(--muted-foreground)" font-size="12" font-weight="500">Parcel boundary · Setback envelope · Room cutaway</text>
-  </svg>`;
+function _buildArchitecturalPlate(opts) {
+  const src = `./renderings/${opts.slug}.webp`;
+  const dotColor = opts.dotColor || "var(--accent-sky)";
+  const leftLabel = _swEsc(opts.leftPill || "");
+  const rightLabel = _swEsc(opts.rightPill || "");
+  return `<figure class="pc-render-plate">
+    <img class="pc-render-img" src="${_swEsc(src)}" alt="${_swEsc(opts.alt)}" width="1120" height="630" decoding="async" />
+    <figcaption class="pc-render-badges">
+      <span class="pc-render-pill"><span class="pc-render-dot" style="background:${dotColor};" aria-hidden="true"></span>${leftLabel}</span>
+      ${rightLabel ? `<span class="pc-render-pill pc-num">${rightLabel}</span>` : ""}
+    </figcaption>
+  </figure>`;
 }
 
-function _buildStartupSvgUtilities811() {
-  return `<svg viewBox="0 0 464 232" width="100%" height="100%" role="img" aria-label="Breaker panel bus schedule and APWA 811 underground utility depth cross-section">
-    <rect x="6" y="6" width="452" height="220" rx="8" fill="var(--surface-card)" stroke="var(--border)" stroke-width="1"/>
-    <!-- Left: 120/240V Two-Column Breaker Panel -->
-    <rect x="20" y="22" width="184" height="188" rx="6" fill="var(--surface-subtle)" stroke="var(--border)" stroke-width="1.5"/>
-    <text x="112" y="43" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">200A Main Panel</text>
-    <rect x="30" y="54" width="72" height="24" rx="3" fill="var(--surface-card)" stroke="var(--border)" stroke-width="1"/>
-    <text x="66" y="70" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="500">1 · 20A</text>
-    <rect x="122" y="54" width="72" height="24" rx="3" fill="var(--surface-card)" stroke="var(--border)" stroke-width="1"/>
-    <text x="158" y="70" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="500">2 · 20A</text>
-    <line x1="112" y1="52" x2="112" y2="126" stroke="var(--muted-foreground)" stroke-width="2"/>
-    <rect x="30" y="86" width="72" height="34" rx="3" fill="var(--surface-card)" stroke="var(--accent-amber)" stroke-width="1.5"/>
-    <text x="66" y="107" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">240V Well</text>
-    <rect x="122" y="86" width="72" height="34" rx="3" fill="var(--surface-card)" stroke="var(--accent-sky)" stroke-width="1.5"/>
-    <text x="158" y="107" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">240V Shop</text>
-    <rect x="32" y="134" width="160" height="26" rx="4" fill="var(--surface-card)" stroke="var(--accent-green)" stroke-width="1.25"/>
-    <text x="112" y="151" text-anchor="middle" fill="var(--accent-green)" font-size="12" font-weight="600">NEC load: 58% safe</text>
-    <text x="112" y="188" text-anchor="middle" fill="var(--muted-foreground)" font-size="12" font-weight="500">84A spare capacity</text>
-    <!-- Right: Underground 811 Trench & Frost Line -->
-    <rect x="216" y="22" width="228" height="188" rx="6" fill="var(--surface-subtle)" stroke="var(--border)" stroke-width="1"/>
-    <text x="330" y="43" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">APWA 811 buried lines</text>
-    <line x1="230" y1="68" x2="430" y2="68" stroke="var(--accent-green)" stroke-width="2"/>
-    <text x="232" y="61" fill="var(--muted-foreground)" font-size="12" font-weight="500">Yard grade (0")</text>
-    <!-- Upper utility conduits cleanly above frost line -->
-    <circle cx="272" cy="92" r="8" fill="var(--accent-red)"/>
-    <text x="272" y="114" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="500">Power</text>
-    <circle cx="342" cy="92" r="8" fill="var(--accent-amber)"/>
-    <text x="342" y="114" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="500">Propane</text>
-    <!-- Frost line cleanly separated below Power/Propane labels -->
-    <line x1="230" y1="146" x2="430" y2="146" stroke="var(--accent-sky)" stroke-width="1.25" stroke-dasharray="4 3"/>
-    <text x="232" y="139" fill="var(--accent-sky)" font-size="12" font-weight="500">Frost line (48")</text>
-    <circle cx="386" cy="168" r="8" fill="var(--accent-sky)"/>
-    <text x="386" y="191" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="500">Water (QL-A)</text>
-    <text x="278" y="191" text-anchor="middle" fill="var(--muted-foreground)" font-size="12" font-weight="500">QL-B locate</text>
-  </svg>`;
+function _buildPlateParcel3dCutaway() {
+  return _buildArchitecturalPlate({
+    slug: "parcel_3d_cutaway",
+    alt: "3D architectural parcel cutaway showing glowing deed boundary, dashed setback line, exposed timber roof rafters, interior rooms, and workshop barn",
+    dotColor: "var(--accent-amber)",
+    leftPill: "Deed boundary & room cutaway",
+    rightPill: "True-scale 3D"
+  });
 }
 
-function _buildStartupSvgProjectsRoi() {
-  return `<svg viewBox="0 0 464 232" width="100%" height="100%" role="img" aria-label="Non-destructive 3D design options, shopping takeoff, and URAR appraisal ROI comparison">
-    <rect x="6" y="6" width="452" height="220" rx="8" fill="var(--surface-card)" stroke="var(--border)" stroke-width="1"/>
-    <!-- Left-top: Existing Baseline vs Planned Option -->
-    <rect x="20" y="22" width="202" height="88" rx="6" fill="var(--surface-subtle)" stroke="var(--border)" stroke-width="1"/>
-    <text x="32" y="42" fill="var(--muted-foreground)" font-size="12" font-weight="500">Baseline stays read-only</text>
-    <rect x="32" y="54" width="80" height="40" rx="4" fill="var(--surface-card)" stroke="var(--foreground)" stroke-width="1.5"/>
-    <text x="72" y="78" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="500">House</text>
-    <rect x="122" y="54" width="88" height="40" rx="4" fill="var(--primary-soft)" stroke="var(--accent-green)" stroke-width="1.75" stroke-dasharray="4 2"/>
-    <text x="166" y="78" text-anchor="middle" fill="var(--accent-green)" font-size="12" font-weight="600">New suite</text>
-    <!-- Left-bottom: Material Takeoff & Bids -->
-    <rect x="20" y="120" width="202" height="88" rx="6" fill="var(--surface-subtle)" stroke="var(--border)" stroke-width="1"/>
-    <text x="32" y="142" fill="var(--foreground)" font-size="12" font-weight="600">Auto material takeoff</text>
-    <text x="32" y="164" fill="var(--muted-foreground)" font-size="12" font-weight="500">Lumber · Wiring · Plumbing</text>
-    <text x="32" y="188" fill="var(--accent-sky)" font-size="12" font-weight="600">Store list + 3 bids</text>
-    <!-- Right: URAR Form 1004 Appraisal Lift -->
-    <rect x="234" y="22" width="210" height="186" rx="6" fill="var(--surface-subtle)" stroke="var(--border)" stroke-width="1"/>
-    <text x="248" y="44" fill="var(--foreground)" font-size="12" font-weight="600">URAR 1004 value lift</text>
-    <text x="248" y="64" fill="var(--muted-foreground)" font-size="12" font-weight="500">UAD C3 to C2 quality lift</text>
-    <text x="248" y="94" fill="var(--foreground)" font-size="12" font-weight="500">DIY cash cost</text>
-    <rect x="248" y="102" width="80" height="14" rx="4" fill="var(--accent-sky)"/>
-    <text x="336" y="113" fill="var(--foreground)" font-size="12" font-weight="600">$14,200</text>
-    <text x="248" y="140" fill="var(--foreground)" font-size="12" font-weight="500">Appraisal equity lift</text>
-    <rect x="248" y="148" width="114" height="14" rx="4" fill="var(--accent-green)"/>
-    <text x="370" y="159" fill="var(--accent-green)" font-size="12" font-weight="600">+$24,500</text>
-    <text x="248" y="190" fill="var(--muted-foreground)" font-size="12" font-weight="500">Movable items: $0 lift</text>
-  </svg>`;
+function _buildPlateUtilities811Section() {
+  return _buildArchitecturalPlate({
+    slug: "utilities_811_section",
+    alt: "3D subterranean cross-section showing foundation electrical conduit, APWA 811 red power, yellow gas, frost horizon, blue water main, and locate flags",
+    dotColor: "var(--accent-red)",
+    leftPill: "APWA 811 buried lines",
+    rightPill: "48 in frost check"
+  });
 }
 
-function _buildStartupSvgSeasonalField() {
-  return `<svg viewBox="0 0 464 232" width="100%" height="100%" role="img" aria-label="Curved driveway snow-plow stake spacing, 3D photo pin, and seasonal maintenance calendar">
-    <rect x="6" y="6" width="452" height="220" rx="8" fill="var(--surface-card)" stroke="var(--border)" stroke-width="1"/>
-    <!-- Curved Driveway & Evenly Subdivided Reflective Stakes -->
-    <path d="M 42 186 C 102 182, 134 80, 244 76" fill="none" stroke="var(--surface-subtle)" stroke-width="34" stroke-linecap="round"/>
-    <path d="M 42 186 C 102 182, 134 80, 244 76" fill="none" stroke="var(--border)" stroke-width="2" stroke-dasharray="6 5"/>
-    <g fill="var(--accent-amber)" stroke="var(--surface-card)" stroke-width="1.5">
-      <circle cx="42" cy="164" r="5"/><circle cx="42" cy="206" r="5"/>
-      <circle cx="100" cy="138" r="5"/><circle cx="122" cy="168" r="5"/>
-      <circle cx="154" cy="86" r="5"/><circle cx="174" cy="116" r="5"/>
-      <circle cx="240" cy="54" r="5"/><circle cx="242" cy="98" r="5"/>
-    </g>
-    <text x="34" y="38" fill="var(--foreground)" font-size="12" font-weight="600">Driveway plow stakes (25' spacing)</text>
-    <text x="34" y="56" fill="var(--muted-foreground)" font-size="12" font-weight="500">1.0' blade setback · 3D + station list</text>
-    <!-- Right Cards: Seasonal iCal + 3D Photo Pins -->
-    <rect x="278" y="24" width="166" height="86" rx="6" fill="var(--surface-subtle)" stroke="var(--border)" stroke-width="1"/>
-    <text x="292" y="46" fill="var(--foreground)" font-size="12" font-weight="600">Seasonal calendar</text>
-    <text x="292" y="68" fill="var(--muted-foreground)" font-size="12" font-weight="500">Hydrant winterize</text>
-    <text x="292" y="92" fill="var(--accent-sky)" font-size="12" font-weight="600">1-click .ics sync</text>
-    <rect x="278" y="122" width="166" height="86" rx="6" fill="var(--surface-subtle)" stroke="var(--border)" stroke-width="1"/>
-    <text x="292" y="144" fill="var(--foreground)" font-size="12" font-weight="600">3D photo pins</text>
-    <text x="292" y="166" fill="var(--muted-foreground)" font-size="12" font-weight="500">Before / after slider</text>
-    <text x="292" y="190" fill="var(--accent-green)" font-size="12" font-weight="600">Water &amp; soil lab logs</text>
-  </svg>`;
+function _buildPlateRenovationRoi() {
+  return _buildArchitecturalPlate({
+    slug: "renovation_appraisal_roi",
+    alt: "3D architectural renovation comparison joining an existing white-clapboard house to a glowing framed timber addition and deck",
+    dotColor: "var(--accent-green)",
+    leftPill: "Read-only baseline + 3D option",
+    rightPill: "URAR 1004 ROI"
+  });
 }
 
-function _buildStartupSvgBackupsExports() {
-  return `<svg viewBox="0 0 464 232" width="100%" height="100%" role="img" aria-label="Private local property database mirroring to cloud backup and exporting open GIS, 3D, and CAD standards">
-    <rect x="6" y="6" width="452" height="220" rx="8" fill="var(--surface-card)" stroke="var(--border)" stroke-width="1"/>
-    <!-- Left Vault Card -->
-    <rect x="22" y="44" width="176" height="144" rx="8" fill="var(--surface-subtle)" stroke="var(--primary)" stroke-width="1.75"/>
-    <text x="110" y="72" text-anchor="middle" fill="var(--foreground)" font-size="13" font-weight="600">Your property vault</text>
-    <text x="110" y="94" text-anchor="middle" fill="var(--muted-foreground)" font-size="12" font-weight="500">SQLite + JSON Schema</text>
-    <rect x="36" y="110" width="148" height="26" rx="5" fill="var(--surface-card)" stroke="var(--accent-green)" stroke-width="1.25"/>
-    <text x="110" y="127" text-anchor="middle" fill="var(--accent-green)" font-size="12" font-weight="600">Isolated per parcel</text>
-    <text x="110" y="164" text-anchor="middle" fill="var(--muted-foreground)" font-size="12" font-weight="500">Auto safety snapshots</text>
-    <!-- Connectors -->
-    <g stroke="var(--border)" stroke-width="1.5">
-      <line x1="198" y1="74" x2="244" y2="44"/>
-      <line x1="198" y1="100" x2="244" y2="90"/>
-      <line x1="198" y1="128" x2="244" y2="138"/>
-      <line x1="198" y1="154" x2="244" y2="184"/>
-    </g>
-    <!-- Open Standard Export Nodes -->
-    <rect x="244" y="24" width="198" height="36" rx="6" fill="var(--surface-subtle)" stroke="var(--border)" stroke-width="1"/>
-    <text x="343" y="47" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">Portable .zip + Cloud mirror</text>
-    <rect x="244" y="72" width="198" height="36" rx="6" fill="var(--surface-subtle)" stroke="var(--border)" stroke-width="1"/>
-    <text x="343" y="95" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">Google Earth .kml · GPS .gpx</text>
-    <rect x="244" y="120" width="198" height="36" rx="6" fill="var(--surface-subtle)" stroke="var(--border)" stroke-width="1"/>
-    <text x="343" y="143" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">3D .glb / .obj · Site CAD .dxf</text>
-    <rect x="244" y="168" width="198" height="36" rx="6" fill="var(--surface-subtle)" stroke="var(--border)" stroke-width="1"/>
-    <text x="343" y="191" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">Two-way CSV · Permit PDFs</text>
-  </svg>`;
+function _buildPlateDrivewayPlowStakes() {
+  return _buildArchitecturalPlate({
+    slug: "driveway_plow_stakes",
+    alt: "3D winter-dusk curved driveway lined evenly along both shoulders with reflective orange snow-plow marker stakes",
+    dotColor: "var(--accent-amber)",
+    leftPill: "25 ft snow-plow stake spacing",
+    rightPill: "1.0 ft setback"
+  });
 }
 
-function _buildWhatsNewSvgRenumber() {
-  return `<svg viewBox="0 0 464 206" width="100%" height="100%" role="img" aria-label="South-to-North directional building renumbering cascading across panels and rooms">
-    <rect x="6" y="6" width="452" height="194" rx="8" fill="var(--surface-card)" stroke="var(--border)" stroke-width="1"/>
-    <!-- Left Compass Axis -->
-    <line x1="44" y1="168" x2="44" y2="38" stroke="var(--accent-sky)" stroke-width="2"/>
-    <polygon points="44,26 50,40 38,40" fill="var(--accent-sky)"/>
-    <text x="44" y="186" text-anchor="middle" fill="var(--muted-foreground)" font-size="12" font-weight="500">South</text>
-    <text x="44" y="20" text-anchor="middle" fill="var(--accent-sky)" font-size="12" font-weight="600">North</text>
-    <!-- Building Cards Ordered South -> North -->
-    <rect x="78" y="136" width="166" height="40" rx="6" fill="var(--surface-subtle)" stroke="var(--border)" stroke-width="1.25"/>
-    <text x="161" y="160" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">Main House · Home</text>
-    <rect x="78" y="84" width="166" height="40" rx="6" fill="var(--surface-subtle)" stroke="var(--accent-green)" stroke-width="1.25"/>
-    <text x="161" y="108" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">Bldg 1 · Detached Garage</text>
-    <rect x="78" y="32" width="166" height="40" rx="6" fill="var(--surface-subtle)" stroke="var(--accent-green)" stroke-width="1.25"/>
-    <text x="161" y="56" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">Bldg 2 · Timber Barn</text>
-    <!-- Cascade Links -->
-    <rect x="260" y="42" width="182" height="124" rx="6" fill="var(--surface-subtle)" stroke="var(--border)" stroke-width="1"/>
-    <text x="274" y="66" fill="var(--foreground)" font-size="12" font-weight="600">Permanent UUID links</text>
-    <text x="274" y="90" fill="var(--muted-foreground)" font-size="12" font-weight="500">Panels, rooms, water runs</text>
-    <text x="274" y="112" fill="var(--muted-foreground)" font-size="12" font-weight="500">and bids stay connected</text>
-    <text x="274" y="144" fill="var(--accent-green)" font-size="12" font-weight="600">1-click Undo + alias search</text>
-  </svg>`;
+function _buildPlateBackupsOpenExports() {
+  return _buildArchitecturalPlate({
+    slug: "backups_open_exports",
+    alt: "Exploded 3D architectural strata showing contoured terrain base, translucent cyan CAD blueprint layer, and 3D building massing",
+    dotColor: "var(--accent-sky)",
+    leftPill: "SQLite .zip + Cloud mirror",
+    rightPill: ".kml · .glb · .dxf"
+  });
 }
 
-function _buildWhatsNewSvgGisCad() {
-  return `<svg viewBox="0 0 464 206" width="100%" height="100%" role="img" aria-label="WGS84 GPS anchor exporting to Google Earth KML, phone GPX, 3D GLB, and CAD DXF">
-    <rect x="6" y="6" width="452" height="194" rx="8" fill="var(--surface-card)" stroke="var(--border)" stroke-width="1"/>
-    <polygon points="36,158 70,46 196,54 212,162" fill="var(--primary-soft)" stroke="var(--accent-amber)" stroke-width="2"/>
-    <circle cx="36" cy="158" r="6" fill="var(--accent-red)"/>
-    <text x="48" y="182" fill="var(--foreground)" font-size="12" font-weight="600">WGS84 GPS Corner Pin</text>
-    <rect x="82" y="84" width="74" height="44" rx="4" fill="var(--surface-card)" stroke="var(--foreground)" stroke-width="1.5"/>
-    <text x="119" y="110" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="500">3D Site</text>
-    <g stroke="var(--border)" stroke-width="1.5">
-      <line x1="214" y1="74" x2="254" y2="48"/>
-      <line x1="214" y1="104" x2="254" y2="104"/>
-      <line x1="214" y1="132" x2="254" y2="158"/>
-    </g>
-    <rect x="254" y="28" width="188" height="40" rx="6" fill="var(--surface-subtle)" stroke="var(--border)" stroke-width="1"/>
-    <text x="348" y="52" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">Google Earth (.kml) · .gpx</text>
-    <rect x="254" y="84" width="188" height="40" rx="6" fill="var(--surface-subtle)" stroke="var(--border)" stroke-width="1"/>
-    <text x="348" y="108" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">Blender / SketchUp (.glb)</text>
-    <rect x="254" y="140" width="188" height="40" rx="6" fill="var(--surface-subtle)" stroke="var(--border)" stroke-width="1"/>
-    <text x="348" y="164" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">Architect CAD (.dxf layers)</text>
-  </svg>`;
+function _buildPlateBuildingRenumber() {
+  return _buildArchitecturalPlate({
+    slug: "building_renumber_site",
+    alt: "3D multi-building rural acreage maquette showing main residence, garage, workshop, and barn aligned along a South-to-North axis",
+    dotColor: "var(--accent-sky)",
+    leftPill: "South-to-North directional axis",
+    rightPill: "UUID cascade"
+  });
 }
 
-function _buildWhatsNewSvgOverviewCenter() {
-  return `<svg viewBox="0 0 464 206" width="100%" height="100%" role="img" aria-label="Guided startup overview stepper and What's New visual notification feed">
-    <rect x="6" y="6" width="452" height="194" rx="8" fill="var(--surface-card)" stroke="var(--border)" stroke-width="1"/>
-    <!-- Left Mini Tour Window -->
-    <rect x="22" y="24" width="200" height="156" rx="6" fill="var(--surface-subtle)" stroke="var(--border)" stroke-width="1.25"/>
-    <text x="36" y="46" fill="var(--foreground)" font-size="12" font-weight="600">Startup feature overview</text>
-    <g fill="var(--accent-sky)">
-      <rect x="36" y="58" width="28" height="5" rx="2.5"/>
-      <rect x="68" y="58" width="28" height="5" rx="2.5"/>
-      <rect x="100" y="58" width="28" height="5" rx="2.5" opacity="0.35"/>
-      <rect x="132" y="58" width="28" height="5" rx="2.5" opacity="0.35"/>
-    </g>
-    <rect x="36" y="76" width="172" height="58" rx="4" fill="var(--surface-card)" stroke="var(--border)" stroke-width="1"/>
-    <text x="122" y="109" text-anchor="middle" fill="var(--muted-foreground)" font-size="12" font-weight="500">5 visual chapters + Skip</text>
-    <text x="36" y="160" fill="var(--accent-green)" font-size="12" font-weight="600">Auto-hides after first open</text>
-    <!-- Right Mini Notification Feed -->
-    <rect x="238" y="24" width="204" height="156" rx="6" fill="var(--surface-subtle)" stroke="var(--border)" stroke-width="1.25"/>
-    <circle cx="254" cy="42" r="5" fill="var(--accent-sky)"/>
-    <text x="266" y="46" fill="var(--foreground)" font-size="12" font-weight="600">What's new feed</text>
-    <rect x="250" y="64" width="180" height="46" rx="4" fill="var(--surface-card)" stroke="var(--border)" stroke-width="1"/>
-    <text x="340" y="91" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="500">Diagrams + plain English</text>
-    <rect x="250" y="120" width="180" height="46" rx="4" fill="var(--surface-card)" stroke="var(--border)" stroke-width="1"/>
-    <text x="340" y="147" text-anchor="middle" fill="var(--accent-sky)" font-size="12" font-weight="600">1-click Open feature links</text>
-  </svg>`;
+function _buildPlateGisEarthCad() {
+  return _buildArchitecturalPlate({
+    slug: "gis_earth_cad_export",
+    alt: "3D geospatial terrain parcel with glowing amber GPS survey corner monuments, topographic contours, and 3D building massing",
+    dotColor: "var(--accent-amber)",
+    leftPill: "WGS84 GPS corner monuments",
+    rightPill: ".kml · .gpx · .dxf"
+  });
+}
+
+function _buildPlateDeedFloorplan() {
+  return _buildArchitecturalPlate({
+    slug: "deed_floorplan_draft",
+    alt: "3D extruded residential interior floor plan showing hardwood rooms, kitchen island, bathrooms, and doorway thresholds over a survey parcel grid",
+    dotColor: "var(--accent-sky)",
+    leftPill: "Metes-and-bounds + 2D/3D rooms",
+    rightPill: "Closure verified"
+  });
+}
+
+function _buildPlateStudioOverviewHero() {
+  return _buildArchitecturalPlate({
+    slug: "studio_overview_hero",
+    alt: "3D architectural homestead maquette combining roof framing cutaway, contoured acreage terrain, driveway, and underground 811 utility conduits",
+    dotColor: "var(--accent-sky)",
+    leftPill: "5-chapter 3D feature tour",
+    rightPill: "Top-bar updates"
+  });
 }
 
 // ----------------------------------------------------------------------------
@@ -301,7 +178,7 @@ const STARTUP_TOUR_STEPS = [
     ],
     tryLabel: "Explore 3D View",
     tryAction: "3d",
-    renderSvg: _buildStartupSvg3dLand
+    renderVisual: _buildPlateParcel3dCutaway
   },
   {
     id: "utilities_811",
@@ -310,7 +187,7 @@ const STARTUP_TOUR_STEPS = [
     areaTag: "Utilities",
     title: "Know where every breaker, shutoff, and buried line runs",
     summary: "Document physical 120/240V breaker panels, check NEC electrical service headroom before adding shop tools or an EV charger, and map underground pipes using official APWA 811 locate flag colors.",
-    caption: "Physical two-column breaker schedules paired with APWA 811 underground colors and frost-depth checks.",
+    caption: "Subterranean APWA 811 utility corridors, frost-depth horizon checks, and NEC two-column breaker schedules.",
     highlights: [
       { title: "Interactive breaker panels", body: "Record 1-pole 120V and 2-pole 240V circuits, spot legacy hazard panels, and print clean panel door directories." },
       { title: "811 colors and dig confidence", body: "Every buried water, electric, gas, telecom, and septic run carries plain-English ASCE 38-22 depth confidence (QL-A to QL-D)." },
@@ -318,7 +195,7 @@ const STARTUP_TOUR_STEPS = [
     ],
     tryLabel: "Open Utilities",
     tryAction: "utilities",
-    renderSvg: _buildStartupSvgUtilities811
+    renderVisual: _buildPlateUtilities811Section
   },
   {
     id: "projects_roi",
@@ -327,7 +204,7 @@ const STARTUP_TOUR_STEPS = [
     areaTag: "Projects",
     title: "Plan renovations safely and compare DIY cash vs. appraisal lift",
     summary: "Your existing property stays read-only so real measurements are never overwritten. Test additions and remodels in separate 3D design options, generate store shopping lists, and model URAR Form 1004 appraisal value impact.",
-    caption: "Non-destructive 3D options feed automatic material takeoffs, contractor bid packets, and Form 1004 ROI.",
+    caption: "Non-destructive 3D framing options feed automatic material takeoffs, contractor bid packets, and Form 1004 ROI.",
     highlights: [
       { title: "Read-only baseline protection", body: "Clone or compare multiple 3D renovation options side by side with instant material and cost deltas." },
       { title: "URAR Form 1004 appraisal engine", body: "Import an existing residential appraisal PDF to compare DIY sweat-equity ROI against turnkey contractor pricing." },
@@ -335,7 +212,7 @@ const STARTUP_TOUR_STEPS = [
     ],
     tryLabel: "Open Projects",
     tryAction: "projects",
-    renderSvg: _buildStartupSvgProjectsRoi
+    renderVisual: _buildPlateRenovationRoi
   },
   {
     id: "seasonal_field",
@@ -352,7 +229,7 @@ const STARTUP_TOUR_STEPS = [
     ],
     tryLabel: "Open Library",
     tryAction: "library",
-    renderSvg: _buildStartupSvgSeasonalField
+    renderVisual: _buildPlateDrivewayPlowStakes
   },
   {
     id: "backups_exports",
@@ -361,7 +238,7 @@ const STARTUP_TOUR_STEPS = [
     areaTag: "Settings · Exports",
     title: "Own your records forever with zero lock-in",
     summary: "Every property is isolated in its own database so records never bleed across parcels. Mirror automatic snapshots to a cloud drive or USB folder, archive everything in a 50-year .zip bundle, or export industry-standard GIS, 3D, and CAD files.",
-    caption: "Self-contained SQLite + JSON Schema .zip archives, cloud folder mirroring, and open GIS/3D/CAD interchange.",
+    caption: "Self-contained SQLite + JSON Schema .zip archives, cloud folder mirroring, and open GIS/3D/CAD strata.",
     highlights: [
       { title: "Automatic cloud & USB mirroring", body: "Keep your active workspace fast on local disk while mirroring daily and manual backups to Google Drive, OneDrive, or USB." },
       { title: "Share with earthworks, GPS, or architects", body: "Export Google Earth (.kml), phone walking GPS (.gpx), 3D viewers (.glb / .obj), and layered site plans (.dxf)." },
@@ -369,7 +246,7 @@ const STARTUP_TOUR_STEPS = [
     ],
     tryLabel: "Open Backups",
     tryAction: "backups",
-    renderSvg: _buildStartupSvgBackupsExports
+    renderVisual: _buildPlateBackupsOpenExports
   }
 ];
 
@@ -379,19 +256,19 @@ const STARTUP_TOUR_STEPS = [
 
 const WHATS_NEW_RELEASES = [
   {
-    id: "wn-v770-startup-whatsnew",
-    version: "v7.7.0",
+    id: "wn-v780-startup-whatsnew",
+    version: "v7.8.0",
     date: "2026-12-25",
     category: "Workspace",
-    title: "Guided startup feature overview and illustrated What's New center",
-    summary: "Newcomers now get a clear, skippable visual tour of ParcelCraft before entering property details — and every new release arrives with architectural diagrams and 1-click links in the top-bar notification center.",
+    title: "Guided startup feature overview and 3D-rendered What's New center",
+    summary: "Newcomers now get a clear, skippable 3D architectural tour of ParcelCraft before entering property details — and every feature rollout arrives with studio renderings and 1-click links in the top-bar notification center.",
     bullets: [
       "Skippable 5-chapter startup overview automatically hides after your first session, with an option to show on future startups or relaunch anytime from Settings → General.",
-      "Top-bar notification bell tracks unread feature rollouts with multi-theme visual renderings and direct deep links."
+      "Top-bar notification bell tracks unread feature rollouts with high-DPI 3D architectural renderings and direct deep links."
     ],
     ctaLabel: "Open feature overview",
     actionKind: "open_tour",
-    renderSvg: _buildWhatsNewSvgOverviewCenter
+    renderVisual: _buildPlateStudioOverviewHero
   },
   {
     id: "wn-v760-urar-appraisal",
@@ -406,7 +283,7 @@ const WHATS_NEW_RELEASES = [
     ],
     ctaLabel: "Open Appraisal ROI",
     actionKind: "open_appraisal",
-    renderSvg: _buildStartupSvgProjectsRoi
+    renderVisual: _buildPlateRenovationRoi
   },
   {
     id: "wn-v760-plow-markers",
@@ -421,7 +298,7 @@ const WHATS_NEW_RELEASES = [
     ],
     ctaLabel: "Open Plow Planner",
     actionKind: "open_plow",
-    renderSvg: _buildStartupSvgSeasonalField
+    renderVisual: _buildPlateDrivewayPlowStakes
   },
   {
     id: "wn-v760-apwa-811",
@@ -436,7 +313,7 @@ const WHATS_NEW_RELEASES = [
     ],
     ctaLabel: "Open Water utilities",
     actionKind: "open_water",
-    renderSvg: _buildStartupSvgUtilities811
+    renderVisual: _buildPlateUtilities811Section
   },
   {
     id: "wn-v760-gis-3d-cad",
@@ -451,7 +328,7 @@ const WHATS_NEW_RELEASES = [
     ],
     ctaLabel: "Open Land exports",
     actionKind: "open_land",
-    renderSvg: _buildWhatsNewSvgGisCad
+    renderVisual: _buildPlateGisEarthCad
   },
   {
     id: "wn-v760-building-renumber",
@@ -466,7 +343,7 @@ const WHATS_NEW_RELEASES = [
     ],
     ctaLabel: "Open Buildings",
     actionKind: "open_buildings",
-    renderSvg: _buildWhatsNewSvgRenumber
+    renderVisual: _buildPlateBuildingRenumber
   },
   {
     id: "wn-v760-archive-sync",
@@ -481,7 +358,7 @@ const WHATS_NEW_RELEASES = [
     ],
     ctaLabel: "Open Backups",
     actionKind: "open_backups",
-    renderSvg: _buildStartupSvgBackupsExports
+    renderVisual: _buildPlateBackupsOpenExports
   },
   {
     id: "wn-v750-deed-sketch",
@@ -496,7 +373,7 @@ const WHATS_NEW_RELEASES = [
     ],
     ctaLabel: "Open Room sketcher",
     actionKind: "open_rooms",
-    renderSvg: _buildStartupSvg3dLand
+    renderVisual: _buildPlateDeedFloorplan
   }
 ];
 
@@ -668,7 +545,7 @@ function renderStartupFeatureTour() {
   bodyEl.innerHTML = `
     <div class="pc-stour-stage">
       <div class="pc-stour-visual">
-        <div class="pc-stour-svg-frame">${cur.renderSvg()}</div>
+        <div class="pc-stour-svg-frame">${cur.renderVisual()}</div>
         <div class="pc-stour-caption">${_swEsc(cur.caption)}</div>
       </div>
       <div class="pc-stour-copy">
@@ -1130,7 +1007,7 @@ function renderWhatsNewModal() {
       : "";
     return `
       <article class="pc-wn-card" data-unread="${item.unread ? "true" : "false"}">
-        <div class="pc-wn-figure">${item.renderSvg()}</div>
+        <div class="pc-wn-figure">${item.renderVisual()}</div>
         <div class="pc-wn-body">
           <div class="pc-wn-meta">
             <div style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">

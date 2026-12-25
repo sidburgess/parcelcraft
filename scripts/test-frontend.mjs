@@ -2739,15 +2739,15 @@ check("120. Setup Wizard legal description intake & single/multi-page PDF deed s
   assert.equal(wizStructs.length, 2);
 });
 
-check("121. Keyboard arrow-key navigation & focus restoration for top-bar custom dropdowns + v7.7.0 version parity", () => {
+check("121. Keyboard arrow-key navigation & focus restoration for top-bar custom dropdowns + v7.8.0 version parity", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, "package.json"), "utf8"));
   const tauriConf = JSON.parse(fs.readFileSync(path.join(rootDir, "src-tauri", "tauri.conf.json"), "utf8"));
   const cargoToml = fs.readFileSync(path.join(rootDir, "src-tauri", "Cargo.toml"), "utf8");
   const bridgeSrc = fs.readFileSync(path.join(rootDir, "app-src", "tauri_desktop_bridge.js"), "utf8");
-  assert.equal(pkg.version, "7.7.0");
-  assert.equal(tauriConf.version, "7.7.0");
-  assert.match(cargoToml, /version\s*=\s*"7\.7\.0"/);
-  assert.match(bridgeSrc, /version:\s*"7\.7\.0"/);
+  assert.equal(pkg.version, "7.8.0");
+  assert.equal(tauriConf.version, "7.8.0");
+  assert.match(cargoToml, /version\s*=\s*"7\.8\.0"/);
+  assert.match(bridgeSrc, /version:\s*"7\.8\.0"/);
 
   const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
   assert.match(html, /id="preset-picker-wrap"[^>]*onkeydown="handleTopDropdownKeydown\(event, 'preset'\)"/);
@@ -3877,7 +3877,8 @@ check("137. v7.5.0 Typography architecture & 3-pass multi-theme craft gates (bun
 
   // 3. Pass 1-3 craft fixes: Before-left/After-right comparator, de-collided 2D SVG & deed labels, WCAG-AA coach badge & human-friendly Add project selects
   assert.match(mcSrc, /clip-path:inset\(0 0 0 \$\{pct\}%\)/);
-  assert.match(mcSrc, /function _makeBaPlaceholderSvg\(side, mode\)/);
+  assert.match(mcSrc, /compare_before_sample\.webp/);
+  assert.match(mcSrc, /compare_after_sample\.webp/);
   assert.match(engSrc, /const placedPtLabels = \[\];/);
   assert.match(engSrc, /paint-order:stroke;/);
   assert.match(deedSrc, /paint-order:stroke;/);
@@ -4359,7 +4360,7 @@ await checkAsync("147. ST-0014 (ER-0005) Cloud & external backup destination fol
   assert.equal(savedAs.savedPath, "D:/CloudSync/ParcelCraftBackups/Bundle.json");
 });
 
-check("148. v7.7.0 Pre-setup Startup Feature Overview Wizard: 5 SVG chapters, skip, smart auto-hide after first visit, repeat toggle & Settings trigger", () => {
+check("148. v7.8.0 Pre-setup Startup Feature Overview Wizard: 5 3D architectural chapters, skip, smart auto-hide after first visit, repeat toggle & Settings trigger", () => {
   const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
   ["startup-tour-modal", "stour-steps-bar", "stour-body", "stour-footer", "btn-stour-skip-top", "btn-settings-feature-tour", "set-show-startup-tour", "btn-help-feature-overview"].forEach((id) => {
     assert.ok(html.includes(`id="${id}"`), `Expected #${id} in shell_template.html`);
@@ -4382,15 +4383,23 @@ check("148. v7.7.0 Pre-setup Startup Feature Overview Wizard: 5 SVG chapters, sk
   assert.equal(swApi.shouldAutoOpenStartupTour(), true);
 
   assert.equal(swApi.openStartupFeatureTour(0, { manual: false }), true);
-  assert.match(getEl("stour-body").innerHTML, /<svg viewBox="0 0 464 232"/);
+  assert.match(getEl("stour-body").innerHTML, /class="pc-render-plate"/);
   assert.match(getEl("stour-body").innerHTML, /Model your exact parcel, buildings, and interior rooms/);
   assert.match(getEl("stour-footer").innerHTML, /Explore sample property/);
 
-  // Step through all 5 chapters and verify each renders an architectural SVG diagram
+  // Step through all 5 chapters and verify each renders a distinct bundled 1120x630 WebP 3D architectural plate
+  const tourPlates = new Set();
   for (let i = 0; i < 5; i++) {
     swApi.setStartupTourStepUI(i);
-    assert.match(getEl("stour-body").innerHTML, /<svg viewBox="0 0 464 232"/, `Chapter ${i + 1} missing SVG rendering`);
+    const bodyHtml = getEl("stour-body").innerHTML;
+    const m = bodyHtml.match(/src="\.\/renderings\/([a-z0-9_-]+\.webp)"/);
+    assert.ok(m, `Chapter ${i + 1} missing bundled WebP architectural plate`);
+    tourPlates.add(m[1]);
+    const distPlate = path.join(rootDir, "dist", "renderings", m[1]);
+    assert.ok(fs.existsSync(distPlate), `Missing dist/renderings/${m[1]}`);
+    assert.ok(fs.statSync(distPlate).size > 30000, `Expected high-DPI WebP > 30KB for ${m[1]}`);
   }
+  assert.equal(tourPlates.size, 5, "All 5 Startup Overview chapters must use 5 distinct 3D renderings");
   assert.match(getEl("stour-footer").innerHTML, /Set up my property/);
 
   // Skipping on first run marks overview completed -> smart auto-hide on future launches, and transitions to Setup Wizard
@@ -4418,7 +4427,7 @@ check("148. v7.7.0 Pre-setup Startup Feature Overview Wizard: 5 SVG chapters, sk
   assert.equal(swApi.shouldAutoOpenStartupTour(), false);
 });
 
-check("149. v7.7.0 Illustrated What's New Notification Center: top-bar unread bell dot, SVG diagrams, category filter, deep links & mark-all-read", () => {
+check("149. v7.8.0 3D-Rendered What's New Notification Center & Before/After Compare: top-bar unread bell dot, 8 unique 3D plates, category filter, deep links & mark-all-read", () => {
   const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
   ["btn-whats-new", "whats-new-unread-dot", "whats-new-modal", "wn-filter-bar", "whats-new-body", "wn-unread-summary", "btn-wn-mark-all", "btn-settings-whats-new", "set-whats-new-badge"].forEach((id) => {
     assert.ok(html.includes(`id="${id}"`), `Expected #${id} in shell_template.html`);
@@ -4446,17 +4455,28 @@ check("149. v7.7.0 Illustrated What's New Notification Center: top-bar unread be
   const swApi = sb.startupWhatsNewApi;
 
   const totalItems = swApi.WHATS_NEW_RELEASES.length;
-  assert.ok(totalItems >= 8);
+  assert.equal(totalItems, 8);
   const unreadInit = swApi.syncWhatsNewBadgeUI();
   assert.equal(unreadInit, totalItems);
   assert.equal(getEl("whats-new-unread-dot").style.display, "block");
   assert.match(attrs.get("btn-whats-new:aria-label") || "", /unread updates/);
 
-  // Home dashboard callout renders when unread updates exist, and renders SVG diagrams inside #whats-new-modal
+  // Home dashboard callout renders when unread updates exist, and renders 8 unique 3D WebP plates inside #whats-new-modal
   assert.match(swApi.renderHomeWhatsNewCalloutHtml(), /See what&#39;s new/);
   swApi.openWhatsNewModal("All");
-  const svgMatches = getEl("whats-new-body").innerHTML.match(/<svg viewBox=/g) || [];
-  assert.equal(svgMatches.length, totalItems, "Every What's New feature card must include a visual SVG rendering");
+  const plateMatches = [...getEl("whats-new-body").innerHTML.matchAll(/src="\.\/renderings\/([a-z0-9_-]+\.webp)"/g)].map((m) => m[1]);
+  assert.equal(plateMatches.length, totalItems, "Every What's New feature card must include a 3D WebP rendering");
+  assert.equal(new Set(plateMatches).size, totalItems, "Every What's New card in the gallery must have its own unique 3D plate");
+  plateMatches.forEach((file) => {
+    const p = path.join(rootDir, "dist", "renderings", file);
+    assert.ok(fs.existsSync(p) && fs.statSync(p).size > 30000, `Expected bundled high-DPI WebP for ${file}`);
+  });
+
+  // Also verify Before/After Compare matched sample plates exist in dist/renderings/
+  ["compare_before_sample.webp", "compare_after_sample.webp"].forEach((file) => {
+    const p = path.join(rootDir, "dist", "renderings", file);
+    assert.ok(fs.existsSync(p) && fs.statSync(p).size > 50000, `Expected bundled Compare sample WebP for ${file}`);
+  });
 
   // Filter by Utilities category
   swApi.setWhatsNewFilterUI("Utilities");

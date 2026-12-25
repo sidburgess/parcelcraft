@@ -1668,9 +1668,38 @@ __HEAD_EXTRA__
     display: flex; flex-direction: column; gap: 10px; min-width: 0;
   }
   .pc-stour-svg-frame {
-    border-radius: 8px; border: 1px solid var(--border-subtle, var(--border));
-    background: var(--surface-subtle, var(--background)); padding: 10px;
-    display: flex; align-items: center; justify-content: center; min-height: 210px;
+    border-radius: 8px; border: 1px solid var(--border);
+    background: #141820; padding: 0; overflow: hidden;
+    display: block;
+  }
+  .pc-render-plate {
+    position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden;
+    background: #141820; margin: 0; display: block;
+    outline: 1px solid rgba(255, 255, 255, 0.08); outline-offset: -1px;
+  }
+  html.light .pc-render-plate {
+    outline: 1px solid rgba(16, 24, 40, 0.12);
+  }
+  .pc-render-img {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+    user-select: none; -webkit-user-drag: none;
+  }
+  .pc-render-badges {
+    position: absolute; left: 10px; right: 10px; bottom: 10px;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 6px; flex-wrap: wrap; pointer-events: none;
+  }
+  .pc-render-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 9px; border-radius: 6px;
+    background: var(--surface-card, var(--card));
+    border: 1px solid var(--border);
+    color: var(--foreground);
+    font-size: var(--pc-fs-xs); font-weight: 500; line-height: 1.35;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+  }
+  .pc-render-dot {
+    width: 7px; height: 7px; border-radius: 999px; flex: 0 0 7px;
   }
   .pc-stour-caption {
     font-size: var(--pc-fs-xs); color: var(--muted-foreground); line-height: 1.45; text-wrap: pretty;
@@ -1728,8 +1757,8 @@ __HEAD_EXTRA__
     border-color: var(--accent-sky);
   }
   .pc-wn-figure {
-    background: var(--surface-subtle, var(--background)); border-bottom: 1px solid var(--border-subtle, var(--border));
-    padding: 10px 12px; display: flex; align-items: center; justify-content: center;
+    background: #141820; border-bottom: 1px solid var(--border);
+    padding: 0; overflow: hidden;
   }
   .pc-wn-body {
     padding: 14px 16px 10px 16px; display: flex; flex-direction: column; gap: 8px; flex: 1;
@@ -3383,7 +3412,7 @@ __HEAD_EXTRA__
           <span class="ws-title">What&#39;s new</span>
           <span id="wn-unread-summary" class="pc-status-tag">Updates</span>
         </div>
-        <div class="ws-sub">Recent capabilities rolled out in ParcelCraft, complete with architectural diagrams and direct links</div>
+        <div class="ws-sub">Recent capabilities rolled out in ParcelCraft, complete with 3D architectural renderings and direct links</div>
       </div>
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
         <button id="btn-wn-open-tour" type="button" class="btn-secondary" onclick="openStartupFeatureTour(0, { manual: true })">Feature overview</button>

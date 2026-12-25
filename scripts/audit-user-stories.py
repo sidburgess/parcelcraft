@@ -718,7 +718,7 @@ def run_audit(screenshots_dir: Path | None = None):
             e2e_passed += 1
             print("  PASS: E2E-10 — 1024x768 x 3 Themes x Simple/Pro x Standard/Large + keyboard step-back & listbox focus")
 
-            # E2E-13: Startup Feature Overview Wizard + Settings Trigger & Illustrated What's New Notification Center
+            # E2E-13: Startup Feature Overview Wizard + Settings Trigger & 3D-Rendered What's New Notification Center
             page.set_viewport_size({"width": 1366, "height": 840})
             page.evaluate("""() => {
               document.documentElement.classList.remove('high-contrast');
@@ -726,7 +726,15 @@ def run_audit(screenshots_dir: Path | None = None):
               setTextScaleUI('standard');
               setUxMode('simple');
             }""")
-            e2e13 = page.evaluate("""() => {
+            e2e13 = page.evaluate("""async () => {
+              const waitImg = (img) => new Promise((resolve) => {
+                if (!img) return resolve({ ok: false, w: 0, h: 0 });
+                if (img.complete && img.naturalWidth > 0) return resolve({ ok: true, w: img.naturalWidth, h: img.naturalHeight });
+                img.onload = () => resolve({ ok: true, w: img.naturalWidth, h: img.naturalHeight });
+                img.onerror = () => resolve({ ok: false, w: 0, h: 0 });
+                setTimeout(() => resolve({ ok: img.complete && img.naturalWidth > 0, w: img.naturalWidth, h: img.naturalHeight }), 3000);
+              });
+
               // 1. Launch Startup Feature Overview from Settings -> General
               openDesktopSettingsModal('general');
               const setTourBtn = document.getElementById('btn-settings-feature-tour');
@@ -735,10 +743,10 @@ def run_audit(screenshots_dir: Path | None = None):
 
               openStartupFeatureTour(0, { manual: true });
               const step1Title = document.querySelector('#stour-body .pc-stour-heading')?.textContent || '';
-              const hasStep1Svg = Boolean(document.querySelector('#stour-body svg'));
+              const step1ImgInfo = await waitImg(document.querySelector('#stour-body img.pc-render-img'));
               stepStartupTourUI(2); // Jump to Step 3 (Projects & appraisal ROI)
               const step3Title = document.querySelector('#stour-body .pc-stour-heading')?.textContent || '';
-              const hasStep3Svg = Boolean(document.querySelector('#stour-body svg'));
+              const step3ImgInfo = await waitImg(document.querySelector('#stour-body img.pc-render-img'));
 
               // Toggle "Show feature overview on future startups" ON then OFF
               onToggleStartupTourRepeatUI(true);
@@ -753,7 +761,9 @@ def run_audit(screenshots_dir: Path | None = None):
               const bellDotBefore = document.getElementById('whats-new-unread-dot')?.style.display;
               openWhatsNewModal('All');
               const cardCountAll = document.querySelectorAll('#whats-new-body .pc-wn-card').length;
-              const svgCountAll = document.querySelectorAll('#whats-new-body .pc-wn-figure svg').length;
+              const wnImgs = Array.from(document.querySelectorAll('#whats-new-body .pc-wn-figure img.pc-render-img'));
+              const wnDecoded = await Promise.all(wnImgs.map(waitImg));
+              const wnUniqueSrcs = new Set(wnImgs.map((im) => im.getAttribute('src'))).size;
 
               // Filter by Land category
               setWhatsNewFilterUI('Land');
@@ -771,44 +781,57 @@ def run_audit(screenshots_dir: Path | None = None):
               const bellDotAfter = document.getElementById('whats-new-unread-dot')?.style.display;
               closeWhatsNewModal();
 
+              // 3. Also verify Before/After Compare loads matched 1120x630 sample renovation renders
+              setFieldDocsTab('photos');
+              setFdocPhotosModeUI('compare');
+              setActiveWorkspace('library');
+              const baBeforeInfo = await waitImg(document.getElementById('ba-before-img'));
+              const baAfterInfo = await waitImg(document.getElementById('ba-after-img'));
+
               return {
                 ok: true,
                 step1Title,
-                hasStep1Svg,
+                step1ImgInfo,
                 step3Title,
-                hasStep3Svg,
+                step3ImgInfo,
                 autoWhenEnabled,
                 autoAfterSeen,
                 unreadBefore,
                 bellDotBefore,
                 cardCountAll,
-                svgCountAll,
+                wnAllHiRes: wnDecoded.length === 8 && wnDecoded.every((d) => d.ok && d.w === 1120 && d.h === 630),
+                wnUniqueSrcs,
                 cardCountLand,
                 wsAfterLaunch,
                 unreadAfterOne,
                 unreadAfterAll,
-                bellDotAfter
+                bellDotAfter,
+                baHiRes: baBeforeInfo.ok && baBeforeInfo.w === 1120 && baAfterInfo.ok && baAfterInfo.w === 1120
               };
             }""")
             assert (
                 e2e13["ok"]
-                and e2e13["hasStep1Svg"]
-                and e2e13["hasStep3Svg"]
+                and e2e13["step1ImgInfo"]["ok"]
+                and e2e13["step1ImgInfo"]["w"] == 1120
+                and e2e13["step3ImgInfo"]["ok"]
+                and e2e13["step3ImgInfo"]["w"] == 1120
                 and "appraisal" in e2e13["step3Title"].lower()
                 and e2e13["autoWhenEnabled"] is True
                 and e2e13["autoAfterSeen"] is False
                 and e2e13["unreadBefore"] >= 6
                 and e2e13["bellDotBefore"] == "block"
                 and e2e13["cardCountAll"] == 8
-                and e2e13["svgCountAll"] == 8
+                and e2e13["wnAllHiRes"] is True
+                and e2e13["wnUniqueSrcs"] == 8
                 and e2e13["cardCountLand"] == 3
                 and e2e13["wsAfterLaunch"] == "projects"
                 and e2e13["unreadAfterOne"] == e2e13["unreadBefore"] - 1
                 and e2e13["unreadAfterAll"] == 0
                 and e2e13["bellDotAfter"] == "none"
+                and e2e13["baHiRes"] is True
             ), f"E2E-13 failed: {e2e13}"
             e2e_passed += 1
-            print("  PASS: E2E-13 — Startup Feature Overview (5 visual chapters, smart hide/repeat, Settings trigger) & What's New gallery")
+            print("  PASS: E2E-13 — Startup Feature Overview, What's New gallery (8 unique 1120x630 3D plates), & Before/After Compare")
 
             if console_errors:
                 failures.extend([f"Console error: {e}" for e in console_errors])
