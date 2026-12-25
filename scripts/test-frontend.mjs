@@ -1677,7 +1677,7 @@ check("81. Plain-language Pro Mode labels & Why-This-Matters micro-hints", () =>
   const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
   const onbSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_onboarding_ux.js"), "utf8");
   const pmSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_property_manager.js"), "utf8");
-  assert.match(onbSrc, /"lens-bim":\s*isSimple\s*\?\s*"3D View"\s*:\s*"Structure"/);
+  assert.match(onbSrc, /"lens-bim":\s*isSimple\s*\?\s*"Model"\s*:\s*"Structure"/);
   assert.match(onbSrc, /"lens-photo":\s*"Realistic"/);
   assert.match(onbSrc, /"btn-mep-xray":\s*isSimple\s*\?\s*"Pipes & Wires"\s*:\s*"X-Ray"/);
   assert.match(onbSrc, /"btn-inspector-toggle":\s*"Details"/);
@@ -2711,15 +2711,15 @@ check("120. Setup Wizard legal description intake & single/multi-page PDF deed s
   assert.equal(wizStructs.length, 2);
 });
 
-check("121. Keyboard arrow-key navigation & focus restoration for top-bar custom dropdowns + v7.3.0 version parity", () => {
+check("121. Keyboard arrow-key navigation & focus restoration for top-bar custom dropdowns + v7.4.0 version parity", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, "package.json"), "utf8"));
   const tauriConf = JSON.parse(fs.readFileSync(path.join(rootDir, "src-tauri", "tauri.conf.json"), "utf8"));
   const cargoToml = fs.readFileSync(path.join(rootDir, "src-tauri", "Cargo.toml"), "utf8");
   const bridgeSrc = fs.readFileSync(path.join(rootDir, "app-src", "tauri_desktop_bridge.js"), "utf8");
-  assert.equal(pkg.version, "7.3.0");
-  assert.equal(tauriConf.version, "7.3.0");
-  assert.match(cargoToml, /version\s*=\s*"7\.3\.0"/);
-  assert.match(bridgeSrc, /version:\s*"7\.3\.0"/);
+  assert.equal(pkg.version, "7.4.0");
+  assert.equal(tauriConf.version, "7.4.0");
+  assert.match(cargoToml, /version\s*=\s*"7\.4\.0"/);
+  assert.match(bridgeSrc, /version:\s*"7\.4\.0"/);
 
   const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
   assert.match(html, /id="preset-picker-wrap"[^>]*onkeydown="handleTopDropdownKeydown\(event, 'preset'\)"/);
@@ -3761,4 +3761,57 @@ check("135. v7.3 User Story Governance Matrix, >=12px floor, zero-bleed multi-pr
   assert.match(engSrc, /Show all \$\{compared\.length\} quotes/);
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 135 test groups passed.`);
+check("136. v7.4.0 Principal UI craft audit: scroll-padding, centered search, honest sample draft pill, unclipped selects & zero Simple-mode jargon leaks", () => {
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const onbSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_onboarding_ux.js"), "utf8");
+  const bridgeSrc = fs.readFileSync(path.join(rootDir, "app-src", "tauri_desktop_bridge.js"), "utf8");
+  const pmSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_property_manager.js"), "utf8");
+  const wbsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_wbs_portfolio.js"), "utf8");
+  const utilSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_utilities_studio.js"), "utf8");
+  const engSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_engineering_cad.js"), "utf8");
+  const fdSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_field_docs.js"), "utf8");
+  const guidesSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_guides_coach.js"), "utf8");
+  const scenUiSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_scenario_ui.js"), "utf8");
+  const uxCtrlSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_ux_controller.js"), "utf8");
+
+  // 1. Sticky scroll breathing room, centered Global Search, balanced 1024px metric hairlines & non-orphaned crumb separator
+  assert.match(html, /scroll-padding-block-start:\s*24px/);
+  assert.match(html, /#cmd-modal\s+\.pc-container-narrow\s*\{\s*max-width:\s*720px;\s*margin:\s*0\s+auto;\s*\}/);
+  assert.match(html, /\.tb-crumb-sep\s*\{\s*display:\s*none\s*!important;\s*\}/);
+  assert.match(html, /\.pc-bus-ckt\s*>\s*strong\s*\{\s*max-width:\s*100%/);
+  assert.match(html, /\.ws-page\s+#fp-tool-bar\s+\.seg-btn\[data-active="true"\]/);
+
+  // 2. Non-intrusive Simple/Pro toggle (polite live region, no covering toast) & honest browser sample draft state
+  assert.doesNotMatch(onbSrc, /Simple Mode Active/, "Simple/Pro toggle must not cover bottom controls with a mode-switch toast");
+  assert.match(bridgeSrc, /setSaveStateIndicator\("draft"/);
+  assert.match(bridgeSrc, /pill\.textContent\s*=\s*"Local Draft"/);
+  assert.match(pmSrc, /isUnconfiguredBrowserSample\s*\?\s*"Sample Property"/);
+
+  // 3. Plain-English Simple-mode labels for 3D Layers, 3D Build options-first drawer, Electrical panel pills & 2D SVG datum
+  assert.match(html, /id="lvl-cut-top"[^>]*>Wall top</);
+  assert.match(html, /id="lvl-cut-l1"[^>]*>Main floor</);
+  assert.match(html, /id="lvl-cut-b1"[^>]*>Basement</);
+  assert.match(html, /id="planner-tab-scenarios"[^>]*>Options</);
+  assert.match(html, /id="planner-tab-build"[^>]*>Draw tools</);
+  assert.ok(html.indexOf('id="scenario-list"') < html.indexOf('id="btn-scen-compare"'), "Design options list must appear above secondary Projects/export disclosure in 3D Build");
+  assert.match(utilSrc, /const _friendlyPanelPillLabel\s*=/);
+  assert.match(scenUiSrc, /Read-only/);
+  assert.match(engSrc, /Ground level 0'-0\\"/);
+  assert.match(engSrc, /\$\{sp\}" spacing/);
+
+  // 4. Projects 1-option select guard, building ID alias unification & accurate 0-project budget payoff copy
+  assert.match(wbsSrc, /opts\.length\s*>\s*1\s*\?/);
+  assert.match(wbsSrc, /\["STR-01",\s*"STR-RES-1",\s*"STR-HOUSE-1"\]\.forEach/);
+  assert.match(wbsSrc, /Add a project to estimate your monthly payoff timeline\./);
+
+  // 5. Property disclosure chevrons, collapsible Add a land feature, honest 0-item Library Report & zero legacy copy leaks
+  assert.match(pmSrc, /Open a folder by typing its path<\/span><span class="pc-summary-chev"/);
+  assert.match(pmSrc, /<details class="pc-form-card prop-feat-add-form">/);
+  assert.match(fdSrc, /hasChecklistItems\s*\?\s*`\$\{score\.pct\}%`\s*:\s*"No items yet"/);
+  assert.doesNotMatch(html, /Folders in Google Drive or Documents/);
+  assert.doesNotMatch(pmSrc, /Field Docs/);
+  assert.doesNotMatch(uxCtrlSrc, /Field Docs/);
+  assert.doesNotMatch(guidesSrc, /Panels ›/);
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 136 test groups passed.`);

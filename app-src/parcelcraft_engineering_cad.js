@@ -370,15 +370,37 @@ function buildScenarioSvgPlan(scenarioInput, opts) {
       svgItems.push(`<rect x="${rx.toFixed(1)}" y="${ry.toFixed(1)}" width="${rw.toFixed(1)}" height="${rh.toFixed(1)}" fill="${bldgFill}" stroke="${bldgStroke}" stroke-width="1.5" stroke-dasharray="5 3" rx="2" />`);
       if (rw >= 36 && rh >= 18) {
         const cx = (rx + rw * 0.5).toFixed(1);
-        const maxChars = Math.max(6, Math.floor((rw - 10) / 6.5));
+        const maxChars = Math.max(8, Math.floor((rw - 8) / 5.4));
         const rawName = String(b.name || b.label || "Building");
-        const cleanName = rawName.length > maxChars ? `${rawName.slice(0, Math.max(4, maxChars - 1))}…` : rawName;
-        if (rh >= 36 && b.dims) {
+        const words = rawName.trim().split(/\s+/);
+        const splitTwoLines = () => {
+          if (words.length < 2) return null;
+          let bestIdx = 1, bestMax = Infinity;
+          for (let i = 1; i < words.length; i++) {
+            const l1 = words.slice(0, i).join(" ");
+            const l2 = words.slice(i).join(" ");
+            const m = Math.max(l1.length, l2.length);
+            if (m < bestMax) { bestMax = m; bestIdx = i; }
+          }
+          return [words.slice(0, bestIdx).join(" "), words.slice(bestIdx).join(" ")];
+        };
+        const twoLines = (rawName.length > maxChars && rh >= 52) ? splitTwoLines() : null;
+        if (twoLines && Math.max(twoLines[0].length, twoLines[1].length) <= maxChars + 2) {
           const cy = ry + rh * 0.5;
-          svgItems.push(`<text x="${cx}" y="${(cy - 2).toFixed(1)}" fill="${textHex}" font-size="12" font-weight="600" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif">${_ecEsc(cleanName)}</text>`);
-          svgItems.push(`<text x="${cx}" y="${(cy + 13).toFixed(1)}" fill="${mutedHex}" font-size="11" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif">${_ecEsc(b.dims)}</text>`);
+          svgItems.push(`<text x="${cx}" y="${(cy - 10).toFixed(1)}" fill="${textHex}" font-size="11.5" font-weight="600" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif">${_ecEsc(twoLines[0])}</text>`);
+          svgItems.push(`<text x="${cx}" y="${(cy + 3).toFixed(1)}" fill="${textHex}" font-size="11.5" font-weight="600" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif">${_ecEsc(twoLines[1])}</text>`);
+          if (b.dims) {
+            svgItems.push(`<text x="${cx}" y="${(cy + 17).toFixed(1)}" fill="${mutedHex}" font-size="11" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif">${_ecEsc(b.dims)}</text>`);
+          }
         } else {
-          svgItems.push(`<text x="${cx}" y="${(ry + rh * 0.5 + 4).toFixed(1)}" fill="${textHex}" font-size="11.5" font-weight="600" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif">${_ecEsc(cleanName)}</text>`);
+          const cleanName = rawName.length > maxChars ? `${rawName.slice(0, Math.max(4, maxChars - 1))}…` : rawName;
+          if (rh >= 36 && b.dims) {
+            const cy = ry + rh * 0.5;
+            svgItems.push(`<text x="${cx}" y="${(cy - 2).toFixed(1)}" fill="${textHex}" font-size="12" font-weight="600" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif">${_ecEsc(cleanName)}</text>`);
+            svgItems.push(`<text x="${cx}" y="${(cy + 13).toFixed(1)}" fill="${mutedHex}" font-size="11" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif">${_ecEsc(b.dims)}</text>`);
+          } else {
+            svgItems.push(`<text x="${cx}" y="${(ry + rh * 0.5 + 4).toFixed(1)}" fill="${textHex}" font-size="11.5" font-weight="600" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif">${_ecEsc(cleanName)}</text>`);
+          }
         }
       }
     });
@@ -413,7 +435,10 @@ function buildScenarioSvgPlan(scenarioInput, opts) {
   const scaleRightX = W - 22;
 
   const prof = _ecPropProfile();
-  const planTitle = `${prof.code || "PARCEL"} 2D True-Scale Plan — ${sc.name || sc.id} (${els.length} ${els.length === 1 ? "item" : "items"})`;
+  const isSimpleSvg = typeof getUxMode === "function" && getUxMode() === "simple";
+  const rawDatum = String(prof.datumLabel || "Datum 0'-0\"");
+  const svgDatumLabel = (isSimpleSvg && /^FIN\.\s*GR\.\s*EL\./i.test(rawDatum)) ? "Ground level 0'-0\"" : rawDatum;
+  const planTitle = `${prof.code || "PARCEL"} 2D True-Scale Plan — ${sc.id === "as-built" && isSimpleSvg ? "Existing property" : (sc.name || sc.id)} (${els.length} ${els.length === 1 ? "item" : "items"})`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" height="100%" style="background:${bgHex}; border-radius:6px; display:block;">
   <rect x="0" y="0" width="${W}" height="${H}" fill="${bgHex}" rx="6" />
   <rect x="8" y="8" width="${W - 16}" height="${H - 16}" fill="none" stroke="${borderHex}" stroke-width="1" />
@@ -421,11 +446,11 @@ function buildScenarioSvgPlan(scenarioInput, opts) {
   <g transform="translate(${W - 42}, 36)">
     <circle cx="0" cy="0" r="15" fill="${compassBg}" stroke="${bldgStroke}" stroke-width="1.1" />
     <polygon points="0,-11 4.5,4 0,1.5 -4.5,4" fill="#dc2626" />
-    <text x="0" y="12" fill="${textHex}" font-size="10.5" font-weight="700" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif">N</text>
+    <text x="0" y="12" fill="${textHex}" font-size="11" font-weight="700" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif">N</text>
   </g>
   <rect x="8" y="${H - 42}" width="${W - 16}" height="34" fill="${titleBarBg}" stroke="${borderHex}" stroke-width="1" />
   <text x="18" y="${H - 21}" fill="${textHex}" font-size="12" font-weight="600" font-family="Segoe UI, Arial, sans-serif">${_ecEsc(planTitle)}</text>
-  <text x="${scaleRightX}" y="${H - 27}" fill="${mutedHex}" font-size="11" text-anchor="end" font-family="Segoe UI, Arial, sans-serif">Scale: ${barFt}'-0" · ${_ecEsc(prof.datumLabel || "Datum 0'-0\"")}</text>
+  <text x="${scaleRightX}" y="${H - 27}" fill="${mutedHex}" font-size="11.5" text-anchor="end" font-family="Segoe UI, Arial, sans-serif">Scale: ${barFt}'-0" · ${_ecEsc(svgDatumLabel)}</text>
   <line x1="${(scaleRightX - clampedBarPx).toFixed(1)}" y1="${H - 17}" x2="${scaleRightX}" y2="${H - 17}" stroke="${scaleStroke}" stroke-width="2.5" />
 </svg>`;
 }
@@ -831,7 +856,7 @@ function _renderEngCadTab(body, sc, isSimple) {
             <input type="checkbox" ${_engCadState.includeRefBuildings ? "checked" : ""} onchange="onEngCadRefToggle(this.checked)" />
             <span>Include existing building outlines when plan has no added items</span>
           </label>
-          <span class="equip-meta">${_ecEsc(sc.name || sc.id)}</span>
+          <span class="equip-meta">${_ecEsc(isSimple && sc.id === "as-built" ? "Existing property (Read-only)" : (sc.name || sc.id))}</span>
         </div>
         <div style="height:430px; padding:12px; background:var(--surface-subtle);">
           ${svg}
@@ -887,7 +912,7 @@ function _renderEngCalcTab(body) {
               ${["2x6", "2x8", "2x10", "2x12"].map((m) => `<option value="${m}" ${_engCalcInputs.memberSize === m ? "selected" : ""}>${m} SPF #2</option>`).join("")}
             </select></label>
             <label class="pc-field">Joist spacing (in)<select class="build-select" onchange="onEngCalcField('spacingIn', this.value)">
-              ${[12, 16, 24].map((sp) => `<option value="${sp}" ${_engCalcInputs.spacingIn === sp ? "selected" : ""}>${sp}" on center</option>`).join("")}
+              ${[12, 16, 24].map((sp) => `<option value="${sp}" ${_engCalcInputs.spacingIn === sp ? "selected" : ""}>${sp}" spacing</option>`).join("")}
             </select></label>
             <label class="pc-field" style="grid-column:span 2;">Clear span (ft)<input type="number" step="0.5" class="build-input" value="${_engCalcInputs.spanFt}" onchange="onEngCalcField('spanFt', this.value)" /></label>
           </div>
@@ -1028,9 +1053,10 @@ function _renderEngBidsTab(body, isSimple) {
   const filtered = _engQuoteFilter === "ALL" ? compared : compared.filter((q) => q.status === _engQuoteFilter);
 
   const wpOpts = wps.slice(0, 61).map((w) => {
+    const rawT = String(w.project_title || "");
     const label = isSimple
-      ? w.project_title.slice(0, 52)
-      : `${w.project_code} — ${w.project_title.slice(0, 42)}`;
+      ? (rawT.length > 34 ? `${rawT.slice(0, 33).trimEnd()}…` : rawT)
+      : `${w.project_code} — ${rawT.length > 26 ? `${rawT.slice(0, 25).trimEnd()}…` : rawT}`;
     return `<option value="${_ecEsc(w.project_code)}">${_ecEsc(label)}</option>`;
   }).join("");
 
@@ -1083,7 +1109,7 @@ function _renderEngBidsTab(body, isSimple) {
           ${isHostedInProjects ? "" : `<button type="button" class="btn-secondary" onclick="exportContractorBidPacketHtml()">Print bid packet</button>`}
         </div>
       </div>
-      <div style="display:grid; grid-template-columns:minmax(290px, 340px) minmax(0, 1fr); gap:16px; align-items:start;">
+      <div style="display:grid; grid-template-columns:minmax(320px, 372px) minmax(0, 1fr); gap:16px; align-items:start;">
         <div class="pc-set-card">
           <div class="pc-card-head">
             <h3 class="pc-card-title">Add contractor quote</h3>

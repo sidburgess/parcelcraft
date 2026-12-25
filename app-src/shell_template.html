@@ -76,7 +76,7 @@ __HEAD_EXTRA__
   .top-left, .top-right { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .bar-sep { width: 1px; height: 20px; background: var(--border-subtle, var(--border)); margin: 0 2px; flex-shrink: 0; }
   .brand-pill {
-    height: 30px; line-height: 28px; display: inline-flex; align-items: center; gap: 6px; vertical-align: middle;
+    height: 30px; line-height: 28px; display: inline-block; vertical-align: middle; text-align: left;
     font-size: 12.5px; font-weight: 600; padding: 0 10px; border-radius: 5px;
     background: var(--surface-subtle, var(--background)); color: var(--foreground); border: 1px solid var(--border-subtle, var(--border));
     letter-spacing: -0.005em; white-space: nowrap; max-width: 170px; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0;
@@ -646,9 +646,10 @@ __HEAD_EXTRA__
   .pv-sub { font-size: 12px; color: var(--muted-foreground); display: flex; justify-content: space-between; gap: 4px; }
   .pv-lightbox-img { max-width: 100%; max-height: 62vh; object-fit: contain; border-radius: 6px; background: #020617; }
   .desktop-toast {
-    display: none; position: fixed; right: 14px; bottom: 52px; z-index: 65; max-width: 440px;
-    padding: 12px 14px; border-radius: 10px; background: var(--surface-card, var(--card)); border: 1px solid var(--accent-green);
-    box-shadow: 0 12px 30px rgba(0,0,0,0.42); font-size: 0.9rem; gap: 8px; flex-direction: column;
+    display: none; position: fixed; right: 16px; bottom: 58px; z-index: 65; max-width: 340px;
+    padding: 10px 14px; border-radius: 8px; background: var(--surface-card, var(--card));
+    border: 1px solid var(--border); border-left: 3px solid var(--accent-green);
+    box-shadow: var(--shadow-popover, 0 10px 26px rgba(0,0,0,0.28)); font-size: 0.88rem; gap: 6px; flex-direction: column;
   }
   .pc-mono-path { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px !important; overflow-wrap: anywhere; }
 
@@ -724,18 +725,18 @@ __HEAD_EXTRA__
   .pc-ledger-row:last-child { border-bottom: none; }
   .pc-ledger-row.is-total { background: var(--surface-subtle, var(--background)); font-weight: 600; }
   .pc-metric-strip {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
-    background: var(--surface-card, var(--card)); border: 1px solid var(--border-subtle, var(--border));
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(146px, 1fr));
+    gap: 1px; background: var(--border-subtle, var(--border));
+    border: 1px solid var(--border-subtle, var(--border));
     border-radius: 6px; overflow: hidden; width: 100%;
   }
   .pc-metric-cell {
-    padding: 14px 16px; border-right: 1px solid var(--border-subtle, var(--border));
+    padding: 13px 15px; background: var(--surface-card, var(--card)); border: none;
     display: flex; flex-direction: column; gap: 3px; min-width: 0;
   }
-  .pc-metric-cell:last-child { border-right: none; }
   .pc-metric-lbl { font-size: 12px; font-weight: 500; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pc-metric-val {
-    font-size: 1.38rem; font-weight: 600; letter-spacing: -0.02em;
+    font-size: 1.32rem; font-weight: 600; letter-spacing: -0.02em;
     font-variant-numeric: tabular-nums; line-height: 1.25; color: var(--foreground);
   }
   .pc-metric-sub { font-size: 12px; color: var(--muted-foreground); display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -756,12 +757,14 @@ __HEAD_EXTRA__
   .pc-subnav-btn[data-active="true"] {
     background: var(--sidebar-active, var(--surface-subtle)); color: var(--foreground); font-weight: 600;
   }
+  @media (max-width: 960px) {
+    .pc-metric-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pc-metric-cell:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  }
   @media (max-width: 900px) {
     .pc-subnav-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
     .pc-subnav-rail { flex-direction: row; flex-wrap: wrap; position: static; }
     .pc-subnav-btn { width: auto; }
-    .pc-metric-cell { border-right: none; border-bottom: 1px solid var(--border-subtle, var(--border)); }
-    .pc-metric-cell:last-child { border-bottom: none; }
   }
   .pc-btn-ghost {
     height: 28px; padding: 0 9px; border-radius: 5px; border: 1px solid transparent;
@@ -902,6 +905,7 @@ __HEAD_EXTRA__
   }
   @media (max-width: 1180px) {
     .ws-crumb, .ws-sub, .save-pill { display: none !important; }
+    .tb-crumb-sep { display: none !important; }
     .top-bar { padding: 0 6px; gap: 4px; }
     .top-left, .top-right { gap: 4px; }
     .brand-pill { max-width: 106px; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; }
@@ -1193,11 +1197,26 @@ __HEAD_EXTRA__
   }
   .ws-page > .equip-box > .equip-tools { padding-left: var(--pc-gutter); padding-right: var(--pc-hdr-pad-r); }
   .ws-page > .equip-box > .equip-list,
-  .ws-page .pc-wbs-scroll { padding: 24px var(--pc-gutter) var(--pc-list-pad-b) var(--pc-gutter); }
+  .ws-page .pc-wbs-scroll { padding: 24px var(--pc-gutter) var(--pc-list-pad-b) var(--pc-gutter); scroll-padding-block-start: 24px; }
   .ws-page .ws-title { font-size: 1.467rem; letter-spacing: -0.02em; }
   .ws-page .ws-sub { font-size: 0.933rem; margin-top: 2px; }
   .ws-page .equip-hdr .pc-back-link { margin: 0 0 6px -6px; }
   .pc-section-sub { font-size: 0.933rem; }
+  .ws-page #fp-tool-bar {
+    background: var(--surface-subtle, var(--background)); border: 1px solid var(--border-subtle, var(--border));
+    padding: 3px; border-radius: 6px; gap: 2px;
+  }
+  .ws-page #fp-tool-bar .seg-btn {
+    height: 30px; padding: 0 10px; font-size: var(--pc-fs-xs); font-weight: 500;
+    border-radius: 5px; border: 1px solid transparent;
+  }
+  .ws-page #fp-tool-bar .seg-btn[data-active="true"] {
+    background: var(--surface-card, var(--card)); color: var(--foreground);
+    border-color: var(--border-subtle, var(--border)); font-weight: 600;
+  }
+  html.high-contrast .ws-page #fp-tool-bar .seg-btn[data-active="true"] {
+    background: var(--primary); color: var(--primary-foreground); border-color: var(--primary);
+  }
 
   /* Quiet back link (GitHub-style): sits above the page title, never a heavy button */
   .pc-back-link {
@@ -1231,8 +1250,9 @@ __HEAD_EXTRA__
   .hdr-icon-btn { width: 30px; padding: 0; }
   .hdr-icon-btn .pc-ico { width: 15px; height: 15px; }
   .save-pill { padding: 0 4px; }
-  .build-select { padding-right: 28px; }
+  .build-select { padding-right: 28px; text-overflow: ellipsis; overflow: hidden; }
   .pc-metric-sub { white-space: normal; line-height: 1.35; overflow: visible; text-overflow: clip; }
+  #cmd-modal .pc-container-narrow { max-width: 720px; margin: 0 auto; }
   #cmd-modal .cmd-input {
     border: 1px solid var(--border-subtle, var(--border)); border-radius: 6px;
     width: calc(100% - 24px); margin: 12px 12px 4px 12px; background: var(--surface-page, var(--background));
@@ -1305,7 +1325,7 @@ __HEAD_EXTRA__
   .pc-num { font-variant-numeric: tabular-nums; }
   .pc-btn-ghost-danger { color: var(--accent-red); }
   .pc-btn-ghost-danger:hover { color: var(--accent-red); background: var(--status-err-bg, var(--surface-hover)); }
-  .pc-stamp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+  .pc-stamp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(218px, 1fr)); gap: 8px; }
   .pc-stamp {
     display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; text-align: left;
     padding: 10px 12px; border-radius: 6px; border: 1px solid var(--border-subtle, var(--border));
@@ -1504,7 +1524,7 @@ __HEAD_EXTRA__
     color: var(--muted-foreground); opacity: 0.55; flex-shrink: 0; transition: opacity 0.12s ease, color 0.12s ease;
   }
   .pc-bldg-card:hover .pc-bldg-jump { opacity: 1; color: var(--foreground); }
-  .pc-bldg-card-add { flex: 0 0 54px; padding: 0; border-style: dashed; color: var(--muted-foreground); justify-content: center; min-height: 68px; }
+  .pc-bldg-card-add { flex: 0 0 auto; padding: 11px 16px; gap: 8px; border-style: dashed; color: var(--muted-foreground); justify-content: center; min-height: 68px; font-size: 0.88rem; font-weight: 600; }
   .pc-bldg-card-add:hover { color: var(--foreground); border-color: var(--border); }
 
   /* Direct-Manipulation Check-Circle Task Rows */
@@ -1569,13 +1589,14 @@ __HEAD_EXTRA__
   }
   .pc-bus-pair {
     display: grid; grid-template-columns: minmax(0, 1fr) 118px 28px 118px minmax(0, 1fr);
-    align-items: stretch; border-bottom: 1px solid var(--border-subtle, var(--border)); min-height: 46px;
+    align-items: stretch; border-bottom: 1px solid var(--border-subtle, var(--border)); min-height: 48px;
   }
   .pc-bus-pair:last-child { border-bottom: none; }
   .pc-bus-ckt {
-    padding: 8px 12px; display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 0;
-    font-size: 0.88rem; cursor: pointer; transition: background 0.12s ease;
+    padding: 8px 14px; display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0;
+    font-size: 0.88rem; line-height: 1.3; cursor: pointer; transition: background 0.12s ease;
   }
+  .pc-bus-ckt > strong { max-width: 100%; line-height: 1.3; }
   .pc-bus-ckt:hover { background: var(--surface-hover); }
   .pc-bus-ckt-r { text-align: right; align-items: flex-end; }
   .pc-bus-ckt-open { color: var(--muted-foreground); font-size: 12px; opacity: 0.65; font-style: normal; }
@@ -1899,16 +1920,16 @@ __HEAD_EXTRA__
 
         <div id="pane-layers" style="display:none;">
           <div class="ctrl-sec">
-            <div class="ctrl-title"><span>Architectural Storey / Cut</span><span class="kbd-tag">R</span></div>
+            <div class="ctrl-title"><span id="layers-storey-title">Floor cutaway</span><span class="kbd-tag">R</span></div>
             <div class="seg-grid c3" style="margin-bottom:6px;">
-              <button data-lvl-btn="FULL" onclick="setArchLevel('FULL')" data-active="true">Full</button>
-              <button data-lvl-btn="ATTIC" onclick="setArchLevel('ATTIC')">Attic</button>
-              <button data-lvl-btn="TOP" onclick="setArchLevel('TOP')">T.O.P.</button>
-              <button data-lvl-btn="L1" onclick="setArchLevel('L1')">L1 (4')</button>
-              <button data-lvl-btn="GRADE" onclick="setArchLevel('GRADE')">Grade</button>
-              <button data-lvl-btn="B1" onclick="setArchLevel('B1')">B1 (-8')</button>
+              <button id="lvl-cut-full" data-lvl-btn="FULL" onclick="setArchLevel('FULL')" data-active="true">Full</button>
+              <button id="lvl-cut-attic" data-lvl-btn="ATTIC" onclick="setArchLevel('ATTIC')">Attic</button>
+              <button id="lvl-cut-top" data-lvl-btn="TOP" onclick="setArchLevel('TOP')">Wall top</button>
+              <button id="lvl-cut-l1" data-lvl-btn="L1" onclick="setArchLevel('L1')">Main floor</button>
+              <button id="lvl-cut-grade" data-lvl-btn="GRADE" onclick="setArchLevel('GRADE')">Ground</button>
+              <button id="lvl-cut-b1" data-lvl-btn="B1" onclick="setArchLevel('B1')">Basement</button>
             </div>
-            <label class="chk-line"><span>Translucent Roof X-Ray</span><input id="chk-roof-xray" type="checkbox" onchange="toggleRoofXray(this.checked)" /></label>
+            <label class="chk-line"><span id="lbl-roof-xray">See through roof</span><input id="chk-roof-xray" type="checkbox" onchange="toggleRoofXray(this.checked)" /></label>
           </div>
 
           <div class="ctrl-sec">
@@ -2004,34 +2025,33 @@ __HEAD_EXTRA__
 
         <div id="pane-planner" style="display:none;">
           <div class="seg-grid c2" style="margin-bottom:8px;">
-            <button id="planner-tab-scenarios" onclick="setPlannerSubTab('scenarios')" data-active="true">Scenarios</button>
-            <button id="planner-tab-build" onclick="setPlannerSubTab('build')">Build modes</button>
+            <button id="planner-tab-scenarios" onclick="setPlannerSubTab('scenarios')" data-active="true">Options</button>
+            <button id="planner-tab-build" onclick="setPlannerSubTab('build')">Draw tools</button>
           </div>
 
           <div class="insp-card" style="padding:7px 9px; margin-bottom:8px;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:5px;">
-              <strong id="scen-active-badge" style="font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">As-Built Baseline</strong>
+              <strong id="scen-active-badge" style="font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Existing property</strong>
               <div style="display:inline-flex; gap:3px; flex-shrink:0;">
-                <button id="btn-scen-undo" onclick="onScenarioUndoClick()" class="ot-chip" title="Undo last scenario edit (Ctrl+Z)">Undo</button>
-                <button id="btn-scen-redo" onclick="onScenarioRedoClick()" class="ot-chip" title="Redo scenario edit (Ctrl+Y)">Redo</button>
+                <button id="btn-scen-undo" onclick="onScenarioUndoClick()" class="ot-chip" title="Undo last edit (Ctrl+Z)">Undo</button>
+                <button id="btn-scen-redo" onclick="onScenarioRedoClick()" class="ot-chip" title="Redo edit (Ctrl+Y)">Redo</button>
               </div>
             </div>
             <div class="seg-grid c3" style="margin-bottom:5px;">
-              <button id="scen-view-as-built" onclick="setScenarioViewMode('as-built')">As-Built</button>
-              <button id="scen-view-proposed" onclick="setScenarioViewMode('proposed')" data-active="true">Proposed</button>
-              <button id="scen-view-diff" onclick="setScenarioViewMode('diff')" title="Red = Demolished Baseline · Highlighted = Proposed Additions">Diff</button>
+              <button id="scen-view-as-built" onclick="setScenarioViewMode('as-built')">Existing</button>
+              <button id="scen-view-proposed" onclick="setScenarioViewMode('proposed')" data-active="true">Planned</button>
+              <button id="scen-view-diff" onclick="setScenarioViewMode('diff')" title="Highlight removed baseline parts and planned additions">Changes</button>
             </div>
             <div class="seg-grid c4">
               <button id="scen-phase-ALL" onclick="setScenarioPhaseFilter('ALL')" data-active="true">All</button>
-              <button id="scen-phase-Phase1" type="button" aria-label="Filter Phase 1" onclick="setScenarioPhaseFilter('Phase 1')">P1</button>
-              <button id="scen-phase-Phase2" type="button" aria-label="Filter Phase 2" onclick="setScenarioPhaseFilter('Phase 2')">P2</button>
-              <button id="scen-phase-Phase3" type="button" aria-label="Filter Phase 3" onclick="setScenarioPhaseFilter('Phase 3')">P3</button>
+              <button id="scen-phase-Phase1" type="button" aria-label="Filter stage 1" onclick="setScenarioPhaseFilter('Phase 1')">Stage 1</button>
+              <button id="scen-phase-Phase2" type="button" aria-label="Filter stage 2" onclick="setScenarioPhaseFilter('Phase 2')">Stage 2</button>
+              <button id="scen-phase-Phase3" type="button" aria-label="Filter stage 3" onclick="setScenarioPhaseFilter('Phase 3')">Stage 3</button>
             </div>
           </div>
 
           <div id="planner-sub-scenarios">
-            <div class="panel-sec-hdr" style="margin-top:0;">Design Option Actions</div>
-            <div class="studio-row-flex">
+            <div class="studio-row-flex" role="group" aria-label="Design Option Actions" style="margin-bottom:8px;">
               <button id="btn-scen-new" onclick="promptNewScenario()" class="ot-chip" data-active="true">New option</button>
               <button id="btn-scen-clone" onclick="cloneActiveScenarioUI()" class="ot-chip">Copy</button>
               <button id="btn-scen-merge" onclick="mergeIntoActiveScenarioUI()" class="ot-chip">Combine</button>
@@ -2039,28 +2059,9 @@ __HEAD_EXTRA__
               <input id="scenario-import-file" type="file" accept=".json" style="display:none;" onchange="onScenarioFileImport(this)" />
             </div>
 
-            <div class="panel-sec-hdr">Open in Projects</div>
-            <div class="action-grid-2">
-              <button id="btn-scen-compare" onclick="openScenarioCompareModal()" class="studio-card-btn"><span>Compare Options</span></button>
-              <button id="btn-scen-roadmap" onclick="openRoadmapModal()" class="studio-card-btn" title="Combined cost and timeline across options"><span>Roadmap</span></button>
-              <button id="btn-scen-qa" onclick="openPreflightQaModal()" class="studio-card-btn" title="Check your design option for safety and fit issues"><span>Safety Checks</span></button>
-              <button id="btn-scen-shop" onclick="openShoppingListModal('active')" class="studio-card-btn" title="Materials shopping list for this option"><span>Shopping List</span></button>
-              <button id="btn-scen-checklist" onclick="openInspectionChecklistModal()" class="studio-card-btn" title="Permits and inspection checklist"><span>Permit Checklist</span></button>
-              <button id="btn-scen-costbook" onclick="openCostBookModal()" class="studio-card-btn" title="Adjust local material prices and labor rates"><span>Price Book</span></button>
-              <button id="btn-scen-portfolio" onclick="openWbsPortfolioModal()" class="studio-card-btn" style="grid-column:span 2; justify-content:center;" title="Open all projects, schedule, bids, and budget"><span>All Projects</span></button>
-              <button id="btn-scen-engcad" onclick="openEngCadModal('cad')" class="studio-card-btn pro-only" style="grid-column:span 2; justify-content:center;" title="Export 2D drawing sheets (DXF / SVG / HTML)"><span>2D Drawing Sheets</span></button>
-            </div>
-
-            <div class="panel-sec-hdr">Export &amp; Print</div>
-            <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:4px; margin-bottom:8px;">
-              <button id="btn-scen-sheet" onclick="exportActiveScenarioPlanSheetHtml()" class="ot-chip" style="justify-content:center;" title="Printable 2D drawing sheet with quantities">2D sheet</button>
-              <button id="btn-scen-report" onclick="exportActiveScenarioReportMd()" class="ot-chip" style="justify-content:center;" title="Export option summary">Summary</button>
-              <button id="btn-scen-bom" onclick="exportActiveScenarioBomCsv()" class="ot-chip" style="justify-content:center;">BOM CSV</button>
-              <button id="btn-scen-export" onclick="exportActiveScenarioJson()" class="ot-chip" style="justify-content:center;">Save file</button>
-            </div>
-            <div class="ctrl-title" style="margin-bottom:4px;"><span>Design Options</span><span id="scen-total-count">6</span></div>
+            <div class="ctrl-title" style="margin-bottom:4px;"><span>Design options</span><span id="scen-total-count">3 options</span></div>
             <div id="scen-new-box" class="scen-card" style="display:none; border-color:var(--primary);">
-              <div style="font-weight:700; margin-bottom:4px;">Create Design Option</div>
+              <div style="font-weight:700; margin-bottom:4px;">Create design option</div>
               <div style="display:flex; gap:5px;">
                 <input id="scen-new-name-input" type="text" class="build-input" placeholder="e.g., Shop Electrical &amp; Heat Upgrade" onkeydown="if(event.key==='Enter')confirmNewScenarioUI()" />
                 <button onclick="confirmNewScenarioUI()" class="ot-chip" data-active="true">Create</button>
@@ -2068,7 +2069,7 @@ __HEAD_EXTRA__
               </div>
             </div>
             <div id="scen-rename-box" class="scen-card" style="display:none; border-color:var(--primary);">
-              <div style="font-weight:700; margin-bottom:4px;">Rename Design Option</div>
+              <div style="font-weight:700; margin-bottom:4px;">Rename design option</div>
               <div style="display:flex; gap:5px;">
                 <input id="scen-rename-input" type="text" class="build-input" placeholder="New option name" onkeydown="if(event.key==='Enter')confirmRenameScenarioUI()" />
                 <button onclick="confirmRenameScenarioUI()" class="ot-chip" data-active="true">Save</button>
@@ -2076,15 +2077,37 @@ __HEAD_EXTRA__
               </div>
             </div>
             <div id="scen-merge-box" class="scen-card" style="display:none; border-color:#38bdf8;">
-              <div style="font-weight:700; margin-bottom:4px;">Combine Into Active Option</div>
+              <div style="font-weight:700; margin-bottom:4px;">Combine into active option</div>
               <div style="display:flex; gap:5px;">
                 <select id="scen-merge-src" class="build-select" style="flex:1;"></select>
                 <button onclick="confirmMergeScenarioUI()" class="ot-chip" data-active="true">Combine</button>
               </div>
             </div>
             <div id="scenario-list" style="margin-bottom:10px;"></div>
-            <div class="ctrl-title" style="margin-bottom:4px;"><span>Items in This Option</span><span id="scen-elem-count">0 items</span></div>
-            <div id="scenario-elements-list"></div>
+            <div class="ctrl-title" style="margin-bottom:4px;"><span>Items in this option</span><span id="scen-elem-count">0 items</span></div>
+            <div id="scenario-elements-list" style="margin-bottom:10px;"></div>
+
+            <details class="pc-form-card" style="margin-top:4px;">
+              <summary class="pc-form-summary" style="padding:9px 11px; font-size:12.5px;"><span>Projects tools and export</span><span class="pc-summary-chev" aria-hidden="true"></span></summary>
+              <div class="pc-form-body" style="padding:10px 11px; gap:8px;">
+                <div class="action-grid-2" style="margin-bottom:0;">
+                  <button id="btn-scen-compare" onclick="openScenarioCompareModal()" class="studio-card-btn"><span>Compare options</span></button>
+                  <button id="btn-scen-roadmap" onclick="openRoadmapModal()" class="studio-card-btn" title="Combined cost and timeline across options"><span>Roadmap</span></button>
+                  <button id="btn-scen-qa" onclick="openPreflightQaModal()" class="studio-card-btn" title="Check your design option for safety and fit issues"><span>Safety checks</span></button>
+                  <button id="btn-scen-shop" onclick="openShoppingListModal('active')" class="studio-card-btn" title="Materials shopping list for this option"><span>Shopping list</span></button>
+                  <button id="btn-scen-checklist" onclick="openInspectionChecklistModal()" class="studio-card-btn" title="Permits and inspection checklist"><span>Permit checklist</span></button>
+                  <button id="btn-scen-costbook" onclick="openCostBookModal()" class="studio-card-btn" title="Adjust local material prices and labor rates"><span>Price book</span></button>
+                  <button id="btn-scen-portfolio" onclick="openWbsPortfolioModal()" class="studio-card-btn" style="grid-column:span 2; justify-content:center;" title="Open all projects, schedule, bids, and budget"><span>All projects</span></button>
+                  <button id="btn-scen-engcad" onclick="openEngCadModal('cad')" class="studio-card-btn pro-only" style="grid-column:span 2; justify-content:center;" title="Export 2D drawing sheets (DXF / SVG / HTML)"><span>2D drawing sheets</span></button>
+                </div>
+                <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:4px;">
+                  <button id="btn-scen-sheet" onclick="exportActiveScenarioPlanSheetHtml()" class="ot-chip" style="justify-content:center;" title="Printable 2D drawing sheet with quantities">2D sheet</button>
+                  <button id="btn-scen-report" onclick="exportActiveScenarioReportMd()" class="ot-chip" style="justify-content:center;" title="Export option summary">Summary</button>
+                  <button id="btn-scen-bom" onclick="exportActiveScenarioBomCsv()" class="ot-chip" style="justify-content:center;">Parts CSV</button>
+                  <button id="btn-scen-export" onclick="exportActiveScenarioJson()" class="ot-chip" style="justify-content:center;">Save file</button>
+                </div>
+              </div>
+            </details>
           </div>
 
           <div id="planner-sub-build" style="display:none;">
@@ -2401,6 +2424,10 @@ __HEAD_EXTRA__
         <div class="insp-card" style="padding:0; overflow:hidden;">
           <input id="cmd-input" type="text" class="cmd-input" aria-label="Search pages, rooms, buildings, projects, or utilities" placeholder="Search pages, rooms, buildings, projects, or utilities…" oninput="updateSearchResults(this.value)" />
           <div id="cmd-results" class="cmd-list" role="listbox" aria-label="Search results" style="max-height:none; padding:8px;"></div>
+          <div style="padding:8px 14px; border-top:1px solid var(--border-subtle, var(--border)); background:var(--surface-subtle, var(--background)); display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:12px; color:var(--muted-foreground);">
+            <span>Jump directly to any page, building, room, project, or utility</span>
+            <span><kbd class="kbd-tag">&uarr;&darr;</kbd> Move &middot; <kbd class="kbd-tag">Enter</kbd> Open &middot; <kbd class="kbd-tag">Esc</kbd> Back</span>
+          </div>
         </div>
       </div>
     </div>
@@ -2444,9 +2471,9 @@ __HEAD_EXTRA__
     </div>
     <div class="equip-tools">
       <span class="equip-meta" style="font-weight:500; color:var(--foreground);">Baseline</span>
-      <select id="cmp-scen-a" aria-label="First plan to compare" class="build-select" style="flex:1; min-width:200px; max-width:320px;" onchange="renderScenarioCompareBody()"></select>
+      <select id="cmp-scen-a" aria-label="First plan to compare" class="build-select" style="flex:1; min-width:220px; max-width:420px;" onchange="renderScenarioCompareBody()"></select>
       <span class="equip-meta" style="font-weight:500; color:var(--foreground);">Compared with</span>
-      <select id="cmp-scen-b" aria-label="Second plan to compare" class="build-select" style="flex:1; min-width:200px; max-width:320px;" onchange="renderScenarioCompareBody()"></select>
+      <select id="cmp-scen-b" aria-label="Second plan to compare" class="build-select" style="flex:1; min-width:220px; max-width:420px;" onchange="renderScenarioCompareBody()"></select>
     </div>
     <div id="cmp-body" class="equip-list"></div>
   </div>
@@ -2752,7 +2779,7 @@ __HEAD_EXTRA__
                   <div class="pc-set-row">
                     <div class="pc-set-text">
                       <div class="pc-set-label">Reset ParcelCraft<span id="set-privacy-status" class="equip-badge ACTIVE">Isolated</span></div>
-                      <p class="pc-set-desc">Erase your contact details, disconnect saved properties, and clear app cache so ParcelCraft starts like a new install. Property folders in Google Drive or Documents are never deleted.</p>
+                      <p class="pc-set-desc">Erase your contact details, disconnect saved properties, and clear app cache so ParcelCraft starts like a new install. Property folders in your Documents or cloud-synced folders are never deleted.</p>
                     </div>
                     <div class="pc-set-control"><button id="btn-wipe-personal-prompt" type="button" onclick="promptWipePersonalDataUI(true)" class="btn-secondary pc-btn-danger-outline">Reset app&hellip;</button></div>
                   </div>
@@ -2761,7 +2788,7 @@ __HEAD_EXTRA__
                     <div class="pc-set-control"><input id="set-wipe-managed-props" type="checkbox" class="pc-check" /></div>
                   </div>
                   <div id="set-wipe-confirm-box" class="pc-set-confirm" style="display:none;">
-                    <div><strong>Reset ParcelCraft?</strong> This erases your contact details, clears the saved property list, and wipes temporary app files. Internal property copies are deleted only if you checked the option above. Folders in Google Drive or Documents are not touched.</div>
+                    <div><strong>Reset ParcelCraft?</strong> This erases your contact details, clears the saved property list, and wipes temporary app files. Internal property copies are deleted only if you checked the option above. Folders in your Documents or cloud-synced folders are not touched.</div>
                     <div style="display:flex; gap:8px; flex-wrap:wrap;">
                       <button id="btn-wipe-personal-confirm" type="button" onclick="confirmWipePersonalDataUI()" class="btn-danger">Reset ParcelCraft</button>
                       <button id="btn-wipe-personal-cancel" type="button" onclick="promptWipePersonalDataUI(false)" class="btn-secondary">Cancel</button>
@@ -2861,7 +2888,7 @@ __HEAD_EXTRA__
     </div>
     <div class="equip-tools">
       <span class="equip-meta" style="font-weight:500; color:var(--foreground);">Include</span>
-      <select id="shop-scope-select" aria-label="Shopping list scope" class="build-select" style="width:230px;" onchange="onShoppingScopeChange(this.value)">
+      <select id="shop-scope-select" aria-label="Shopping list scope" class="build-select" style="width:auto; min-width:240px; max-width:380px;" onchange="onShoppingScopeChange(this.value)">
         <option value="active">Active plan</option>
         <option value="roadmap">Selected roadmap plans</option>
       </select>

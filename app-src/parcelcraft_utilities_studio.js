@@ -1096,9 +1096,25 @@ function renderUtilitiesModal() {
     }
     const p = _utilSelectedPanel ? panelMap.get(_utilSelectedPanel) : null;
 
+    const _friendlyPanelPillLabel = (pid, pi) => {
+      if (!isSimple) return pid;
+      if (/^PNL-MAIN/i.test(pid)) {
+        const amps = String((pi && pi.mainAmps) || "").match(/\d+A/i);
+        return amps ? `Main Panel · ${amps[0]}` : "Main Panel";
+      }
+      if (/^PNL-GAR/i.test(pid)) return "Garage Sub-Panel";
+      if (/^PNL-(SHOP|BARN)/i.test(pid)) return "Shop Sub-Panel";
+      if (/^PNL-/i.test(pid) && pi && pi.location) {
+        const locFirst = String(pi.location).split(/[\/·,]/)[0].trim();
+        if (locFirst && locFirst.length <= 22) return `${locFirst} Panel`;
+      }
+      return pid;
+    };
+
     const pillsHtml = panelIds.map(pid => {
       const pi = panelMap.get(pid);
-      return `<button type="button" class="ot-chip" data-active="${pid === _utilSelectedPanel}" onclick="selectUtilPanelUI('${escUtil(pid)}')">${pi.isFpeHazard ? `<span class="pc-dot pc-dot-err" style="margin-right:4px;" aria-hidden="true"></span>` : ""}${escUtil(pid)} (${pi.circuits.length})</button>`;
+      const pillLbl = _friendlyPanelPillLabel(pid, pi);
+      return `<button type="button" class="ot-chip" data-active="${pid === _utilSelectedPanel}" onclick="selectUtilPanelUI('${escUtil(pid)}')">${pi.isFpeHazard ? `<span class="pc-dot pc-dot-err" style="margin-right:4px;" aria-hidden="true"></span>` : ""}${escUtil(pillLbl)} (${pi.circuits.length})</button>`;
     }).join("");
 
     const hazardHtml = p && p.isFpeHazard

@@ -26,7 +26,7 @@ const STUDIO_GUIDES = [
       {
         id: "tour_1",
         title: "Move around your property and saved views",
-        detail: "Drag in 3D View to rotate around your land. Hold Shift+Drag to pan, scroll to zoom, and use the bottom dock (Exterior, Inside, Underground) or Panels › Views to jump between camera angles.",
+        detail: "Drag in 3D View to rotate around your land. Hold Shift+Drag to pan, scroll to zoom, and use the bottom dock (Exterior, Inside, Underground) or 3D View › Views to jump between camera angles.",
         tip: "Click any building, room, switch, or pipe directly in 3D to inspect details on the right.",
         actionLabel: "Open saved views",
         actionKey: "open_bookmarks"
@@ -34,7 +34,7 @@ const STUDIO_GUIDES = [
       {
         id: "tour_2",
         title: "See inside walls, attics, and underground",
-        detail: "Click Inside or Underground on the bottom 3D dock (or press U) to view interior rooms, wiring, outlets, pipes, and buried lines. Drag Pull layers apart (X) in Panels › Layers to separate roofs and walls.",
+        detail: "Click Inside or Underground on the bottom 3D dock (or press U) to view interior rooms, wiring, outlets, pipes, and buried lines. Drag Pull layers apart (X) in 3D View › Layers to separate roofs and walls.",
         tip: "Double-click any wire, switch, or pipe while inspecting to focus the camera on it.",
         actionLabel: "See inside rooms",
         actionKey: "cut_l1"
@@ -43,7 +43,7 @@ const STUDIO_GUIDES = [
         id: "tour_3",
         title: "Plan changes without touching existing buildings",
         detail: "Your existing property baseline stays read-only so real measurements are never overwritten. Open 3D View › Build (B) or Projects on the left sidebar to start a design option for additions, outlets, plumbing, or walls.",
-        tip: "Switch View mode to Diff in 3D View › Build to highlight added and removed items.",
+        tip: "Switch View mode to Changes in 3D View › Build to highlight added and removed items.",
         actionLabel: "Open 3D Build",
         actionKey: "open_planner"
       },

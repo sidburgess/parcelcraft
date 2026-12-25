@@ -67,7 +67,7 @@
       pill.textContent = "Saving…";
       pill.title = detail || "Saving changes to your property folder…";
     } else if (state === "error") {
-      pill.textContent = "Save Error";
+      pill.textContent = "Save error";
       pill.title = detail || "Could not save last change. Check folder permissions or disk space.";
     } else if (state === "draft") {
       pill.textContent = "Local Draft";
@@ -79,6 +79,9 @@
     }
   }
   window.setSaveStateIndicator = setSaveStateIndicator;
+  if (!hasTauri) {
+    setSaveStateIndicator("draft", "Browser preview — changes save locally in this browser until you open a desktop property folder.");
+  }
 
   function trackedSaveInvoke(cmd, args, fallbackVal) {
     setSaveStateIndicator("saving");
@@ -107,7 +110,7 @@
     const btnUndo = document.getElementById("desktop-toast-undo");
     if (!el || !ttl || !pth) return;
 
-    ttl.textContent = title || "Saved to Drive";
+    ttl.textContent = title || "Saved";
     pth.textContent = relPath || "";
     const isFilePath = Boolean(relPath && (opts.isFilePath || (!opts.hideFileActions && (String(relPath).includes("\\") || String(relPath).includes("/")))));
     if (pth.classList && typeof pth.classList.toggle === "function") {
@@ -118,8 +121,8 @@
       window.announceStatus(`${title || ""}${relPath ? `: ${relPath}` : ""}`, Boolean(opts && opts.urgent));
     }
 
+    const hasUndo = typeof opts.onUndo === "function";
     if (btnUndo) {
-      const hasUndo = typeof opts.onUndo === "function";
       btnUndo.style.display = hasUndo ? "inline-flex" : "none";
       btnUndo.onclick = hasUndo ? () => {
         const fn = opts.onUndo;
@@ -140,7 +143,8 @@
 
     el.style.display = "flex";
     if (_toastTimer) clearTimeout(_toastTimer);
-    _toastTimer = setTimeout(hideDesktopToast, opts.durationMs || 6500);
+    const defaultDur = (hasUndo || showActions) ? 6500 : 3600;
+    _toastTimer = setTimeout(hideDesktopToast, opts.durationMs || defaultDur);
   }
 
   window.showDesktopToast = showDesktopToast;
@@ -1291,7 +1295,7 @@
     if (!sumEl) return null;
     const diag = typeof window.getParcelCraftDiagnostics === "function"
       ? window.getParcelCraftDiagnostics()
-      : { version: "7.3.0", structureCount: 0, roomCount: 0, scenarioCount: 0, lastFrameMs: 0, frameCount: 0, renderErrors: 0 };
+      : { version: "7.4.0", structureCount: 0, roomCount: 0, scenarioCount: 0, lastFrameMs: 0, frameCount: 0, renderErrors: 0 };
     if (!hasTauri) {
       if (badgeEl) {
         badgeEl.textContent = diag.renderErrors === 0 ? "Healthy" : `${diag.renderErrors} Render Warn`;

@@ -133,11 +133,17 @@ AUDIT_VIEW_JS = """
     if (isVis(el)) issues.push('Visible 3rd-level .pc-subnav-rail violation');
   });
 
-  // G1.2: Zero .gap-chip internal reference chips visible in Simple mode (outside 3D Build inspector)
+  // G1.2: Zero .gap-chip internal reference chips or legacy/raw codes visible in Simple mode
   if (isSimpleExpected) {
     document.querySelectorAll('.gap-chip').forEach((chip) => {
       if (isVis(chip) && !chip.closest('#right-drawer')) {
         issues.push(`Pro .gap-chip visible in Simple mode: "${chip.textContent.trim().slice(0, 40)}"`);
+      }
+    });
+    const bodyText = document.body ? document.body.innerText || '' : '';
+    ["Field Docs", "Panels ›", "T.O.P.", "B1 (-8')", "PNL-MAIN-100", "PNL-GAR-SUB"].forEach((banned) => {
+      if (bodyText.includes(banned)) {
+        issues.push(`Simple-mode jargon/legacy leak visible on screen: "${banned}"`);
       }
     });
   }
@@ -145,6 +151,39 @@ AUDIT_VIEW_JS = """
   // G7.3: Exact 8 left-rail buttons
   const railCount = document.querySelectorAll('.icon-rail .rail-btn').length;
   if (railCount !== 8) issues.push(`Expected 8 .rail-btn in .icon-rail, found ${railCount}`);
+
+  // G7.4: Unclipped visible <select> selected labels (measured against available text box inside padding-right: 28px)
+  const measureCtx = document.createElement('canvas').getContext('2d');
+  document.querySelectorAll('select.build-select').forEach((sel) => {
+    if (!isVis(sel) || !sel.options || sel.selectedIndex < 0) return;
+    const optText = (sel.options[sel.selectedIndex].textContent || '').trim();
+    if (!optText) return;
+    const cs = getComputedStyle(sel);
+    measureCtx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const textW = measureCtx.measureText(optText).width;
+    const padL = parseFloat(cs.paddingLeft || '10') || 10;
+    const padR = parseFloat(cs.paddingRight || '28') || 28;
+    const availW = sel.getBoundingClientRect().width - padL - padR;
+    if (availW > 20 && textW > availW + 6) {
+      issues.push(`Clipped <select> text ("${optText}") width=${Math.round(textW)}px > avail=${Math.round(availW)}px`);
+    }
+  });
+
+  // G7.5: Global Search container centered when open
+  const cmdModal = document.getElementById('cmd-modal');
+  if (cmdModal && isVis(cmdModal)) {
+    const box = cmdModal.querySelector('.pc-container-narrow');
+    const host = cmdModal.querySelector('.equip-list');
+    if (box && host) {
+      const br = box.getBoundingClientRect();
+      const hr = host.getBoundingClientRect();
+      const leftGap = br.left - hr.left;
+      const rightGap = hr.right - br.right;
+      if (Math.abs(leftGap - rightGap) > 28) {
+        issues.push(`Global Search container not centered (leftGap=${Math.round(leftGap)}px, rightGap=${Math.round(rightGap)}px)`);
+      }
+    }
+  }
 
   return issues;
 }

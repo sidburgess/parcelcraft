@@ -204,7 +204,7 @@ const DEFAULT_PROPERTY_PROFILE = {
   utilityElectric: "200A Main Service Panel",
   utilityFuel: "Propane / Natural Gas",
   utilityWater: "Municipal / Well Water",
-  safetyNotes: "Log breaker hazards, frost valves, and structural notes in Equipment & Field Docs.",
+  safetyNotes: "Log breaker hazards, frost valves, and structural notes in Utilities and Library.",
   sceneMode: "parametric",
   aerialB64: "",
   soilPrimary: "",
@@ -476,16 +476,23 @@ function getActivePropertyDisplayTitle() {
     : (p.name || p.address || "Untitled Property");
 }
 
+function getDisplayPropertyName(profInput) {
+  const p = profInput || getActivePropertyProfile();
+  const isDesk = typeof isDesktopTauriRuntime === "function" && isDesktopTauriRuntime();
+  const isUnconfiguredBrowserSample = !isDesk && getRegisteredPropertiesList().length === 0 && (!p.name || p.name === "New Property");
+  return isUnconfiguredBrowserSample ? "Sample Property" : (String(p.name || "My Property").trim() || "My Property");
+}
+
 function syncPropertyHeaderBranding() {
   const p = getActivePropertyProfile();
   const pill = document.getElementById("brand-property-btn");
+  const rawName = getDisplayPropertyName(p);
   if (pill) {
-    const rawName = String(p.name || "My Property").trim() || "My Property";
     pill.textContent = rawName.length > 20 ? rawName.slice(0, 18) + "…" : rawName;
     pill.title = `${getActivePropertyDisplayTitle()} — Click to switch or edit your property`;
   }
   if (typeof document !== "undefined" && document.title) {
-    document.title = `ParcelCraft — ${p.name || "3D Property & Project Studio"}`;
+    document.title = `ParcelCraft — ${rawName || "3D Property & Project Studio"}`;
   }
 }
 
@@ -670,7 +677,7 @@ function renderPropertyHubModal() {
     const nB = structs.length;
     const nR = getPropertyRoomsList().length;
     badge.className = "pc-hdr-meta";
-    badge.textContent = `${p.name || "My Property"} · ${nB} ${nB === 1 ? "building" : "buildings"} · ${nR} ${nR === 1 ? "room" : "rooms"}`;
+    badge.textContent = `${getDisplayPropertyName(p)} · ${nB} ${nB === 1 ? "building" : "buildings"} · ${nR} ${nR === 1 ? "room" : "rooms"}`;
   }
 
   if (typeof setWorkspaceBreadcrumb === "function") {
@@ -778,7 +785,7 @@ function _renderPropSwitchTab(body, prof) {
       <div class="pc-set-card">
         ${cardsHtml}
         <details class="pc-form-card pc-inline-details">
-          <summary class="pc-form-summary"><span>Open a folder by typing its path</span></summary>
+          <summary class="pc-form-summary"><span>Open a folder by typing its path</span><span class="pc-summary-chev" aria-hidden="true"></span></summary>
           <div class="pc-form-body">
             <label class="pc-field">Property folder path
               <input data-prop-role="open-ws" type="text" class="build-input" placeholder="e.g., D:\\Properties\\MyHomestead" />
@@ -923,12 +930,12 @@ function _renderPropSiteTab(body, prof) {
           <div class="equip-meta pc-num">${s.widthFt}' × ${s.lengthFt}' · ${sqFt.toLocaleString()} sq ft · wall ${s.eaveFt}' · peak ${s.ridgeFt}'</div>
           ${s.notes ? `<div class="equip-meta">${_pmEsc(s.notes)}</div>` : ""}
         </div>
-        <div class="pc-item-row-actions">
+        <div class="pc-item-row-actions" style="gap:6px;">
           <button type="button" class="btn-secondary" onclick="selectStructureForEdit('${_pmEsc(s.id)}')">Edit</button>
+          <button type="button" class="btn-secondary" onclick="if(typeof openFloorplanSketcherModal==='function') openFloorplanSketcherModal('${_pmEsc(s.id)}');" title="Sketch rooms and fixtures on a 2D grid">Room sketch</button>
           <button type="button" class="pc-btn-ghost" onclick="if(typeof focusItemIn3DWorkspace==='function') focusItemIn3DWorkspace('${_pmEsc(s.id)}', { inspectorTab: 'specs' }); else { closePropertyHubModal(); if(typeof selectItem==='function') selectItem('${_pmEsc(s.id)}', true); }">Show in 3D</button>
           <button type="button" class="pc-btn-ghost" onclick="if(typeof startDirectEditStructure3D==='function') startDirectEditStructure3D('${_pmEsc(s.id)}');" title="Move, resize, or rotate this building directly in the 3D view">Move in 3D</button>
-          <button type="button" class="pc-btn-ghost" onclick="if(typeof openFloorplanSketcherModal==='function') openFloorplanSketcherModal('${_pmEsc(s.id)}');" title="Sketch rooms and fixtures on a 2D grid">Room sketch</button>
-          <button type="button" class="pc-btn-ghost pc-btn-ghost-danger" onclick="deletePropertyStructureUI('${_pmEsc(s.id)}')" aria-label="Delete ${_pmEsc(s.name)}">Delete</button>
+          <button type="button" class="pc-icon-btn pc-icon-btn-danger" onclick="deletePropertyStructureUI('${_pmEsc(s.id)}')" data-tip="Delete building" aria-label="Delete ${_pmEsc(s.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>
         </div>
       </div>`;
     }).join("");
@@ -1244,32 +1251,26 @@ function _renderPropLandTab(body, prof, structs) {
           </div>
         </div>
       </div>
-    </section>
-
-    <section class="pc-set-group" aria-labelledby="prop-feat-add-title">
-      <h2 id="prop-feat-add-title" class="pc-set-group-title">Add a land feature</h2>
-      <div class="pc-set-card">
-        <div class="pc-card-form pc-card-form-3">
-          <label class="pc-field">Feature type<select data-prop-role="sf-kind" class="build-select">${kindOpts}</select></label>
-          <label class="pc-field">Feature name<input data-prop-role="sf-name" type="text" class="build-input" placeholder="e.g., North paddock fence" /></label>
-          <label class="pc-field">Dimensions / qty<input data-prop-role="sf-dims" type="text" class="build-input" placeholder="e.g., 600 LF" /></label>
-          <label class="pc-field">Status<input data-prop-role="sf-status" type="text" class="build-input" value="Verified" /></label>
-          <label class="pc-field">Position west (ft)<input data-prop-role="sf-x" type="number" class="build-input" placeholder="0" /></label>
-          <label class="pc-field">Position north (ft)<input data-prop-role="sf-y" type="number" class="build-input" placeholder="0" /></label>
-          <label class="pc-field">Width (ft)<input data-prop-role="sf-w" type="number" class="build-input" placeholder="Width" /></label>
-          <label class="pc-field">Length or radius (ft)<input data-prop-role="sf-l" type="number" class="build-input" placeholder="Length or radius" /></label>
-          <label class="pc-field" data-span="full">Details / notes<input data-prop-role="sf-notes" type="text" class="build-input" placeholder="Material, setback rule, valve location…" /></label>
+      <details class="pc-form-card prop-feat-add-form">
+        <summary class="pc-form-summary"><span id="prop-feat-add-title">Add a land feature</span><span class="pc-summary-chev" aria-hidden="true"></span></summary>
+        <div class="pc-form-body">
+          <div class="pc-card-form pc-card-form-3" style="padding:0;">
+            <label class="pc-field">Feature type<select data-prop-role="sf-kind" class="build-select">${kindOpts}</select></label>
+            <label class="pc-field">Feature name<input data-prop-role="sf-name" type="text" class="build-input" placeholder="e.g., North paddock fence" /></label>
+            <label class="pc-field">Dimensions / qty<input data-prop-role="sf-dims" type="text" class="build-input" placeholder="e.g., 600 LF" /></label>
+            <label class="pc-field">Status<input data-prop-role="sf-status" type="text" class="build-input" value="Verified" /></label>
+            <label class="pc-field">Position west (ft)<input data-prop-role="sf-x" type="number" class="build-input" placeholder="0" /></label>
+            <label class="pc-field">Position north (ft)<input data-prop-role="sf-y" type="number" class="build-input" placeholder="0" /></label>
+            <label class="pc-field">Width (ft)<input data-prop-role="sf-w" type="number" class="build-input" placeholder="Width" /></label>
+            <label class="pc-field">Length or radius (ft)<input data-prop-role="sf-l" type="number" class="build-input" placeholder="Length or radius" /></label>
+            <label class="pc-field" data-span="full">Details / notes<input data-prop-role="sf-notes" type="text" class="build-input" placeholder="Material, setback rule, valve location…" /></label>
+          </div>
+          <div class="pc-form-actions">
+            <button type="button" class="btn-secondary" onclick="startPlaceSiteFeatureFromFormUI()">Place in 3D view</button>
+            <button type="button" class="btn-primary" onclick="submitAddSiteFeatureUI()">Add feature</button>
+          </div>
         </div>
-        <div class="pc-card-foot">
-          <button type="button" class="btn-secondary" onclick="startPlaceSiteFeatureFromFormUI()">Place in 3D view</button>
-          <button type="button" class="btn-primary" onclick="submitAddSiteFeatureUI()">Add feature</button>
-        </div>
-      </div>
-    </section>
-
-    <section class="pc-set-group" aria-labelledby="prop-loc-title">
-      <h2 id="prop-loc-title" class="pc-set-group-title">Location lookup</h2>
-      ${typeof renderGisOnboardingCardHtml === "function" ? renderGisOnboardingCardHtml(prof) : ""}
+      </details>
     </section>
 
     <section class="pc-set-group" aria-labelledby="prop-bnd-title">
@@ -1278,6 +1279,11 @@ function _renderPropLandTab(body, prof, structs) {
         <p class="pc-set-desc">Your boundary sets the lot outline in 3D, setback checks, and the permit site plan.</p>
       </div>
       ${typeof renderDeedImporterCardHtml === "function" ? renderDeedImporterCardHtml(prof) : ""}
+    </section>
+
+    <section class="pc-set-group" aria-labelledby="prop-loc-title">
+      <h2 id="prop-loc-title" class="pc-set-group-title">Location lookup</h2>
+      ${typeof renderGisOnboardingCardHtml === "function" ? renderGisOnboardingCardHtml(prof) : ""}
     </section>
   </div>`;
 }

@@ -1236,7 +1236,7 @@ if (typeof ITEMS !== "undefined" && !ITEMS["SITE-CIVIL"]) {
     materials: "Asphalt roadway frontage, galvanized drainage culverts, compacted gravel drives",
     mep: "Primary overhead/URD electric & telecom corridor along frontage ROW",
     gapIds: [],
-    gapsSummary: "Verify driveway approaches, drainage culverts, and address marker in Field Docs.",
+    gapsSummary: "Verify driveway approaches, drainage culverts, and address marker in Library.",
     sources: "ParcelCraft Property DB",
     notes: "Site civil infrastructure including driveways, aprons, culverts, and property entry signage."
   };

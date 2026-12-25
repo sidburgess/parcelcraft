@@ -933,9 +933,11 @@ function renderFieldDocsModal() {
   const badge = document.getElementById("fdoc-progress-badge");
   if (badge) {
     badge.className = "pc-hdr-meta";
-    badge.textContent = score.totalGaps > 0
+    const metaTxt = score.totalGaps > 0
       ? `${score.pct}% complete · ${score.closedCount} of ${score.totalGaps} details confirmed`
-      : "Checklist ready";
+      : (notes.length > 0 ? `${notes.length} ${notes.length === 1 ? "saved note" : "saved notes"}` : "");
+    badge.textContent = metaTxt;
+    badge.hidden = !metaTxt;
   }
 
   if (typeof setWorkspaceBreadcrumb === "function") {
@@ -1247,7 +1249,13 @@ function _renderFdocNotesTab(body, catalog, notes) {
   const dict = _getSourceItemsDict();
   const activeId = (typeof state !== "undefined" && state.selectedId) ? state.selectedId : Object.keys(dict)[0];
   const itemOptions = Object.values(dict)
-    .map((it) => `<option value="${_fdEsc(it.id)}" ${it.id === activeId ? "selected" : ""}>${_fdEsc(it.name)}${it.group ? ` (${_fdEsc(it.group)})` : ""}</option>`)
+    .map((it) => {
+      const baseName = it.id === "site_ground" && isSimple
+        ? "Whole property"
+        : String(it.name || it.id).replace(/\s*\(\d+\s*ft\s*[×x]\s*\d+\s*ft\)\s*$/i, "");
+      const optLabel = (!isSimple && it.group) ? `${baseName} (${it.group})` : baseName;
+      return `<option value="${_fdEsc(it.id)}" ${it.id === activeId ? "selected" : ""}>${_fdEsc(optLabel)}</option>`;
+    })
     .join("");
   const openGaps = catalog.filter((r) => r.status === "open" || r.status === "in_progress");
   const promptText = buildGeminiPhoneCapturePrompt(_fdocPromptTarget, catalog);
@@ -1344,7 +1352,7 @@ function _renderFdocNotesTab(body, catalog, notes) {
               ${promptScopes}
             </select>
           </label>
-          <textarea data-fdoc-role="gemini-prompt" aria-label="Phone walkthrough checklist prompt" readonly class="build-input" style="width:100%; min-height:178px; font-size:var(--pc-fs-xs); line-height:1.55; resize:vertical;">${_fdEsc(promptText)}</textarea>
+          <textarea data-fdoc-role="gemini-prompt" aria-label="Phone walkthrough checklist prompt" readonly class="build-input" style="width:100%; min-height:248px; padding:10px 12px; font-size:var(--pc-fs-xs); line-height:1.55; resize:vertical;">${_fdEsc(promptText)}</textarea>
         </div>
       </div>
     </div>
@@ -1364,15 +1372,18 @@ function _renderFdocNotesTab(body, catalog, notes) {
 
 function _renderFdocBinderTab(body, catalog, notes, score) {
   const prof = _fdProfile();
+  const dispPropName = typeof getDisplayPropertyName === "function" ? getDisplayPropertyName(prof) : (prof.name || "My Property");
   const zoneCount = Object.keys(_getSourceItemsDict()).filter((k) => k !== "site_ground").length;
   const icoPrint = `<svg class="pc-ico" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>`;
   const icoCsv = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>`;
   const icoDl = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
+  const hasChecklistItems = score.totalGaps > 0;
+  const progressDesc = hasChecklistItems ? `checklist progress (${score.pct}% complete)` : "checklist records";
   body.innerHTML = `<div class="pc-container">
     <div class="pc-group-head">
       <div>
         <h2 class="pc-set-group-title">Printable property report</h2>
-        <p class="pc-set-desc">Export verified specifications, checklist progress (${score.pct}% complete), climate settings, and saved notes for contractors, lenders, or your home binder.</p>
+        <p class="pc-set-desc">Export verified specifications, ${progressDesc}, climate settings, and saved notes for contractors, lenders, or your home binder.</p>
       </div>
       <div class="pc-group-actions">
         <button type="button" class="pc-icon-btn pc-icon-btn-outline" onclick="exportFieldGapsCsv()" data-tip="Export checklist CSV" aria-label="Export checklist CSV">${icoCsv}</button>
@@ -1383,8 +1394,8 @@ function _renderFdocBinderTab(body, catalog, notes, score) {
     <div class="pc-metric-strip">
       <div class="pc-metric-cell">
         <div class="pc-metric-lbl">Checklist progress</div>
-        <div class="pc-metric-val">${score.pct}%</div>
-        <div class="pc-metric-sub">${score.verifiedCount} verified · ${score.openCount} to check · ${score.totalGaps} total</div>
+        <div class="pc-metric-val">${hasChecklistItems ? `${score.pct}%` : "No items yet"}</div>
+        <div class="pc-metric-sub">${hasChecklistItems ? `${score.verifiedCount} verified · ${score.openCount} to check · ${score.totalGaps} total` : "Add items in Checklist to track field verification"}</div>
       </div>
       <div class="pc-metric-cell">
         <div class="pc-metric-lbl">Saved property notes</div>
@@ -1406,7 +1417,7 @@ function _renderFdocBinderTab(body, catalog, notes, score) {
         <dl class="pc-facts pc-facts-wide">
           <div>
             <dt>Property summary</dt>
-            <dd>${_fdEsc(prof.name || "My Property")} · ${_fdEsc(prof.parcelId || "Parcel ID not set")} · ${Number(prof.acreage || 0).toFixed(2)} acres</dd>
+            <dd>${_fdEsc(dispPropName)} · ${_fdEsc(prof.parcelId || "Parcel ID not set")} · ${Number(prof.acreage || 0).toFixed(2)} acres</dd>
           </div>
           <div>
             <dt>Climate and safety</dt>

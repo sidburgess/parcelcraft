@@ -818,9 +818,11 @@ function renderBuildToolsUI() {
 function renderPlannerPane() {
   const sc = getActiveScenario();
   if (!sc) return;
+  const isSimple = typeof getUxMode !== "function" || getUxMode() === "simple";
+  const displayScenName = (s) => (s && s.id === AS_BUILT_SCENARIO_ID && isSimple) ? "Existing property" : (s ? s.name : "");
 
   const badgeEl = document.getElementById("scen-active-badge");
-  if (badgeEl) badgeEl.textContent = sc.name;
+  if (badgeEl) badgeEl.textContent = displayScenName(sc);
   ["as-built", "proposed", "diff"].forEach(m => {
     document.getElementById("scen-view-" + m)?.setAttribute("data-active", SCEN_STATE.viewMode === m ? "true" : "false");
   });
@@ -834,7 +836,12 @@ function renderPlannerPane() {
   if (rBtn) rBtn.style.opacity = SCEN_STATE.redoStack.length ? "1" : "0.45";
 
   const cntTop = document.getElementById("scen-total-count");
-  if (cntTop) cntTop.textContent = `${SCEN_STATE.scenarios.length} scenarios`;
+  if (cntTop) {
+    const nScen = SCEN_STATE.scenarios.length;
+    cntTop.textContent = isSimple
+      ? `${nScen} ${nScen === 1 ? "option" : "options"}`
+      : `${nScen} ${nScen === 1 ? "scenario" : "scenarios"}`;
+  }
 
   const newBox = document.getElementById("scen-new-box");
   if (newBox) newBox.style.display = _showInlineNewScen ? "block" : "none";
@@ -861,15 +868,15 @@ function renderPlannerPane() {
       return `
         <div class="scen-card ${isAct ? "active" : ""}" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="selectScenarioById('${escHtml(s.id)}', true)">
           <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px; margin-bottom:3px;">
-            <strong style="font-size:12px;">${escHtml(s.name)}</strong>
-            <span class="scen-pill">${s.locked ? "LOCKED" : `~\$${(tk.totalMatCost + laborCost).toLocaleString()}`}</span>
+            <strong style="font-size:12px;">${escHtml(displayScenName(s))}</strong>
+            <span class="scen-pill">${s.locked ? (isSimple ? "Read-only" : "LOCKED") : `~\$${(tk.totalMatCost + laborCost).toLocaleString()}`}</span>
           </div>
-          <div style="font-size:12px; color:var(--muted-foreground); margin-bottom:4px;">${escHtml(s.desc || "")}</div>
+          <div style="font-size:12px; color:var(--muted-foreground); margin-bottom:4px;">${escHtml(s.locked && isSimple ? "Your current buildings and utilities (never overwritten by design options)." : (s.desc || ""))}</div>
           <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:12px;">
-            <span style="color:var(--muted-foreground);">+${tk.elementCount} built · -${tk.demoCount} demo · ${tk.totalLaborHrs}h${laborCost > 0 ? ` (\$${laborCost.toLocaleString()})` : ""}</span>
+            <span style="color:var(--muted-foreground);">+${tk.elementCount} ${isSimple ? "added" : "built"} · -${tk.demoCount} ${isSimple ? "removed" : "demo"} · ${tk.totalLaborHrs}h${laborCost > 0 ? ` (\$${laborCost.toLocaleString()})` : ""}</span>
             ${!s.locked ? `<span style="display:inline-flex; gap:4px;" onclick="event.stopPropagation()">
               <button type="button" onclick="startRenameScenarioUI('${escHtml(s.id)}')" class="ot-chip">Rename</button>
-              <button type="button" onclick="deleteScenarioUI('${escHtml(s.id)}')" class="ot-chip">Del</button>
+              <button type="button" onclick="deleteScenarioUI('${escHtml(s.id)}')" class="ot-chip">${isSimple ? "Delete" : "Del"}</button>
             </span>` : ""}
           </div>
         </div>`;
@@ -879,10 +886,10 @@ function renderPlannerPane() {
   const elListBox = document.getElementById("scenario-elements-list");
   const elCnt = document.getElementById("scen-elem-count");
   const totalItems = (sc.demolishedIds?.length || 0) + (sc.elements?.length || 0);
-  if (elCnt) elCnt.textContent = `${totalItems} item(s)`;
+  if (elCnt) elCnt.textContent = `${totalItems} ${totalItems === 1 ? "item" : "items"}`;
   if (elListBox) {
     if (!totalItems) {
-      elListBox.innerHTML = `<div class="insp-prose" style="color:var(--muted-foreground);">${sc.locked ? "Pure verified As-Built ground truth. Switch to a starter project or click + New to start building." : "No proposed edits yet. Open Build Modes tab above to add walls, wiring, plumbing, HVAC, or demolish existing parts."}</div>`;
+      elListBox.innerHTML = `<div class="insp-prose" style="color:var(--muted-foreground);">${sc.locked ? (isSimple ? "Your existing property is protected. Pick an option above or click New option to try out renovations." : "Pure verified As-Built ground truth. Switch to a starter project or click New option to start building.") : (isSimple ? "No planned items yet. Switch to Draw tools above to add walls, outlets, plumbing, or HVAC." : "No proposed edits yet. Open Build modes above to add walls, wiring, plumbing, HVAC, or demolish existing parts.")}</div>`;
     } else {
       let eHtml = "";
       (sc.demolishedIds || []).forEach(dpid => {

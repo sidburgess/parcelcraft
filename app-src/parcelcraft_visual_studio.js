@@ -693,7 +693,20 @@ function prepareFloorplanSketcherForDock(structId) {
     sel.innerHTML = structs.map((s) => `<option value="${_vsEsc(s.id)}" ${s.id === _fpState.structId ? "selected" : ""}>${_vsEsc(s.name)} (${s.widthFt}'×${s.lengthFt}')</option>`).join("");
   }
   const lvlSel = document.getElementById("fp-level-select");
-  if (lvlSel) lvlSel.value = _fpState.level;
+  if (lvlSel) {
+    const isSimple = typeof getUxMode !== "function" || getUxMode() === "simple";
+    const fpMap = {
+      L1: isSimple ? "Main Floor" : "Main Floor (L1)",
+      L2: isSimple ? "Second Floor" : "Second Floor (L2)",
+      ATTIC: "Attic / Loft",
+      B1: isSimple ? "Basement" : "Basement (B1)",
+      GARAGE: "Garage"
+    };
+    Array.from(lvlSel.options || []).forEach((opt) => {
+      if (opt && fpMap[opt.value]) opt.textContent = fpMap[opt.value];
+    });
+    lvlSel.value = _fpState.level;
+  }
   _bindFpCanvasEvents();
   setFloorplanTool(_fpState.tool);
   return true;
@@ -1134,7 +1147,18 @@ function renderFloorplanCanvas() {
   c2.fillText(`${sl} ft`, 0, 0);
   c2.restore();
 
-  const rooms = (typeof getPropertyRoomsList === "function" ? getPropertyRoomsList() : [])
+  const allRooms = typeof getPropertyRoomsList === "function" ? getPropertyRoomsList() : [];
+  const propBadge = document.getElementById("prop-active-badge");
+  if (propBadge && typeof getActivePropertyProfile === "function" && typeof getPropertyStructuresList === "function") {
+    const pProf = getActivePropertyProfile();
+    const dispName = typeof getDisplayPropertyName === "function" ? getDisplayPropertyName(pProf) : (pProf.name || "My Property");
+    const nB = getPropertyStructuresList().length;
+    const nR = allRooms.length;
+    propBadge.textContent = `${dispName} · ${nB} ${nB === 1 ? "building" : "buildings"} · ${nR} ${nR === 1 ? "room" : "rooms"}`;
+    const listBtn = document.querySelector("#prop-body [aria-label='Rooms view'] .seg-btn:first-child");
+    if (listBtn) listBtn.textContent = `Room list (${nR})`;
+  }
+  const rooms = allRooms
     .filter((r) => r.structId === _fpState.structId && (r.level || "L1") === _fpState.level);
 
   rooms.forEach((r, idx) => {

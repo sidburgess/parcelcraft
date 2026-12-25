@@ -202,7 +202,7 @@ function applyUxModeToDom(mode) {
 
   const topLabels = {
     "btn-tree-top": isSimple ? "Items" : "Objects",
-    "lens-bim": isSimple ? "3D View" : "Structure",
+    "lens-bim": isSimple ? "Model" : "Structure",
     "lens-photo": "Realistic",
     "btn-mep-xray": isSimple ? "Pipes & Wires" : "X-Ray",
     "btn-inspector-toggle": "Details"
@@ -226,6 +226,42 @@ function applyUxModeToDom(mode) {
     const el = document.getElementById(id);
     if (el) el.textContent = txt;
   });
+
+  const drawerLabels = {
+    "layers-storey-title": isSimple ? "Floor cutaway" : "Architectural Storey / Cut",
+    "lvl-cut-top": isSimple ? "Wall top" : "T.O.P.",
+    "lvl-cut-l1": isSimple ? "Main floor" : "L1 (4')",
+    "lvl-cut-grade": isSimple ? "Ground" : "Grade",
+    "lvl-cut-b1": isSimple ? "Basement" : "B1 (-8')",
+    "lbl-roof-xray": isSimple ? "See through roof" : "Translucent Roof X-Ray",
+    "planner-tab-scenarios": isSimple ? "Options" : "Scenarios",
+    "planner-tab-build": isSimple ? "Draw tools" : "Build modes",
+    "scen-view-as-built": isSimple ? "Existing" : "As-Built",
+    "scen-view-proposed": isSimple ? "Planned" : "Proposed",
+    "scen-view-diff": isSimple ? "Changes" : "Diff",
+    "scen-phase-Phase1": isSimple ? "Stage 1" : "P1",
+    "scen-phase-Phase2": isSimple ? "Stage 2" : "P2",
+    "scen-phase-Phase3": isSimple ? "Stage 3" : "P3",
+    "btn-scen-bom": isSimple ? "Parts CSV" : "BOM CSV"
+  };
+  Object.entries(drawerLabels).forEach(([id, txt]) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = txt;
+  });
+
+  const fpLvlSel = document.getElementById("fp-level-select");
+  if (fpLvlSel && fpLvlSel.options) {
+    const fpMap = {
+      L1: isSimple ? "Main Floor" : "Main Floor (L1)",
+      L2: isSimple ? "Second Floor" : "Second Floor (L2)",
+      ATTIC: "Attic / Loft",
+      B1: isSimple ? "Basement" : "Basement (B1)",
+      GARAGE: "Garage"
+    };
+    Array.from(fpLvlSel.options).forEach((opt) => {
+      if (opt && fpMap[opt.value]) opt.textContent = fpMap[opt.value];
+    });
+  }
 
   const regLbl = document.getElementById("prop-registry-label");
   if (regLbl) {
@@ -295,17 +331,12 @@ function setUxMode(mode) {
     else if (ws === "utilities" && typeof renderUtilitiesModal === "function") renderUtilitiesModal();
     else if (ws === "library" && typeof renderFieldDocsModal === "function") renderFieldDocsModal();
     else if (ws === "properties" && typeof renderPropertyHubModal === "function") renderPropertyHubModal();
+    if (typeof renderPlannerPane === "function") renderPlannerPane();
     if (typeof syncInspector === "function" && typeof state !== "undefined" && state.inspectorOpen) syncInspector();
     if (typeof requestRender === "function") requestRender();
   } catch (e) {}
-  if (typeof showDesktopToast === "function") {
-    showDesktopToast(
-      clean === "simple" ? "Simple Mode Active" : "Pro / Engineering Mode Active",
-      clean === "simple"
-        ? "Plain-English labels enabled and advanced CAD tools tucked away."
-        : "All CAD, NEC 220, GIS overlay, and datum controls unlocked.",
-      { hideFileActions: true }
-    );
+  if (typeof root.announceStatus === "function") {
+    root.announceStatus(clean === "simple" ? "Simple mode active" : "Pro engineering mode active", false);
   }
   return clean;
 }

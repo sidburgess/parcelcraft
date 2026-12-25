@@ -563,7 +563,7 @@ function openWbsProjectFromHomeUI(code) {
   if (typeof document !== "undefined" && cleanCode) {
     const row = document.getElementById("wbs-body")?.querySelector?.(`.pc-proj-item[data-code="${cleanCode}"]`);
     if (row && typeof row.scrollIntoView === "function") {
-      row.scrollIntoView({ block: "nearest" });
+      row.scrollIntoView({ block: "center" });
     }
   }
 }
@@ -1152,9 +1152,13 @@ function _getWbsBuildingNameMap(plan) {
       }
     });
   }
+  if (firstName) {
+    ["STR-01", "STR-RES-1", "STR-HOUSE-1"].forEach((aliasId) => {
+      if (!map.has(aliasId)) map.set(aliasId, firstName);
+    });
+  }
   ((plan && plan.wbs_zone_workbooks) || []).forEach(z => { if (z && z.structure_id && z.building_name && !map.has(z.structure_id)) map.set(z.structure_id, z.building_name); });
   ((plan && plan.work_packages) || []).forEach(w => { if (w && w.structure_id && w.building_name && !map.has(w.structure_id)) map.set(w.structure_id, w.building_name); });
-  if (firstName && !map.has("STR-01")) map.set("STR-01", firstName);
   if (!map.has("PARCEL")) map.set("PARCEL", "Parcel Grounds");
   return map;
 }
@@ -1560,12 +1564,12 @@ function renderWbsPortfolioModal() {
                   ${[["Not Started", "Not started"], ["In Progress", "In progress"], ["Done", "Done"], ["Deferred", "Paused"]].map(([v, l]) => `<option value="${v}" ${r.status === v ? "selected" : ""}>${l}</option>`).join("")}
                 </select>
               </label>
-              ${opts.length ? `
+              ${opts.length > 1 ? `
                 <label class="pc-field pc-proj-f-option">${isSimple ? "Chosen option" : "Option"}
                   <select class="build-select" onchange="onWbsOptionChange('${escWbs(wp.project_code)}', this.value)">
                     ${opts.map(o => `<option value="${escWbs(o.opt_id)}" ${r.activeOpt && r.activeOpt.opt_id === o.opt_id ? "selected" : ""}>${escWbs(isSimple ? o.name : `${o.opt_id}: ${o.name}`)} (\$${Number(o.total_mid || 0).toLocaleString()})</option>`).join("")}
                   </select>
-                </label>` : ""}
+                </label>` : `<div aria-hidden="true"></div>`}
               <label class="pc-field pc-proj-f-paid">Paid so far ($)
                 <input type="number" min="0" step="25" class="build-input pc-num" value="${r.actualSpend}" onchange="onWbsActualSpendChange('${escWbs(wp.project_code)}', this.value)" />
               </label>
@@ -1702,7 +1706,7 @@ function renderWbsPortfolioModal() {
       <div class="pc-set-row">
         <div class="pc-set-text">
           <div class="pc-set-label"><label for="wbs-budget-input">Monthly project budget</label></div>
-          <p class="pc-set-desc">${fundedBy ? `At this rate, everything is paid for by about ${escWbs(fundedBy)}.` : "Everything is already paid for."}</p>
+          <p class="pc-set-desc">${metrics.totalCount === 0 ? "Add a project to estimate your monthly payoff timeline." : (fundedBy ? `At this rate, everything is paid for by about ${escWbs(fundedBy)}.` : "All planned projects are paid in full.")}</p>
         </div>
         <div class="pc-set-control">
           <div class="pc-input-affix">

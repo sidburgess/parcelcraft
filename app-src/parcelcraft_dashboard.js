@@ -471,7 +471,8 @@ function renderDashboardModal() {
   const s = computeHomeownerDashboardSummary();
   const isSimple = typeof getUxMode !== "function" || getUxMode() === "simple";
   if (badge) {
-    badge.textContent = `${s.profile.name || "My Property"} · ${s.structureCount} ${s.structureCount === 1 ? "building" : "buildings"} · ${s.totalSqFt.toLocaleString()} sq ft`;
+    const dispPropName = typeof getDisplayPropertyName === "function" ? getDisplayPropertyName(s.profile) : (s.profile.name || "My Property");
+    badge.textContent = `${dispPropName} · ${s.structureCount} ${s.structureCount === 1 ? "building" : "buildings"} · ${s.totalSqFt.toLocaleString()} sq ft`;
   }
 
   const fmtUsd = (n) => {
@@ -529,8 +530,9 @@ function renderDashboardModal() {
   }).join("");
 
   const addBldgCardHtml = `
-    <button type="button" class="pc-bldg-card pc-bldg-card-add" data-tip="Add building" aria-label="Add building" onclick="if(typeof openPropertyHubModal==='function'){ openPropertyHubModal('site'); if(typeof setPropertyBuildingView==='function') setPropertyBuildingView('form'); }">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    <button type="button" class="pc-bldg-card pc-bldg-card-add" aria-label="Add building" onclick="if(typeof openPropertyHubModal==='function'){ openPropertyHubModal('site'); if(typeof setPropertyBuildingView==='function') setPropertyBuildingView('form'); }">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      <span>Add building</span>
     </button>`;
 
   const taskRows = s.maintenance.tasks.length
@@ -544,9 +546,9 @@ function renderDashboardModal() {
       <div class="pc-task-row">
         <button type="button" class="pc-task-check" data-tone="${tone}" onclick="completeMaintenanceTaskUI('${_dashEsc(t.id)}')" data-tip="Complete task" aria-label="Complete reminder: ${_dashEsc(t.title)}">${icoCheck}</button>
         <div style="min-width:0; flex:1; display:flex; flex-direction:column; gap:3px;">
-          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <div style="display:flex; align-items:baseline; justify-content:space-between; gap:8px 12px; flex-wrap:wrap;">
             <strong style="font-size:0.933rem; font-weight:600; color:var(--foreground);">${_dashEsc(t.title)}</strong>
-            <span class="pc-state" data-tone="${tone}">${_dashEsc(statusTxt)}</span>
+            <span class="pc-state" data-tone="${tone}" style="flex-shrink:0;">${_dashEsc(statusTxt)}</span>
           </div>
           <div class="equip-meta">${_dashEsc(t.category)} · Every ${t.intervalMonths} ${Number(t.intervalMonths) === 1 ? "month" : "months"} · Last done ${_dashEsc(t.lastDoneDate || "never")}</div>
           ${t.notes ? `<div class="equip-meta">${_dashEsc(t.notes)}</div>` : ""}
