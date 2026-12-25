@@ -29,3 +29,7 @@
 | 3 | finops | FinOps & Quota Controller | `v1.0.0` | `.agents/skills/finops-quota-controller/SKILL.md` | `.agents/overrides/finops-quota-controller.local.md` |
 | 3 | ops | Reliability & Build Engineer | `v1.1.0` | `.agents/skills/reliability-build-engineer/SKILL.md` | `.agents/overrides/reliability-build-engineer.local.md` |
 | 4 | ops | UX & Accessibility Craftsman | `v1.2.0` | `.agents/skills/ux-accessibility-craftsman/SKILL.md` | `.agents/overrides/ux-accessibility-craftsman.local.md` |
+
+## ParcelCraft Domain & Design Router
+- Design System: [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) · Domain Guide: `.agents/rules/parcelcraft-guide.md`
+- Workspace Skills: `.agents/skills/parcelcraft-scrum/SKILL.md` · `.agents/skills/parcelcraft-release/SKILL.md`

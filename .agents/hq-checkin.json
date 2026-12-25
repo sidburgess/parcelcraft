@@ -1,6 +1,6 @@
 {
   "kind": "foundry-hq-checkin-v1",
-  "generatedAt": "2026-12-25T23:26:09.372Z",
+  "generatedAt": "2026-12-25T23:28:23.595Z",
   "appSlug": "parcelcraft",
   "appName": "ParcelCraft",
   "stage": "active-dev",
@@ -211,7 +211,7 @@
           "token": "check:agents-router",
           "description": "AGENTS.md router keeps startup context compact (< 4.5KB)",
           "passed": true,
-          "evidence": "AGENTS.md present (2681 bytes)"
+          "evidence": "AGENTS.md present (2986 bytes)"
         },
         {
           "token": "check:readme-runbook",
