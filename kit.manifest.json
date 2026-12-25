@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 2,
+  "kitVersion": "kit-1.9.0-068",
+  "appSlug": "parcelcraft",
+  "appName": "ParcelCraft",
+  "archetype": "authenticated-saas",
+  "stage": "active-dev",
+  "stackTags": [
+    "web",
+    "api"
+  ],
+  "generatedAt": "2026-12-25T23:26:09.065Z",
+  "governanceModel": "pull-only-private-lens",
+  "overrideStrategy": "preserve-local-only",
+  "overrideDirectory": ".agents/overrides/",
+  "homingRulePath": ".agents/rules/foundry-hq.md",
+  "homingSkillPath": ".agents/skills/foundry-hq-sync/SKILL.md",
+  "doctrinePath": ".agents/doctrine/HQ_DOCTRINE.md",
+  "goldenModulesPath": ".agents/patterns/GOLDEN_MODULES.md",
+  "upstreamFile": "hq.upstream.json",
+  "securityPolicy": {
+    "displaysUserData": true,
+    "authOption": "strict-auth-gate",
+    "requiresAuthRemediation": false,
+    "authPatternPath": ".agents/patterns/auth-data-guard.md"
+  },
+  "precedenceOrder": [
+    {
+      "tier": 1,
+      "label": "Security & Compliance"
+    },
+    {
+      "tier": 2,
+      "label": "Data Integrity & Schema"
+    },
+    {
+      "tier": 3,
+      "label": "Architecture, Ops & FinOps"
+    },
+    {
+      "tier": 4,
+      "label": "Accessibility & Core UX"
+    },
+    {
+      "tier": 5,
+      "label": "Growth & Lifecycle"
+    }
+  ],
+  "personas": [
+    {
+      "slug": "privacy-policy-officer",
+      "name": "Privacy & Policy Officer",
+      "pillar": "privacy",
+      "version": "1.0.0",
+      "precedenceTier": 1,
+      "handoffPhase": "Compliance Gate",
+      "baseSkillPath": ".agents/skills/privacy-policy-officer/SKILL.md",
+      "localOverridePath": ".agents/overrides/privacy-policy-officer.local.md",
+      "cursorRulePath": ".cursor/rules/privacy-policy-officer.mdc"
+    },
+    {
+      "slug": "security-policy-sentinel",
+      "name": "Security & Policy Sentinel",
+      "pillar": "security",
+      "version": "1.4.0",
+      "precedenceTier": 1,
+      "handoffPhase": "Pre-Deploy Gate",
+      "baseSkillPath": ".agents/skills/security-policy-sentinel/SKILL.md",
+      "localOverridePath": ".agents/overrides/security-policy-sentinel.local.md",
+      "cursorRulePath": ".cursor/rules/security-policy-sentinel.mdc"
+    },
+    {
+      "slug": "data-schema-steward",
+      "name": "Data & Schema Steward",
+      "pillar": "data",
+      "version": "1.2.0",
+      "precedenceTier": 2,
+      "handoffPhase": "Design & Architecture",
+      "baseSkillPath": ".agents/skills/data-schema-steward/SKILL.md",
+      "localOverridePath": ".agents/overrides/data-schema-steward.local.md",
+      "cursorRulePath": ".cursor/rules/data-schema-steward.mdc"
+    },
+    {
+      "slug": "finops-quota-controller",
+      "name": "FinOps & Quota Controller",
+      "pillar": "finops",
+      "version": "1.0.0",
+      "precedenceTier": 3,
+      "handoffPhase": "Pre-Release Efficiency Gate",
+      "baseSkillPath": ".agents/skills/finops-quota-controller/SKILL.md",
+      "localOverridePath": ".agents/overrides/finops-quota-controller.local.md",
+      "cursorRulePath": ".cursor/rules/finops-quota-controller.mdc"
+    },
+    {
+      "slug": "reliability-build-engineer",
+      "name": "Reliability & Build Engineer",
+      "pillar": "ops",
+      "version": "1.1.0",
+      "precedenceTier": 3,
+      "handoffPhase": "Implementation & Verification",
+      "baseSkillPath": ".agents/skills/reliability-build-engineer/SKILL.md",
+      "localOverridePath": ".agents/overrides/reliability-build-engineer.local.md",
+      "cursorRulePath": ".cursor/rules/reliability-build-engineer.mdc"
+    },
+    {
+      "slug": "ux-accessibility-craftsman",
+      "name": "UX & Accessibility Craftsman",
+      "pillar": "ops",
+      "version": "1.2.0",
+      "precedenceTier": 4,
+      "handoffPhase": "UI & QA Review",
+      "baseSkillPath": ".agents/skills/ux-accessibility-craftsman/SKILL.md",
+      "localOverridePath": ".agents/overrides/ux-accessibility-craftsman.local.md",
+      "cursorRulePath": ".cursor/rules/ux-accessibility-craftsman.mdc"
+    }
+  ]
+}

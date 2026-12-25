@@ -1,0 +1,275 @@
+{
+  "kind": "foundry-hq-checkin-v1",
+  "generatedAt": "2026-12-25T23:26:09.372Z",
+  "appSlug": "parcelcraft",
+  "appName": "ParcelCraft",
+  "stage": "active-dev",
+  "displaysUserData": true,
+  "authOption": "strict-auth-gate",
+  "overallAppScore": 95,
+  "overallPersonaQaScore": 4.7,
+  "pillarScores": {
+    "security": 83,
+    "privacy": 100,
+    "data": 100,
+    "ops": 78,
+    "finops": 67,
+    "ux": 80
+  },
+  "preservedLocalOverrides": true,
+  "kitCatalogVersion": "kit-1.9.0-068",
+  "signalsSummary": "AGENTS.md · kit.manifest.json · .gitignore(.env) · rules · blueprint · lockfile · cost-caps · auth:strict-auth-gate · .local.md preserved",
+  "personaResults": [
+    {
+      "slug": "privacy-policy-officer",
+      "name": "Privacy & Policy Officer",
+      "pillar": "privacy",
+      "version": "1.0.0",
+      "precedenceTier": 1,
+      "qaScore": 5,
+      "appCheckPassed": 3,
+      "appCheckTotal": 3,
+      "openDefectCount": 0,
+      "dismissalPct": 0,
+      "hasFailFixture": true,
+      "checks": [
+        {
+          "token": "check:account-deletion-flow",
+          "description": "Self-service account/data deletion path when user data exists",
+          "passed": true,
+          "evidence": "Account/data deletion path verified"
+        },
+        {
+          "token": "check:privacy-disclosure",
+          "description": "Privacy & data-handling disclosure matches active SDKs",
+          "passed": true,
+          "evidence": "Privacy disclosure matches active SDKs"
+        },
+        {
+          "token": "check:pii-minimized",
+          "description": "Private PII isolated from public discovery views",
+          "passed": true,
+          "evidence": "Private PII separated from public views"
+        }
+      ],
+      "recommendations": []
+    },
+    {
+      "slug": "security-policy-sentinel",
+      "name": "Security & Policy Sentinel",
+      "pillar": "security",
+      "version": "1.4.0",
+      "precedenceTier": 1,
+      "qaScore": 4.7,
+      "appCheckPassed": 5,
+      "appCheckTotal": 6,
+      "openDefectCount": 0,
+      "dismissalPct": 0,
+      "hasFailFixture": true,
+      "checks": [
+        {
+          "token": "check:gitignore-env",
+          "description": ".gitignore covers .env* and credential files",
+          "passed": true,
+          "evidence": ".gitignore covers env files"
+        },
+        {
+          "token": "check:no-hardcoded-secrets",
+          "description": "No hardcoded API tokens or private keys in source",
+          "passed": true,
+          "evidence": "No hardcoded secret pattern detected"
+        },
+        {
+          "token": "check:access-rules",
+          "description": "Database/access rules file present with default-deny fallback",
+          "passed": true,
+          "evidence": "Access rules file detected"
+        },
+        {
+          "token": "check:auth-for-user-data",
+          "description": "Apps displaying app/user data enforce an active verified authentication option",
+          "passed": true,
+          "evidence": "Protected by strict-auth-gate before displaying data"
+        },
+        {
+          "token": "check:signout-data-purge",
+          "description": "Sign-out tears down listeners and clears rendered app/user data",
+          "passed": false,
+          "evidence": "Sign-out listener teardown and state purge not detected"
+        },
+        {
+          "token": "check:live-security-headers",
+          "description": "Production responses expose HTTPS security headers (HSTS/CSP/XCTO)",
+          "passed": true,
+          "evidence": "Non-production stage (active-dev)"
+        }
+      ],
+      "recommendations": []
+    },
+    {
+      "slug": "data-schema-steward",
+      "name": "Data & Schema Steward",
+      "pillar": "data",
+      "version": "1.2.0",
+      "precedenceTier": 2,
+      "qaScore": 5,
+      "appCheckPassed": 4,
+      "appCheckTotal": 4,
+      "openDefectCount": 0,
+      "dismissalPct": 0,
+      "hasFailFixture": true,
+      "checks": [
+        {
+          "token": "check:schema-blueprint",
+          "description": "Structured schema/blueprint file committed at repo root",
+          "passed": true,
+          "evidence": "Schema blueprint file present"
+        },
+        {
+          "token": "check:manifest-lock",
+          "description": "kit.manifest.json tracks pinnedKitVersion and persona slugs",
+          "passed": true,
+          "evidence": "kit.manifest.json pinned"
+        },
+        {
+          "token": "check:no-drift-fields",
+          "description": "Persisted fields remain bounded with explicit type validation",
+          "passed": true,
+          "evidence": "Schema validation artifact present"
+        },
+        {
+          "token": "check:backup-rollback-plan",
+          "description": "Backup/export or non-destructive migration guard documented",
+          "passed": true,
+          "evidence": "Backup/rollback plan documented"
+        }
+      ],
+      "recommendations": []
+    },
+    {
+      "slug": "finops-quota-controller",
+      "name": "FinOps & Quota Controller",
+      "pillar": "finops",
+      "version": "1.0.0",
+      "precedenceTier": 3,
+      "qaScore": 4.4,
+      "appCheckPassed": 2,
+      "appCheckTotal": 3,
+      "openDefectCount": 0,
+      "dismissalPct": 0,
+      "hasFailFixture": true,
+      "checks": [
+        {
+          "token": "check:scaling-cost-caps",
+          "description": "Serverless max-instance and quota caps configured",
+          "passed": true,
+          "evidence": "Scaling and quota caps verified"
+        },
+        {
+          "token": "check:api-rate-budget",
+          "description": "Public and AI/LLM endpoints enforce rate/budget limits",
+          "passed": false,
+          "evidence": "Missing rate/timeout/budget guardrails"
+        },
+        {
+          "token": "check:dependency-freshness",
+          "description": "Dependencies pinned without known deprecated runtimes",
+          "passed": true,
+          "evidence": "Lockfile pinned with maintained dependencies"
+        }
+      ],
+      "recommendations": [
+        "App missed 1 FinOps & Quota Controller check(s): check:api-rate-budget."
+      ]
+    },
+    {
+      "slug": "reliability-build-engineer",
+      "name": "Reliability & Build Engineer",
+      "pillar": "ops",
+      "version": "1.1.0",
+      "precedenceTier": 3,
+      "qaScore": 4.7,
+      "appCheckPassed": 4,
+      "appCheckTotal": 5,
+      "openDefectCount": 0,
+      "dismissalPct": 0,
+      "hasFailFixture": true,
+      "checks": [
+        {
+          "token": "check:lockfile",
+          "description": "Lockfile present for reproducible installs",
+          "passed": true,
+          "evidence": "Dependency lockfile committed"
+        },
+        {
+          "token": "check:test-or-build-script",
+          "description": "Manifest declares build, test, or check scripts",
+          "passed": true,
+          "evidence": "Build/test script configured"
+        },
+        {
+          "token": "check:agents-router",
+          "description": "AGENTS.md router keeps startup context compact (< 4.5KB)",
+          "passed": true,
+          "evidence": "AGENTS.md present (2681 bytes)"
+        },
+        {
+          "token": "check:readme-runbook",
+          "description": "README.md explains architecture and verification steps",
+          "passed": false,
+          "evidence": "README.md missing"
+        },
+        {
+          "token": "check:live-health-probe",
+          "description": "Production /health endpoint reachable (or non-prod stage)",
+          "passed": true,
+          "evidence": "Build/check ready for pre-prod stage"
+        }
+      ],
+      "recommendations": []
+    },
+    {
+      "slug": "ux-accessibility-craftsman",
+      "name": "UX & Accessibility Craftsman",
+      "pillar": "ops",
+      "version": "1.2.0",
+      "precedenceTier": 4,
+      "qaScore": 4.6,
+      "appCheckPassed": 3,
+      "appCheckTotal": 4,
+      "openDefectCount": 0,
+      "dismissalPct": 0,
+      "hasFailFixture": true,
+      "checks": [
+        {
+          "token": "check:accessible-alerts",
+          "description": "Interactive views expose visible role=\"alert\" error states",
+          "passed": false,
+          "evidence": "Verify role=\"alert\" error banners"
+        },
+        {
+          "token": "check:semantic-labels",
+          "description": "Inputs have explicit labels and unique IDs for focus navigation",
+          "passed": true,
+          "evidence": "Semantic form labels configured"
+        },
+        {
+          "token": "check:responsive-layout",
+          "description": "Layout adapts smoothly from mobile to wide desktop viewports",
+          "passed": true,
+          "evidence": "Responsive layout expected"
+        },
+        {
+          "token": "check:empty-state-action",
+          "description": "Empty states guide users to a concrete first action",
+          "passed": true,
+          "evidence": "Guided onboarding artifacts found"
+        }
+      ],
+      "recommendations": []
+    }
+  ],
+  "improvementProposals": [
+    "App missed 1 FinOps & Quota Controller check(s): check:api-rate-budget."
+  ]
+}

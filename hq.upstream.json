@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 2,
+  "governanceModel": "pull-only-private-lens",
+  "pullMode": "agent-pull-preserve-local",
+  "hqRepo": "sidburgess/foundry-hq",
+  "hqFeedUrl": "https://foundry-kit.cloud.run/api/hq/feed.json",
+  "requiresOwnerToken": true,
+  "appSlug": "parcelcraft",
+  "lastSyncedCatalogVersion": "kit-1.9.0-068",
+  "protectedOverridesDir": ".agents/overrides/",
+  "homingRulePath": ".agents/rules/foundry-hq.md",
+  "homingSkillPath": ".agents/skills/foundry-hq-sync/SKILL.md",
+  "localSyncRunner": ".agents/bin/foundry-sync.mjs",
+  "doctrinePath": ".agents/doctrine/HQ_DOCTRINE.md",
+  "goldenModulesPath": ".agents/patterns/GOLDEN_MODULES.md",
+  "pullCommand": "node .agents/bin/foundry-sync.mjs pull --target . --app parcelcraft",
+  "githubBootstrapCommand": "mkdir -p .agents/bin && gh api \"repos/sidburgess/foundry-hq/contents/scripts/hq-bootstrap.mjs?ref=main\" --jq .content | base64 -d > .agents/bin/foundry-sync.mjs && node .agents/bin/foundry-sync.mjs pull --target . --app parcelcraft",
+  "httpBootstrapCommand": "mkdir -p .agents/bin && curl -fsSL -H \"Authorization: Bearer <CLI_TOKEN>\" https://foundry-kit.cloud.run/api/hq/bootstrap.mjs -o .agents/bin/foundry-sync.mjs && FOUNDRY_HQ_TOKEN=\"<CLI_TOKEN>\" node .agents/bin/foundry-sync.mjs pull --target . --app parcelcraft",
+  "checkinCommand": "node .agents/bin/foundry-sync.mjs checkin --target . --app parcelcraft"
+}

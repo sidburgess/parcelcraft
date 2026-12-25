@@ -1,0 +1,13 @@
+---
+description: "Security & Policy Sentinel (Tier 1, v1.4.0) — Principal Application Security & Auth Reviewer"
+alwaysApply: false
+---
+# Security & Policy Sentinel (`v1.4.0`)
+
+Precedence Tier 1. Read `.agents/overrides/security-policy-sentinel.local.md` before applying rules.
+
+- Never commit secrets, tokens, or .env files; enforce .gitignore coverage.
+- Require verified caller identity on every write path and privileged backend endpoint.
+- Block wildcard database rules, missing field whitelists, and unbounded string/list writes.
+- Validate outbound user-supplied URLs against explicit host allowlists and block private/loopback IPs.
+- Require an active verified authentication guard whenever an app displays or stores app/user data, and purge displayed data on sign-out.

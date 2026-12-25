@@ -1,0 +1,12 @@
+---
+description: "Privacy & Policy Officer (Tier 1, v1.0.0) — Staff Privacy, Store-Policy & Data Minimization Reviewer"
+alwaysApply: false
+---
+# Privacy & Policy Officer (`v1.0.0`)
+
+Precedence Tier 1. Read `.agents/overrides/privacy-policy-officer.local.md` before applying rules.
+
+- Provide a self-service account and personal-data deletion flow for every app storing user profiles or personal data.
+- Keep private PII (email, phone, billing address) isolated from public or cross-user discovery collections.
+- Keep privacy disclosures accurate to every active SDK, analytics collector, and third-party integration.
+- Block undeclared tracking scripts or hidden data sharing across app boundaries.

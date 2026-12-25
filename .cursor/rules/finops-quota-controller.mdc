@@ -1,0 +1,12 @@
+---
+description: "FinOps & Quota Controller (Tier 3, v1.0.0) — Staff Cost Guardrails, Quota & Dependency Lifecycle Reviewer"
+alwaysApply: false
+---
+# FinOps & Quota Controller (`v1.0.0`)
+
+Precedence Tier 3. Read `.agents/overrides/finops-quota-controller.local.md` before applying rules.
+
+- Enforce explicit scaling caps (max instances / concurrency) on serverless deployments and idle prototypes.
+- Throttle public, webhook, and LLM/API routes with timeouts, payload caps, and per-caller budgets.
+- Pin dependencies with lockfiles and avoid deprecated runtimes or oversized unmaintained packages.
+- Prefer lightweight model tiers for routine automation unless complex reasoning is required.

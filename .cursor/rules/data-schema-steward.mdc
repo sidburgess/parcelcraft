@@ -1,0 +1,12 @@
+---
+description: "Data & Schema Steward (Tier 2, v1.2.0) — Staff Data Modeling, Integrity & Backup Architect"
+alwaysApply: false
+---
+# Data & Schema Steward (`v1.2.0`)
+
+Precedence Tier 2. Read `.agents/overrides/data-schema-steward.local.md` before applying rules.
+
+- Document every persisted entity in a blueprint/schema file before wiring storage.
+- Mirror maxLength, enum, and required fields identically across client, server, and rules.
+- Keep ownership and creation timestamps immutable after initial document creation.
+- Maintain a documented backup/export or non-destructive migration & rollback plan before changing production schemas.

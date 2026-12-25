@@ -1,34 +1,31 @@
-# ParcelCraft — Agent & Developer Guide
+# AGENTS.md — ParcelCraft
 
-ParcelCraft is an offline-first, cross-property 3D land modeling, utility mapping, and renovation planning desktop studio (Tauri v2 + Rust + SQLite + single-file WebGL frontend).
+> Synced from Foundry HQ (`kit-1.9.0-068`, stage: `active-dev`). Pull-only private upstream (`sidburgess/foundry-hq` · `https://foundry-kit.cloud.run`).
+> Never overwrite `.agents/overrides/*.local.md`. Activate `foundry-hq-sync` to pull updates or report QA.
 
-## Architecture Map
-- `app-src/`: Modular frontend JS/HTML sources (strict load order in `scripts/build-web.mjs`).
-- `scripts/build-web.mjs`: Bundles `dist/index.html`, validates every `getElementById("...")` against `shell_template.html`, and enforces the **Zero-Hardcoded-Property Guard**.
-- `scripts/test-frontend.mjs`: Automated Node test suite (`118+` groups).
-- `src-tauri/`: Rust backend (SQLite workspace DB, backups, EXIF parser, loopback-only local AI client, signed Tauri updater).
+## Homing Beacon & Sync
+- Rule: `.agents/rules/foundry-hq.md` · Skill: `.agents/skills/foundry-hq-sync/SKILL.md` · Config: `hq.upstream.json`
+- Pull: `node .agents/bin/foundry-sync.mjs pull --target . --app parcelcraft`
+- Check-in: `node .agents/bin/foundry-sync.mjs checkin --target . --app parcelcraft`
+- Vault: `.agents/doctrine/HQ_DOCTRINE.md` · `.agents/patterns/GOLDEN_MODULES.md`
 
-## Non-Negotiable Quality Standards
-1. **Zero Hardcoded Property Data:** Never commit personal names, street addresses, counties, parcel IDs, vendor names, or legacy alias wording into `app-src/`, `src-tauri/`, `scripts/`, or `dist/`.
-2. **Light Mode Default & WCAG-AA Contrast:** `<html lang="en" class="light">` is the default first paint. Always use semantic CSS variables (`--background`, `--card`, `--foreground`, `--border`, `--accent-sky`, `--accent-green`, `--accent-amber`, `--accent-red`).
-3. **Clean UI & Orientation Rules:**
-   - Single-purpose workspace tabs (no combined `&` labels).
-   - Direct numeric inputs for budgets/currencies (no clamped sliders).
-   - Stacked `<label>` above full-width controls; symmetric vertical padding on `<select>` / `<input>` (never fixed `height` + `padding: 0`).
-   - Top-bar controls stay exact `30px` tall, single-line, custom `.tb-dd-*` dropdown popovers (no native OS tooltips on menus), and `<= 1024px` right edge at `1024×768`.
-   - Left navigation rail maintains exactly 8 buttons.
-4. **Deterministic Geometry First:** Never let AI guess bearings, dimensions, or engineering math. AI may transcribe text from photos; deterministic parsers/calculators generate the geometry.
-5. **Durable Design System:** Follow [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) for all 3-theme tokens (`--primary-text` vs `--primary`, `--pc-focus-ring`, `--on-accent-green`, `--danger`/`--danger-foreground`), nested-page primitives, typography floors (`>= 12px`), keyboard invariants, and automated WCAG AA contrast checks.
-6. **Human Product Intent & Pixel Purpose:** Every pixel must earn its place based on real human workflow and frequency of use. Put primary focus on the screen's actual job-to-be-done; never reflexively stamp low-frequency utility buttons (like `Export`) into primary headers where users rarely export, and never hide high-frequency tools just to hide things — place controls where people naturally expect them.
+## Authentication & Data-Exposure Contract
+- **Displays App/User Data:** `true` · **Auth Option:** `strict-auth-gate`
+- **Guardrail Pattern:** `.agents/patterns/auth-data-guard.md`
 
-## Standard Commands (Windows PowerShell 5.1)
-```powershell
-$env:PATH = "$env:USERPROFILE\.cargo\bin;C:\Program Files\nodejs;C:\Program Files\Git\cmd;" + $env:PATH
-npm.cmd run build:web
-npm.cmd test
-cargo test --manifest-path src-tauri\Cargo.toml --quiet
-```
+## Conflict Arbitration (Highest Precedence Wins)
+1. **Security & Compliance** — Auth boundaries, privacy/deletion rules, secrets hygiene, and data access controls always override lower tiers.
+2. **Data Integrity & Schema** — Validated models, immutable ownership fields, backup/rollback safety, and persistence contracts.
+3. **Architecture, Ops & FinOps** — Deterministic builds, live health checks, scaling/cost caps, rate limits, and dependency freshness.
+4. **Accessibility & Core UX** — WCAG focus/contrast, visible error banners, responsive layouts, and plain-language copy.
+5. **Growth & Lifecycle** — Onboarding clarity, activation loops, empty-state guidance, and retention polish.
 
-## Relevant Workspace Skills
-- `.agents/skills/parcelcraft-scrum/SKILL.md`: Pull/triage private ERs & sprint stories (when local admin path is configured).
-- `.agents/skills/parcelcraft-release/SKILL.md`: End-to-end verification, signed Windows installer build, smoke test, and GitHub release push.
+## Persona Expert Router & Workflow Handoffs
+| Tier | Pillar | Expert | Ver | Skill | Local Override |
+| ---: | :--- | :--- | :--- | :--- | :--- |
+| 1 | privacy | Privacy & Policy Officer | `v1.0.0` | `.agents/skills/privacy-policy-officer/SKILL.md` | `.agents/overrides/privacy-policy-officer.local.md` |
+| 1 | security | Security & Policy Sentinel | `v1.4.0` | `.agents/skills/security-policy-sentinel/SKILL.md` | `.agents/overrides/security-policy-sentinel.local.md` |
+| 2 | data | Data & Schema Steward | `v1.2.0` | `.agents/skills/data-schema-steward/SKILL.md` | `.agents/overrides/data-schema-steward.local.md` |
+| 3 | finops | FinOps & Quota Controller | `v1.0.0` | `.agents/skills/finops-quota-controller/SKILL.md` | `.agents/overrides/finops-quota-controller.local.md` |
+| 3 | ops | Reliability & Build Engineer | `v1.1.0` | `.agents/skills/reliability-build-engineer/SKILL.md` | `.agents/overrides/reliability-build-engineer.local.md` |
+| 4 | ops | UX & Accessibility Craftsman | `v1.2.0` | `.agents/skills/ux-accessibility-craftsman/SKILL.md` | `.agents/overrides/ux-accessibility-craftsman.local.md` |
