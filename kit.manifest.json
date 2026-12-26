@@ -9,7 +9,7 @@
     "web",
     "api"
   ],
-  "generatedAt": "2026-12-25T23:30:09.664Z",
+  "generatedAt": "2026-12-26T01:30:38.168Z",
   "governanceModel": "pull-only-private-lens",
   "overrideStrategy": "preserve-local-only",
   "overrideDirectory": ".agents/overrides/",

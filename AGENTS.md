@@ -33,3 +33,4 @@
 ## ParcelCraft Domain & Design Router
 - Design System: [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) · Domain Guide: `.agents/rules/parcelcraft-guide.md`
 - Workspace Skills: `.agents/skills/parcelcraft-scrum/SKILL.md` · `.agents/skills/parcelcraft-release/SKILL.md`
+
