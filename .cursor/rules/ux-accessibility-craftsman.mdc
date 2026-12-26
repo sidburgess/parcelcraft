@@ -1,8 +1,8 @@
 ---
-description: "UX & Accessibility Craftsman (Tier 4, v1.2.0) — Principal Product Designer, WCAG 2.2 & Onboarding Auditor"
+description: "UX & Accessibility Craftsman (Tier 4, v1.3.0) — Principal Product Designer, WCAG 2.2 & Onboarding Auditor"
 alwaysApply: false
 ---
-# UX & Accessibility Craftsman (`v1.2.0`)
+# UX & Accessibility Craftsman (`v1.3.0`)
 
 Precedence Tier 4. Read `.agents/overrides/ux-accessibility-craftsman.local.md` before applying rules.
 
@@ -10,3 +10,4 @@ Precedence Tier 4. Read `.agents/overrides/ux-accessibility-craftsman.local.md` 
 - Provide clear accessible sign-in recovery (role="alert" guidance and standalone link fallback) whenever popups or embedded views are blocked.
 - Maintain single <h1> hierarchy, semantic landmarks, labeled inputs, and >= 4.5:1 contrast.
 - Pair every empty list with a concrete next action and avoid horizontal overflow on mobile viewports.
+- Eliminate manual file-download and clipboard-JSON shuttling whenever direct Git automation can commit .agents/hq-checkin.json automatically.

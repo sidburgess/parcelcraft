@@ -1,8 +1,8 @@
 ---
-description: "Reliability & Build Engineer (Tier 3, v1.1.0) — Staff Release, CI & Live Runtime Reliability Engineer"
+description: "Reliability & Build Engineer (Tier 3, v1.2.0) — Staff Release, CI & Live Runtime Reliability Engineer"
 alwaysApply: false
 ---
-# Reliability & Build Engineer (`v1.1.0`)
+# Reliability & Build Engineer (`v1.2.0`)
 
 Precedence Tier 3. Read `.agents/overrides/reliability-build-engineer.local.md` before applying rules.
 
@@ -10,3 +10,4 @@ Precedence Tier 3. Read `.agents/overrides/reliability-build-engineer.local.md` 
 - Provide runnable build, syntax-check, or test scripts plus a /api/health endpoint for deployed services.
 - Keep root AGENTS.md concise (< 4.5KB) as a router; move detailed checklists into on-demand skills and pull docs.
 - Document local setup, pull-from-HQ sync, and audit steps in README.md with zero stale placeholders.
+- Use cross-platform Node.js and Git commands that run identically on Windows, macOS, and Linux, auto-detect repo identity instead of shipping my-app placeholders, and verify on 1 canary repo before fleet rollout.

@@ -1,8 +1,8 @@
 ---
-description: "Data & Schema Steward (Tier 2, v1.2.0) — Staff Data Modeling, Integrity & Backup Architect"
+description: "Data & Schema Steward (Tier 2, v1.3.0) — Staff Data Modeling, Integrity & Backup Architect"
 alwaysApply: false
 ---
-# Data & Schema Steward (`v1.2.0`)
+# Data & Schema Steward (`v1.3.0`)
 
 Precedence Tier 2. Read `.agents/overrides/data-schema-steward.local.md` before applying rules.
 
@@ -10,3 +10,4 @@ Precedence Tier 2. Read `.agents/overrides/data-schema-steward.local.md` before 
 - Mirror maxLength, enum, and required fields identically across client, server, and rules.
 - Keep ownership and creation timestamps immutable after initial document creation.
 - Maintain a documented backup/export or non-destructive migration & rollback plan before changing production schemas.
+- Never destructively overwrite pre-existing non-HQ AGENTS.md or CLAUDE.md files or alter an existing git remote visibility; archive pre-existing project rules into .agents/rules/<slug>-standards.md first.

@@ -3,6 +3,7 @@
 // scripts/hq-bootstrap-src.mjs
 import fsSync from "node:fs";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 
@@ -36,7 +37,14 @@ var DEFAULT_DOCTRINES = [
     category: "architecture",
     enforcement: "mandatory",
     principle: "App repositories own their code and .agents/overrides/*.local.md nuance. Agents working inside each app pull updated base standards from HQ instead of HQ pushing blind commits.",
-    codeOrRuleSnippet: "npm run kit -- pull --hq https://foundry-kit.cloud.run --token <CLI_TOKEN> --target ."
+    codeOrRuleSnippet: "node .agents/bin/foundry-sync.mjs pull --target ."
+  },
+  {
+    title: "Pre-Recommendation Persona Council Gate",
+    category: "architecture",
+    enforcement: "mandatory",
+    principle: "Before recommending any architecture, workflow, or multi-repo rollout, actively consult the relevant Tier 1-4 persona skills via lookup_skills and verify cross-platform commands, non-destructive file/remote handling, zero stale placeholders, and 1-app canary testing.",
+    codeOrRuleSnippet: "Consult Tier 1-4 SKILL.md -> check placeholders & OS portability -> test 1 canary first"
   },
   {
     title: "Authenticated Data Display Standard",
@@ -80,7 +88,7 @@ var FOUNDATIONAL_PERSONAS = [
     slug: "security-policy-sentinel",
     roleTitle: "Principal Application Security & Auth Reviewer",
     precedenceTier: 1,
-    version: "1.4.0",
+    version: "1.5.0",
     handoffPhase: "Pre-Deploy Gate",
     handoffArtifact: "Security sign-off, header probe & access-control rule score (>= 4/5)",
     summary: "Audits identity checks, database access rules, secret handling, live security headers, and SSRF boundaries before any code ships.",
@@ -90,7 +98,8 @@ var FOUNDATIONAL_PERSONAS = [
       "Require verified caller identity on every write path and privileged backend endpoint.",
       "Block wildcard database rules, missing field whitelists, and unbounded string/list writes.",
       "Validate outbound user-supplied URLs against explicit host allowlists and block private/loopback IPs.",
-      "Require an active verified authentication guard whenever an app displays or stores app/user data, and purge displayed data on sign-out."
+      "Require an active verified authentication guard whenever an app displays or stores app/user data, and purge displayed data on sign-out.",
+      "Prefer version-controlled Git transport over raw bearer tokens pasted into chat prompts or shell commands, and never write temporary tokens to tracked files."
     ],
     auditChecks: [
       "check:gitignore-env | .gitignore covers .env* and credential files",
@@ -104,6 +113,7 @@ var FOUNDATIONAL_PERSONAS = [
       "FAIL|Reject PR committing raw .env file or unverified JWT decode in API route",
       "FAIL|Block database rule allowing unauthenticated writes or missing ownerId check",
       "FAIL|Display or query app/user data when authOption is none or before caller identity is verified",
+      "FAIL|Embed raw bearer token in a tracked config file or multi-repo shell snippet when Git transport is available",
       "PASS|Allow read-only public endpoint with bounded query params and no secret leakage"
     ],
     lastQaScore: 4.9,
@@ -145,7 +155,7 @@ var FOUNDATIONAL_PERSONAS = [
     slug: "data-schema-steward",
     roleTitle: "Staff Data Modeling, Integrity & Backup Architect",
     precedenceTier: 2,
-    version: "1.2.0",
+    version: "1.3.0",
     handoffPhase: "Design & Architecture",
     handoffArtifact: "Versioned schema blueprint with field bounds & backup/rollback plan",
     summary: "Keeps schemas flat, deterministic, backed up, and synchronized across client validation, backend contracts, and access rules.",
@@ -154,7 +164,8 @@ var FOUNDATIONAL_PERSONAS = [
       "Document every persisted entity in a blueprint/schema file before wiring storage.",
       "Mirror maxLength, enum, and required fields identically across client, server, and rules.",
       "Keep ownership and creation timestamps immutable after initial document creation.",
-      "Maintain a documented backup/export or non-destructive migration & rollback plan before changing production schemas."
+      "Maintain a documented backup/export or non-destructive migration & rollback plan before changing production schemas.",
+      "Never destructively overwrite pre-existing non-HQ AGENTS.md or CLAUDE.md files or alter an existing git remote visibility; archive pre-existing project rules into .agents/rules/<slug>-standards.md first."
     ],
     auditChecks: [
       "check:schema-blueprint | Structured schema/blueprint file committed at repo root",
@@ -165,6 +176,7 @@ var FOUNDATIONAL_PERSONAS = [
     goldenCases: [
       "FAIL|Reject update handler permitting mutation of ownerId or createdAt fields",
       "FAIL|Flag destructive schema migration without backup or rollback instructions",
+      "FAIL|Overwrite an existing custom AGENTS.md or change a public release remote without archiving prior rules",
       "PASS|Approve flat top-level entity with validated enums and bounded string arrays"
     ],
     lastQaScore: 4.7,
@@ -176,7 +188,7 @@ var FOUNDATIONAL_PERSONAS = [
     slug: "reliability-build-engineer",
     roleTitle: "Staff Release, CI & Live Runtime Reliability Engineer",
     precedenceTier: 3,
-    version: "1.1.0",
+    version: "1.2.0",
     handoffPhase: "Implementation & Verification",
     handoffArtifact: "Green build/check report, lockfile check & live health verification",
     summary: "Ensures every repository reproduces cleanly, surfaces live runtime health signals, and ships with compact pull-ready HQ routers.",
@@ -185,7 +197,8 @@ var FOUNDATIONAL_PERSONAS = [
       "Commit a deterministic dependency lockfile alongside package manifests.",
       "Provide runnable build, syntax-check, or test scripts plus a /api/health endpoint for deployed services.",
       "Keep root AGENTS.md concise (< 4.5KB) as a router; move detailed checklists into on-demand skills and pull docs.",
-      "Document local setup, pull-from-HQ sync, and audit steps in README.md with zero stale placeholders."
+      "Document local setup, pull-from-HQ sync, and audit steps in README.md with zero stale placeholders.",
+      "Use cross-platform Node.js and Git commands that run identically on Windows, macOS, and Linux, auto-detect repo identity instead of shipping my-app placeholders, and verify on 1 canary repo before fleet rollout."
     ],
     auditChecks: [
       "check:lockfile | Lockfile present for reproducible installs",
@@ -197,6 +210,7 @@ var FOUNDATIONAL_PERSONAS = [
     goldenCases: [
       "FAIL|Flag service repository missing lockfile and build/health verification scripts",
       "FAIL|Warn when root AGENTS.md exceeds progressive-disclosure context budget (> 4.5KB)",
+      "FAIL|Ship POSIX-only shell commands or literal my-app placeholder across multiple repos before canary verification",
       "PASS|Approve compact AGENTS.md router linking per-persona SKILL.md modules"
     ],
     lastQaScore: 4.6,
@@ -238,7 +252,7 @@ var FOUNDATIONAL_PERSONAS = [
     slug: "ux-accessibility-craftsman",
     roleTitle: "Principal Product Designer, WCAG 2.2 & Onboarding Auditor",
     precedenceTier: 4,
-    version: "1.2.0",
+    version: "1.3.0",
     handoffPhase: "UI & QA Review",
     handoffArtifact: "Responsive layout, keyboard/ARIA verification, and error-banner audit",
     summary: "Protects clarity, optical balance, keyboard navigation, contrast, empty-state guidance, and actionable sign-in/error recovery.",
@@ -247,7 +261,8 @@ var FOUNDATIONAL_PERSONAS = [
       'Render actionable errors inside visible role="alert" banners with a clear next step.',
       'Provide clear accessible sign-in recovery (role="alert" guidance and standalone link fallback) whenever popups or embedded views are blocked.',
       "Maintain single <h1> hierarchy, semantic landmarks, labeled inputs, and >= 4.5:1 contrast.",
-      "Pair every empty list with a concrete next action and avoid horizontal overflow on mobile viewports."
+      "Pair every empty list with a concrete next action and avoid horizontal overflow on mobile viewports.",
+      "Eliminate manual file-download and clipboard-JSON shuttling whenever direct Git automation can commit .agents/hq-checkin.json automatically."
     ],
     auditChecks: [
       'check:accessible-alerts | Interactive views expose visible role="alert" error states',
@@ -258,6 +273,7 @@ var FOUNDATIONAL_PERSONAS = [
     goldenCases: [
       "FAIL|Reject icon-only submit buttons lacking accessible aria-label or visible text",
       'FAIL|Flag empty catch block swallowing save failure instead of rendering role="alert"',
+      "FAIL|Require human copy-paste of JSON audit receipts across chats instead of writing .agents/hq-checkin.json for Git push",
       "PASS|Approve labeled form with inline status feedback and keyboard focus ring"
     ],
     lastQaScore: 4.6,
@@ -443,57 +459,58 @@ function buildHomingRuleDoc(targetApp, kitVersion, hqRepo, baseOrigin) {
   return [
     "---",
     "trigger: always_on",
-    "description: Foundry HQ upstream pull-only governance, local override protection, and check-in protocol.",
+    "description: Foundry HQ upstream pull-only governance, pre-decision persona gate, override protection, and Git-direct check-in protocol.",
     "---",
     `# Foundry HQ Governance (${targetApp.name})`,
     "",
     `This project pulls versioned persona rules, HQ doctrine, and Golden Modules from **Foundry HQ** (\`${kitVersion}\`, pull-only \u2014 HQ never pushes commits here):`,
-    `- **Private GitHub Hub (Zero-Token via \`gh\` or attached Project Resource):** \`${hqRepo}\``,
+    `- **Private GitHub Hub (Primary, Cross-Platform via \`git\` or \`gh\`):** \`${hqRepo}\``,
     `- **Private Web Command Center (Token-Gated):** \`${baseOrigin}\``,
+    "- **Pre-Decision Persona Gate:** Before proposing architectures, workflows, or rollouts, consult the active Tier 1-4 persona skills in `.agents/skills/*/SKILL.md` and enforce Tier 1 precedence.",
     "- **Startup Router & Precedence:** Follow `AGENTS.md`, `.agents/doctrine/HQ_DOCTRINE.md`, and `.agents/patterns/GOLDEN_MODULES.md`. Tier 1 (Security & Compliance) always wins conflicts.",
-    "- **Protected Local Overrides:** NEVER overwrite `.agents/overrides/*.local.md` during an upstream pull.",
-    `- **How to Sync or Check In:** Activate the \`foundry-hq-sync\` skill (\`.agents/skills/foundry-hq-sync/SKILL.md\`) and run \`node .agents/bin/foundry-sync.mjs pull --target . --app ${targetApp.slug}\` or \`checkin\`.`
+    "- **Protected Local State:** NEVER overwrite `.agents/overrides/*.local.md`, pre-existing archived rule files in `.agents/rules/`, or an existing git `origin` visibility.",
+    `- **How to Sync or Check In:** Activate the \`foundry-hq-sync\` skill (\`.agents/skills/foundry-hq-sync/SKILL.md\`) and run \`node .agents/bin/foundry-sync.mjs pull --target .\` (writes UTF-8 \`.agents/hq-checkin.json\` ready to commit and push to GitHub).`
   ].join("\n") + "\n";
 }
 function buildHomingSkillDoc(targetApp, kitVersion, hqRepo, baseOrigin) {
-  const ghBootstrap = `mkdir -p .agents/bin && gh api "repos/${hqRepo}/contents/scripts/hq-bootstrap.mjs?ref=main" --jq .content | base64 -d > .agents/bin/foundry-sync.mjs && node .agents/bin/foundry-sync.mjs pull --target . --app ${targetApp.slug}`;
-  const httpBootstrap = `mkdir -p .agents/bin && curl -fsSL -H "Authorization: Bearer $FOUNDRY_HQ_TOKEN" ${baseOrigin}/api/hq/bootstrap.mjs -o .agents/bin/foundry-sync.mjs && node .agents/bin/foundry-sync.mjs pull --target . --app ${targetApp.slug}`;
+  const crossPlatformGitPull = `node -e "const fs=require('fs'),os=require('os'),p=require('path'),cp=require('child_process'),t=fs.mkdtempSync(p.join(os.tmpdir(),'fhq-'));try{cp.execFileSync('git',['clone','--depth','1','https://github.com/${hqRepo}.git',t],{stdio:'inherit'});cp.execFileSync(process.execPath,[p.join(t,'scripts','hq-bootstrap.mjs'),'pull','--target','.'],{stdio:'inherit'});}finally{fs.rmSync(t,{recursive:true,force:true});}"`;
+  const crossPlatformHttpPull = `node -e "const fs=require('fs'),os=require('os'),p=require('path'),cp=require('child_process');(async()=>{const tok=process.env.FOUNDRY_HQ_TOKEN||'';if(!tok)throw new Error('Set FOUNDRY_HQ_TOKEN env var');const r=await fetch('${baseOrigin}/api/hq/bootstrap.mjs',{headers:{Authorization:'Bearer '+tok}});if(!r.ok)throw new Error('HTTP '+r.status);const dir=fs.mkdtempSync(p.join(os.tmpdir(),'fhq-')),f=p.join(dir,'hq-bootstrap.mjs');try{fs.writeFileSync(f,await r.text(),'utf8');cp.execFileSync(process.execPath,[f,'pull','--target','.'],{stdio:'inherit',env:{...process.env,FOUNDRY_HQ_TOKEN:tok}});}finally{fs.rmSync(dir,{recursive:true,force:true});}})().catch(e=>{console.error(e.message);process.exit(1);});"`;
   return [
     "---",
     "name: foundry-hq-sync",
-    "description: Sync upstream Foundry HQ personas, doctrine, and Golden Modules while preserving .local.md overrides, and generate a source-free QA check-in receipt.",
+    "description: Sync upstream Foundry HQ personas, doctrine, and Golden Modules cross-platform while preserving .local.md overrides and pre-existing AGENTS.md rules, and write UTF-8 .agents/hq-checkin.json.",
     "---",
     `# Foundry HQ Sync & Check-In (${targetApp.name})`,
     "",
     `Current pinned catalog: \`${kitVersion}\` \xB7 Private hub: \`${hqRepo}\` \xB7 Web HQ: \`${baseOrigin}\``,
     "",
-    "## Step 1 \u2014 Pull Upstream Standards (Pick First Available Channel)",
+    "## Step 1 \u2014 Pull Upstream Standards (Cross-Platform: Windows / macOS / Linux)",
     "",
-    "1. **Local installed runner** (auto-checks attached `/home/antigravity/sidburgess/foundry-hq`, then `gh api`, then `$FOUNDRY_HQ_TOKEN`):",
-    "   ```bash",
-    `   node .agents/bin/foundry-sync.mjs pull --target . --app ${targetApp.slug}`,
+    "1. **Local installed runner** (auto-checks attached HQ dir, `gh api`, plain `git clone --depth 1`, then `FOUNDRY_HQ_TOKEN`; writes `.agents/hq-checkin.json` automatically):",
+    "   ```text",
+    "   node .agents/bin/foundry-sync.mjs pull --target .",
     "   ```",
     "",
-    "2. **Refresh runner directly from private GitHub** (zero manual tokens whenever `gh` is connected):",
-    "   ```bash",
-    `   ${ghBootstrap}`,
+    "2. **Refresh directly from private GitHub via plain Git + Node** (zero manual tokens, zero `gh` required):",
+    "   ```text",
+    `   ${crossPlatformGitPull}`,
     "   ```",
     "",
-    "3. **Refresh runner via HTTPS + 1h Owner Token** (standalone unattached chats or Replit; pass token via env var only):",
-    "   ```bash",
-    `   ${httpBootstrap}`,
+    "3. **Isolated cloud sandbox fallback via HTTPS + `FOUNDRY_HQ_TOKEN`** (never write the token to disk):",
+    "   ```text",
+    `   ${crossPlatformHttpPull}`,
     "   ```",
     "",
-    "## Step 2 \u2014 Emit a Source-Code-Free Check-In Receipt",
-    "Run the local runner to print a `foundry-hq-checkin-v1` JSON receipt containing only boolean signals and scores (zero source code), then paste it into **Role QA & Audits** in Foundry HQ:",
-    "```bash",
-    `node .agents/bin/foundry-sync.mjs checkin --target . --app ${targetApp.slug}`,
-    "```",
+    "## Step 2 \u2014 Commit & Push Directly to GitHub",
+    "- `pull` automatically writes UTF-8 `.agents/hq-checkin.json` containing only boolean signals and scores (zero source code).",
+    "- If a git `origin` remote already exists, keep its current repository and public/private visibility untouched and commit & push `AGENTS.md`, `CLAUDE.md`, `hq.upstream.json`, `kit.manifest.json`, `.agents/`, and `.cursor/` (excluding gitignored files or secrets).",
+    "- Only create a new **private** GitHub repository if no git remote exists yet.",
     "",
     "## Guardrails",
-    "- NEVER overwrite or delete `.agents/overrides/*.local.md`.",
+    "- Consult `.agents/skills/*/SKILL.md` before proposing architectures or multi-file workflows.",
+    "- NEVER overwrite or delete `.agents/overrides/*.local.md` or archived `.agents/rules/*-standards.md` files.",
     "- NEVER commit `FOUNDRY_HQ_TOKEN` or any bearer ID token to git, docs, or `.env` files.",
-    "- Re-run `checkin` after fixing any Tier-1 auth/security or build findings."
+    "- Re-run `node .agents/bin/foundry-sync.mjs checkin --target . --write` after fixing any Tier-1 auth/security or build findings."
   ].join("\n") + "\n";
 }
 function compileKitArtifacts(app = {}, allPersonas = [], doctrines = DEFAULT_DOCTRINES, hqFeedUrl = "", options = {}) {
@@ -521,8 +538,8 @@ function compileKitArtifacts(app = {}, allPersonas = [], doctrines = DEFAULT_DOC
   const kitVersion = computeKitCatalogVersion(personas);
   const overridesMap = parseLocalOverridesByPersona(targetApp.localOverridesText);
   const generatedAt = (/* @__PURE__ */ new Date()).toISOString();
-  const githubBootstrapCommand = `mkdir -p .agents/bin && gh api "repos/${hqRepo}/contents/scripts/hq-bootstrap.mjs?ref=main" --jq .content | base64 -d > .agents/bin/foundry-sync.mjs && node .agents/bin/foundry-sync.mjs pull --target . --app ${targetApp.slug}`;
-  const httpBootstrapCommand = `mkdir -p .agents/bin && curl -fsSL -H "Authorization: Bearer <CLI_TOKEN>" ${baseOrigin}/api/hq/bootstrap.mjs -o .agents/bin/foundry-sync.mjs && FOUNDRY_HQ_TOKEN="<CLI_TOKEN>" node .agents/bin/foundry-sync.mjs pull --target . --app ${targetApp.slug}`;
+  const githubBootstrapCommand = `node -e "const fs=require('fs'),os=require('os'),p=require('path'),cp=require('child_process'),t=fs.mkdtempSync(p.join(os.tmpdir(),'fhq-'));try{cp.execFileSync('git',['clone','--depth','1','https://github.com/${hqRepo}.git',t],{stdio:'inherit'});cp.execFileSync(process.execPath,[p.join(t,'scripts','hq-bootstrap.mjs'),'pull','--target','.'],{stdio:'inherit'});}finally{fs.rmSync(t,{recursive:true,force:true});}"`;
+  const httpBootstrapCommand = `node -e "const fs=require('fs'),os=require('os'),p=require('path'),cp=require('child_process');(async()=>{const tok=process.env.FOUNDRY_HQ_TOKEN||'';if(!tok)throw new Error('Set FOUNDRY_HQ_TOKEN env var');const r=await fetch('${baseOrigin}/api/hq/bootstrap.mjs',{headers:{Authorization:'Bearer '+tok}});if(!r.ok)throw new Error('HTTP '+r.status);const dir=fs.mkdtempSync(p.join(os.tmpdir(),'fhq-')),f=p.join(dir,'hq-bootstrap.mjs');try{fs.writeFileSync(f,await r.text(),'utf8');cp.execFileSync(process.execPath,[f,'pull','--target','.'],{stdio:'inherit',env:{...process.env,FOUNDRY_HQ_TOKEN:tok}});}finally{fs.rmSync(dir,{recursive:true,force:true});}})().catch(e=>{console.error(e.message);process.exit(1);});"`;
   const upstreamConfig = {
     schemaVersion: 2,
     governanceModel: "pull-only-private-lens",
@@ -536,12 +553,13 @@ function compileKitArtifacts(app = {}, allPersonas = [], doctrines = DEFAULT_DOC
     homingRulePath: ".agents/rules/foundry-hq.md",
     homingSkillPath: ".agents/skills/foundry-hq-sync/SKILL.md",
     localSyncRunner: ".agents/bin/foundry-sync.mjs",
+    checkinReceiptPath: ".agents/hq-checkin.json",
     doctrinePath: ".agents/doctrine/HQ_DOCTRINE.md",
     goldenModulesPath: ".agents/patterns/GOLDEN_MODULES.md",
-    pullCommand: `node .agents/bin/foundry-sync.mjs pull --target . --app ${targetApp.slug}`,
+    pullCommand: "node .agents/bin/foundry-sync.mjs pull --target .",
     githubBootstrapCommand,
     httpBootstrapCommand,
-    checkinCommand: `node .agents/bin/foundry-sync.mjs checkin --target . --app ${targetApp.slug}`
+    checkinCommand: "node .agents/bin/foundry-sync.mjs checkin --target . --write"
   };
   const manifest = {
     schemaVersion: 2,
@@ -1043,6 +1061,25 @@ async function readJsonIfExists(filePath) {
 function isValidCatalog(data) {
   return Boolean(data && Array.isArray(data.personas) && data.personas.length > 0);
 }
+function detectGitOriginInfo(targetDir) {
+  try {
+    const remoteUrl = execFileSync("git", ["config", "--get", "remote.origin.url"], {
+      cwd: targetDir,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 3e3
+    }).trim();
+    if (!remoteUrl) return { remoteUrl: "", repoName: "" };
+    const cleaned = remoteUrl.replace(/\.git$/i, "").replace(/\/+$/, "");
+    const m = cleaned.match(/[/:]([^/:]+)$/);
+    return {
+      remoteUrl,
+      repoName: m ? m[1] : ""
+    };
+  } catch {
+    return { remoteUrl: "", repoName: "" };
+  }
+}
 async function resolveUpstreamCatalog({ hqDir, hqRepo, hqOrigin, token }) {
   const candidateDirs = [
     hqDir,
@@ -1050,13 +1087,16 @@ async function resolveUpstreamCatalog({ hqDir, hqRepo, hqOrigin, token }) {
     "/home/antigravity/sidburgess/foundry-hq"
   ].filter(Boolean);
   for (const dir of candidateDirs) {
-    const catalogPath = path.join(path.resolve(String(dir)), "catalog", "hq-catalog.json");
+    const absDir = path.resolve(String(dir));
+    const catalogPath = path.join(absDir, "catalog", "hq-catalog.json");
     const local = await readJsonIfExists(catalogPath);
     if (isValidCatalog(local)) {
+      const runnerText = await readIfExists(path.join(absDir, "scripts", "hq-bootstrap.mjs"));
       return {
         source: `Local HQ catalog (${catalogPath})`,
         personas: local.personas,
-        doctrines: Array.isArray(local.doctrines) ? local.doctrines : DEFAULT_DOCTRINES
+        doctrines: Array.isArray(local.doctrines) ? local.doctrines : DEFAULT_DOCTRINES,
+        latestRunnerCode: runnerText || ""
       };
     }
   }
@@ -1072,14 +1112,52 @@ async function resolveUpstreamCatalog({ hqDir, hqRepo, hqOrigin, token }) {
         const decoded = Buffer.from(encoded.replace(/\s+/g, ""), "base64").toString("utf8");
         const ghCatalog = JSON.parse(decoded);
         if (isValidCatalog(ghCatalog)) {
+          let latestRunnerCode = "";
+          try {
+            const runnerB64 = execFileSync(
+              "gh",
+              ["api", `repos/${safeRepo}/contents/scripts/hq-bootstrap.mjs?ref=main`, "--jq", ".content"],
+              { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 6e3 }
+            ).trim();
+            if (runnerB64) {
+              latestRunnerCode = Buffer.from(runnerB64.replace(/\s+/g, ""), "base64").toString("utf8");
+            }
+          } catch {
+            latestRunnerCode = "";
+          }
           return {
-            source: `Private GitHub hub (${safeRepo})`,
+            source: `Private GitHub hub (${safeRepo} via gh)`,
             personas: ghCatalog.personas,
-            doctrines: Array.isArray(ghCatalog.doctrines) ? ghCatalog.doctrines : DEFAULT_DOCTRINES
+            doctrines: Array.isArray(ghCatalog.doctrines) ? ghCatalog.doctrines : DEFAULT_DOCTRINES,
+            latestRunnerCode
           };
         }
       }
     } catch {
+    }
+    let tmpDir = "";
+    try {
+      tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "foundry-hq-"));
+      execFileSync("git", ["clone", "--depth", "1", "--quiet", `https://github.com/${safeRepo}.git`, tmpDir], {
+        stdio: "ignore",
+        timeout: 15e3
+      });
+      const gitCatalog = await readJsonIfExists(path.join(tmpDir, "catalog", "hq-catalog.json"));
+      if (isValidCatalog(gitCatalog)) {
+        const runnerText = await readIfExists(path.join(tmpDir, "scripts", "hq-bootstrap.mjs"));
+        return {
+          source: `Private GitHub hub (${safeRepo} via git)`,
+          personas: gitCatalog.personas,
+          doctrines: Array.isArray(gitCatalog.doctrines) ? gitCatalog.doctrines : DEFAULT_DOCTRINES,
+          latestRunnerCode: runnerText || ""
+        };
+      }
+    } catch {
+    } finally {
+      if (tmpDir) {
+        await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {
+        });
+      }
     }
   }
   const authToken = String(token || process.env.FOUNDRY_HQ_TOKEN || "").trim();
@@ -1091,7 +1169,7 @@ async function resolveUpstreamCatalog({ hqDir, hqRepo, hqOrigin, token }) {
         headers: {
           Accept: "application/json",
           Authorization: `Bearer ${authToken}`,
-          "User-Agent": "foundry-sync/2.2"
+          "User-Agent": "foundry-sync/2.3"
         },
         signal: AbortSignal.timeout(5e3)
       });
@@ -1101,7 +1179,8 @@ async function resolveUpstreamCatalog({ hqDir, hqRepo, hqOrigin, token }) {
           return {
             source: `Authenticated HTTPS feed (${feedUrl})`,
             personas: remote.personas,
-            doctrines: Array.isArray(remote.doctrines) ? remote.doctrines : DEFAULT_DOCTRINES
+            doctrines: Array.isArray(remote.doctrines) ? remote.doctrines : DEFAULT_DOCTRINES,
+            latestRunnerCode: ""
           };
         }
       }
@@ -1111,8 +1190,48 @@ async function resolveUpstreamCatalog({ hqDir, hqRepo, hqOrigin, token }) {
   return {
     source: "Bundled HQ snapshot (offline fallback)",
     personas: FOUNDATIONAL_PERSONAS,
-    doctrines: DEFAULT_DOCTRINES
+    doctrines: DEFAULT_DOCTRINES,
+    latestRunnerCode: ""
   };
+}
+async function preservePreExistingAgentDocs(targetDir, appSlug) {
+  const archived = [];
+  const agentsPath = path.join(targetDir, "AGENTS.md");
+  const agentsText = await readIfExists(agentsPath);
+  if (agentsText && !agentsText.includes("Synced from Foundry HQ")) {
+    const rulesDir = path.join(targetDir, ".agents", "rules");
+    const standardsPath = path.join(rulesDir, `${appSlug}-standards.md`);
+    const guidePath = path.join(rulesDir, `${appSlug}-guide.md`);
+    if (!await exists(standardsPath) && !await exists(guidePath)) {
+      await fs.mkdir(rulesDir, { recursive: true });
+      const content = agentsText.trimStart().startsWith("---") ? agentsText : `---
+trigger: always_on
+description: Preserved project-specific instructions from pre-existing AGENTS.md.
+---
+
+${agentsText}`;
+      await fs.writeFile(standardsPath, content, "utf8");
+      archived.push(`AGENTS.md -> .agents/rules/${appSlug}-standards.md`);
+    }
+  }
+  const claudePath = path.join(targetDir, "CLAUDE.md");
+  const claudeText = await readIfExists(claudePath);
+  if (claudeText && !claudeText.includes("HQ catalog:")) {
+    const rulesDir = path.join(targetDir, ".agents", "rules");
+    const claudeNotesPath = path.join(rulesDir, `${appSlug}-claude-notes.md`);
+    if (!await exists(claudeNotesPath)) {
+      await fs.mkdir(rulesDir, { recursive: true });
+      const content = claudeText.trimStart().startsWith("---") ? claudeText : `---
+trigger: model_decision
+description: Preserved project-specific notes from pre-existing CLAUDE.md.
+---
+
+${claudeText}`;
+      await fs.writeFile(claudeNotesPath, content, "utf8");
+      archived.push(`CLAUDE.md -> .agents/rules/${appSlug}-claude-notes.md`);
+    }
+  }
+  return archived;
 }
 async function writeCompiledPreservingLocals(targetDir, compiled) {
   const updated = [];
@@ -1135,14 +1254,21 @@ async function writeCompiledPreservingLocals(targetDir, compiled) {
   }
   return { updated, createdOverrides, preservedOverrides };
 }
-async function selfInstallRunner(targetDir) {
+async function selfInstallRunner(targetDir, latestRunnerCode = "") {
+  const dest = path.join(targetDir, ".agents", "bin", "foundry-sync.mjs");
+  await fs.mkdir(path.dirname(dest), { recursive: true });
+  if (latestRunnerCode && latestRunnerCode.trim().length > 200) {
+    await fs.writeFile(dest, latestRunnerCode, "utf8");
+    await fs.chmod(dest, 493).catch(() => {
+    });
+    return true;
+  }
   const invokerPath = process.argv[1] ? path.resolve(process.argv[1]) : "";
   if (!invokerPath || !fsSync.existsSync(invokerPath)) return false;
-  const dest = path.join(targetDir, ".agents", "bin", "foundry-sync.mjs");
   if (path.resolve(dest) === invokerPath) return false;
-  await fs.mkdir(path.dirname(dest), { recursive: true });
   await fs.copyFile(invokerPath, dest);
-  await fs.chmod(dest, 493);
+  await fs.chmod(dest, 493).catch(() => {
+  });
   return true;
 }
 async function scanWorkspaceSignals(targetDir) {
@@ -1220,9 +1346,19 @@ ${serverJs}`;
 }
 async function resolveLocalAppInfo(targetDir, args) {
   const manifest = await readJsonIfExists(path.join(targetDir, "kit.manifest.json"));
+  const pkg = await readJsonIfExists(path.join(targetDir, "package.json"));
+  const gitInfo = detectGitOriginInfo(targetDir);
+  const folderName = path.basename(targetDir);
+  const rawAppArg = typeof args.app === "string" ? args.app.trim() : "";
+  const explicitApp = rawAppArg && rawAppArg !== "auto" && !(rawAppArg === "my-app" && folderName.toLowerCase() !== "my-app") ? rawAppArg : "";
+  const pkgCleanName = pkg?.name ? String(pkg.name).replace(/^@[^/]+\//, "").trim() : "";
+  const validManifestName = manifest?.appSlug !== "my-app" ? manifest?.appName || "" : "";
+  const validManifestSlug = manifest?.appSlug && manifest.appSlug !== "my-app" ? manifest.appSlug : "";
+  const baseName = String(
+    typeof args.name === "string" && args.name.trim() || validManifestName || explicitApp || gitInfo.repoName || pkgCleanName || folderName || "app"
+  ).slice(0, 120);
+  const baseSlug = slugify(explicitApp || validManifestSlug || gitInfo.repoName || baseName);
   const validAuthOptions = /* @__PURE__ */ new Set(["strict-auth-gate", "deferred-signin", "session-token-api", "none"]);
-  const baseName = String(args.name || manifest?.appName || args.app || path.basename(targetDir)).slice(0, 120);
-  const baseSlug = slugify(args.app || manifest?.appSlug || baseName);
   const manifestSec = manifest?.securityPolicy || {};
   let displaysUserData = manifestSec.displaysUserData !== void 0 ? Boolean(manifestSec.displaysUserData) : true;
   if (args["public-only"]) displaysUserData = false;
@@ -1233,6 +1369,7 @@ async function resolveLocalAppInfo(targetDir, args) {
   return {
     name: baseName,
     slug: baseSlug,
+    repoUrl: gitInfo.remoteUrl && /github\.com/i.test(gitInfo.remoteUrl) ? gitInfo.remoteUrl.replace(/\.git$/i, "").replace(/^git@github\.com:/i, "https://github.com/") : "",
     stage: String(args.stage || manifest?.stage || "active-dev"),
     archetype: String(manifest?.archetype || "authenticated-saas"),
     pinnedKitVersion: manifest?.kitVersion,
@@ -1240,6 +1377,39 @@ async function resolveLocalAppInfo(targetDir, args) {
     displaysUserData,
     authOption
   };
+}
+async function buildCheckinReceipt(targetDir, appInfo, personas) {
+  const repoSignals = await scanWorkspaceSignals(targetDir);
+  const result = runDualQaAudit({
+    app: appInfo,
+    personas,
+    repoSignals,
+    openDefects: []
+  });
+  return {
+    kind: "foundry-hq-checkin-v1",
+    generatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+    appSlug: appInfo.slug,
+    appName: appInfo.name,
+    stage: appInfo.stage,
+    displaysUserData: appInfo.displaysUserData,
+    authOption: appInfo.authOption,
+    overallAppScore: result.overallAppScore,
+    overallPersonaQaScore: result.overallPersonaQaScore,
+    pillarScores: result.pillarScores,
+    preservedLocalOverrides: result.preservedLocalOverrides,
+    kitCatalogVersion: result.kitCatalogVersion,
+    signalsSummary: result.signalsSummary,
+    personaResults: result.personaResults,
+    improvementProposals: result.improvementProposals
+  };
+}
+async function writeCheckinReceipt(targetDir, receipt) {
+  const dest = path.join(targetDir, ".agents", "hq-checkin.json");
+  await fs.mkdir(path.dirname(dest), { recursive: true });
+  await fs.writeFile(dest, `${JSON.stringify(receipt, null, 2)}
+`, "utf8");
+  return dest;
 }
 async function main() {
   const args = parseArgs(process.argv.slice(2));
@@ -1255,14 +1425,21 @@ async function main() {
     const existingManifest = await readJsonIfExists(path.join(targetDir, "kit.manifest.json"));
     const catalog = await resolveUpstreamCatalog({ hqDir, hqRepo, hqOrigin, token });
     const appInfo = await resolveLocalAppInfo(targetDir, args);
+    const archivedDocs = await preservePreExistingAgentDocs(targetDir, appInfo.slug);
     const compiled = compileKitArtifacts(appInfo, catalog.personas, catalog.doctrines, `${hqOrigin}/api/hq/feed.json`, { hqRepo });
     const result = await writeCompiledPreservingLocals(targetDir, compiled);
-    const installedRunner = await selfInstallRunner(targetDir);
+    const installedRunner = await selfInstallRunner(targetDir, catalog.latestRunnerCode);
+    const receipt = await buildCheckinReceipt(targetDir, appInfo, catalog.personas);
+    await writeCheckinReceipt(targetDir, receipt);
     console.log(`Pulled Foundry HQ (${compiled.kitVersion}) -> ${targetDir}`);
+    console.log(`  App Identity: ${appInfo.name} (slug: ${appInfo.slug})`);
     console.log(`  Source: ${catalog.source}`);
+    if (archivedDocs.length) {
+      console.log(`  Archived pre-existing rules (${archivedDocs.length}): ${archivedDocs.join(", ")}`);
+    }
     console.log(`  Updated base files (${result.updated.length}): ${result.updated.join(", ")}`);
     if (installedRunner) {
-      console.log("  Installed local sync runner: .agents/bin/foundry-sync.mjs");
+      console.log("  Installed/updated local sync runner: .agents/bin/foundry-sync.mjs");
     }
     if (result.createdOverrides.length) {
       console.log(`  Initialized local overrides (${result.createdOverrides.length}): ${result.createdOverrides.join(", ")}`);
@@ -1273,44 +1450,25 @@ async function main() {
     if (existingManifest && existingManifest.kitVersion !== compiled.kitVersion) {
       console.log(`  Catalog upgraded: ${existingManifest.kitVersion} -> ${compiled.kitVersion}`);
     }
+    console.log(`  Wrote UTF-8 check-in receipt: .agents/hq-checkin.json (App ${receipt.overallAppScore}/100 \xB7 QA ${receipt.overallPersonaQaScore.toFixed(1)}/5)`);
     return;
   }
   if (command === "checkin") {
     const catalog = await resolveUpstreamCatalog({ hqDir, hqRepo, hqOrigin, token });
     const appInfo = await resolveLocalAppInfo(targetDir, args);
-    const repoSignals = await scanWorkspaceSignals(targetDir);
-    const result = runDualQaAudit({
-      app: appInfo,
-      personas: catalog.personas,
-      repoSignals,
-      openDefects: []
-    });
-    const receipt = {
-      kind: "foundry-hq-checkin-v1",
-      generatedAt: (/* @__PURE__ */ new Date()).toISOString(),
-      appSlug: appInfo.slug,
-      appName: appInfo.name,
-      stage: appInfo.stage,
-      displaysUserData: appInfo.displaysUserData,
-      authOption: appInfo.authOption,
-      overallAppScore: result.overallAppScore,
-      overallPersonaQaScore: result.overallPersonaQaScore,
-      pillarScores: result.pillarScores,
-      preservedLocalOverrides: result.preservedLocalOverrides,
-      kitCatalogVersion: result.kitCatalogVersion,
-      signalsSummary: result.signalsSummary,
-      personaResults: result.personaResults,
-      improvementProposals: result.improvementProposals
-    };
+    const receipt = await buildCheckinReceipt(targetDir, appInfo, catalog.personas);
+    if (args.write) {
+      await writeCheckinReceipt(targetDir, receipt);
+    }
     console.log(JSON.stringify(receipt, null, 2));
     return;
   }
   console.log([
-    "Foundry HQ Standalone Sync Runner",
+    "Foundry HQ Standalone Sync Runner (Cross-Platform)",
     "",
     "Usage:",
     '  node .agents/bin/foundry-sync.mjs pull --target . [--app <slug>] [--name "<App Name>"] [--stage <stage>] [--hq-repo <owner/repo>] [--hq <origin>] [--token <idToken>] [--public-only|--displays-user-data] [--auth-option <opt>]',
-    "  node .agents/bin/foundry-sync.mjs checkin --target . [--app <slug>]"
+    "  node .agents/bin/foundry-sync.mjs checkin --target . [--write]"
   ].join("\n"));
 }
 main().catch((err) => {

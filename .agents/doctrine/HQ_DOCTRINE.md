@@ -1,12 +1,19 @@
 # HQ_DOCTRINE.md — Personal App Dev HQ Standards
 
-> Pulled from Foundry HQ (`kit-1.9.0-068`). Global rules shared across all apps.
+> Pulled from Foundry HQ (`kit-1.13.0-6h8`). Global rules shared across all apps.
 
 ## Pull-Only HQ Governance (`architecture` · `mandatory`)
 App repositories own their code and .agents/overrides/*.local.md nuance. Agents working inside each app pull updated base standards from HQ instead of HQ pushing blind commits.
 
 ```text
-npm run kit -- pull --hq https://foundry-kit.cloud.run --token <CLI_TOKEN> --target .
+node .agents/bin/foundry-sync.mjs pull --target .
+```
+
+## Pre-Recommendation Persona Council Gate (`architecture` · `mandatory`)
+Before recommending any architecture, workflow, or multi-repo rollout, actively consult the relevant Tier 1-4 persona skills via lookup_skills and verify cross-platform commands, non-destructive file/remote handling, zero stale placeholders, and 1-app canary testing.
+
+```text
+Consult Tier 1-4 SKILL.md -> check placeholders & OS portability -> test 1 canary first
 ```
 
 ## Authenticated Data Display Standard (`security-auth` · `mandatory`)

@@ -6,15 +6,16 @@
   "hqFeedUrl": "https://foundry-kit.cloud.run/api/hq/feed.json",
   "requiresOwnerToken": true,
   "appSlug": "parcelcraft",
-  "lastSyncedCatalogVersion": "kit-1.9.0-068",
+  "lastSyncedCatalogVersion": "kit-1.13.0-6h8",
   "protectedOverridesDir": ".agents/overrides/",
   "homingRulePath": ".agents/rules/foundry-hq.md",
   "homingSkillPath": ".agents/skills/foundry-hq-sync/SKILL.md",
   "localSyncRunner": ".agents/bin/foundry-sync.mjs",
+  "checkinReceiptPath": ".agents/hq-checkin.json",
   "doctrinePath": ".agents/doctrine/HQ_DOCTRINE.md",
   "goldenModulesPath": ".agents/patterns/GOLDEN_MODULES.md",
-  "pullCommand": "node .agents/bin/foundry-sync.mjs pull --target . --app parcelcraft",
-  "githubBootstrapCommand": "mkdir -p .agents/bin && gh api \"repos/sidburgess/foundry-hq/contents/scripts/hq-bootstrap.mjs?ref=main\" --jq .content | base64 -d > .agents/bin/foundry-sync.mjs && node .agents/bin/foundry-sync.mjs pull --target . --app parcelcraft",
-  "httpBootstrapCommand": "mkdir -p .agents/bin && curl -fsSL -H \"Authorization: Bearer <CLI_TOKEN>\" https://foundry-kit.cloud.run/api/hq/bootstrap.mjs -o .agents/bin/foundry-sync.mjs && FOUNDRY_HQ_TOKEN=\"<CLI_TOKEN>\" node .agents/bin/foundry-sync.mjs pull --target . --app parcelcraft",
-  "checkinCommand": "node .agents/bin/foundry-sync.mjs checkin --target . --app parcelcraft"
+  "pullCommand": "node .agents/bin/foundry-sync.mjs pull --target .",
+  "githubBootstrapCommand": "node -e \"const fs=require('fs'),os=require('os'),p=require('path'),cp=require('child_process'),t=fs.mkdtempSync(p.join(os.tmpdir(),'fhq-'));try{cp.execFileSync('git',['clone','--depth','1','https://github.com/sidburgess/foundry-hq.git',t],{stdio:'inherit'});cp.execFileSync(process.execPath,[p.join(t,'scripts','hq-bootstrap.mjs'),'pull','--target','.'],{stdio:'inherit'});}finally{fs.rmSync(t,{recursive:true,force:true});}\"",
+  "httpBootstrapCommand": "node -e \"const fs=require('fs'),os=require('os'),p=require('path'),cp=require('child_process');(async()=>{const tok=process.env.FOUNDRY_HQ_TOKEN||'';if(!tok)throw new Error('Set FOUNDRY_HQ_TOKEN env var');const r=await fetch('https://foundry-kit.cloud.run/api/hq/bootstrap.mjs',{headers:{Authorization:'Bearer '+tok}});if(!r.ok)throw new Error('HTTP '+r.status);const dir=fs.mkdtempSync(p.join(os.tmpdir(),'fhq-')),f=p.join(dir,'hq-bootstrap.mjs');try{fs.writeFileSync(f,await r.text(),'utf8');cp.execFileSync(process.execPath,[f,'pull','--target','.'],{stdio:'inherit',env:{...process.env,FOUNDRY_HQ_TOKEN:tok}});}finally{fs.rmSync(dir,{recursive:true,force:true});}})().catch(e=>{console.error(e.message);process.exit(1);});\"",
+  "checkinCommand": "node .agents/bin/foundry-sync.mjs checkin --target . --write"
 }

@@ -1,6 +1,6 @@
 # GOLDEN_MODULES.md — Reusable Reference Modules
 
-> Pulled from Foundry HQ (`kit-1.9.0-068`). Copy and adapt these blessed snippets inside each app repo instead of reinventing guards.
+> Pulled from Foundry HQ (`kit-1.13.0-6h8`). Copy and adapt these blessed snippets inside each app repo instead of reinventing guards.
 
 ## Verified Owner Auth & Sign-Out Purge Module (`mandatory`)
 Drop-in reference guard for single-owner private tools and dashboards. Verifies email_verified before mounting data listeners and purges all state immediately on sign-out or wrong account.
