@@ -26,23 +26,87 @@
     }
   }
 
+  const RICH_PACK_ALLOWED_TOP_KEYS = new Set([
+    "schemaVersion", "structures", "ITEMS", "items", "EQUIPMENT_REGISTER", "equipmentRegister", "equipment",
+    "PHOTO_LENSES", "photoLenses", "VIEW_PRESETS", "viewPresets", "STRUCT_BOUNDS", "structBounds",
+    "STRUCT_DATUMS", "structDatums", "textures", "GROUND_JPG_B64", "CLEAN_SAT_JPG_B64", "metadata"
+  ]);
+  const FORBIDDEN_PROTO_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+  function sanitizePlainJsonValue(val, depth) {
+    if (depth > 10) return null;
+    if (val === null || typeof val === "string" || typeof val === "number" || typeof val === "boolean") {
+      return val;
+    }
+    if (Array.isArray(val)) {
+      return val.map((item) => sanitizePlainJsonValue(item, depth + 1));
+    }
+    if (typeof val === "object") {
+      const clean = {};
+      for (const [k, v] of Object.entries(val)) {
+        if (FORBIDDEN_PROTO_KEYS.has(k)) continue;
+        clean[k] = sanitizePlainJsonValue(v, depth + 1);
+      }
+      return clean;
+    }
+    return null;
+  }
+
+  function isSafeRichPackImageRef(val) {
+    if (typeof val !== "string" || !val.trim()) return false;
+    const s = val.trim();
+    if (/^[A-Za-z0-9+/=]{16,}$/.test(s)) return true;
+    return /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i.test(s);
+  }
+
   function validateExternalRichPackSource(src) {
     if (typeof src !== "string") return { ok: false, reason: "not_string" };
     if (src.length === 0 || src.length > 5 * 1024 * 1024) return { ok: false, reason: "size_out_of_bounds" };
-    if (!src.includes("__parcelCraftActiveRichPack")) return { ok: false, reason: "missing_pack_marker" };
-    const forbidden = [
-      /__TAURI_INTERNALS__/,
-      /\binvoke\s*\(/,
-      /\bfetch\s*\(/,
-      /\bXMLHttpRequest\b/,
-      /\bWebSocket\b/,
-      /\beval\s*\(/,
-      /document\.cookie/
-    ];
-    for (const rx of forbidden) {
-      if (rx.test(src)) return { ok: false, reason: `forbidden_pattern:${rx.source}` };
+    const trimmed = src.trim();
+    if (!trimmed.startsWith("{")) {
+      const looksLikeScript = /__parcelCraftActiveRichPack|\bfunction\b|\bwindow\.|\beval\s*\(|\bfetch\s*\(/i.test(src);
+      return { ok: false, reason: looksLikeScript ? "legacy_script_disabled" : "invalid_json" };
     }
-    return { ok: true, reason: "ok" };
+    let parsed;
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch (_) {
+      const looksLikeScript = /__parcelCraftActiveRichPack|\bfunction\b|\bwindow\.|\beval\s*\(|\bfetch\s*\(/i.test(src);
+      return { ok: false, reason: looksLikeScript ? "legacy_script_disabled" : "invalid_json" };
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { ok: false, reason: "invalid_schema_root" };
+    }
+    if (parsed.__parcelCraftLegacyScriptPack === true) {
+      return { ok: false, reason: "legacy_script_disabled" };
+    }
+    const clean = sanitizePlainJsonValue(parsed, 0);
+    const hasKnownKey = Object.keys(clean).some((k) => RICH_PACK_ALLOWED_TOP_KEYS.has(k));
+    if (!hasKnownKey) {
+      return { ok: false, reason: "missing_pack_schema_fields" };
+    }
+    const pack = {
+      schemaVersion: String(clean.schemaVersion || "1.0")
+    };
+    if (Array.isArray(clean.structures)) pack.structures = clean.structures;
+    const rawItems = clean.ITEMS || clean.items;
+    if (rawItems && typeof rawItems === "object" && !Array.isArray(rawItems)) pack.ITEMS = rawItems;
+    const rawEquip = clean.EQUIPMENT_REGISTER || clean.equipmentRegister || clean.equipment;
+    if (Array.isArray(rawEquip)) pack.EQUIPMENT_REGISTER = rawEquip;
+    const rawLenses = clean.PHOTO_LENSES || clean.photoLenses;
+    if (Array.isArray(rawLenses)) pack.PHOTO_LENSES = rawLenses;
+    const rawPresets = clean.VIEW_PRESETS || clean.viewPresets;
+    if (Array.isArray(rawPresets)) pack.VIEW_PRESETS = rawPresets;
+    const rawBounds = clean.STRUCT_BOUNDS || clean.structBounds;
+    if (rawBounds && typeof rawBounds === "object" && !Array.isArray(rawBounds)) pack.STRUCT_BOUNDS = rawBounds;
+    const rawDatums = clean.STRUCT_DATUMS || clean.structDatums;
+    if (rawDatums && typeof rawDatums === "object" && !Array.isArray(rawDatums)) pack.STRUCT_DATUMS = rawDatums;
+    const groundB64 = clean.GROUND_JPG_B64 || (clean.textures && clean.textures.ground);
+    if (isSafeRichPackImageRef(groundB64)) pack.GROUND_JPG_B64 = groundB64;
+    const cleanB64 = clean.CLEAN_SAT_JPG_B64 || (clean.textures && clean.textures.cleanSat);
+    if (isSafeRichPackImageRef(cleanB64)) pack.CLEAN_SAT_JPG_B64 = cleanB64;
+    if (clean.metadata && typeof clean.metadata === "object" && !Array.isArray(clean.metadata)) pack.metadata = clean.metadata;
+    return { ok: true, reason: "ok", pack };
   }
   window.__validateExternalRichPackSource = validateExternalRichPackSource;
 
@@ -1710,6 +1774,8 @@
     const fname = `${slug}_Property_Archive_${today}.zip`;
     const incMediaEl = document.getElementById("set-zip-include-media");
     const includeMedia = incMediaEl ? Boolean(incMediaEl.checked) : true;
+    const stripExifEl = document.getElementById("set-zip-strip-exif");
+    const stripPhotoExif = stripExifEl ? Boolean(stripExifEl.checked) : false;
     const bundleObj = typeof buildFullPropertyExportBundle === "function"
       ? buildFullPropertyExportBundle()
       : { schema_version: "7.6.0", exported_at: new Date().toISOString(), profile: { name: "Property" }, structures: [] };
@@ -1725,12 +1791,13 @@
           bundleJson,
           boundaryGeojson: boundaryGeojson || null,
           includeMedia,
-          useSaveAs: Boolean(useSaveAs)
+          useSaveAs: Boolean(useSaveAs),
+          stripPhotoExif
         });
         if (!res) return null;
         showDesktopToast(
           "Property Archive Saved",
-          `${res.savedPath || res.relPath} (${_formatBackupBytes(res.bytes)})`,
+          `${res.savedPath || res.relPath} (${_formatBackupBytes(res.bytes)})${stripPhotoExif && includeMedia ? " · Photo EXIF GPS stripped" : ""}`,
           { hideFileActions: true }
         );
         return res;
@@ -1760,6 +1827,37 @@
       showDesktopToast("Property Archive Downloaded", `${fname} (${_formatBackupBytes(zipBytes.byteLength)}) saved to Downloads.`, { hideFileActions: true });
       return { relPath: fname, savedPath: fname, bytes: zipBytes.byteLength };
     }
+    return null;
+  };
+
+  window.exportSanitizedPhotosZipUI = async function (stripPhotoExif = true) {
+    const slug = typeof getActivePropertySlug === "function" ? getActivePropertySlug() : "Parcel";
+    const today = new Date().toISOString().slice(0, 10);
+    const fname = `${slug}_Shared_Photos_${today}.zip`;
+    if (hasTauri) {
+      try {
+        const res = await invoke("export_sanitized_photos_zip", {
+          filename: fname,
+          stripPhotoExif: Boolean(stripPhotoExif),
+          useSaveAs: true
+        });
+        if (!res) return null;
+        showDesktopToast(
+          "Shared Photos Archive Saved",
+          `${res.savedPath || res.relPath} (${_formatBackupBytes(res.bytes)})${stripPhotoExif ? " · Home GPS & camera metadata stripped" : ""}`,
+          { hideFileActions: true }
+        );
+        return res;
+      } catch (err) {
+        showDesktopToast("Photo Export Failed", String(err || "Unable to export shared photos .zip"), { hideFileActions: true, urgent: true });
+        return null;
+      }
+    }
+    showDesktopToast(
+      "Desktop App Required for Photo Disk Archive",
+      "Share-safe photo .zip export strips JPEG EXIF GPS tags directly from workspace photos on desktop.",
+      { hideFileActions: true }
+    );
     return null;
   };
 
@@ -2487,22 +2585,31 @@
         window.__maintenanceTasks = Array.isArray(maintTasks) ? maintTasks : [];
       }
 
-      // Check optional external Property Rich Pack (geometry + photo lenses + equipment)
-      const richPackJs = await invoke("load_property_rich_pack").catch(() => null);
-      if (richPackJs && typeof richPackJs === "string" && richPackJs.trim().length > 0) {
-        const check = validateExternalRichPackSource(richPackJs);
-        if (!check.ok) {
-          console.warn("Blocked external parcelcraft-rich-pack.js:", check.reason);
+      // Check optional external Property Rich Pack (declarative JSON manifest only — zero dynamic script execution)
+      const richPackRaw = await invoke("load_property_rich_pack").catch(() => null);
+      if (richPackRaw && typeof richPackRaw === "string" && richPackRaw.trim().length > 0) {
+        const check = validateExternalRichPackSource(richPackRaw);
+        if (!check.ok || !check.pack) {
+          console.warn("Blocked external Rich Pack:", check.reason);
           window.__parcelCraftActiveRichPack = null;
-        } else {
-          try {
-            window.__parcelCraftActiveRichPack = null;
-            new Function(richPackJs)();
-            if (typeof window.__syncRichPackTextures === "function") window.__syncRichPackTextures();
-          } catch (err) {
-            console.error("Failed to evaluate parcelcraft-rich-pack.js:", err);
-            window.__parcelCraftActiveRichPack = null;
+          if (check.reason === "legacy_script_disabled") {
+            showDesktopToast(
+              "Legacy Script Rich Pack Disabled",
+              "Script-based parcelcraft-rich-pack.js files are disabled for safety. Convert your pack data to a declarative parcelcraft-rich-pack.json file instead.",
+              { hideFileActions: true, urgent: true }
+            );
           }
+        } else {
+          const pack = check.pack;
+          window.__parcelCraftActiveRichPack = pack;
+          if (pack.ITEMS && typeof ITEMS !== "undefined") ITEMS = pack.ITEMS;
+          if (pack.VIEW_PRESETS && typeof VIEW_PRESETS !== "undefined") VIEW_PRESETS = pack.VIEW_PRESETS;
+          if (pack.STRUCT_BOUNDS && typeof STRUCT_BOUNDS !== "undefined") STRUCT_BOUNDS = pack.STRUCT_BOUNDS;
+          if (pack.STRUCT_DATUMS && typeof STRUCT_DATUMS !== "undefined") STRUCT_DATUMS = pack.STRUCT_DATUMS;
+          if (pack.PHOTO_LENSES && typeof PHOTO_LENSES !== "undefined") PHOTO_LENSES = pack.PHOTO_LENSES;
+          if (pack.GROUND_JPG_B64) window.GROUND_JPG_B64 = pack.GROUND_JPG_B64;
+          if (pack.CLEAN_SAT_JPG_B64) window.CLEAN_SAT_JPG_B64 = pack.CLEAN_SAT_JPG_B64;
+          if (typeof window.__syncRichPackTextures === "function") window.__syncRichPackTextures();
         }
       } else {
         window.__parcelCraftActiveRichPack = null;

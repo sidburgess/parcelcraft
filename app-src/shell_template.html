@@ -2693,6 +2693,27 @@ __HEAD_EXTRA__
   </div>
 </div>
 
+<!-- Pre-Export Privacy Check Modal -->
+<div id="export-privacy-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-labelledby="export-privacy-title" onclick="if(event.target===this && typeof closeExportPrivacyDialog==='function')closeExportPrivacyDialog()">
+  <div class="equip-box" style="width:580px; max-width:95vw;">
+    <div class="equip-hdr">
+      <div style="min-width:0;">
+        <div id="export-privacy-title" class="ws-title">Review export privacy</div>
+        <div id="export-privacy-sub" style="font-size:12px; color:var(--muted-foreground); margin-top:2px;">Choose what personal or budget details to include in this file. Stored property records are never changed.</div>
+      </div>
+      <button type="button" aria-label="Close export privacy review" class="close-btn" onclick="if(typeof closeExportPrivacyDialog==='function')closeExportPrivacyDialog()" title="Close (Esc)">&times;</button>
+    </div>
+    <div style="padding:16px 18px; display:flex; flex-direction:column; gap:12px; background:var(--background);">
+      <div id="export-privacy-summary" class="pc-set-card" style="padding:12px 14px; font-size:var(--pc-fs-sm);"></div>
+      <div id="export-privacy-controls" class="pc-set-card" style="padding:12px 14px; display:flex; flex-direction:column; gap:10px;"></div>
+    </div>
+    <div style="padding:12px 18px; border-top:1px solid var(--border); display:flex; justify-content:flex-end; gap:8px; background:var(--card);">
+      <button id="btn-export-privacy-cancel" type="button" class="btn-secondary" onclick="if(typeof closeExportPrivacyDialog==='function')closeExportPrivacyDialog()">Cancel</button>
+      <button id="btn-export-privacy-confirm" type="button" class="btn-primary" onclick="if(typeof confirmExportPrivacyDialog==='function')confirmExportPrivacyDialog()">Export file</button>
+    </div>
+  </div>
+</div>
+
 <!-- Master Project Roadmap & Budget Roll-Up Modal -->
 <div id="roadmap-modal" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="Project roadmap" onclick="if(event.target===this)closeRoadmapModal()">
   <div class="equip-box" style="width:880px;">
@@ -2918,6 +2939,10 @@ __HEAD_EXTRA__
                       <input id="set-zip-include-media" type="checkbox" class="pc-check" checked onchange="refreshPropertyZipEstimateUI()" />
                       <span>Include photos, PDFs, deeds, and survey files</span>
                     </label>
+                    <label style="display:inline-flex; align-items:flex-start; gap:8px; cursor:pointer; font-size:var(--pc-fs-sm);">
+                      <input id="set-zip-strip-exif" type="checkbox" class="pc-check" />
+                      <span>Strip home GPS location &amp; camera metadata from photos <span style="display:block; font-size:var(--pc-fs-xs); color:var(--muted-foreground); margin-top:2px;">Off by default for personal backups so photo dates and 3D map pins stay intact. Turn on before sharing a .zip archive with contractors.</span></span>
+                    </label>
                     <div class="pc-set-control pc-set-control-start" style="flex-wrap:wrap;">
                       <button id="btn-export-zip-archive" type="button" onclick="exportFullPropertyArchiveZipUI(false)" class="btn-primary">Export Full Property Archive (.zip)</button>
                       <button id="btn-export-zip-save-as" type="button" onclick="exportFullPropertyArchiveZipUI(true)" class="btn-secondary">Save archive as&hellip;</button>
@@ -2966,6 +2991,10 @@ __HEAD_EXTRA__
                 <div class="pc-set-row">
                   <div class="pc-set-text"><div class="pc-set-label">Temporary files</div><p class="pc-set-desc">Clear cached images and temporary app files. Property records are not affected.</p></div>
                   <div class="pc-set-control"><button id="btn-clear-temp-cache" type="button" onclick="clearTemporaryAppCacheUI()" class="btn-secondary">Clear temporary files</button></div>
+                </div>
+                <div class="pc-set-row">
+                  <div class="pc-set-text"><div class="pc-set-label">Contractor sharing safety</div><p class="pc-set-desc">Contractor Bid Packets hide private budget estimates and street addresses by default. Before exporting plans, dossiers, or maps, you can redact contact, account, and GPS details without changing saved records.</p></div>
+                  <div class="pc-set-control"><button id="btn-share-safe-photos-settings" type="button" onclick="if(typeof exportShareSafePhotosZipUI==='function')exportShareSafePhotosZipUI()" class="btn-secondary">Share photos (.zip)</button></div>
                 </div>
               </div>
               <div class="pc-set-group">

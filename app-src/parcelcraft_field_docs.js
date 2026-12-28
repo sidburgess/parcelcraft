@@ -447,6 +447,9 @@ function buildGeminiPhoneCapturePrompt(targetKey, catalog, profileOverride) {
 
 function buildPropertyMasterDossierHtml(opts) {
   const o = opts && typeof opts === "object" ? opts : {};
+  const redactOwnerContact = Boolean(o.redactOwnerContact);
+  const redactFinancial = Boolean(o.redactFinancialAndAccounts);
+  const redactGps = Boolean(o.redactGpsCoords);
   const prof = o.profile || _fdProfile();
   const catalog = Array.isArray(o.catalog) ? o.catalog : collectPropertyGapCatalog();
   const score = o.score || computeDocumentationScorecard(catalog, o.notes);
@@ -490,16 +493,16 @@ function buildPropertyMasterDossierHtml(opts) {
     : `Design baseline: ${Number(prof.climateSnowPsf || 35)} psf ground snow / ${Number(prof.climateFrostIn || 36)}" frost depth. Review electrical panels and winterize shallow seasonal lines before freezing weather.`;
 
   const cfg = (root.__desktopAppSettings && typeof root.__desktopAppSettings === "object") ? root.__desktopAppSettings : {};
-  const ownerContact = [prof.owners || cfg.ownerName, cfg.ownerEmail, cfg.ownerPhone].filter(Boolean).join(" · ");
+  const ownerContact = redactOwnerContact ? "" : [prof.owners || cfg.ownerName, cfg.ownerEmail, cfg.ownerPhone].filter(Boolean).join(" · ");
   const acqLegal = [
-    prof.acquiredDate ? `Acquired ${prof.acquiredDate}${prof.priorOwners ? " from " + prof.priorOwners : ""}` : (prof.priorOwners ? `Prior Owners: ${prof.priorOwners}` : ""),
-    prof.plssLegal ? `PLSS: ${prof.plssLegal}` : "",
-    prof.propertyTaxEst ? `Tax: ${prof.propertyTaxEst}` : "",
-    prof.insuranceCarrier ? `Ins: ${prof.insuranceCarrier}` : ""
+    prof.acquiredDate ? `Acquired ${prof.acquiredDate}${(!redactOwnerContact && prof.priorOwners) ? " from " + prof.priorOwners : ""}` : ((!redactOwnerContact && prof.priorOwners) ? `Prior Owners: ${prof.priorOwners}` : ""),
+    (!redactGps && prof.plssLegal) ? `PLSS: ${prof.plssLegal}` : "",
+    (!redactFinancial && prof.propertyTaxEst) ? `Tax: ${prof.propertyTaxEst}` : "",
+    (!redactFinancial && prof.insuranceCarrier) ? `Ins: ${prof.insuranceCarrier}` : ""
   ].filter(Boolean).join(" · ");
   const mineralTelecom = [
     prof.mineralRightsFraction ? `Minerals: ${prof.mineralRightsFraction}` : "",
-    prof.royaltyOperator ? `Operator: ${prof.royaltyOperator}${prof.royaltyOwnerId ? " (#" + prof.royaltyOwnerId + ")" : ""}${prof.royaltyInterest ? " RI " + prof.royaltyInterest : ""}${prof.royaltyMonthlyEst ? " ~" + prof.royaltyMonthlyEst : ""}` : "",
+    prof.royaltyOperator ? `Operator: ${prof.royaltyOperator}${(!redactFinancial && prof.royaltyOwnerId) ? " (#" + prof.royaltyOwnerId + ")" : ""}${(!redactFinancial && prof.royaltyInterest) ? " RI " + prof.royaltyInterest : ""}${(!redactFinancial && prof.royaltyMonthlyEst) ? " ~" + prof.royaltyMonthlyEst : ""}` : "",
     prof.telecomProviders ? `Telecom: ${prof.telecomProviders}` : ""
   ].filter(Boolean).join(" · ");
   const soilsLegal = [
@@ -519,7 +522,7 @@ function buildPropertyMasterDossierHtml(opts) {
   <h2>4. Utility Accounts, Fuel Vendors &amp; Telecom (${accounts.length})</h2>
   <table>
     <thead><tr><th>Service</th><th>Provider</th><th>Account / Meter ID</th><th>Plan / Rate</th><th>Est. $/mo</th><th>Notes</th></tr></thead>
-    <tbody>${accounts.map(a => `<tr><td><strong>${_fdEsc(a.serviceType)}</strong></td><td>${_fdEsc(a.provider)}</td><td>${_fdEsc([a.accountNumber, a.meterOrId].filter(Boolean).join(" / ") || "-")}</td><td>${_fdEsc(a.planOrRate || "-")}</td><td>${a.monthlyEstUsd ? "$" + Number(a.monthlyEstUsd).toLocaleString() : "-"}</td><td>${_fdEsc([a.contact, a.notes].filter(Boolean).join(" · ") || "-")}</td></tr>`).join("")}</tbody>
+    <tbody>${accounts.map(a => `<tr><td><strong>${_fdEsc(a.serviceType)}</strong></td><td>${_fdEsc(a.provider)}</td><td>${redactFinancial ? "Redacted" : _fdEsc([a.accountNumber, a.meterOrId].filter(Boolean).join(" / ") || "-")}</td><td>${redactFinancial ? "Redacted" : _fdEsc(a.planOrRate || "-")}</td><td>${redactFinancial ? "Redacted" : (a.monthlyEstUsd ? "$" + Number(a.monthlyEstUsd).toLocaleString() : "-")}</td><td>${_fdEsc([redactOwnerContact ? "" : a.contact, a.notes].filter(Boolean).join(" · ") || "-")}</td></tr>`).join("")}</tbody>
   </table>` : "";
 
   const labsHtml = labs.length ? `
@@ -531,8 +534,8 @@ function buildPropertyMasterDossierHtml(opts) {
 
   const capTotal = expenses.filter(e => e.basisType === "CAPITAL_BASIS").reduce((s, e) => s + (Number(e.amountUsd) || 0), 0);
   const ledgerHistHtml = (expenses.length || history.length) ? `
-  <h2>6. Capital Basis Ledger (${expenses.length}, Cap Basis $${Math.round(capTotal).toLocaleString()}) &amp; Property Timeline (${history.length})</h2>
-  ${expenses.length ? `<table><thead><tr><th>Date</th><th>Vendor</th><th>Type / WP</th><th>Amount</th><th>Description</th></tr></thead><tbody>${expenses.map(e => `<tr><td>${_fdEsc(e.date)}</td><td><strong>${_fdEsc(e.vendor)}</strong></td><td>${_fdEsc(e.basisType)} ${e.projectCode ? "(" + _fdEsc(e.projectCode) + ")" : ""}</td><td>$${Number(e.amountUsd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td><td>${_fdEsc(e.description)}</td></tr>`).join("")}</tbody></table>` : ""}
+  <h2>6. Capital Basis Ledger (${redactFinancial ? "Redacted" : `${expenses.length}, Cap Basis $${Math.round(capTotal).toLocaleString()}`}) &amp; Property Timeline (${history.length})</h2>
+  ${redactFinancial ? (expenses.length ? `<p style="font-size:12px; color:#475569;">Financial ledger and tax-basis amounts are redacted from this export.</p>` : "") : (expenses.length ? `<table><thead><tr><th>Date</th><th>Vendor</th><th>Type / WP</th><th>Amount</th><th>Description</th></tr></thead><tbody>${expenses.map(e => `<tr><td>${_fdEsc(e.date)}</td><td><strong>${_fdEsc(e.vendor)}</strong></td><td>${_fdEsc(e.basisType)} ${e.projectCode ? "(" + _fdEsc(e.projectCode) + ")" : ""}</td><td>$${Number(e.amountUsd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td><td>${_fdEsc(e.description)}</td></tr>`).join("")}</tbody></table>` : "")}
   ${history.length ? `<table><thead><tr><th>Date</th><th>Era / Type</th><th>Scope</th><th>Event &amp; Notes</th></tr></thead><tbody>${history.map(h => `<tr><td><strong>${_fdEsc(h.eventDate)}</strong></td><td>${_fdEsc(h.eraType)}</td><td>${_fdEsc(h.structureId)}</td><td><strong>${_fdEsc(h.title)}</strong>${h.details ? " — " + _fdEsc(h.details) : ""}</td></tr>`).join("")}</tbody></table>` : ""}` : "";
 
   const mTasks = (typeof getMaintenanceTasksList === "function" ? getMaintenanceTasksList() : []) || [];
@@ -588,7 +591,7 @@ function buildPropertyMasterDossierHtml(opts) {
     </div>
     <button class="print-btn no-print" onclick="window.print()">Print / save as PDF</button>
   </div>
-  <p><strong>Location:</strong> ${_fdEsc(prof.address || prof.municipality || "Unassigned")} ${prof.parcelId ? `(Parcel ID <code>${_fdEsc(prof.parcelId)}</code>, ` : "("}${Number(prof.acreage || 0).toFixed(2)} Acres)<br />
+  <p><strong>Location:</strong> ${_fdEsc(redactOwnerContact ? (prof.municipality || "Address redacted") : (prof.address || prof.municipality || "Unassigned"))} ${(!redactOwnerContact && prof.parcelId) ? `(Parcel ID <code>${_fdEsc(prof.parcelId)}</code>, ` : "("}${Number(prof.acreage || 0).toFixed(2)} Acres)${redactGps ? " &middot; Real-world GPS coordinates omitted" : ""}<br />
   ${ownerContact ? `<strong>Owner:</strong> ${_fdEsc(ownerContact)}<br />` : ""}
   ${acqLegal ? `<strong>Acquisition &amp; Legal:</strong> ${_fdEsc(acqLegal)}<br />` : ""}
   ${mineralTelecom ? `<strong>Minerals, Royalties &amp; Telecom:</strong> ${_fdEsc(mineralTelecom)}<br />` : ""}
@@ -1045,7 +1048,10 @@ function _renderFdocPhotosTab(body) {
         <h2 class="pc-set-group-title">${headMeta.title}</h2>
         <p class="pc-set-desc">${headMeta.desc}</p>
       </div>
-      <div class="pc-group-actions">${modeBarHtml}</div>
+      <div class="pc-group-actions" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn-secondary" onclick="if(typeof exportShareSafePhotosZipUI==='function')exportShareSafePhotosZipUI()">Share photos (.zip)</button>
+        ${modeBarHtml}
+      </div>
     </div>
     ${contentHtml}
   </div>`;
@@ -1664,11 +1670,17 @@ function exportFieldNotesCsv() {
   }
 }
 
-function exportPropertyDossierHtml() {
-  const html = buildPropertyMasterDossierHtml();
+function exportPropertyDossierHtml(opts) {
+  const o = opts || {};
+  if (!o.skipPrivacyDialog && typeof document !== "undefined" && document.getElementById("export-privacy-modal") && typeof openExportPrivacyDialog === "function") {
+    openExportPrivacyDialog("property_dossier", o);
+    return null;
+  }
+  const html = buildPropertyMasterDossierHtml(o);
   if (typeof triggerTextDownload === "function") {
     triggerTextDownload(`${_fdPropSlug()}_Property_Dossier.html`, html, "text/html", "Sheets");
   }
+  return true;
 }
 
 function submitAddCustomGapUI(btnEl) {

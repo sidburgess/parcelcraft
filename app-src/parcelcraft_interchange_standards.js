@@ -775,15 +775,21 @@
     };
   }
 
-  function buildPropertyGeoJsonExport(profInput, structsInput, siteFeatsInput) {
+  function buildPropertyGeoJsonExport(profInput, structsInput, siteFeatsInput, optsInput) {
     const r = _isRoot();
+    const o = optsInput && typeof optsInput === "object" ? optsInput : {};
+    const redactGps = Boolean(o.redactGpsCoords);
+    const redactIdent = Boolean(o.redactOwnerContact || o.redactParcelIdentifiers);
     const prof = profInput || (typeof r.getActivePropertyProfile === "function" ? r.getActivePropertyProfile() : {});
     const structs = normalizeStructuresWithUuids(
       structsInput || (typeof r.getPropertyStructuresList === "function" ? r.getPropertyStructuresList() : [])
     );
     const feats = siteFeatsInput || (typeof r.getPropertySiteFeaturesList === "function" ? r.getPropertySiteFeaturesList() : []);
-    const anchor = _getEffectiveExportAnchor(prof);
+    const anchor = redactGps
+      ? { originLat: null, originLon: null, northDeclinationDeg: Number((prof && prof.northDeclinationDeg) || 0), crsEpsg: "LOCAL_FEET", mode: "local_feet_redacted" }
+      : _getEffectiveExportAnchor(prof);
     const toLonLat = (pt) => {
+      if (redactGps) return [Number(Number(pt.w || 0).toFixed(3)), Number(Number(pt.n || 0).toFixed(3))];
       const g = localFeetToWgs84(pt.w, pt.n, anchor);
       return [g.lon, g.lat];
     };
@@ -795,7 +801,7 @@
       properties: {
         featureClass: "parcel_boundary",
         name: `${prof.name || "Property"} Parcel Boundary`,
-        parcelId: prof.parcelId || "",
+        parcelId: redactIdent ? "" : (prof.parcelId || ""),
         acreage: Number(prof.acreage || 0),
         crsEpsg: anchor.crsEpsg
       },
@@ -902,15 +908,18 @@
     return `${alphaHex}${bb}${gg}${rr}`.toLowerCase();
   }
 
-  function buildPropertyKmlExport(profInput, structsInput, siteFeatsInput) {
+  function buildPropertyKmlExport(profInput, structsInput, siteFeatsInput, optsInput) {
     const r = _isRoot();
+    const o = optsInput && typeof optsInput === "object" ? optsInput : {};
+    const redactGps = Boolean(o.redactGpsCoords);
     const prof = profInput || (typeof r.getActivePropertyProfile === "function" ? r.getActivePropertyProfile() : {});
     const structs = normalizeStructuresWithUuids(
       structsInput || (typeof r.getPropertyStructuresList === "function" ? r.getPropertyStructuresList() : [])
     );
     const feats = siteFeatsInput || (typeof r.getPropertySiteFeaturesList === "function" ? r.getPropertySiteFeaturesList() : []);
-    const anchor = _getEffectiveExportAnchor(prof);
+    const anchor = redactGps ? null : _getEffectiveExportAnchor(prof);
     const fmtKmlPt = (pt, altM = 0) => {
+      if (redactGps) return `${Number(pt.w || 0).toFixed(2)},${Number(pt.n || 0).toFixed(2)},${(altM / METERS_PER_FOOT).toFixed(2)}`;
       const g = localFeetToWgs84(pt.w, pt.n, anchor);
       return `${g.lon},${g.lat},${altM.toFixed(2)}`;
     };
@@ -953,7 +962,7 @@
     return `<?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2">
   <Document>
-    <name>${_xmlEsc(prof.name || "ParcelCraft Property")}</name>
+    <name>${_xmlEsc(prof.name || "ParcelCraft Property")}</name>${redactGps ? `\n    <description>Local-foot coordinates (real-world WGS84 GPS redacted)</description>` : ""}
     <Placemark>
       <name>${_xmlEsc(`${prof.name || "Property"} Parcel Boundary`)}</name>
       <Style><LineStyle><color>ff0c58ea</color><width>3</width></LineStyle><PolyStyle><color>140c58ea</color></PolyStyle></Style>
@@ -965,25 +974,33 @@ ${featPlacemarks}
 </kml>`;
   }
 
-  function buildPropertyGpxExport(profInput, structsInput, siteFeatsInput) {
+  function buildPropertyGpxExport(profInput, structsInput, siteFeatsInput, optsInput) {
     const r = _isRoot();
+    const o = optsInput && typeof optsInput === "object" ? optsInput : {};
+    const redactGps = Boolean(o.redactGpsCoords);
     const prof = profInput || (typeof r.getActivePropertyProfile === "function" ? r.getActivePropertyProfile() : {});
     const structs = normalizeStructuresWithUuids(
       structsInput || (typeof r.getPropertyStructuresList === "function" ? r.getPropertyStructuresList() : [])
     );
     const feats = siteFeatsInput || (typeof r.getPropertySiteFeaturesList === "function" ? r.getPropertySiteFeaturesList() : []);
-    const anchor = _getEffectiveExportAnchor(prof);
+    const anchor = redactGps ? null : _getEffectiveExportAnchor(prof);
+    const toGpxPt = (w, n) => {
+      if (redactGps) {
+        return { lat: Number((Number(n || 0) / 364000).toFixed(7)), lon: Number((Number(w || 0) / 364000).toFixed(7)) };
+      }
+      return localFeetToWgs84(w, n, anchor);
+    };
 
     const wpts = [];
     structs.forEach((s) => {
-      const g = localFeetToWgs84(Number(s.xFt || 0), Number(s.yFt || 0), anchor);
+      const g = toGpxPt(Number(s.xFt || 0), Number(s.yFt || 0));
       const label = s.code ? `${s.code} ${s.name}` : s.name;
       wpts.push(`  <wpt lat="${g.lat}" lon="${g.lon}"><name>${_xmlEsc(label)}</name><desc>${_xmlEsc(`${s.widthFt}' x ${s.lengthFt}' · UUID ${s.uuid}`)}</desc></wpt>`);
     });
 
     const trks = [];
     const parcelPts = _parcelBoundaryLocalRing(prof, structs, feats).map((p) => {
-      const g = localFeetToWgs84(p.w, p.n, anchor);
+      const g = toGpxPt(p.w, p.n);
       return `      <trkpt lat="${g.lat}" lon="${g.lon}"></trkpt>`;
     }).join("\n");
     trks.push(`  <trk>\n    <name>${_xmlEsc(`${prof.name || "Property"} Boundary`)}</name>\n    <trkseg>\n${parcelPts}\n    </trkseg>\n  </trk>`);
@@ -995,18 +1012,18 @@ ${featPlacemarks}
         : [{ w: Number(f.xFt || 0), n: Number(f.yFt || 0) }];
       if (pts.length >= 2) {
         const seg = pts.map((p) => {
-          const g = localFeetToWgs84(p.w, p.n, anchor);
+          const g = toGpxPt(p.w, p.n);
           return `      <trkpt lat="${g.lat}" lon="${g.lon}"></trkpt>`;
         }).join("\n");
         trks.push(`  <trk>\n    <name>${_xmlEsc(f.name || "Land Feature")}</name>\n    <trkseg>\n${seg}\n    </trkseg>\n  </trk>`);
       } else {
-        const g = localFeetToWgs84(pts[0].w, pts[0].n, anchor);
+        const g = toGpxPt(pts[0].w, pts[0].n);
         wpts.push(`  <wpt lat="${g.lat}" lon="${g.lon}"><name>${_xmlEsc(f.name || "Waypoint")}</name><desc>${_xmlEsc(f.kind || "")}</desc></wpt>`);
       }
     });
 
     return `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="ParcelCraft" xmlns="http://www.topografix.com/GPX/1/1">
+<gpx version="1.1" creator="ParcelCraft" xmlns="http://www.topografix.com/GPX/1/1">${redactGps ? `\n  <metadata><desc>Local-foot offsets from (0,0) — home WGS84 GPS redacted</desc></metadata>` : ""}
 ${wpts.join("\n")}
 ${trks.join("\n")}
 </gpx>`;
@@ -1041,30 +1058,41 @@ ${trks.join("\n")}
     return true;
   }
 
-  function exportPropertyGisFormatUI(format) {
+  function exportPropertyGisFormatUI(format, opts) {
     const r = _isRoot();
+    const o = opts && typeof opts === "object" ? { ...opts } : {};
+    if (o.redactGpsCoords === undefined && typeof document !== "undefined" && typeof document.querySelector === "function") {
+      const inlineRed = document.querySelector('[data-gis-role="redact-gps"]');
+      if (inlineRed) o.redactGpsCoords = Boolean(inlineRed.checked);
+    }
+    const fmt = String(format || "geojson").toLowerCase();
+    if (!o.skipPrivacyDialog && typeof document !== "undefined" && document.getElementById("export-privacy-modal") && typeof r.openExportPrivacyDialog === "function") {
+      r.openExportPrivacyDialog(`gis_${fmt}`, o);
+      return null;
+    }
     const prof = typeof r.getActivePropertyProfile === "function" ? r.getActivePropertyProfile() : {};
     const slug = typeof r.getActivePropertySlug === "function" ? r.getActivePropertySlug() : "Parcel";
     const today = new Date().toISOString().slice(0, 10);
-    const fmt = String(format || "geojson").toLowerCase();
     let fname = `${slug}_Map_${today}.geojson`;
     let content = "";
     let mime = "application/geo+json";
     if (fmt === "kml") {
       fname = `${slug}_Google_Earth_${today}.kml`;
-      content = buildPropertyKmlExport(prof);
+      content = buildPropertyKmlExport(prof, null, null, o);
       mime = "application/vnd.google-earth.kml+xml";
     } else if (fmt === "gpx") {
       fname = `${slug}_Field_GPS_${today}.gpx`;
-      content = buildPropertyGpxExport(prof);
+      content = buildPropertyGpxExport(prof, null, null, o);
       mime = "application/gpx+xml";
     } else {
-      content = buildPropertyGeoJsonExport(prof);
+      content = buildPropertyGeoJsonExport(prof, null, null, o);
     }
     if (typeof r.triggerTextDownload === "function") {
       r.triggerTextDownload(fname, content, mime, "GIS");
     }
-    if (!hasValidWgs84Anchor(prof) && typeof r.showDesktopToast === "function") {
+    if (o.redactGpsCoords && typeof r.showDesktopToast === "function") {
+      r.showDesktopToast("Exported with Local Coordinates", `Saved ${fname} without real-world WGS84 GPS coordinates.`, { hideFileActions: true });
+    } else if (!hasValidWgs84Anchor(prof) && typeof r.showDesktopToast === "function") {
       r.showDesktopToast("Exported with Approximate Anchor", `Saved ${fname}. Set your GPS corner pin below for exact real-world placement.`, { hideFileActions: true });
     }
     return { filename: fname, content };
@@ -1098,6 +1126,10 @@ ${trks.join("\n")}
               <input data-gis-role="anchor-decl" type="number" step="0.1" class="build-input" value="${decl}" />
             </label>
           </div>
+          <label style="display:inline-flex; align-items:center; gap:8px; cursor:pointer; font-size:var(--pc-fs-sm);">
+            <input data-gis-role="redact-gps" type="checkbox" class="pc-check" onchange="window.__gisRedactGpsDefault=Boolean(this.checked)" />
+            <span>Use local-foot coordinates only (hide real-world GPS location)</span>
+          </label>
           <div class="pc-set-control pc-set-control-start" style="flex-wrap:wrap;">
             <button type="button" class="btn-secondary" onclick="saveQuickWgs84AnchorUI()">Save GPS pin</button>
             <button type="button" class="btn-primary" onclick="exportPropertyGisFormatUI('kml')">Google Earth (.kml)</button>

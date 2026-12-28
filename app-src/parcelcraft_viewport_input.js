@@ -884,6 +884,11 @@ window.addEventListener("keydown", e => {
   }
 
   // 1. Lightboxes & transient popups
+  const expPrivModal = document.getElementById("export-privacy-modal");
+  if (expPrivModal && expPrivModal.style.display === "flex") {
+    if (e.key === "Escape" && typeof closeExportPrivacyDialog === "function") closeExportPrivacyDialog();
+    return;
+  }
   const pvModal = document.getElementById("photo-lightbox-modal");
   if (pvModal && pvModal.style.display === "flex") {
     if (e.key === "Escape" && typeof closePhotoLightbox === "function") closePhotoLightbox();

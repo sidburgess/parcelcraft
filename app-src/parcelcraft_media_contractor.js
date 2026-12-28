@@ -193,6 +193,8 @@
   function buildContractorBidPacketHtml(opts) {
     const r = _mcRoot();
     const o = opts || {};
+    const includeOwnerBudget = Boolean(o.includeOwnerBudget);
+    const includeSensitiveParcelInfo = Boolean(o.includeSensitiveParcelInfo);
     const prof = (o.profile) || (typeof r.getActivePropertyProfile === "function" ? r.getActivePropertyProfile() : {}) || {};
     const sc = (o.scenario) || (typeof r.getActiveScenario === "function" ? r.getActiveScenario() : null);
     const plan = (o.plan) || (typeof r.getWbsPlanData === "function" ? (r.getWbsPlanData() || {}).plan : null) || { work_packages: [] };
@@ -200,7 +202,10 @@
     const elems = (sc && !sc.locked && Array.isArray(sc.elements)) ? sc.elements : [];
     const today = new Date().toISOString().slice(0, 10);
     const title = prof.name || "Active Property";
-    const addr = prof.address || "Address on file";
+    const locParts = includeSensitiveParcelInfo
+      ? [prof.address || "Address on file", prof.parcelId ? `Parcel ID: ${prof.parcelId}` : ""].filter(Boolean)
+      : [prof.municipality || "Street address & parcel ID withheld until shortlist / award"];
+    const locText = locParts.join(" · ");
     const snow = Number(prof.climateSnowPsf || 35);
     const frost = Number(prof.climateFrostIn || 36);
 
@@ -209,27 +214,37 @@
       const csi = typeof r.resolveCsiMasterFormatTrade === "function"
         ? r.resolveCsiMasterFormatTrade(wp.csi_division || wp.csiDivision || wp.trade_discipline)
         : { label: wp.trade_discipline || "General Construction" };
+      const budgetCell = includeOwnerBudget
+        ? `<td style="text-align:right;">$${Math.round(Number(opt.total_mid || 0)).toLocaleString()}</td>`
+        : "";
       return `<tr>
         <td><strong>${_mcEsc(wp.project_code)}</strong></td>
         <td>${_mcEsc(wp.project_title)}</td>
         <td>${_mcEsc(wp.building_name || wp.structure_id || "")}</td>
         <td>${_mcEsc(csi.label)}</td>
-        <td style="text-align:right;">$${Math.round(Number(opt.total_mid || 0)).toLocaleString()}</td>
+        ${budgetCell}
       </tr>`;
-    }).join("") || `<tr><td colspan="5">Attach or add project items in ParcelCraft to populate scope rows.</td></tr>`;
+    }).join("") || `<tr><td colspan="${includeOwnerBudget ? 5 : 4}">Attach or add project items in ParcelCraft to populate scope rows.</td></tr>`;
     const apwaKeyHtml = typeof r.renderApwa811AndAsceKeyHtml === "function"
       ? r.renderApwa811AndAsceKeyHtml({ forPrint: true })
       : "";
 
     const matRows = elems.map((el) => {
       const tk = typeof r.computeElementTakeoff === "function" ? r.computeElementTakeoff(el) : { summary: "", matCost: 0 };
+      const matCell = includeOwnerBudget
+        ? `<td style="text-align:right;">$${Math.round(Number(tk.matCost || 0)).toLocaleString()}</td>`
+        : "";
       return `<tr>
         <td>${_mcEsc(el.name || el.tool)}</td>
         <td>${_mcEsc(el.spec || "")}</td>
         <td>${_mcEsc(tk.summary || "")}</td>
-        <td style="text-align:right;">$${Math.round(Number(tk.matCost || 0)).toLocaleString()}</td>
+        ${matCell}
       </tr>`;
     }).join("");
+
+    const privacyBanner = !includeOwnerBudget
+      ? `<div class="card" style="margin-bottom:14px; background:#f8fafc; font-size:12px; color:#334155;">Private owner budget estimates are omitted by default so contractors can quote independently.</div>`
+      : "";
 
     return `<!DOCTYPE html>
 <html lang="en">
@@ -258,10 +273,11 @@
   <div class="print-hdr">
     <div>
       <h1>Contractor Scope-of-Work &amp; Bid Packet</h1>
-      <div>${_mcEsc(title)} &middot; ${_mcEsc(addr)} &middot; Prepared ${today}</div>
+      <div>${_mcEsc(title)} &middot; ${_mcEsc(locText)} &middot; Prepared ${today}</div>
     </div>
     <button class="print-btn no-print" onclick="window.print()">Print / save PDF</button>
   </div>
+  ${privacyBanner}
   <div class="meta-grid">
     <div class="card"><strong>Ground Snow Load</strong><div>${snow} lbs/sq ft</div></div>
     <div class="card"><strong>Code Frost Depth</strong><div>${frost} inches</div></div>
@@ -269,12 +285,12 @@
   </div>
   <h2>1. Project Scope Summary</h2>
   <table>
-    <thead><tr><th>Code</th><th>Scope Item</th><th>Location</th><th>Trade (CSI MasterFormat)</th><th style="text-align:right;">Owner Est.</th></tr></thead>
+    <thead><tr><th>Code</th><th>Scope Item</th><th>Location</th><th>Trade (CSI MasterFormat)</th>${includeOwnerBudget ? `<th style="text-align:right;">Owner Est.</th>` : ""}</tr></thead>
     <tbody>${wpRows}</tbody>
   </table>
   ${matRows ? `<h2>2. Planned 3D Material Quantities</h2>
   <table>
-    <thead><tr><th>Item</th><th>Specification</th><th>Quantity Summary</th><th style="text-align:right;">Est. Material</th></tr></thead>
+    <thead><tr><th>Item</th><th>Specification</th><th>Quantity Summary</th>${includeOwnerBudget ? `<th style="text-align:right;">Est. Material</th>` : ""}</tr></thead>
     <tbody>${matRows}</tbody>
   </table>` : ""}
   ${apwaKeyHtml}
@@ -292,9 +308,249 @@
 </html>`;
   }
 
-  function exportContractorBidPacketHtml() {
+  let _activeExportPrivacyCtx = null;
+
+  function getExportPrivacyConfig(kind) {
+    const k = String(kind || "bid_packet");
     const r = _mcRoot();
-    const html = buildContractorBidPacketHtml();
+    const prof = (typeof r.getActivePropertyProfile === "function" ? r.getActivePropertyProfile() : {}) || {};
+    const cfg = (r.__desktopAppSettings && typeof r.__desktopAppSettings === "object") ? r.__desktopAppSettings : {};
+    const hasOwnerContact = Boolean(prof.owners || cfg.ownerName || cfg.ownerEmail || cfg.ownerPhone);
+    const hasParcelIdent = Boolean(prof.address || prof.parcelId);
+    const hasGpsAnchor = Boolean(prof.originLat != null && prof.originLon != null && Math.abs(Number(prof.originLat)) > 0.001);
+
+    if (k === "bid_packet") {
+      return {
+        kind: k,
+        title: "Contractor bid packet privacy",
+        sub: "Your private budgets and exact street address are hidden by default so contractors provide unbiased quotes.",
+        confirmLabel: "Export bid packet",
+        includedSummary: [
+          "Included: Property name, climate snow/frost design loads, project scope items, CSI trade tags, and APWA 811 color key.",
+          hasParcelIdent ? "Hidden by default: Street address and parcel ID." : "",
+          "Hidden by default: Owner Est. and Est. Material target budget columns."
+        ].filter(Boolean),
+        controls: [
+          {
+            key: "includeOwnerBudget",
+            label: "Include my private budget estimates (Owner Est. & Est. Material)",
+            help: "Keep unchecked when requesting competitive bids so contractors do not anchor quotes to your internal estimate.",
+            defaultChecked: false
+          },
+          {
+            key: "includeSensitiveParcelInfo",
+            label: "Include street address & parcel ID",
+            help: "Keep unchecked for initial pricing; check once you have selected a contractor for a site walkthrough.",
+            defaultChecked: false
+          }
+        ]
+      };
+    }
+    if (k === "permit_plan") {
+      return {
+        kind: k,
+        title: "Permit site plan privacy",
+        sub: "Review identifying parcel fields before saving your printable site plan.",
+        confirmLabel: "Export site plan",
+        includedSummary: [
+          "Included: Scaled parcel polygon, setback envelope, building footprints, lot coverage %, and climate criteria.",
+          hasParcelIdent ? `Currently included: ${[prof.address ? "Street address" : "", prof.parcelId ? "Parcel ID" : ""].filter(Boolean).join(" & ")}.` : "No street address or parcel ID on file."
+        ],
+        controls: [
+          {
+            key: "redactOwnerContact",
+            label: "Redact street address & parcel ID",
+            help: "Replaces street address and parcel ID with generic placeholders for public or early review.",
+            defaultChecked: false
+          }
+        ]
+      };
+    }
+    if (k === "property_dossier") {
+      return {
+        kind: k,
+        title: "Property dossier privacy",
+        sub: "Select which personal, financial, or location details to redact from this exported report. Saved records stay intact.",
+        confirmLabel: "Export property dossier",
+        includedSummary: [
+          "Included: Building dimensions, verified specs, field notes, checklist status, and maintenance schedule.",
+          hasOwnerContact ? "Owner contact info is on file and included unless redacted below." : "No owner contact details entered.",
+          "Utility account numbers, tax/insurance values, and capital basis receipts are included unless redacted below."
+        ],
+        controls: [
+          {
+            key: "redactOwnerContact",
+            label: "Redact owner contact info & street address",
+            help: "Hides owner names, email, phone, prior owners, and street address from the generated HTML/PDF.",
+            defaultChecked: false
+          },
+          {
+            key: "redactFinancialAndAccounts",
+            label: "Redact financial, tax & utility account numbers",
+            help: "Masks account/meter numbers, tax & insurance figures, royalty shares, and capital basis receipt amounts.",
+            defaultChecked: false
+          },
+          {
+            key: "redactGpsCoords",
+            label: "Redact real-world GPS / legal coordinate references",
+            help: "Omits latitude/longitude and PLSS coordinate lines from the report header.",
+            defaultChecked: false
+          }
+        ]
+      };
+    }
+    if (k === "share_photos") {
+      return {
+        kind: k,
+        title: "Share workspace photos (.zip)",
+        sub: "Package workspace photos into a shareable .zip archive with optional GPS & camera metadata removal.",
+        confirmLabel: "Export photos (.zip)",
+        includedSummary: [
+          "Packages your workspace photos (.jpg, .png, .webp) into one .zip file.",
+          "Stored photos inside your property folder are never modified."
+        ],
+        controls: [
+          {
+            key: "stripPhotoExif",
+            label: "Strip home GPS location & camera metadata from photos",
+            help: "Recommended when sending photos to contractors or lenders so embedded phone GPS coordinates are removed.",
+            defaultChecked: true
+          }
+        ]
+      };
+    }
+    const fmtName = k.replace("gis_", "").toUpperCase();
+    return {
+      kind: k,
+      title: `${fmtName} map export privacy`,
+      sub: "Control whether real-world GPS coordinates and parcel IDs are included in this map file.",
+      confirmLabel: `Export ${fmtName}`,
+      includedSummary: [
+        "Included: Parcel boundary, building footprints, fences, driveways, and buried utility lines.",
+        hasGpsAnchor
+          ? `Real-world WGS84 GPS anchor (${Number(prof.originLat).toFixed(4)}°, ${Number(prof.originLon).toFixed(4)}°) will be embedded unless redacted below.`
+          : "No custom GPS corner pin is set; export uses approximate or local-foot coordinates."
+      ],
+      controls: [
+        {
+          key: "redactGpsCoords",
+          label: "Redact real-world WGS84 GPS coordinates (use local-foot coordinates)",
+          help: "Exports relative local-foot geometry instead of your home's real-world latitude and longitude.",
+          defaultChecked: Boolean(r.__gisRedactGpsDefault)
+        },
+        {
+          key: "redactOwnerContact",
+          label: "Redact parcel / tax ID from map metadata",
+          help: "Omits parcelId from GeoJSON/KML feature properties.",
+          defaultChecked: false
+        }
+      ]
+    };
+  }
+
+  function openExportPrivacyDialog(kind, initialOpts) {
+    if (typeof document === "undefined") return false;
+    const modal = document.getElementById("export-privacy-modal");
+    const titleEl = document.getElementById("export-privacy-title");
+    const subEl = document.getElementById("export-privacy-sub");
+    const sumEl = document.getElementById("export-privacy-summary");
+    const ctrlEl = document.getElementById("export-privacy-controls");
+    const btnConfirm = document.getElementById("btn-export-privacy-confirm");
+    if (!modal || !sumEl || !ctrlEl) return false;
+
+    const cfg = getExportPrivacyConfig(kind);
+    _activeExportPrivacyCtx = {
+      kind: cfg.kind,
+      initialOpts: initialOpts || {},
+      opener: document.activeElement || null
+    };
+    if (titleEl) titleEl.textContent = cfg.title;
+    if (subEl) subEl.textContent = cfg.sub;
+    if (btnConfirm) btnConfirm.textContent = cfg.confirmLabel;
+
+    sumEl.innerHTML = `<div class="pc-set-label" style="margin-bottom:6px;">What this file includes</div>` +
+      cfg.includedSummary.map((line) => `<div style="font-size:var(--pc-fs-xs); color:var(--muted-foreground); margin-bottom:4px;">&bull; ${_mcEsc(line)}</div>`).join("");
+
+    ctrlEl.innerHTML = cfg.controls.map((c) => {
+      const checked = (initialOpts && initialOpts[c.key] !== undefined) ? Boolean(initialOpts[c.key]) : Boolean(c.defaultChecked);
+      return `<label class="pc-check-row" style="display:flex; align-items:flex-start; gap:10px; cursor:pointer;">
+        <input type="checkbox" class="pc-check" data-privacy-key="${_mcEsc(c.key)}" ${checked ? "checked" : ""} />
+        <span>
+          <span class="pc-check-title" style="display:block; font-weight:500;">${_mcEsc(c.label)}</span>
+          <span class="pc-check-sub" style="display:block; font-size:var(--pc-fs-xs); color:var(--muted-foreground); margin-top:2px;">${_mcEsc(c.help)}</span>
+        </span>
+      </label>`;
+    }).join("");
+
+    modal.style.display = "flex";
+    const r = _mcRoot();
+    if (typeof r.activateModalFocusTrap === "function") r.activateModalFocusTrap(modal);
+    const firstInput = ctrlEl.querySelector("input[type='checkbox']") || btnConfirm;
+    if (firstInput && typeof firstInput.focus === "function") setTimeout(() => firstInput.focus(), 20);
+    return true;
+  }
+
+  function closeExportPrivacyDialog() {
+    if (typeof document === "undefined") return;
+    const modal = document.getElementById("export-privacy-modal");
+    if (modal) modal.style.display = "none";
+    const r = _mcRoot();
+    if (typeof r.releaseModalFocusTrap === "function") r.releaseModalFocusTrap();
+    const opener = _activeExportPrivacyCtx && _activeExportPrivacyCtx.opener;
+    _activeExportPrivacyCtx = null;
+    if (opener && typeof opener.focus === "function") {
+      try { opener.focus(); } catch (_) {}
+    }
+  }
+
+  function confirmExportPrivacyDialog() {
+    const ctx = _activeExportPrivacyCtx;
+    if (!ctx) return;
+    const ctrlEl = document.getElementById("export-privacy-controls");
+    const chosen = { ...(ctx.initialOpts || {}), skipPrivacyDialog: true };
+    if (ctrlEl && typeof ctrlEl.querySelectorAll === "function") {
+      ctrlEl.querySelectorAll("input[data-privacy-key]").forEach((inp) => {
+        const key = inp.getAttribute("data-privacy-key");
+        if (key) chosen[key] = Boolean(inp.checked);
+      });
+    }
+    const kind = ctx.kind;
+    closeExportPrivacyDialog();
+    const r = _mcRoot();
+    if (kind === "bid_packet") {
+      exportContractorBidPacketHtml(chosen);
+    } else if (kind === "permit_plan" && typeof r.exportPermitSitePlanHtml === "function") {
+      r.exportPermitSitePlanHtml(chosen);
+    } else if (kind === "property_dossier" && typeof r.exportPropertyDossierHtml === "function") {
+      r.exportPropertyDossierHtml(chosen);
+    } else if (kind === "share_photos" && typeof r.exportSanitizedPhotosZipUI === "function") {
+      r.exportSanitizedPhotosZipUI(chosen.stripPhotoExif !== false);
+    } else if (kind.startsWith("gis_") && typeof r.exportPropertyGisFormatUI === "function") {
+      r.exportPropertyGisFormatUI(kind.slice(4), chosen);
+    }
+  }
+
+  function exportShareSafePhotosZipUI(opts) {
+    const o = opts || {};
+    if (!o.skipPrivacyDialog && typeof document !== "undefined" && document.getElementById("export-privacy-modal")) {
+      openExportPrivacyDialog("share_photos", o);
+      return null;
+    }
+    const r = _mcRoot();
+    if (typeof r.exportSanitizedPhotosZipUI === "function") {
+      return r.exportSanitizedPhotosZipUI(o.stripPhotoExif !== false);
+    }
+    return null;
+  }
+
+  function exportContractorBidPacketHtml(opts) {
+    const o = opts || {};
+    if (!o.skipPrivacyDialog && typeof document !== "undefined" && document.getElementById("export-privacy-modal")) {
+      openExportPrivacyDialog("bid_packet", o);
+      return null;
+    }
+    const r = _mcRoot();
+    const html = buildContractorBidPacketHtml(o);
     const slug = typeof r.getActivePropertySlug === "function" ? r.getActivePropertySlug() : "Parcel";
     const today = new Date().toISOString().slice(0, 10);
     const fname = `${slug}_Contractor_Bid_Packet_${today}.html`;
@@ -302,7 +558,7 @@
       r.triggerTextDownload(fname, html, "text/html", "Bids");
     }
     if (typeof r.showDesktopToast === "function") {
-      r.showDesktopToast("Bid Packet Ready", fname, { hideFileActions: true });
+      r.showDesktopToast("Bid Packet Ready", `${fname}${o.includeOwnerBudget ? " (includes owner budget estimates)" : " (owner budgets redacted)"}`, { hideFileActions: true });
     }
     return fname;
   }
@@ -987,6 +1243,11 @@
     handleDroppedFiles,
     buildContractorBidPacketHtml,
     exportContractorBidPacketHtml,
+    getExportPrivacyConfig,
+    openExportPrivacyDialog,
+    closeExportPrivacyDialog,
+    confirmExportPrivacyDialog,
+    exportShareSafePhotosZipUI,
     acceptContractorQuoteToBudget,
     groupPhotosByExifMonth,
     getPhotoTagOverrides,

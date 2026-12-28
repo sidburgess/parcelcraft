@@ -356,7 +356,7 @@ const STUDIO_GUIDES = [
         id: "eng_4",
         title: "Compare contractor quotes side by side",
         detail: "Open Projects › Bids to print a scope-of-work bid packet, log competing contractor quotes, compare variance vs. your estimate, and accept awarded bids to your budget.",
-        tip: "Contractor bid packets include climate loads and safety notes while hiding your internal target prices.",
+        tip: "Contractor bid packets hide your private budget targets and street address by default so quotes stay competitive. You can also redact contact details, account numbers, and photo GPS metadata before sharing reports, maps, or photo archives.",
         actionLabel: "Open contractor bids",
         actionKey: "open_eng_bids"
       }

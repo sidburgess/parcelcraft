@@ -466,6 +466,8 @@ fn field_log_md_path_for(root: &Path) -> PathBuf {
 
 pub fn find_rich_pack_file(root: &Path) -> Option<PathBuf> {
     let candidates = [
+        root.join("parcelcraft-rich-pack.json"),
+        root.join("07 - 3D Model & Plans").join("parcelcraft-rich-pack.json"),
         root.join("parcelcraft-rich-pack.js"),
         root.join("07 - 3D Model & Plans").join("parcelcraft-rich-pack.js"),
     ];
@@ -888,6 +890,64 @@ pub fn extract_jpeg_exif_gps(bytes: &[u8]) -> Option<(f64, f64)> {
         return None;
     }
     Some((lat, lon))
+}
+
+/// Losslessly strips EXIF/GPS (APP1 Exif/XMP), IPTC (APP13), and COM metadata
+/// segments from JPEG byte streams while preserving image pixels and color profiles.
+pub fn strip_jpeg_exif_metadata(bytes: &[u8]) -> Vec<u8> {
+    if bytes.len() < 4 || bytes[0] != 0xFF || bytes[1] != 0xD8 {
+        return bytes.to_vec();
+    }
+    let mut out = Vec::with_capacity(bytes.len());
+    out.extend_from_slice(&[0xFF, 0xD8]);
+    let mut pos = 2usize;
+    while pos < bytes.len() {
+        if bytes[pos] != 0xFF {
+            out.extend_from_slice(&bytes[pos..]);
+            break;
+        }
+        let ff_start = pos;
+        while pos < bytes.len() && bytes[pos] == 0xFF {
+            pos += 1;
+        }
+        if pos >= bytes.len() {
+            out.extend_from_slice(&bytes[ff_start..]);
+            break;
+        }
+        let marker = bytes[pos];
+        pos += 1;
+        if marker == 0xDA || marker == 0xD9 {
+            out.extend_from_slice(&bytes[ff_start..]);
+            break;
+        }
+        if marker == 0x00 || marker == 0x01 || (0xD0..=0xD7).contains(&marker) {
+            out.extend_from_slice(&[0xFF, marker]);
+            continue;
+        }
+        if pos + 2 > bytes.len() {
+            out.extend_from_slice(&bytes[ff_start..]);
+            break;
+        }
+        let seg_len = u16::from_be_bytes([bytes[pos], bytes[pos + 1]]) as usize;
+        if seg_len < 2 || pos + seg_len > bytes.len() {
+            out.extend_from_slice(&bytes[ff_start..]);
+            break;
+        }
+        let payload = &bytes[pos + 2..pos + seg_len];
+        let is_metadata_seg = (marker == 0xE1
+            && (payload.starts_with(b"Exif\0\0")
+                || payload.starts_with(b"http://ns.adobe.com/xap/")
+                || payload.starts_with(b"http://ns.adobe.com/xmp/")))
+            || marker == 0xED
+            || marker == 0xFE;
+        if !is_metadata_seg {
+            out.push(0xFF);
+            out.push(marker);
+            out.extend_from_slice(&bytes[pos..pos + seg_len]);
+        }
+        pos += seg_len;
+    }
+    out
 }
 
 fn read_jpeg_exif_from_path(path: &Path) -> (Option<String>, Option<f64>, Option<f64>) {
@@ -1656,6 +1716,24 @@ pub fn build_property_zip_bytes_in_dir(
     boundary_geojson: Option<&str>,
     include_media: bool,
 ) -> Result<Vec<u8>, String> {
+    build_property_zip_bytes_with_options_in_dir(
+        root,
+        db_path,
+        bundle_json,
+        boundary_geojson,
+        include_media,
+        false,
+    )
+}
+
+pub fn build_property_zip_bytes_with_options_in_dir(
+    root: &Path,
+    db_path: &Path,
+    bundle_json: &str,
+    boundary_geojson: Option<&str>,
+    include_media: bool,
+    strip_photo_exif: bool,
+) -> Result<Vec<u8>, String> {
     let mut entries: Vec<(String, Vec<u8>)> = Vec::new();
     let readme = concat!(
         "ParcelCraft Portable Property Archive (.zip)\n",
@@ -1665,7 +1743,7 @@ pub fn build_property_zip_bytes_in_dir(
         "                   (v_rooms, v_site_features, v_equipment, v_expenses, v_utility_accounts).\n",
         "- Full_Property_Bundle.json : Human-readable JSON bundle validated against JSON Schema 2020-12.\n",
         "- Parcel_Boundary.geojson : WGS84 (EPSG:4326) GeoJSON boundary and site features (when georeferenced).\n",
-        "- media/ : Original property photos, PDFs, deeds, and survey documents (when included).\n"
+        "- media/ : Original property photos, PDFs, deeds, and survey documents (when included; EXIF GPS/camera metadata stripped when requested).\n"
     );
     entries.push(("README_ARCHIVE.txt".to_string(), readme.as_bytes().to_vec()));
     entries.push((
@@ -1701,7 +1779,17 @@ pub fn build_property_zip_bytes_in_dir(
     if include_media {
         for wf in collect_archivable_media_files(root) {
             let full = root.join(&wf.rel_path);
-            if let Ok(bytes) = fs::read(&full) {
+            if let Ok(raw_bytes) = fs::read(&full) {
+                let ext = full
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .map(|e| e.to_ascii_lowercase())
+                    .unwrap_or_default();
+                let bytes = if strip_photo_exif && (ext == "jpg" || ext == "jpeg") {
+                    strip_jpeg_exif_metadata(&raw_bytes)
+                } else {
+                    raw_bytes
+                };
                 let entry_name = format!("media/{}", wf.rel_path.trim_start_matches('/'));
                 entries.push((entry_name, bytes));
             }
@@ -1712,6 +1800,45 @@ pub fn build_property_zip_bytes_in_dir(
         .map(|(n, d)| (n.as_str(), d.as_slice()))
         .collect();
     zip_archive::build_store_zip(&refs)
+}
+
+pub fn build_sanitized_photos_zip_in_dir(
+    root: &Path,
+    strip_photo_exif: bool,
+) -> Result<(Vec<u8>, usize), String> {
+    let mut entries: Vec<(String, Vec<u8>)> = Vec::new();
+    let mut photo_count = 0usize;
+    for wf in collect_archivable_media_files(root) {
+        let ext = Path::new(&wf.rel_path)
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.to_ascii_lowercase())
+            .unwrap_or_default();
+        if ext != "jpg" && ext != "jpeg" && ext != "png" && ext != "webp" {
+            continue;
+        }
+        let full = root.join(&wf.rel_path);
+        if let Ok(raw_bytes) = fs::read(&full) {
+            let bytes = if strip_photo_exif && (ext == "jpg" || ext == "jpeg") {
+                strip_jpeg_exif_metadata(&raw_bytes)
+            } else {
+                raw_bytes
+            };
+            let entry_name = format!("photos/{}", wf.rel_path.trim_start_matches('/'));
+            entries.push((entry_name, bytes));
+            photo_count += 1;
+        }
+    }
+    let readme = format!(
+        "ParcelCraft Shared Workspace Photos (.zip)\n===========================================\nPhotos included: {photo_count}\nEXIF GPS & camera metadata stripped: {strip_photo_exif}\n"
+    );
+    entries.insert(0, ("README_PHOTOS.txt".to_string(), readme.into_bytes()));
+    let refs: Vec<(&str, &[u8])> = entries
+        .iter()
+        .map(|(n, d)| (n.as_str(), d.as_slice()))
+        .collect();
+    let bytes = zip_archive::build_store_zip(&refs)?;
+    Ok((bytes, photo_count))
 }
 
 pub fn restore_property_zip_bytes_in_dir(
@@ -2138,6 +2265,20 @@ fn load_property_rich_pack() -> Result<Option<String>, String> {
     let Some(pack) = find_rich_pack_file(&root) else {
         return Ok(None);
     };
+    let is_legacy_js = pack
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.eq_ignore_ascii_case("js"))
+        .unwrap_or(false);
+    if is_legacy_js {
+        return Ok(Some(
+            serde_json::json!({
+                "__parcelCraftLegacyScriptPack": true,
+                "fileName": pack.file_name().and_then(|s| s.to_str()).unwrap_or("parcelcraft-rich-pack.js")
+            })
+            .to_string(),
+        ));
+    }
     fs::read_to_string(&pack)
         .map(Some)
         .map_err(|e| format!("Failed reading rich pack {}: {e}", pack.display()))
@@ -2557,14 +2698,16 @@ async fn export_property_zip_archive(
     boundary_geojson: Option<String>,
     include_media: bool,
     use_save_as: Option<bool>,
+    strip_photo_exif: Option<bool>,
 ) -> Result<Option<ExportFileResult>, String> {
     let (root, db) = resolve_active_workspace_and_db()?;
-    let zip_bytes = build_property_zip_bytes_in_dir(
+    let zip_bytes = build_property_zip_bytes_with_options_in_dir(
         &root,
         &db,
         &bundle_json,
         boundary_geojson.as_deref(),
         include_media,
+        strip_photo_exif.unwrap_or(false),
     )?;
     let cfg = load_app_settings_from_registry(&registry_db_path_default());
 
@@ -2626,6 +2769,53 @@ async fn export_property_zip_archive(
         }
     }
     Ok(Some(local_saved))
+}
+
+#[tauri::command]
+async fn export_sanitized_photos_zip(
+    app: tauri::AppHandle,
+    filename: String,
+    strip_photo_exif: Option<bool>,
+    use_save_as: Option<bool>,
+) -> Result<Option<ExportFileResult>, String> {
+    let (root, _) = resolve_active_workspace_and_db()?;
+    let (zip_bytes, _) =
+        build_sanitized_photos_zip_in_dir(&root, strip_photo_exif.unwrap_or(true))?;
+    if use_save_as.unwrap_or(true) {
+        use tauri_plugin_dialog::DialogExt;
+        let (tx, rx) = std::sync::mpsc::channel();
+        app.dialog()
+            .file()
+            .set_title("Share Property Photos (.zip)")
+            .set_file_name(filename.trim())
+            .save_file(move |chosen| {
+                let path = chosen.and_then(|f| f.into_path().ok());
+                let _ = tx.send(path);
+            });
+        let chosen_path = tauri::async_runtime::spawn_blocking(move || rx.recv().unwrap_or(None))
+            .await
+            .map_err(|e| format!("Save As dialog error: {e}"))?;
+        let Some(target) = chosen_path else {
+            return Ok(None);
+        };
+        if is_forbidden_export_ext(&target.to_string_lossy()) {
+            return Err("Blocked saving executable or script file type.".to_string());
+        }
+        fs::write(&target, &zip_bytes)
+            .map_err(|e| format!("Failed saving photo archive '{}': {e}", target.display()))?;
+        let rel = target
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or("photos.zip")
+            .to_string();
+        return Ok(Some(ExportFileResult {
+            saved_path: target.to_string_lossy().into_owned(),
+            rel_path: rel,
+            bytes: zip_bytes.len(),
+        }));
+    }
+    let saved = export_binary_in_dir(&root, &filename, &zip_bytes, Some("Exports"))?;
+    Ok(Some(saved))
 }
 
 #[tauri::command]
@@ -3067,6 +3257,7 @@ pub fn run() {
             save_export_file_as,
             estimate_property_zip_archive,
             export_property_zip_archive,
+            export_sanitized_photos_zip,
             restore_property_zip_archive,
             load_workspace_wbs_plan,
             save_workspace_wbs_plan,
@@ -3895,6 +4086,88 @@ mod tests {
         assert_eq!(get_profile_db(&db).unwrap().name, "Birch Hollow");
         assert!(ws.join("Photos").join("south_barn.jpg").is_file());
 
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn strip_jpeg_exif_metadata_removes_gps_and_camera_app1_while_preserving_pixels() {
+        let mut tiff = Vec::new();
+        tiff.extend_from_slice(b"II");
+        tiff.extend_from_slice(&42u16.to_le_bytes());
+        tiff.extend_from_slice(&8u32.to_le_bytes());
+        tiff.extend_from_slice(&1u16.to_le_bytes());
+        tiff.extend_from_slice(&0x8825u16.to_le_bytes());
+        tiff.extend_from_slice(&4u16.to_le_bytes());
+        tiff.extend_from_slice(&1u32.to_le_bytes());
+        tiff.extend_from_slice(&26u32.to_le_bytes());
+        tiff.extend_from_slice(&0u32.to_le_bytes());
+        tiff.extend_from_slice(&4u16.to_le_bytes());
+        let write_entry = |buf: &mut Vec<u8>, tag: u16, typ: u16, cnt: u32, val: u32| {
+            buf.extend_from_slice(&tag.to_le_bytes());
+            buf.extend_from_slice(&typ.to_le_bytes());
+            buf.extend_from_slice(&cnt.to_le_bytes());
+            buf.extend_from_slice(&val.to_le_bytes());
+        };
+        let gps_data_off = 26u32 + 2 + 4 * 12 + 4;
+        write_entry(&mut tiff, 0x0001, 2, 2, u32::from_le_bytes(*b"N\0\0\0"));
+        write_entry(&mut tiff, 0x0002, 5, 3, gps_data_off);
+        write_entry(&mut tiff, 0x0003, 2, 2, u32::from_le_bytes(*b"W\0\0\0"));
+        write_entry(&mut tiff, 0x0004, 5, 3, gps_data_off + 24);
+        tiff.extend_from_slice(&0u32.to_le_bytes());
+        for (n, d) in [(42u32, 1u32), (21, 1), (36, 1), (83, 1), (7, 1), (12, 1)] {
+            tiff.extend_from_slice(&n.to_le_bytes());
+            tiff.extend_from_slice(&d.to_le_bytes());
+        }
+        let mut app1 = b"Exif\0\0".to_vec();
+        app1.extend_from_slice(&tiff);
+        let seg_len = (app1.len() + 2) as u16;
+        let mut jpg = vec![0xFFu8, 0xD8, 0xFF, 0xE0, 0x00, 0x06, b'J', b'F', b'I', b'F', 0xFF, 0xE1];
+        jpg.extend_from_slice(&seg_len.to_be_bytes());
+        jpg.extend_from_slice(&app1);
+        jpg.extend_from_slice(&[0xFF, 0xDA, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3F, 0x00, 0xAA, 0xBB, 0xFF, 0xD9]);
+
+        assert!(extract_jpeg_exif_gps(&jpg).is_some(), "expected GPS before stripping");
+        let stripped = strip_jpeg_exif_metadata(&jpg);
+        assert!(extract_jpeg_exif_gps(&stripped).is_none(), "GPS must be stripped from APP1");
+        assert!(extract_jpeg_exif_date_taken(&stripped).is_none(), "EXIF date must be stripped");
+        assert_eq!(&stripped[0..2], &[0xFF, 0xD8]);
+        assert_eq!(&stripped[2..10], &[0xFF, 0xE0, 0x00, 0x06, b'J', b'F', b'I', b'F'], "APP0 JFIF must remain intact");
+        assert!(stripped.ends_with(&[0xAA, 0xBB, 0xFF, 0xD9]), "SOS scan payload and EOI must remain intact");
+
+        // Also verify ZIP builder strips JPEG EXIF when strip_photo_exif = true while leaving disk photo untouched
+        let tmp = std::env::temp_dir().join(format!("parcelcraft_zip_strip_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(tmp.join("Photos")).unwrap();
+        let photo_path = tmp.join("Photos").join("front.jpg");
+        fs::write(&photo_path, &jpg).unwrap();
+        let db = resolve_property_db_path(&tmp);
+        save_profile_db(&db, &PropertyProfile::default()).unwrap();
+
+        let zip_bytes = build_property_zip_bytes_with_options_in_dir(&tmp, &db, r#"{"profile":{}}"#, None, true, true).unwrap();
+        let entries = zip_archive::parse_store_zip(&zip_bytes).unwrap();
+        let archived_jpg = entries.get("media/Photos/front.jpg").expect("archived JPEG present");
+        assert!(extract_jpeg_exif_gps(archived_jpg).is_none(), "archived JPEG must have EXIF GPS stripped");
+        let disk_jpg = fs::read(&photo_path).unwrap();
+        assert!(extract_jpeg_exif_gps(&disk_jpg).is_some(), "original photo on disk must remain 100% untouched");
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn find_rich_pack_prefers_declarative_json_over_legacy_script() {
+        let tmp = std::env::temp_dir().join(format!("parcelcraft_richpack_pref_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+        fs::write(tmp.join("parcelcraft-rich-pack.js"), b"window.__parcelCraftActiveRichPack={};").unwrap();
+        assert_eq!(
+            find_rich_pack_file(&tmp).unwrap().file_name().unwrap().to_str().unwrap(),
+            "parcelcraft-rich-pack.js"
+        );
+        fs::write(tmp.join("parcelcraft-rich-pack.json"), b"{\"schemaVersion\":\"1.0\",\"structures\":[]}").unwrap();
+        assert_eq!(
+            find_rich_pack_file(&tmp).unwrap().file_name().unwrap().to_str().unwrap(),
+            "parcelcraft-rich-pack.json"
+        );
         let _ = fs::remove_dir_all(&tmp);
     }
 }

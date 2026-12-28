@@ -171,7 +171,8 @@
     return Boolean(created);
   }
 
-  function buildPermitSitePlanHtml() {
+  function buildPermitSitePlanHtml(opts) {
+    const o = opts && typeof opts === "object" ? opts : {};
     const r = _lsRoot();
     const prof = typeof r.getActivePropertyProfile === "function" ? r.getActivePropertyProfile() : { name: "My Property", lotWidthFt: 200, lotDepthFt: 200 };
     const structs = typeof r.getPropertyStructuresList === "function" ? r.getPropertyStructuresList() : (Array.isArray(r.__activePropertyStructures) ? r.__activePropertyStructures : []);
@@ -293,7 +294,7 @@
   <div class="hdr">
     <div>
       <h1 style="margin:0; font-size:18px;">PRELIMINARY PERMIT SITE PLAN — ${_lsEsc(prof.name || "Property")}</h1>
-      <div style="font-size:12px; color:#334155;">${_lsEsc(prof.address || "Address on file")} · Parcel ID: ${_lsEsc(prof.parcelId || "TBD")} · Lot: ${Math.round(lotW)}' × ${Math.round(lotD)}' (${Number(prof.acreage || (lotArea / 43560)).toFixed(2)} ac) · Date: ${today}</div>
+      <div style="font-size:12px; color:#334155;">${_lsEsc((o && (o.redactOwnerContact || o.redactParcelAddress)) ? "Address redacted" : (prof.address || "Address on file"))} · Parcel ID: ${_lsEsc((o && (o.redactOwnerContact || o.redactParcelAddress)) ? "Redacted" : (prof.parcelId || "TBD"))} · Lot: ${Math.round(lotW)}' × ${Math.round(lotD)}' (${Number(prof.acreage || (lotArea / 43560)).toFixed(2)} ac) · Date: ${today}</div>
     </div>
     <button class="no-print" onclick="window.print()" style="padding:7px 12px; font-weight:700; cursor:pointer;">Print / save PDF</button>
   </div>
@@ -354,9 +355,14 @@
 </html>`;
   }
 
-  function exportPermitSitePlanHtml() {
+  function exportPermitSitePlanHtml(opts) {
+    const o = opts || {};
+    if (!o.skipPrivacyDialog && typeof document !== "undefined" && document.getElementById("export-privacy-modal") && typeof openExportPrivacyDialog === "function") {
+      openExportPrivacyDialog("permit_plan", o);
+      return null;
+    }
     const r = _lsRoot();
-    const html = buildPermitSitePlanHtml();
+    const html = buildPermitSitePlanHtml(o);
     const slug = typeof r.getActivePropertySlug === "function" ? r.getActivePropertySlug() : "Parcel";
     const today = new Date().toISOString().slice(0, 10);
     const fname = `${slug}_Permit_Site_Plan_${today}.html`;

@@ -1294,6 +1294,7 @@ check("59. Unified 8-button sidebar rail, #left-drawer .drawer-tabs & plain-Engl
 
   const uxSrc = [
     "parcelcraft_ux_controller.js",
+    "parcelcraft_inspector.js",
     "parcelcraft_scenario_ui.js",
     "parcelcraft_viewport_input.js",
     "parcelcraft_equipment_search.js",
@@ -1394,6 +1395,7 @@ check("65. Plain-English 3D Layers/Renovate drawer & Right Inspector labels", ()
 
   const uxSrc = [
     "parcelcraft_ux_controller.js",
+    "parcelcraft_inspector.js",
     "parcelcraft_scenario_ui.js",
     "parcelcraft_viewport_input.js",
     "parcelcraft_equipment_search.js",
@@ -1498,6 +1500,7 @@ check("73. Workspace consolidation docks 7 secondary popups into Projects & Syst
   const utilSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_utilities_studio.js"), "utf8");
   const uxSrc = [
     "parcelcraft_ux_controller.js",
+    "parcelcraft_inspector.js",
     "parcelcraft_scenario_ui.js",
     "parcelcraft_viewport_input.js",
     "parcelcraft_equipment_search.js",
@@ -1566,6 +1569,7 @@ check("76. 3D trade authoring polish: cursor readout pill, plain-English nudge, 
   const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
   const uxSrc = [
     "parcelcraft_ux_controller.js",
+    "parcelcraft_inspector.js",
     "parcelcraft_scenario_ui.js",
     "parcelcraft_viewport_input.js",
     "parcelcraft_equipment_search.js",
@@ -1606,6 +1610,7 @@ check("77. 2-level OOUX workspace consolidation routes engcad, floorplan, sat-ca
   const vsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_visual_studio.js"), "utf8");
   const uxSrc = [
     "parcelcraft_ux_controller.js",
+    "parcelcraft_inspector.js",
     "parcelcraft_scenario_ui.js",
     "parcelcraft_viewport_input.js",
     "parcelcraft_equipment_search.js",
@@ -1644,17 +1649,21 @@ check("78. Cohesive visual design tokens & uniform crisp SVG icons on workspace 
   });
 });
 
-check("79. Security hardening validates external rich pack & blocks executable open/export in Rust", () => {
+check("79. Security hardening validates external rich pack (JSON-only, zero new Function) & blocks executable open/export in Rust", () => {
   const bridgeSrc = fs.readFileSync(path.join(rootDir, "app-src", "tauri_desktop_bridge.js"), "utf8");
   const libSrc = fs.readFileSync(path.join(rootDir, "src-tauri", "src", "lib.rs"), "utf8");
+  assert.doesNotMatch(bridgeSrc, /new\s+Function\s*\(/, "tauri_desktop_bridge.js must never execute dynamic code via new Function()");
   assert.match(bridgeSrc, /function validateExternalRichPackSource\(/);
-  const fnMatch = bridgeSrc.match(/function validateExternalRichPackSource\([\s\S]*?\n  \}/);
-  assert.ok(fnMatch, "Expected validateExternalRichPackSource function");
-  const validate = new Function(`${fnMatch[0]}; return validateExternalRichPackSource;`)();
-  assert.equal(validate("window.__parcelCraftActiveRichPack = { structures: [] };").ok, true);
+  const blockStart = bridgeSrc.indexOf("const RICH_PACK_ALLOWED_TOP_KEYS");
+  const blockEnd = bridgeSrc.indexOf("window.__validateExternalRichPackSource = validateExternalRichPackSource;");
+  assert.ok(blockStart > 0 && blockEnd > blockStart, "Expected JSON-only rich pack validator block");
+  const validate = new Function(`${bridgeSrc.slice(blockStart, blockEnd)}; return validateExternalRichPackSource;`)();
+  assert.equal(validate('{"schemaVersion":"1.0","structures":[]}').ok, true);
+  assert.equal(validate("window.__parcelCraftActiveRichPack = { structures: [] };").ok, false);
   assert.equal(validate("window.__TAURI_INTERNALS__.invoke('x'); __parcelCraftActiveRichPack={};").ok, false);
   assert.equal(validate("fetch('https://evil.test'); __parcelCraftActiveRichPack={};").ok, false);
   assert.equal(validate("eval('1+1'); __parcelCraftActiveRichPack={};").ok, false);
+  assert.equal(validate('{"__parcelCraftLegacyScriptPack":true}').reason, "legacy_script_disabled");
   assert.equal(validate("console.log('no marker');").ok, false);
 
   assert.match(libSrc, /pub fn is_safe_open_file_ext\(/);
@@ -1755,6 +1764,7 @@ check("84. 3D magnetic wall-surface snap & live clash warning hints on trade pla
   const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
   const uxSrc = [
     "parcelcraft_ux_controller.js",
+    "parcelcraft_inspector.js",
     "parcelcraft_scenario_ui.js",
     "parcelcraft_viewport_input.js",
     "parcelcraft_equipment_search.js",
@@ -1789,6 +1799,7 @@ check("85. Right-click 3D context menu exists with Escape dismissal & drag guard
   const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
   const uxSrc = [
     "parcelcraft_ux_controller.js",
+    "parcelcraft_inspector.js",
     "parcelcraft_scenario_ui.js",
     "parcelcraft_viewport_input.js",
     "parcelcraft_equipment_search.js",
@@ -1843,7 +1854,7 @@ check("88. Contractor Scope-of-Work Bid Packet HTML & Accept-Bid workflow", () =
   const sandbox = { console, Date, encodeURIComponent };
   vm.runInNewContext(mcSrc, sandbox);
   const pkt = sandbox.buildContractorBidPacketHtml({
-    profile: { name: "Oak Meadow", address: "500 Oak Ln", climateSnowPsf: 45, climateFrostIn: 42 },
+    profile: { name: "Oak Meadow", address: "500 Oak Ln", parcelId: "12-34-56", climateSnowPsf: 45, climateFrostIn: 42 },
     plan: { work_packages: [{ project_code: "WP-01", project_title: "Garage Panel Upgrade", building_name: "Garage", trade_discipline: "Electrical", options: [{ total_mid: 3200 }] }] }
   });
   assert.match(pkt, /@page \{ size: letter; margin: 0\.6in; \}/);
@@ -1852,6 +1863,18 @@ check("88. Contractor Scope-of-Work Bid Packet HTML & Accept-Bid workflow", () =
   assert.match(pkt, /42 inches/);
   assert.match(pkt, /Contractor Signature/);
   assert.match(pkt, /no-print/);
+  assert.doesNotMatch(pkt, /Owner Est\.|Est\. Material|\$3,200|500 Oak Ln|12-34-56/, "Bid packet must omit private owner budgets and parcel identifiers by default");
+
+  const pktOptIn = sandbox.buildContractorBidPacketHtml({
+    includeOwnerBudget: true,
+    includeSensitiveParcelInfo: true,
+    profile: { name: "Oak Meadow", address: "500 Oak Ln", parcelId: "12-34-56", climateSnowPsf: 45, climateFrostIn: 42 },
+    plan: { work_packages: [{ project_code: "WP-01", project_title: "Garage Panel Upgrade", building_name: "Garage", trade_discipline: "Electrical", options: [{ total_mid: 3200 }] }] }
+  });
+  assert.match(pktOptIn, /Owner Est\./);
+  assert.match(pktOptIn, /\$3,200/);
+  assert.match(pktOptIn, /500 Oak Ln/);
+  assert.match(pktOptIn, /12-34-56/);
 });
 
 check("89. Rust EXIF date parser & modular build-web.mjs architecture", () => {
@@ -2256,7 +2279,7 @@ check("106. Address/Lat-Lon parser, latitude climate defaults & Web Mercator sca
 
 check("107. On-canvas 3D direct edit handles include rotation handle & live sq ft callout", () => {
   const vsSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_visual_studio.js"), "utf8");
-  const uxSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_ux_controller.js"), "utf8");
+  const uxSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_inspector.js"), "utf8");
   assert.match(vsSrc, /rotHandle:\s*rotPt\(/);
   assert.match(vsSrc, /st\.dragMode\s*=\s*"rotate"/);
   assert.match(vsSrc, /sq ft · Rot/);
@@ -4496,7 +4519,193 @@ check("149. v7.8.0 3D-Rendered What's New Notification Center & Before/After Com
   assert.equal(swApi.renderHomeWhatsNewCalloutHtml(), "");
 });
 
-console.log(`\nFrontend test suite summary: ${passed} / 149 test groups passed.`);
+check("150. ST-0017 Modularized parcelcraft_inspector.js keeps ux_controller under 90 KB with size guardrails", () => {
+  const buildSrc = fs.readFileSync(path.join(rootDir, "scripts", "build-web.mjs"), "utf8");
+  const dsSrc = fs.readFileSync(path.join(rootDir, "docs", "DESIGN_SYSTEM.md"), "utf8");
+  const inspPath = path.join(rootDir, "app-src", "parcelcraft_inspector.js");
+  assert.ok(fs.existsSync(inspPath), "Missing parcelcraft_inspector.js");
+  const uxIdx = buildSrc.indexOf('"parcelcraft_ux_controller.js"');
+  const inspIdx = buildSrc.indexOf('"parcelcraft_inspector.js"');
+  const scIdx = buildSrc.indexOf('"parcelcraft_scenario_ui.js"');
+  assert.ok(uxIdx > 0 && inspIdx > uxIdx && scIdx > inspIdx, "Expected parcelcraft_inspector.js between ux_controller and scenario_ui");
+  const uxSizeKb = fs.statSync(path.join(rootDir, "app-src", "parcelcraft_ux_controller.js")).size / 1024;
+  const inspSizeKb = fs.statSync(inspPath).size / 1024;
+  assert.ok(uxSizeKb < 90, `Expected parcelcraft_ux_controller.js < 90 KB, got ${uxSizeKb.toFixed(1)} KB`);
+  assert.ok(inspSizeKb < 64, `Expected parcelcraft_inspector.js < 64 KB, got ${inspSizeKb.toFixed(1)} KB`);
+  assert.match(dsSrc, /Frontend Module Size Guardrails/);
+});
+
+check("151. ST-0018 3D Inspector XSS escaping (including single quotes) & declarative JSON Rich-Pack schema", () => {
+  const inspSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_inspector.js"), "utf8");
+  const bridgeSrc = fs.readFileSync(path.join(rootDir, "app-src", "tauri_desktop_bridge.js"), "utf8");
+  assert.doesNotMatch(inspSrc, /onclick="selectPartById\(/, "syncInspector must use delegated data-insp-part-id rather than inline onclick string interpolation");
+  assert.doesNotMatch(bridgeSrc, /new\s+Function\s*\(/, "Rich pack loader must never evaluate dynamic JS via new Function");
+
+  let clickedPid = null;
+  let clickListener = null;
+  const makeEl = () => ({ style: {}, textContent: "", innerHTML: "", setAttribute: () => {}, getBoundingClientRect: () => ({ width: 316 }) });
+  const bodyEl = {
+    innerHTML: "",
+    addEventListener: (ev, fn) => { if (ev === "click") clickListener = fn; }
+  };
+  const els = {
+    "right-drawer": makeEl(),
+    "btn-inspector-toggle": makeEl(),
+    "storey-pole": makeEl(),
+    "insp-group": makeEl(),
+    "insp-title": makeEl(),
+    "insp-badge": makeEl(),
+    "inspector-body": bodyEl
+  };
+  const sb = {
+    console, Map, Set, Array, Object, Number, String, Boolean, Math,
+    document: { getElementById: (id) => els[id] || null },
+    window: {},
+    state: {
+      inspectorOpen: true,
+      selectedId: "STR-XSS",
+      inspectorTab: "specs",
+      explodeAmt: 0,
+      layers: { mepXray: false }
+    },
+    ITEMS: {
+      "STR-XSS": {
+        id: "STR-XSS",
+        group: "Buildings",
+        name: "Test Bldg",
+        confidence: "Saved",
+        elevations: `10'<img src=x onerror="alert(1)">`,
+        dims: `20'x30' ' onclick='alert(2)`,
+        notes: `<script>evil()</script> & "quote" 'single'`,
+        mep: `<svg onload=alert(3)>`,
+        materials: `<img src=x onerror=alert(4)>`,
+        gapIds: [`GAP-1<img onerror=alert(5)>`],
+        gapsSummary: `Check <img onerror=alert(6)>`,
+        sources: `Deed <a href="javascript:alert(7)">click</a>`
+      }
+    },
+    partPickBoxes: [
+      { meta: { partId: `P'"><img src=x onerror=alert(8)>`, parentId: "STR-XSS", cat: "MEP_PANEL", name: `Panel <img onerror=alert(9)>`, code: "VERIFIED" } }
+    ],
+    partBoxesById: new Map(),
+    partCatCounts: new Map(),
+    fastCatCounts: new Map(),
+    partChildCounts: new Map(),
+    PART_CAT_LABELS: {},
+    getSelectedStructKey: () => "STR-XSS",
+    getUxMode: () => "pro",
+    computeStandardAssemblyBOM: () => null,
+    syncStoreyPoleUI: () => {},
+    renderExplorerTree: () => {},
+    requestRender: () => {},
+    ensurePropertyCatalog: () => ({ partsMap: new Map([["P-DELEGATED-1", { partId: "P-DELEGATED-1", cat: "MEP_PANEL", name: "Subpanel" }]]), fastByRelPanel: new Map() }),
+    selectPart: (p) => { clickedPid = p && p.partId; }
+  };
+  sb.globalThis = sb;
+  vm.runInNewContext(inspSrc, sb);
+  sb.selectPart = (p) => { clickedPid = p && p.partId; };
+
+  assert.equal(sb.escHtml(`'a&b"<c>`), "&#39;a&amp;b&quot;&lt;c&gt;");
+
+  sb.state.inspectorTab = "specs";
+  sb.syncInspector();
+  assert.doesNotMatch(bodyEl.innerHTML, /<img |<script>/i);
+  assert.match(bodyEl.innerHTML, /&lt;img src=x onerror=&quot;alert\(1\)&quot;&gt;/);
+  assert.match(bodyEl.innerHTML, /&#39; onclick=&#39;alert\(2\)/);
+
+  sb.state.inspectorTab = "mep";
+  sb.syncInspector();
+  assert.doesNotMatch(bodyEl.innerHTML, /<svg |<img /i);
+  assert.match(bodyEl.innerHTML, /data-insp-part-id="/);
+  assert.ok(typeof clickListener === "function", "Expected delegated click listener on #inspector-body");
+  clickListener({ target: { closest: () => ({ getAttribute: () => "P-DELEGATED-1" }) } });
+  assert.equal(clickedPid, "P-DELEGATED-1");
+
+  sb.state.inspectorTab = "gaps";
+  sb.syncInspector();
+  assert.doesNotMatch(bodyEl.innerHTML, /<img |<a href=/i);
+  assert.match(bodyEl.innerHTML, /&lt;img onerror=alert\(5\)&gt;/);
+
+  // Verify declarative JSON rich pack validator migrates legacy keys and rejects arbitrary JS
+  const blockStart = bridgeSrc.indexOf("const RICH_PACK_ALLOWED_TOP_KEYS");
+  const blockEnd = bridgeSrc.indexOf("window.__validateExternalRichPackSource = validateExternalRichPackSource;");
+  const validate = new Function(`${bridgeSrc.slice(blockStart, blockEnd)}; return validateExternalRichPackSource;`)();
+  const migrated = validate(JSON.stringify({ items: { "STR-01": { name: "Shop" } }, equipment: [{ code: "EQ-1" }] }));
+  assert.equal(migrated.ok, true);
+  assert.equal(migrated.pack.ITEMS["STR-01"].name, "Shop");
+  assert.equal(migrated.pack.EQUIPMENT_REGISTER[0].code, "EQ-1");
+  let sideEffect = false;
+  const jsAttempt = validate("(() => { sideEffect = true; })(); window.__parcelCraftActiveRichPack = {};");
+  assert.equal(jsAttempt.ok, false);
+  assert.equal(sideEffect, false);
+});
+
+check("152. ST-0019 Default Bid Packet redaction, Pre-Export Privacy Dialog, Dossier/Permit/GIS redactions & EXIF-GPS stripping", () => {
+  const { sandbox: sb, fieldDocsApi: fdApi, interchangeApi: iApi, propApi: pApi, utilApi: uApi, wbsApi } = makeSandbox();
+  const mcSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_media_contractor.js"), "utf8");
+  const landSrc = fs.readFileSync(path.join(rootDir, "app-src", "parcelcraft_land_studio.js"), "utf8");
+  const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
+  const libSrc = fs.readFileSync(path.join(rootDir, "src-tauri", "src", "lib.rs"), "utf8");
+
+  vm.runInContext(mcSrc, sb, { filename: "parcelcraft_media_contractor.js" });
+  vm.runInContext(landSrc, sb, { filename: "parcelcraft_land_studio.js" });
+
+  // 1. Property Dossier redaction toggles preserve stored data while redacting HTML output
+  pApi.setActivePropertyProfile({
+    ...pApi.getActivePropertyProfile(),
+    name: "Pine Hollow",
+    address: "987 Private Ridge Rd",
+    parcelId: "99-88-77",
+    owners: "Alex Homeowner",
+    propertyTaxEst: "$4,200/yr",
+    insuranceCarrier: "Mutual Shield",
+    plssLegal: "NE 1/4 Sec 14",
+    originLat: 44.7631,
+    originLon: -85.6206
+  }, false);
+  uApi.addOrUpdatePropertyAccount({ id: "ACT-1", serviceType: "Electric", provider: "Co-op Power", accountNumber: "ACCT-998811", monthlyEstUsd: 165, contact: "555-0199" });
+  wbsApi.addPropertyExpense({ id: "EXP-1", date: "2026-06-01", vendor: "Roof Supply", basisType: "CAPITAL_BASIS", amountUsd: 5400, description: "Metal roof" });
+  const fullDossier = fdApi.buildPropertyMasterDossierHtml();
+  assert.match(fullDossier, /Alex Homeowner/);
+  assert.match(fullDossier, /ACCT-998811/);
+  assert.match(fullDossier, /987 Private Ridge Rd/);
+
+  const redactedDossier = fdApi.buildPropertyMasterDossierHtml({
+    redactOwnerContact: true,
+    redactFinancialAndAccounts: true,
+    redactGpsCoords: true
+  });
+  assert.doesNotMatch(redactedDossier, /Alex Homeowner|987 Private Ridge Rd|99-88-77|555-0199/);
+  assert.doesNotMatch(redactedDossier, /ACCT-998811|\$4,200\/yr|Mutual Shield|\$5,400|NE 1\/4 Sec 14/);
+  assert.match(redactedDossier, /Real-world GPS coordinates omitted/);
+
+  // 2. Permit Site Plan redaction
+  const redactedPermit = sb.buildPermitSitePlanHtml({ redactOwnerContact: true });
+  assert.doesNotMatch(redactedPermit, /987 Private Ridge Rd|99-88-77/);
+  assert.match(redactedPermit, /Address redacted/);
+
+  // 3. GIS GeoJSON / KML / GPX GPS coordinate redaction falls back cleanly to local-foot coords
+  const redGj = JSON.parse(iApi.buildPropertyGeoJsonExport(null, null, null, { redactGpsCoords: true, redactOwnerContact: true }));
+  assert.equal(redGj.parcelcraftGeoreference.crsEpsg, "LOCAL_FEET");
+  assert.equal(redGj.parcelcraftGeoreference.originLat, null);
+  assert.equal(redGj.features[0].properties.parcelId, "");
+  const redKml = iApi.buildPropertyKmlExport(null, null, null, { redactGpsCoords: true });
+  assert.match(redKml, /real-world WGS84 GPS redacted/);
+  const redGpx = iApi.buildPropertyGpxExport(null, null, null, { redactGpsCoords: true });
+  assert.match(redGpx, /home WGS84 GPS redacted/);
+
+  // 4. Pre-Export Privacy Dialog & EXIF GPS stripper controls exist in HTML & Rust
+  assert.match(html, /id="export-privacy-modal"/);
+  assert.match(html, /id="set-zip-strip-exif"/);
+  assert.match(libSrc, /pub fn strip_jpeg_exif_metadata\(/);
+  assert.match(libSrc, /fn export_sanitized_photos_zip\(/);
+  const cfg = sb.getExportPrivacyConfig("bid_packet");
+  assert.equal(cfg.controls.every((c) => c.defaultChecked === false), true, "Bid packet sensitive opt-ins must default false");
+  const photoCfg = sb.getExportPrivacyConfig("share_photos");
+  assert.equal(photoCfg.controls[0].defaultChecked, true, "Share photos EXIF-GPS stripping must default true");
+});
+
+console.log(`\nFrontend test suite summary: ${passed} / 152 test groups passed.`);
 
 
 

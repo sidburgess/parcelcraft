@@ -34,6 +34,7 @@ const jsOrder = [
   "parcelcraft_terrain_hydro.js",
   "parcelcraft_webgl_renderer.js",
   "parcelcraft_ux_controller.js",
+  "parcelcraft_inspector.js",
   "parcelcraft_scenario_ui.js",
   "parcelcraft_viewport_input.js",
   "parcelcraft_object_tree.js",

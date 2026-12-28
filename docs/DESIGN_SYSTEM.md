@@ -187,3 +187,9 @@ Before committing any UI or feature change:
    - `npm test` (all 134 test groups pass, including Design System, OOUX 2-level IA, emoji/casing hygiene, and WCAG AA math gates)
    - `cargo test --manifest-path src-tauri/Cargo.toml --quiet`
 6. Smoke-check in Light, Dark, and High-Contrast at both `1366×840` and `1024×768` (including Large Text mode) with zero console errors, zero overflow, and zero contrast failures.
+
+### Frontend Module Size Guardrails
+
+Keep `app-src/` modules focused and maintainable so features land in dedicated sub-modules rather than growing monoliths:
+- `parcelcraft_ux_controller.js`: **< 90 KB** (enforced by automated test 101; houses datum/section/camera/layer controllers).
+- Extracted UI sub-modules (such as `parcelcraft_inspector.js`, `parcelcraft_scenario_ui.js`, `parcelcraft_viewport_input.js`, `parcelcraft_object_tree.js`, `parcelcraft_clash_verify.js`, `parcelcraft_equipment_search.js`, `parcelcraft_scenario_tools.js`): **< 90 KB** each; split into a new registered module in `scripts/build-web.mjs` whenever a controller approaches its budget.
