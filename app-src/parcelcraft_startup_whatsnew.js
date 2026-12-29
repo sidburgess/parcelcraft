@@ -44,7 +44,7 @@ function _swEsc(val) {
 
 function _swCurrentAppVersion() {
   const root = _swRoot();
-  return String(root.__PARCELCRAFT_BUILD_VERSION || "7.8.0");
+  return String(root.__PARCELCRAFT_BUILD_VERSION || "7.9.0");
 }
 
 // ----------------------------------------------------------------------------

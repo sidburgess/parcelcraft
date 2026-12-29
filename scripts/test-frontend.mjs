@@ -2762,15 +2762,15 @@ check("120. Setup Wizard legal description intake & single/multi-page PDF deed s
   assert.equal(wizStructs.length, 2);
 });
 
-check("121. Keyboard arrow-key navigation & focus restoration for top-bar custom dropdowns + v7.8.0 version parity", () => {
+check("121. Keyboard arrow-key navigation & focus restoration for top-bar custom dropdowns + v7.9.0 version parity", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, "package.json"), "utf8"));
   const tauriConf = JSON.parse(fs.readFileSync(path.join(rootDir, "src-tauri", "tauri.conf.json"), "utf8"));
   const cargoToml = fs.readFileSync(path.join(rootDir, "src-tauri", "Cargo.toml"), "utf8");
   const bridgeSrc = fs.readFileSync(path.join(rootDir, "app-src", "tauri_desktop_bridge.js"), "utf8");
-  assert.equal(pkg.version, "7.8.0");
-  assert.equal(tauriConf.version, "7.8.0");
-  assert.match(cargoToml, /version\s*=\s*"7\.8\.0"/);
-  assert.match(bridgeSrc, /version:\s*"7\.8\.0"/);
+  assert.equal(pkg.version, "7.9.0");
+  assert.equal(tauriConf.version, "7.9.0");
+  assert.match(cargoToml, /version\s*=\s*"7\.9\.0"/);
+  assert.match(bridgeSrc, /version:\s*"7\.9\.0"/);
 
   const html = fs.readFileSync(path.join(rootDir, "app-src", "shell_template.html"), "utf8");
   assert.match(html, /id="preset-picker-wrap"[^>]*onkeydown="handleTopDropdownKeydown\(event, 'preset'\)"/);
