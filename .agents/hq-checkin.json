@@ -1,6 +1,6 @@
 {
   "kind": "foundry-hq-checkin-v1",
-  "generatedAt": "2026-12-29T02:07:29.125Z",
+  "generatedAt": "2026-12-29T02:13:17.246Z",
   "appSlug": "parcelcraft",
   "appName": "ParcelCraft",
   "stage": "production",
@@ -209,7 +209,7 @@
           "token": "check:agents-router",
           "description": "AGENTS.md router keeps startup context compact (< 4.5KB)",
           "passed": true,
-          "evidence": "AGENTS.md present (2958 bytes)"
+          "evidence": "AGENTS.md present (2914 bytes)"
         },
         {
           "token": "check:readme-runbook",
@@ -269,5 +269,6 @@
   ],
   "improvementProposals": [
     "All 6 HQ pillars and assigned personas scored strongly with zero open escaped defects."
-  ]
+  ],
+  "missionUpdates": []
 }

@@ -1,12 +1,12 @@
 # AGENTS.md — ParcelCraft
 
-> Synced from Foundry HQ (`kit-1.13.0-6h8`, stage: `production`). Pull-only private upstream (`sidburgess/foundry-hq` · `https://foundry-kit.cloud.run`).
-> Never overwrite `.agents/overrides/*.local.md`. Activate `foundry-hq-sync` to pull updates or report QA.
+> Synced from Foundry HQ (`kit-1.14.0-77x`, stage: `production`). Pull-only private upstream (`sidburgess/foundry-hq`).
+> Never overwrite `.agents/overrides/*.local.md`. Write in plain English (no jargon or role-name clutter).
 
-## Homing Beacon & Sync
-- Rule: `.agents/rules/foundry-hq.md` · Skill: `.agents/skills/foundry-hq-sync/SKILL.md` · Config: `hq.upstream.json`
-- Pull: `node .agents/bin/foundry-sync.mjs pull --target .`
-- Check-in: `node .agents/bin/foundry-sync.mjs checkin --target . --write`
+## ET Phone Home & Mission Queue
+- Phone home: `node .agents/bin/foundry-sync.mjs phone-home --target .`
+- Missions: `.agents/hq-missions.json` (approved-only) · Queue: `.agents/queue.json`
+- Check-in: `node .agents/bin/foundry-sync.mjs checkin --target . --write` · Rule: `.agents/rules/foundry-hq.md`
 - Vault: `.agents/doctrine/HQ_DOCTRINE.md` · `.agents/patterns/GOLDEN_MODULES.md`
 
 ## Authentication & Data-Exposure Contract
@@ -28,7 +28,7 @@
 | 2 | data | Data & Schema Steward | `v1.3.0` | `.agents/skills/data-schema-steward/SKILL.md` | `.agents/overrides/data-schema-steward.local.md` |
 | 3 | finops | FinOps & Quota Controller | `v1.0.0` | `.agents/skills/finops-quota-controller/SKILL.md` | `.agents/overrides/finops-quota-controller.local.md` |
 | 3 | ops | Reliability & Build Engineer | `v1.2.0` | `.agents/skills/reliability-build-engineer/SKILL.md` | `.agents/overrides/reliability-build-engineer.local.md` |
-| 4 | ops | UX & Accessibility Craftsman | `v1.3.0` | `.agents/skills/ux-accessibility-craftsman/SKILL.md` | `.agents/overrides/ux-accessibility-craftsman.local.md` |
+| 4 | ops | UX & Accessibility Craftsman | `v1.4.0` | `.agents/skills/ux-accessibility-craftsman/SKILL.md` | `.agents/overrides/ux-accessibility-craftsman.local.md` |
 
 ## ParcelCraft Domain & Design Router
 - Design System: [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) · Domain Guide: `.agents/rules/parcelcraft-guide.md`

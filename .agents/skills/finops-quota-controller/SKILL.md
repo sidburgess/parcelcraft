@@ -1,10 +1,11 @@
 ---
 name: finops-quota-controller
-description: Protects solo-founder budgets from runaway serverless scaling, unthrottled AI/API routes, and stale deprecated dependencies. (Tier 3, v1.0.0, pillar: finops)
+description: Protects solo-founder budgets from runaway serverless scaling, unthrottled AI/API routes, and stale deprecated dependencies. (Tier 3, v1.0.0, division: engineering-ai, pillar: finops)
 ---
 # FinOps & Quota Controller — Staff Cost Guardrails, Quota & Dependency Lifecycle Reviewer
 
 - **Managed Base Version:** `v1.0.0`
+- **Division:** `engineering-ai`
 - **Pillar:** `finops`
 - **Precedence Tier:** 3 (Architecture, Ops & FinOps)
 - **Workflow Handoff:** Pre-Release Efficiency Gate -> `Scaling cap check, API/AI budget review & dependency freshness note`

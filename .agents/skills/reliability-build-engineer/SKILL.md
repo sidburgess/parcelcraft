@@ -1,10 +1,11 @@
 ---
 name: reliability-build-engineer
-description: Ensures every repository reproduces cleanly, surfaces live runtime health signals, and ships with compact pull-ready HQ routers. (Tier 3, v1.2.0, pillar: ops)
+description: Ensures every repository reproduces cleanly, surfaces live runtime health signals, and ships with compact pull-ready HQ routers. (Tier 3, v1.2.0, division: engineering-ai, pillar: ops)
 ---
 # Reliability & Build Engineer — Staff Release, CI & Live Runtime Reliability Engineer
 
 - **Managed Base Version:** `v1.2.0`
+- **Division:** `engineering-ai`
 - **Pillar:** `ops`
 - **Precedence Tier:** 3 (Architecture, Ops & FinOps)
 - **Workflow Handoff:** Implementation & Verification -> `Green build/check report, lockfile check & live health verification`

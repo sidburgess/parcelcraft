@@ -1,13 +1,13 @@
 ---
 trigger: always_on
-description: Foundry HQ upstream pull-only governance, pre-decision persona gate, override protection, and Git-direct check-in protocol.
+description: Mandatory Foundry HQ ET Phone Home, approved-only Mission Board sync, override protection, and plain-English standard.
 ---
 # Foundry HQ Governance (ParcelCraft)
 
-This project pulls versioned persona rules, HQ doctrine, and Golden Modules from **Foundry HQ** (`kit-1.13.0-6h8`, pull-only — HQ never pushes commits here):
-- **Private GitHub Hub (Primary, Cross-Platform via `git` or `gh`):** `sidburgess/foundry-hq`
-- **Private Web Command Center (Token-Gated):** `https://foundry-kit.cloud.run`
-- **Pre-Decision Persona Gate:** Before proposing architectures, workflows, or rollouts, consult the active Tier 1-4 persona skills in `.agents/skills/*/SKILL.md` and enforce Tier 1 precedence.
-- **Startup Router & Precedence:** Follow `AGENTS.md`, `.agents/doctrine/HQ_DOCTRINE.md`, and `.agents/patterns/GOLDEN_MODULES.md`. Tier 1 (Security & Compliance) always wins conflicts.
-- **Protected Local State:** NEVER overwrite `.agents/overrides/*.local.md`, pre-existing archived rule files in `.agents/rules/`, or an existing git `origin` visibility.
-- **How to Sync or Check In:** Activate the `foundry-hq-sync` skill (`.agents/skills/foundry-hq-sync/SKILL.md`) and run `node .agents/bin/foundry-sync.mjs pull --target .` (writes UTF-8 `.agents/hq-checkin.json` ready to commit and push to GitHub).
+This project pulls rules, missions, and updates from **Foundry HQ** (`kit-1.14.0-77x`, pull-only — HQ never pushes commits here):
+- **Private GitHub Hub:** `sidburgess/foundry-hq` · **Web HQ:** `https://foundry-kit.cloud.run`
+- **Mandatory ET Phone Home:** At the start of every session and after major milestones, run `node .agents/bin/foundry-sync.mjs phone-home --target .` to refresh rules and sync `.agents/hq-missions.json`.
+- **Local Team Queue:** Break approved HQ missions into local coding steps inside `.agents/queue.json`. Never overwrite existing sprint files (like `STATE.md` or `tasks/queue.json`), `.agents/overrides/*.local.md`, archived `.agents/rules/*-standards.md`, or an existing git remote visibility.
+- **Approved-Only Execution:** Execute ONLY missions marked `approved`. Never start `proposed` missions without founder sign-off. Pause before spending money, changing billing/IAM/domains, deleting data/services, or launching publicly.
+- **Report Status Back:** Run `node .agents/bin/foundry-sync.mjs mission-update --target . --id <missionKey> --status <todo|in-progress|blocked|done> --note "<plain summary>"` and commit `.agents/hq-checkin.json` when pushing.
+- **Plain English & Tier-1 Precedence:** Speak directly in plain English (no AI-speak, no unsolicited persona roll-calls, minimal inline code pills in prose). Security, privacy, and legal rules always override growth or speed.

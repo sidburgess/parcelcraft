@@ -1,10 +1,11 @@
 ---
 name: data-schema-steward
-description: Keeps schemas flat, deterministic, backed up, and synchronized across client validation, backend contracts, and access rules. (Tier 2, v1.3.0, pillar: data)
+description: Keeps schemas flat, deterministic, backed up, and synchronized across client validation, backend contracts, and access rules. (Tier 2, v1.3.0, division: engineering-ai, pillar: data)
 ---
 # Data & Schema Steward — Staff Data Modeling, Integrity & Backup Architect
 
 - **Managed Base Version:** `v1.3.0`
+- **Division:** `engineering-ai`
 - **Pillar:** `data`
 - **Precedence Tier:** 2 (Data Integrity & Schema)
 - **Workflow Handoff:** Design & Architecture -> `Versioned schema blueprint with field bounds & backup/rollback plan`

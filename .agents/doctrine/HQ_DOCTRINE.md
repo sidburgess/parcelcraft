@@ -1,12 +1,34 @@
 # HQ_DOCTRINE.md — Personal App Dev HQ Standards
 
-> Pulled from Foundry HQ (`kit-1.13.0-6h8`). Global rules shared across all apps.
+> Pulled from Foundry HQ (`kit-1.14.0-77x`). Global rules shared across all apps.
 
 ## Pull-Only HQ Governance (`architecture` · `mandatory`)
 App repositories own their code and .agents/overrides/*.local.md nuance. Agents working inside each app pull updated base standards from HQ instead of HQ pushing blind commits.
 
 ```text
-node .agents/bin/foundry-sync.mjs pull --target .
+node .agents/bin/foundry-sync.mjs phone-home --target .
+```
+
+## Mandatory ET Phone Home & Mission Sync (`architecture` · `mandatory`)
+Every app checks in with Foundry HQ at session start and after major milestones to refresh rules, pull .agents/hq-missions.json, and keep local steps in .agents/queue.json without overwriting existing sprint files. Execute only approved missions (never proposed), update status with mission-update, and commit .agents/hq-checkin.json.
+
+```text
+node .agents/bin/foundry-sync.mjs phone-home --target .
+node .agents/bin/foundry-sync.mjs mission-update --target . --id <missionKey> --status <todo|in-progress|blocked|done> --note "<plain update>"
+```
+
+## Chief of Staff Independent Red-Team Gate (`architecture` · `mandatory`)
+The HQ Coordinator automatically selects the relevant personas and spawns independent specialist sub-agents to red-team high-stakes security, privacy, legal, pricing, architecture, or multi-repo decisions before presenting recommendations.
+
+```text
+Pick relevant specialists -> spawn independent sub-agent review -> surface real disagreements plainly
+```
+
+## Plain English & Zero AI-Speak Standard (`ux-a11y` · `mandatory`)
+Write founder briefings, UI copy, and error messages in direct plain English. Ban consultant jargon, hype filler, unsolicited persona roll-calls, and excessive inline code-pill clutter in prose.
+
+```text
+Lead with the action -> short plain sentences -> zero buzzwords -> minimal inline backticks
 ```
 
 ## Pre-Recommendation Persona Council Gate (`architecture` · `mandatory`)

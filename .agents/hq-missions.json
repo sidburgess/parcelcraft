@@ -1,0 +1,82 @@
+{
+  "kind": "foundry-hq-missions-v1",
+  "appSlug": "parcelcraft",
+  "syncedAt": "2026-12-29T02:12:56.184Z",
+  "approved": [],
+  "proposed": [
+    {
+      "missionKey": "parcelcraft-private-repo-and-project",
+      "appSlug": "parcelcraft",
+      "appName": "ParcelCraft",
+      "title": "Move ParcelCraft to its own cloud project and make the repo private",
+      "outcome": "Reuse the signed HTTPS desktop updater pattern so ParcelCraft installers update without a public GitHub repo, and isolate its Firebase Auth pool from HQ.",
+      "priority": "p0-urgent",
+      "status": "proposed",
+      "ownerDivision": "security-legal-ops",
+      "requiresApprovalGate": true,
+      "appStatusNote": ""
+    },
+    {
+      "missionKey": "parcelcraft-811-disclaimer-and-headers",
+      "appSlug": "parcelcraft",
+      "appName": "ParcelCraft",
+      "title": "Add Call 811 disclaimer and HTTPS security headers",
+      "outcome": "Show a clear 'Call 811 before you dig — planning tool only, not a licensed survey' notice on the canvas and exported contractor sheets, and add HSTS and CSP headers to server.js.",
+      "priority": "p0-urgent",
+      "status": "proposed",
+      "ownerDivision": "security-legal-ops",
+      "requiresApprovalGate": false,
+      "appStatusNote": ""
+    },
+    {
+      "missionKey": "parcelcraft-licensing-and-viewer",
+      "appSlug": "parcelcraft",
+      "appName": "ParcelCraft",
+      "title": "Add paid Steward/Builder licensing and a free contractor viewer",
+      "outcome": "Offer a free read-only packet viewer so excavators and builders try ParcelCraft free, plus paid tiers ($149 Steward / $299/yr Builder) and parcel checklist fields from Property Scout Engine.",
+      "priority": "p1-high",
+      "status": "proposed",
+      "ownerDivision": "revenue-monetization",
+      "requiresApprovalGate": true,
+      "appStatusNote": ""
+    }
+  ],
+  "all": [
+    {
+      "missionKey": "parcelcraft-private-repo-and-project",
+      "appSlug": "parcelcraft",
+      "appName": "ParcelCraft",
+      "title": "Move ParcelCraft to its own cloud project and make the repo private",
+      "outcome": "Reuse the signed HTTPS desktop updater pattern so ParcelCraft installers update without a public GitHub repo, and isolate its Firebase Auth pool from HQ.",
+      "priority": "p0-urgent",
+      "status": "proposed",
+      "ownerDivision": "security-legal-ops",
+      "requiresApprovalGate": true,
+      "appStatusNote": ""
+    },
+    {
+      "missionKey": "parcelcraft-811-disclaimer-and-headers",
+      "appSlug": "parcelcraft",
+      "appName": "ParcelCraft",
+      "title": "Add Call 811 disclaimer and HTTPS security headers",
+      "outcome": "Show a clear 'Call 811 before you dig — planning tool only, not a licensed survey' notice on the canvas and exported contractor sheets, and add HSTS and CSP headers to server.js.",
+      "priority": "p0-urgent",
+      "status": "proposed",
+      "ownerDivision": "security-legal-ops",
+      "requiresApprovalGate": false,
+      "appStatusNote": ""
+    },
+    {
+      "missionKey": "parcelcraft-licensing-and-viewer",
+      "appSlug": "parcelcraft",
+      "appName": "ParcelCraft",
+      "title": "Add paid Steward/Builder licensing and a free contractor viewer",
+      "outcome": "Offer a free read-only packet viewer so excavators and builders try ParcelCraft free, plus paid tiers ($149 Steward / $299/yr Builder) and parcel checklist fields from Property Scout Engine.",
+      "priority": "p1-high",
+      "status": "proposed",
+      "ownerDivision": "revenue-monetization",
+      "requiresApprovalGate": true,
+      "appStatusNote": ""
+    }
+  ]
+}
